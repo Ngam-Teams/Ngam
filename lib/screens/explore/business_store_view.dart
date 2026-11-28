@@ -53,9 +53,12 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
   StreamSubscription? _productSub;
   Timer? _statusTicker;
 
+  static final Map<String, Map<String, dynamic>> _settingsCache = {};
+
   List<ProductModel> _allProducts = [];
   List<ProductModel> _filteredProducts = [];
   bool _isLoading = true;
+  bool _isSettingsLoaded = false;
   String _selectedCategory = 'All items';
 
   int? _syncedOpenHour;
@@ -71,6 +74,20 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
   List<Map<String, dynamic>> _syncedSpecialHolidays = [];
   String? _activeHolidayName;
   String? _syncedIndustry;
+  String? _syncedBusinessType;
+
+  bool get _isFutsalStore {
+    final bType = (_syncedBusinessType ??
+            _effectiveOperatingHours?['business_type']?.toString() ??
+            widget.shop['business_type']?.toString() ??
+            '')
+        .toLowerCase()
+        .trim();
+    if (bType == 'futsal_court') return true;
+    final name = (_syncedName ?? widget.shop['name']?.toString() ?? '').toLowerCase();
+    final cat = _shopCategory.toLowerCase();
+    return name.contains('futsal') || cat.contains('futsal');
+  }
 
   String get _shopCategory {
     if (_syncedIndustry != null && _syncedIndustry!.trim().isNotEmpty) {
@@ -492,10 +509,21 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           _allProducts = [];
           _filterProducts();
           _isLoading = false;
+          _isSettingsLoaded = true;
         });
         _fadeCtrl.forward();
       }
       return;
+    }
+
+    // Hydrate from passed operating_hours or in-memory cache immediately so repeat visits never flash
+    final passedOh = widget.shop['operating_hours'];
+    if (passedOh is Map && passedOh.isNotEmpty) {
+      _syncedOperatingHours = Map<String, dynamic>.from(passedOh);
+      _isSettingsLoaded = true;
+    } else if (_settingsCache.containsKey(shopId)) {
+      _syncedOperatingHours = Map<String, dynamic>.from(_settingsCache[shopId]!);
+      _isSettingsLoaded = true;
     }
 
     //  SYNC COVER & OPERATING HOURS FROM SUPABASE
@@ -538,11 +566,21 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
   Future<void> _syncBusinessDetails(String shopId) async {
     try {
-      final biz = await Supabase.instance.client
-          .from('businesses')
-          .select()
-          .eq('id', shopId)
-          .maybeSingle();
+      final results = await Future.wait([
+        Supabase.instance.client
+            .from('businesses')
+            .select()
+            .eq('id', shopId)
+            .maybeSingle(),
+        Supabase.instance.client
+            .from('business_settings')
+            .select('operating_hours')
+            .eq('business_id', shopId)
+            .maybeSingle(),
+      ]);
+
+      final biz = results[0];
+      final settings = results[1];
 
       if (biz != null && mounted) {
         final cover = biz['business_cover_url'] as String?;
@@ -563,19 +601,15 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         if (biz['business_industry'] != null && biz['business_industry'].toString().trim().isNotEmpty) {
           _syncedIndustry = biz['business_industry'].toString().trim();
         }
-        // Immediately notify UI of cover, logo, name and status updates
-        setState(() {});
+        if (biz['business_type'] != null && biz['business_type'].toString().trim().isNotEmpty) {
+          _syncedBusinessType = biz['business_type'].toString().trim();
+        }
       }
 
-      final settings = await Supabase.instance.client
-          .from('business_settings')
-          .select('operating_hours')
-          .eq('business_id', shopId)
-          .maybeSingle();
-
       if (settings != null && settings['operating_hours'] is Map && mounted) {
-        final op = settings['operating_hours'] as Map;
-        _syncedOperatingHours = Map<String, dynamic>.from(op);
+        final op = Map<String, dynamic>.from(settings['operating_hours'] as Map);
+        _syncedOperatingHours = op;
+        _settingsCache[shopId] = op;
         final openStr = op['open_time'] as String?;
         final closeStr = op['close_time'] as String?;
 
@@ -602,10 +636,14 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               holidays.map((e) => Map<String, dynamic>.from(e as Map)).toList();
         }
       }
-
-      if (mounted) setState(() {});
     } catch (e) {
       debugPrint('Error syncing business details: $e');
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSettingsLoaded = true;
+        });
+      }
     }
   }
 
@@ -945,6 +983,166 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     );
   }
 
+  Widget _buildQuickActionShimmer(bool isDark) {
+    return Shimmer.fromColors(
+      baseColor: isDark
+          ? Colors.white.withValues(alpha: 0.06)
+          : Colors.black.withValues(alpha: 0.06),
+      highlightColor: isDark
+          ? Colors.white.withValues(alpha: 0.14)
+          : Colors.black.withValues(alpha: 0.12),
+      child: Container(
+        height: 44,
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBookingEmptyStateCard(bool isDark, Color textPrimary, Color textSecondary) {
+    final bool isFutsal = _isFutsalStore;
+    final Color accent = isFutsal ? const Color(0xFF10B981) : const Color(0xFF3B82F6);
+    final Color accentDark = isFutsal ? const Color(0xFF059669) : const Color(0xFF2563EB);
+    final dynamic heroIcon = isFutsal
+        ? HugeIcons.strokeRoundedFootballPitch
+        : HugeIcons.strokeRoundedCalendar03;
+
+    Widget featurePill(dynamic icon, String label) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: isDark ? 0.14 : 0.09),
+          borderRadius: BorderRadius.circular(100),
+          border: Border.all(
+            color: accent.withValues(alpha: 0.32),
+            width: 0.9,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            HugeIcon(icon: icon, color: accent, size: 13),
+            const SizedBox(width: 5),
+            Text(
+              label,
+              style: TextStyle(
+                color: isDark ? Colors.white.withValues(alpha: 0.9) : accentDark,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 440),
+      child: _glassBox(
+        isDark: isDark,
+        radius: 28,
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: accent.withValues(alpha: 0.14),
+                border: Border.all(
+                  color: accent.withValues(alpha: 0.38),
+                  width: 1.5,
+                ),
+              ),
+              child: Center(
+                child: HugeIcon(
+                  icon: heroIcon,
+                  color: accent,
+                  size: 32,
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              isFutsal
+                  ? 'store.booking_futsal_hero_title'.tr()
+                  : 'store.booking_hero_title'.tr(),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              isFutsal
+                  ? 'store.booking_futsal_hero_desc'.tr()
+                  : 'store.booking_hero_desc'.tr(),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: textSecondary,
+                fontSize: 13.5,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: isFutsal
+                  ? [
+                      featurePill(HugeIcons.strokeRoundedClock01, 'store.booking_pill_multi_hour'.tr()),
+                      featurePill(HugeIcons.strokeRoundedSparkles, 'store.booking_pill_night_led'.tr()),
+                      featurePill(HugeIcons.strokeRoundedCheckmarkCircle02, 'store.booking_pill_instant'.tr()),
+                    ]
+                  : [
+                      featurePill(HugeIcons.strokeRoundedCalendar03, 'store.booking_pill_live_slots'.tr()),
+                      featurePill(HugeIcons.strokeRoundedCheckmarkCircle02, 'store.booking_pill_instant'.tr()),
+                    ],
+            ),
+            const SizedBox(height: 22),
+            SizedBox(
+              width: double.infinity,
+              height: 50,
+              child: ElevatedButton.icon(
+                onPressed: _openBookings,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+                icon: HugeIcon(
+                  icon: heroIcon,
+                  color: Colors.white,
+                  size: 20,
+                ),
+                label: Text(
+                  isFutsal
+                      ? 'store.booking_futsal_cta_btn'.tr()
+                      : 'store.booking_cta_btn'.tr(),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 15,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildQuickActionButton({
     required dynamic icon,
     required String label,
@@ -1179,7 +1377,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     Color textSecondary, {
     required double rightWidth,
   }) {
-    if (_isLoading) {
+    if (_isLoading || !_isSettingsLoaded) {
       return Shimmer.fromColors(
         baseColor: isDark
             ? Colors.white.withValues(alpha: 0.05)
@@ -1207,11 +1405,27 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     }
 
     if (_filteredProducts.isEmpty) {
+      if (_enableBooking && !_enableWalkIn && _selectedCategory == 'All items') {
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: _buildBookingEmptyStateCard(isDark, textPrimary, textSecondary),
+          ),
+        );
+      }
       if (_enableWalkIn && _selectedCategory == 'All items') {
         return Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
             child: _buildWalkInEmptyStateCard(isDark, textPrimary, textSecondary),
+          ),
+        );
+      }
+      if (_enableBooking && _selectedCategory == 'All items') {
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+            child: _buildBookingEmptyStateCard(isDark, textPrimary, textSecondary),
           ),
         );
       }
@@ -1226,7 +1440,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             ),
             const SizedBox(height: 16),
             Text(
-              'No products available',
+              'store.no_products_available'.tr(),
               style: TextStyle(
                 color: isDark ? Colors.white54 : Colors.black54,
                 fontSize: 16,
@@ -1411,7 +1625,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   const SizedBox(height: 16),
 
                   // Quick Action Buttons (Walk-In & Booking only — Chat is in top bar, Hours in status badge)
-                  if (_enableWalkIn || _enableBooking)
+                  if (!_isSettingsLoaded)
+                    _buildQuickActionShimmer(isDark)
+                  else if (_enableWalkIn || _enableBooking)
                     Row(
                       children: [
                         if (_enableWalkIn)
@@ -1429,9 +1645,11 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                         if (_enableBooking)
                           Expanded(
                             child: _buildQuickActionButton(
-                              icon: HugeIcons.strokeRoundedCalendar03,
+                              icon: _isFutsalStore
+                                  ? HugeIcons.strokeRoundedFootballPitch
+                                  : HugeIcons.strokeRoundedCalendar03,
                               label: AppLocalizations.of(context)?.bookNow ?? 'Book Slot',
-                              color: Colors.blue,
+                              color: _isFutsalStore ? const Color(0xFF10B981) : Colors.blue,
                               onTap: _openBookings,
                               isDark: isDark,
                               textPrimary: textPrimary,
@@ -1727,7 +1945,10 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                 _buildMobileHeroHeader(isDark, textPrimary, textSecondary),
                 const SizedBox(height: 16),
                 // Quick action buttons (Walk-In & Booking only — Chat is in top bar, Hours in status badge)
-                if (_enableWalkIn || _enableBooking) ...[
+                if (!_isSettingsLoaded) ...[
+                  _buildQuickActionShimmer(isDark),
+                  const SizedBox(height: 16),
+                ] else if (_enableWalkIn || _enableBooking) ...[
                   Row(
                     children: [
                       if (_enableWalkIn)
@@ -1745,9 +1966,11 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                       if (_enableBooking)
                         Expanded(
                           child: _buildQuickActionButton(
-                            icon: HugeIcons.strokeRoundedCalendar03,
+                            icon: _isFutsalStore
+                                ? HugeIcons.strokeRoundedFootballPitch
+                                : HugeIcons.strokeRoundedCalendar03,
                             label: AppLocalizations.of(context)?.bookNow ?? 'Book Slot',
-                            color: Colors.blue,
+                            color: _isFutsalStore ? const Color(0xFF10B981) : Colors.blue,
                             onTap: _openBookings,
                             isDark: isDark,
                             textPrimary: textPrimary,
@@ -1758,7 +1981,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   const SizedBox(height: 16),
                 ] else
                   const SizedBox(height: 4),
-                if (_allProducts.isNotEmpty || _enableOrder) ...[
+                if (_isSettingsLoaded && (_allProducts.isNotEmpty || _enableOrder)) ...[
                   // Search Bar
                   _buildSearchBar(isDark, textPrimary),
                   const SizedBox(height: 20),
@@ -1772,7 +1995,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         ),
 
         // 2. Product Grid or Empty State
-        if (_isLoading)
+        if (_isLoading || !_isSettingsLoaded)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
             sliver: SliverMasonryGrid.count(
@@ -1806,27 +2029,31 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             child: Center(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 100),
-                child: (_enableWalkIn && _selectedCategory == 'All items')
-                    ? _buildWalkInEmptyStateCard(isDark, textPrimary, textSecondary)
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          HugeIcon(
-                            icon: HugeIcons.strokeRoundedShoppingCart02,
-                            color: isDark ? Colors.white24 : Colors.black26,
-                            size: 48,
-                          ),
-                          const SizedBox(height: 16),
-                          Text(
-                            'No products available',
-                            style: TextStyle(
-                              color: isDark ? Colors.white54 : Colors.black54,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
+                child: (_enableBooking && !_enableWalkIn && _selectedCategory == 'All items')
+                    ? _buildBookingEmptyStateCard(isDark, textPrimary, textSecondary)
+                    : (_enableWalkIn && _selectedCategory == 'All items')
+                        ? _buildWalkInEmptyStateCard(isDark, textPrimary, textSecondary)
+                        : (_enableBooking && _selectedCategory == 'All items')
+                            ? _buildBookingEmptyStateCard(isDark, textPrimary, textSecondary)
+                            : Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  HugeIcon(
+                                    icon: HugeIcons.strokeRoundedShoppingCart02,
+                                    color: isDark ? Colors.white24 : Colors.black26,
+                                    size: 48,
+                                  ),
+                                  const SizedBox(height: 16),
+                                  Text(
+                                    'store.no_products_available'.tr(),
+                                    style: TextStyle(
+                                      color: isDark ? Colors.white54 : Colors.black54,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
               ),
             ),
           )

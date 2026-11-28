@@ -1295,7 +1295,18 @@
     "mode_badge_booking": "Slot Booking",
     "mode_badge_order": "Direct Order",
     "table_dine_in_badge": "Table #{} (Dine In)",
-    "chat_shop": "Chat Shop"
+    "chat_shop": "Chat Shop",
+    "no_products_available": "No products available",
+    "booking_hero_title": "Online Slot Booking Available",
+    "booking_hero_desc": "View live availability, pick your preferred date and time slot, and confirm your booking instantly.",
+    "booking_futsal_hero_title": "Book Your Futsal Court Online",
+    "booking_futsal_hero_desc": "Check live court availability, pick 1–4 hour match slots including night LED sessions, and lock in your game instantly.",
+    "booking_cta_btn": "Book a Slot Now",
+    "booking_futsal_cta_btn": "Book Court Now",
+    "booking_pill_live_slots": "Live Slots",
+    "booking_pill_instant": "Instant Confirm",
+    "booking_pill_multi_hour": "1–4 Hr Slots",
+    "booking_pill_night_led": "Night LED"
   },
   "feed": {
     "title": "Ngam Feed",

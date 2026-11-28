@@ -1295,7 +1295,18 @@
     "mode_badge_booking": "Tempahan Slot",
     "mode_badge_order": "Pesanan Menu",
     "table_dine_in_badge": "Meja #{} (Makan Sini)",
-    "chat_shop": "Chat Kedai"
+    "chat_shop": "Chat Kedai",
+    "no_products_available": "Tiada produk tersedia",
+    "booking_hero_title": "Tempahan Slot Dalam Talian Aktif",
+    "booking_hero_desc": "Semak kekosongan slot secara langsung, pilih tarikh dan waktu pilihan anda, serta sahkan tempahan dengan pantas.",
+    "booking_futsal_hero_title": "Tempah Gelanggang Futsal Online",
+    "booking_futsal_hero_desc": "Semak kekosongan gelanggang secara langsung, pilih sesi 1–4 jam termasuk slot lampu LED malam, dan kunci jadual perlawanan anda terus.",
+    "booking_cta_btn": "Tempah Slot Sekarang",
+    "booking_futsal_cta_btn": "Tempah Gelanggang",
+    "booking_pill_live_slots": "Slot Semasa",
+    "booking_pill_instant": "Sahkan Pantas",
+    "booking_pill_multi_hour": "Sesi 1–4 Jam",
+    "booking_pill_night_led": "Lampu LED Malam"
   },
   "feed": {
     "title": "Ngam Feed",

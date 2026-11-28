@@ -1,6 +1,6 @@
 {
-  "version": "1.0.118",
-  "build_number": 91,
-  "released_at": "2026-11-28T19:20:55Z",
-  "changelog": "Tukar butang atas halaman Butiran Produk ke Pilihan 1 (ikon putih + bayang halus + scrim atas nipis 0.24 gaya iOS 26 / Instagram) sambil mengekalkan pil compact & 100% glassmorphism 1:1 Navbar."
+  "version": "1.0.119",
+  "build_number": 92,
+  "released_at": "2026-11-28T19:31:41Z",
+  "changelog": "Elak butang Walk-In/Carian berkelip sebelum tetapan kedai siap dimuat (shimmer universal + cache untuk semua premis) serta kad paparan khas Tempahan Slot / Gelanggang Futsal bagi premis Booking-Only supaya tidak nampak kosong."
 }
