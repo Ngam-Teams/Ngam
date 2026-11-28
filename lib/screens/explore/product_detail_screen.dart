@@ -99,10 +99,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   List<ProductModel> _moreProducts = [];
   Map<String, dynamic>? _shopDetails;
 
-  // Smart Auto-Contrast (Option 2 — iPhone Lock Screen style)
-  // Samples top-left (Back) & top-right (Share/Like/Cart) brightness independently
-  final Map<String, ({bool leftDark, bool rightDark})> _slideTopContrast = {};
-  final Set<String> _contrastInFlight = {};
   bool _isScrolledPastHero = false;
 
   @override
@@ -124,79 +120,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     if (passed != _isScrolledPastHero && mounted) {
       setState(() => _isScrolledPastHero = passed);
     }
-  }
-
-  void _analyzeSlideTopContrast(String url, bool isDarkTheme) {
-    final trimmed = url.trim();
-    if (trimmed.isEmpty) return;
-    final cacheKey = '${trimmed}_$isDarkTheme';
-    if (_slideTopContrast.containsKey(cacheKey) || _contrastInFlight.contains(cacheKey)) {
-      return;
-    }
-    _contrastInFlight.add(cacheKey);
-
-    final provider = ResizeImage.resizeIfNeeded(64, null, NetworkImage(trimmed));
-    final stream = provider.resolve(ImageConfiguration.empty);
-    late ImageStreamListener listener;
-    listener = ImageStreamListener(
-      (ImageInfo info, bool _) async {
-        stream.removeListener(listener);
-        try {
-          final img = info.image;
-          final byteData = await img.toByteData(format: ImageByteFormat.rawRgba);
-          if (byteData == null) {
-            _contrastInFlight.remove(cacheKey);
-            return;
-          }
-          final bytes = byteData.buffer.asUint8List();
-          final w = img.width;
-          final h = img.height;
-          final bgR = isDarkTheme ? 10.0 : 248.0;
-          final bgG = isDarkTheme ? 10.0 : 250.0;
-          final bgB = isDarkTheme ? 20.0 : 252.0;
-
-          double sampleRegion(int x0, int x1, int y0, int y1) {
-            double sum = 0;
-            int count = 0;
-            for (int y = y0; y < y1; y++) {
-              for (int x = x0; x < x1; x++) {
-                final idx = (y * w + x) * 4;
-                if (idx + 3 >= bytes.length) continue;
-                final a = bytes[idx + 3] / 255.0;
-                final r = bytes[idx] * a + bgR * (1.0 - a);
-                final g = bytes[idx + 1] * a + bgG * (1.0 - a);
-                final b = bytes[idx + 2] * a + bgB * (1.0 - a);
-                sum += 0.299 * r + 0.587 * g + 0.114 * b;
-                count++;
-              }
-            }
-            return count > 0 ? sum / count : (isDarkTheme ? 30.0 : 220.0);
-          }
-
-          final topH = (h * 0.28).round().clamp(1, h);
-          final leftW = (w * 0.30).round().clamp(1, w);
-          final rightX0 = (w * 0.62).round().clamp(0, w - 1);
-
-          final leftLum = sampleRegion(0, leftW, 0, topH);
-          final rightLum = sampleRegion(rightX0, w, 0, topH);
-
-          _slideTopContrast[cacheKey] = (
-            leftDark: leftLum < 138.0,
-            rightDark: rightLum < 138.0,
-          );
-          if (mounted) setState(() {});
-        } catch (_) {
-          // CORS or WebGL readback fallback: keep theme default safely
-        } finally {
-          _contrastInFlight.remove(cacheKey);
-        }
-      },
-      onError: (_, __) {
-        stream.removeListener(listener);
-        _contrastInFlight.remove(cacheKey);
-      },
-    );
-    stream.addListener(listener);
   }
 
   void _resolveGalleryAspectRatios() {
@@ -1696,6 +1619,28 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           else
             _buildFallbackHero(isDark),
 
+          // Option 1: Subtle top gradient scrim so white glass icons stay 100% legible over bright/white photos
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: 84,
+            child: IgnorePointer(
+              child: Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.24),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+
           // Bottom gradient overlay only on video slide so transparent product PNGs stay 100% clean
           if (hasVideo && _currentImageIndex == 0)
             Positioned(
@@ -1993,12 +1938,29 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     Widget? badge,
   }) {
     final Color effectiveColor = iconColor ??
-        (useWhiteIcon ? Colors.white.withValues(alpha: 0.94) : const Color(0xFF1E293B));
+        (useWhiteIcon ? Colors.white.withValues(alpha: 0.96) : const Color(0xFF1E293B));
     Widget iconWidget = Center(
-      child: HugeIcon(
-        icon: icon,
-        size: 19,
-        color: effectiveColor,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (useWhiteIcon && iconColor == null)
+            Transform.translate(
+              offset: const Offset(0, 1),
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
+                child: HugeIcon(
+                  icon: icon,
+                  size: 19,
+                  color: Colors.black.withValues(alpha: 0.45),
+                ),
+              ),
+            ),
+          HugeIcon(
+            icon: icon,
+            size: 19,
+            color: effectiveColor,
+          ),
+        ],
       ),
     );
     if (badge != null) {
@@ -2029,33 +1991,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Widget _buildFloatingTopBar(bool isDark) {
     final topPadding = MediaQuery.of(context).padding.top;
-
-    // Resolve adaptive icon contrast independently for top-left (Back) & top-right (Share/Like/Cart)
-    bool leftUseWhite = isDark;
-    bool rightUseWhite = isDark;
-    if (!_isScrolledPastHero) {
-      final hasVideo = _product.videoUrl.isNotEmpty;
-      final images = _product.galleryImages;
-      if (hasVideo && _currentImageIndex == 0) {
-        leftUseWhite = true;
-        rightUseWhite = true;
-      } else {
-        final imgIdx = hasVideo ? _currentImageIndex - 1 : _currentImageIndex;
-        if (imgIdx >= 0 && imgIdx < images.length) {
-          final activeUrl = images[imgIdx];
-          final cacheKey = '${activeUrl.trim()}_$isDark';
-          final contrast = _slideTopContrast[cacheKey];
-          if (contrast != null) {
-            leftUseWhite = contrast.leftDark;
-            rightUseWhite = contrast.rightDark;
-          } else {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) _analyzeSlideTopContrast(activeUrl, isDark);
-            });
-          }
-        }
-      }
-    }
+    // Option 1 (iOS 26 / Instagram / Airbnb style):
+    // Crisp white icons with subtle drop shadow over hero image; matches page theme once scrolled past hero
+    final bool useWhiteIcons = !_isScrolledPastHero || isDark;
 
     return Positioned(
       top: topPadding + 12.0,
@@ -2069,17 +2007,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           return Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // Back Button (1:1 Navbar Glassmorphism + Auto-Contrast)
+              // Back Button (1:1 Navbar Glassmorphism + Option 1 White Shadow Icon)
               _buildNavbarGlassShell(
                 isDark: isDark,
                 child: _buildNavbarGlassIconTap(
-                  useWhiteIcon: leftUseWhite,
+                  useWhiteIcon: useWhiteIcons,
                   width: 42.0,
                   icon: HugeIcons.strokeRoundedArrowLeft01,
                   onTap: () => Navigator.pop(context),
                 ),
               ),
-              // Compact Share + Like + Cart Pill (1:1 Navbar Glassmorphism + Auto-Contrast)
+              // Compact Share + Like + Cart Pill (1:1 Navbar Glassmorphism + Option 1)
               _buildNavbarGlassShell(
                 isDark: isDark,
                 padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -2087,20 +2025,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildNavbarGlassIconTap(
-                      useWhiteIcon: rightUseWhite,
+                      useWhiteIcon: useWhiteIcons,
                       width: 36.0,
                       icon: HugeIcons.strokeRoundedShare01,
                       onTap: _shareProduct,
                     ),
                     _buildNavbarGlassIconTap(
-                      useWhiteIcon: rightUseWhite,
+                      useWhiteIcon: useWhiteIcons,
                       width: 36.0,
                       icon: HugeIcons.strokeRoundedFavourite,
                       iconColor: _isSaved ? const Color(0xFFEF4444) : null,
                       onTap: _toggleSave,
                     ),
                     _buildNavbarGlassIconTap(
-                      useWhiteIcon: rightUseWhite,
+                      useWhiteIcon: useWhiteIcons,
                       width: 36.0,
                       icon: HugeIcons.strokeRoundedShoppingCart02,
                       badge: cartCount > 0

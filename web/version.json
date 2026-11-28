@@ -1,6 +1,6 @@
 {
-  "version": "1.0.117",
-  "build_number": 90,
-  "released_at": "2026-11-28T19:07:16Z",
-  "changelog": "Rapatkan jarak ikon pil atas halaman Butiran Produk supaya compact macam Home + pasang Pilihan 2 (Auto-Contrast Pintar berasingan kiri & kanan mengikut kecerahan gambar produk termasuk PNG lut sinar)."
+  "version": "1.0.118",
+  "build_number": 91,
+  "released_at": "2026-11-28T19:20:55Z",
+  "changelog": "Tukar butang atas halaman Butiran Produk ke Pilihan 1 (ikon putih + bayang halus + scrim atas nipis 0.24 gaya iOS 26 / Instagram) sambil mengekalkan pil compact & 100% glassmorphism 1:1 Navbar."
 }
