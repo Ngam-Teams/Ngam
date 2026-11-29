@@ -15,6 +15,7 @@ import '../../services/voucher_service.dart';
 import '../../widgets/voucher_selection_sheet.dart';
 import '../../widgets/customer_payment_modal.dart';
 import '../../widgets/hold_repeat_button.dart';
+import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:math'; //  Required for generating the short ID
@@ -1547,6 +1548,19 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   String get _resolvedCategoryLabel {
+    final bType = _loadedBusinessType.trim().toLowerCase();
+    if (bType.isNotEmpty) {
+      for (final group in NgamCategoryCatalog.groups) {
+        for (final sub in group.children) {
+          if (sub.id == bType) {
+            return sub.titleKey.tr();
+          }
+        }
+      }
+    }
+    if (_isFutsalBooking) {
+      return 'category_explore.items.futsal_court'.tr();
+    }
     final raw = (_shopCategory.trim().isNotEmpty ? _shopCategory : widget.category).trim();
     if (raw.isEmpty) return 'Servis';
     if (raw.toLowerCase() == 'fnb' || raw.toLowerCase() == 'f&b') return 'F&B';
@@ -2152,24 +2166,7 @@ class _BookingsViewState extends State<BookingsView> {
                       onBack: _handleBack,
                       title: _resolvedShopName,
                       subtitle: _resolvedCategoryLabel,
-                      actions: [
-                        GlassNavPill(
-                          isDark: isDark,
-                          height: 44,
-                          items: [
-                            GlassNavPillItem(
-                              icon: _providerSummaryIcon,
-                              tooltip: _providerSummaryLabel,
-                              onTap: () {},
-                            ),
-                            GlassNavPillItem(
-                              icon: HugeIcons.strokeRoundedTicket01,
-                              tooltip: 'booking.vouchers_tooltip'.tr(),
-                              onTap: () => _openBookingVoucherPicker(),
-                            ),
-                          ],
-                        ),
-                      ],
+                      actions: const [],
                     ),
                   ],
                 ),

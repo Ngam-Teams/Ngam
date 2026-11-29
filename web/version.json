@@ -1,6 +1,6 @@
 {
-  "version": "1.0.122",
-  "build_number": 95,
-  "released_at": "2026-11-29T13:31:06Z",
-  "changelog": "Paparkan kad gelanggang futsal/sukan secara langsung dalam suapan penemuan (Discovery Feed) di Ngam Home — tekan kad gelanggang di Home untuk terus ke tempahan gelanggang tersebut."
+  "version": "1.0.123",
+  "build_number": 96,
+  "released_at": "2026-11-29T15:01:39Z",
+  "changelog": "Bersihkan header skrin Tempahan: buang butang kosong & ikon baucar di bucu kanan atas supaya nama premis lebih luas serta paparkan kategori perniagaan yang spesifik (cth. Gelanggang Futsal) dan bukannya 'Services'."
 }
