@@ -150,6 +150,51 @@ class _BookingsViewState extends State<BookingsView> {
     final h = mins ~/ 60;
     return h >= 19 || h < 5;
   }
+
+  bool _dbCourtsLoaded = false;
+
+  Map<String, String>? get _selectedCourtMap {
+    if (!_isFacilityBooking || _staffs.isEmpty) return null;
+    final idx = _frontCardIndex.clamp(0, _staffs.length - 1);
+    return _staffs[idx];
+  }
+
+  bool get _hasDbCourtPricing {
+    final c = _selectedCourtMap;
+    if (c == null) return false;
+    final rate = double.tryParse(c['hourly_rate'] ?? '') ?? 0.0;
+    return rate > 0;
+  }
+
+  /// Calculates exact court rental total across _facilityDurationHours,
+  /// applying Day Rate vs Night LED Rate hour-by-hour based on night_start_hour.
+  double _calculateSelectedCourtTotal() {
+    final c = _selectedCourtMap;
+    if (c == null) return 0.0;
+    final double dayRate = double.tryParse(c['hourly_rate'] ?? '') ?? 0.0;
+    final double nightRate = double.tryParse(c['night_rate'] ?? '') ?? 0.0;
+    final int nightStart = int.tryParse(c['night_start_hour'] ?? '') ?? 19;
+    if (dayRate <= 0) return 0.0;
+
+    final int hours = _facilityDurationHours.clamp(1, 8);
+    if (nightRate <= 0 || _selectedTimeIndex < 0 || _selectedTimeIndex >= _times.length) {
+      return double.parse((dayRate * hours).toStringAsFixed(2));
+    }
+
+    final startMins = _parseTimeToMinutes(_times[_selectedTimeIndex]);
+    if (startMins == null) {
+      return double.parse((dayRate * hours).toStringAsFixed(2));
+    }
+
+    double sum = 0.0;
+    final int startHour = startMins ~/ 60;
+    for (int offset = 0; offset < hours; offset++) {
+      final int hr = (startHour + offset) % 24;
+      final bool isNight = hr >= nightStart || hr < 5;
+      sum += isNight ? nightRate : dayRate;
+    }
+    return double.parse(sum.toStringAsFixed(2));
+  }
   List<Map<String, String>> _staffs = [];
   final List<Map<String, String>> _dates = [];
   final List<String> _times = ["8:00", "9:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00", "19:00", "20:00"];
@@ -785,81 +830,14 @@ class _BookingsViewState extends State<BookingsView> {
         if (_times.length <= 11 && !_times.contains('22:00')) {
           _times.addAll(['21:00', '22:00', '23:00']);
         }
-        if (_isFutsalBooking) {
-          if (_paxCount == 2) _paxCount = 10;
-          _staffs = [
-            {
-              "name": "Court A • Futsal Rumput Sintetik LED",
-              "specialty": "Rumput Tiruan Lembut 5v5 & Lampu LED Terang",
-              "rating": "5.0",
-              "image": "https://images.unsplash.com/photo-1529900240041-22f1df4d189a?q=80&w=400",
-            },
-            {
-              "name": "Court B • Futsal Indoor Pro",
-              "specialty": "Lantai Interlocking Anti-Licin & Berbumbung",
-              "rating": "4.9",
-              "image": "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?q=80&w=400",
-            },
-            {
-              "name": "Court C • Gelanggang Latihan / Friendly",
-              "specialty": "Sesuai Untuk Sesi Santai & Liga Mini",
-              "rating": "4.8",
-              "image": "https://images.unsplash.com/photo-1518604666860-9ed391f76460?q=80&w=400",
-            },
-          ];
-          _servicesList = [
-            {"name": "Sewa Gelanggang Futsal (Per Jam)", "price": "RM80", "time": "60m"},
-            {"name": "Pakej Perlawanan 2 Jam (Kombo)", "price": "RM150", "time": "120m"},
-            {"name": "Pakej Liga Mini / Latihan 3 Jam", "price": "RM210", "time": "180m"},
-          ];
-          _addonsList = [
-            {"name": "Sewa Bola Futsal Rasmi", "price": "+RM8", "time": "+0m"},
-            {"name": "Sewa Bibs Pasukan (2 Warna)", "price": "+RM10", "time": "+0m"},
-            {"name": "Pek Air Mineral Sejuk (3x 1.5L)", "price": "+RM10", "time": "+0m"},
-            {"name": "Sewa Kasut Futsal (Saiz 38–44)", "price": "+RM10", "time": "+0m"},
-          ];
-        } else {
-          _staffs = [
-            {
-              "name": "Court 1 (Badminton Rubber Mat BWF Approved)",
-              "specialty": "Lantai Getah Hijau BWF & Pencahayaan Anti-Glare",
-              "rating": "5.0",
-              "image": "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=400",
-            },
-            {
-              "name": "Court 2 (Pickleball Tournament Indoor)",
-              "specialty": "Lantai Khas Pickleball & Jaring Bertauliah",
-              "rating": "4.9",
-              "image": "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=400",
-            },
-            {
-              "name": "Gelanggang Futsal Sintetik Premium",
-              "specialty": "Rumput Tiruan Lembut Bertaraf Antarabangsa",
-              "rating": "4.9",
-              "image": "https://images.unsplash.com/photo-1529900240041-22f1df4d189a?q=80&w=400",
-            },
-            {
-              "name": "Court VIP Berhawa Dingin (Aircond Lounge)",
-              "specialty": "Kawasan Eksklusif Tertutup & Ruang Rehat VIP",
-              "rating": "5.0",
-              "image": "https://images.unsplash.com/photo-1526676037777-05a232554f77?q=80&w=400",
-            },
-          ];
-          _servicesList = [
-            {"name": "Sesi 1 Jam Permainan Santai", "price": "RM25", "time": "60m"},
-            {"name": "Sesi 2 Jam Kombo Perlawanan", "price": "RM45", "time": "120m"},
-            {"name": "Sesi 3 Jam Latihan Pasukan / Liga Mini", "price": "RM65", "time": "180m"},
-            {"name": "Pas Pasukan / Kelab (Slot Bulanan)", "price": "RM160", "time": "240m"},
-          ];
-          _addonsList = [
-            {"name": "Sewa 2x Raket & 1 Tiub Bulu Tangkis (3 Biji)", "price": "+RM15", "time": "+0m"},
-            {"name": "Sewa Raket Pickleball & 2 Bola Khas", "price": "+RM12", "time": "+0m"},
-            {"name": "Sewa Bibs Pasukan (2 Warna Berbeza)", "price": "+RM10", "time": "+0m"},
-            {"name": "Sewa Bola Futsal Rasmi FIFA", "price": "+RM8", "time": "+0m"},
-            {"name": "Pek Air Mineral Sejuk (3 Botol 1.5L)", "price": "+RM10", "time": "+0m"},
-            {"name": "Sewa Kasut Sukan (Saiz Biasa 38-44)", "price": "+RM8", "time": "+0m"},
-          ];
+        if (_isFutsalBooking && _paxCount == 2) {
+          _paxCount = 10;
         }
+        // 100% database-driven: courts come from business_settings.operating_hours['courts'],
+        // and optional services/gear come from business_products. No hardcoded dummy data.
+        _staffs = [];
+        _servicesList = [];
+        _addonsList = [];
         break;
 
       case BookingType.beauty:
@@ -1032,6 +1010,9 @@ class _BookingsViewState extends State<BookingsView> {
 
   double get _subtotal {
     double total = 0;
+    if (_isFacilityBooking && _hasDbCourtPricing) {
+      total += _calculateSelectedCourtTotal();
+    }
     for (int i in _selectedServices) {
       if (i >= 0 && i < _servicesList.length) {
         total += _parseMoney(_servicesList[i]["price"] ?? '') * _serviceMultiplier(i);
@@ -1760,9 +1741,54 @@ class _BookingsViewState extends State<BookingsView> {
           _times.clear();
           _times.addAll(dynamicTimes);
         }
+
+        // Load real courts from business_settings.operating_hours['courts'] for Sports / Facility venues
+        if (_bookingType == BookingType.facility) {
+          final rawCourts = opHours['courts'];
+          if (rawCourts is List) {
+            final List<Map<String, String>> dbCourts = [];
+            for (final item in rawCourts) {
+              if (item is! Map) continue;
+              final m = Map<String, dynamic>.from(item);
+              if (m['is_active'] == false) continue;
+              final name = (m['name'] ?? '').toString().trim();
+              if (name.isEmpty) continue;
+              final surface = (m['surface'] ?? '').toString().trim();
+              final dayRate = (m['hourly_rate'] as num?)?.toDouble() ?? 0.0;
+              final nightRate = (m['night_rate'] as num?)?.toDouble() ?? 0.0;
+              final nightStart = (m['night_start_hour'] as num?)?.toInt() ?? 19;
+              final maxPlayers = (m['max_players'] as num?)?.toInt() ?? (_isFutsalBooking ? 10 : 4);
+              final isIndoor = m['is_indoor'] == true;
+              final hasLed = m['has_led'] == true;
+              final tags = <String>[
+                if (surface.isNotEmpty) surface,
+                if (isIndoor) 'Indoor',
+                if (hasLed) 'LED',
+              ];
+              dbCourts.add({
+                'id': (m['id'] ?? name).toString(),
+                'name': name,
+                'specialty': tags.join(' • '),
+                'hourly_rate': dayRate > 0 ? _fmtMoney(dayRate) : '0',
+                'night_rate': nightRate > 0 ? _fmtMoney(nightRate) : '0',
+                'night_start_hour': '$nightStart',
+                'max_players': '$maxPlayers',
+                'rating': dayRate > 0 ? 'RM${_fmtMoney(dayRate)}/j' : '',
+                'image': (m['image_url'] ?? '').toString(),
+              });
+            }
+            _staffs = dbCourts;
+            if (dbCourts.isNotEmpty) {
+              final firstMax = int.tryParse(dbCourts.first['max_players'] ?? '') ?? 10;
+              _paxCount = firstMax;
+            }
+          }
+        }
       }
     } catch (e) {
       debugPrint('Error fetching business_settings in booking: $e');
+    } finally {
+      _dbCourtsLoaded = true;
     }
 
     // 2. Dapatkan katalog servis sebenar dari business_products (jika wujud)
@@ -2351,7 +2377,56 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   Widget _buildStaffSelector(bool isDark) {
-    if (_staffs.isEmpty) return const SizedBox.shrink();
+    if (_staffs.isEmpty) {
+      if (_isFacilityBooking && _dbCourtsLoaded) {
+        return _buildGlassBox(
+          isDark: isDark,
+          radius: 18,
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: _accentPrimary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: HugeIcon(
+                  icon: _providerSummaryIcon,
+                  size: 18,
+                  color: _accentPrimary,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'booking.courts_not_configured_title'.tr(),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'booking.courts_not_configured_desc'.tr(),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      }
+      return const SizedBox.shrink();
+    }
     return SizedBox(
       height: 118,
       child: ListView.separated(
@@ -2365,7 +2440,7 @@ class _BookingsViewState extends State<BookingsView> {
           final bool isSelected = index == _frontCardIndex;
           final String name = staff['name'] ?? '';
           final String specialty = staff['specialty'] ?? '';
-          final String rating = staff['rating'] ?? '5.0';
+          final String rating = staff['rating'] ?? (_isFacilityBooking ? '' : '5.0');
           final String imageUrl = staff['image'] ?? '';
 
           return GestureDetector(
@@ -2374,6 +2449,10 @@ class _BookingsViewState extends State<BookingsView> {
                 HapticFeedback.selectionClick();
                 setState(() {
                   _frontCardIndex = index;
+                  if (_isFacilityBooking) {
+                    final mp = int.tryParse(staff['max_players'] ?? '');
+                    if (mp != null && mp > 0) _paxCount = mp;
+                  }
                   if (_selectedTimeIndex >= 0 &&
                       _selectedTimeIndex < _times.length &&
                       !_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
@@ -2431,39 +2510,46 @@ class _BookingsViewState extends State<BookingsView> {
                           ),
                         ),
                         const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.08)
-                                : Colors.black.withValues(alpha: 0.05),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                color: Color(0xFFFBBF24),
-                                size: 13,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                rating,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark
-                                      ? Colors.white
-                                      : const Color(0xFF0F172A),
+                        if (rating.isNotEmpty)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _isFacilityBooking
+                                  ? _accentPrimary.withValues(alpha: isDark ? 0.2 : 0.12)
+                                  : (isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.black.withValues(alpha: 0.05)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (!_isFacilityBooking) ...[
+                                  const Icon(
+                                    Icons.star_rounded,
+                                    color: Color(0xFFFBBF24),
+                                    size: 13,
+                                  ),
+                                  const SizedBox(width: 3),
+                                ],
+                                Text(
+                                  rating,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: _isFacilityBooking
+                                        ? (isDark ? const Color(0xFF6EE7B7) : _accentSecondary)
+                                        : (isDark
+                                            ? Colors.white
+                                            : const Color(0xFF0F172A)),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
                         if (isSelected) ...[
                           const SizedBox(width: 6),
                           const Icon(
@@ -4309,7 +4395,13 @@ class _BookingsViewState extends State<BookingsView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ..._selectedServices.map((i) {
+              if (_isFacilityBooking && _hasDbCourtPricing)
+                _buildReceiptRow(
+                  '${staff["name"]!} • ${'booking.court_rental_line'.tr(args: ['$_facilityDurationHours'])}',
+                  'RM${_fmtMoney(_calculateSelectedCourtTotal())}',
+                  isDark,
+                ),
+              ..._selectedServices.where((i) => i >= 0 && i < _servicesList.length).map((i) {
                 final int mult = _serviceMultiplier(i);
                 final double unitPrice =
                     _parseMoney(_servicesList[i]["price"]!);

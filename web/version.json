@@ -1,6 +1,6 @@
 {
-  "version": "1.0.119",
-  "build_number": 92,
-  "released_at": "2026-11-28T19:31:41Z",
-  "changelog": "Elak butang Walk-In/Carian berkelip sebelum tetapan kedai siap dimuat (shimmer universal + cache untuk semua premis) serta kad paparan khas Tempahan Slot / Gelanggang Futsal bagi premis Booking-Only supaya tidak nampak kosong."
+  "version": "1.0.120",
+  "build_number": 93,
+  "released_at": "2026-11-29T07:13:49Z",
+  "changelog": "Tempahan gelanggang futsal/sukan kini 100% mengikut pangkalan data Ngam Business (tiada lagi gelanggang atau harga hardcoded) dengan kiraan automatik kadar Siang vs Malam LED per jam."
 }
