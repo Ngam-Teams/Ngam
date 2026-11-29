@@ -64,6 +64,82 @@
     })();
   </script>
 
+  <script>
+    // Global Web/PWA Camera Stream Registry: tracks every getUserMedia() stream
+    // (including Shadow DOM platform views & in-flight promises) so camera turns off immediately.
+    (function() {
+      var activeStreams = new Set();
+      var stopRequestedAt = 0;
+
+      function stopStream(stream) {
+        if (!stream || typeof stream.getTracks !== 'function') return;
+        try {
+          stream.getTracks().forEach(function(t) {
+            try { t.stop(); } catch (_) {}
+          });
+        } catch (_) {}
+        activeStreams.delete(stream);
+      }
+
+      function sweepShadowVideos(root) {
+        if (!root || !root.querySelectorAll) return;
+        try {
+          var videos = root.querySelectorAll('video');
+          for (var i = 0; i < videos.length; i++) {
+            var v = videos[i];
+            if (v && v.srcObject) {
+              stopStream(v.srcObject);
+              try { v.pause(); } catch (_) {}
+              try { v.srcObject = null; } catch (_) {}
+            }
+          }
+          var all = root.querySelectorAll('*');
+          for (var j = 0; j < all.length; j++) {
+            if (all[j].shadowRoot) {
+              sweepShadowVideos(all[j].shadowRoot);
+            }
+          }
+        } catch (_) {}
+      }
+
+      window.__ngamStopAllCameras = function() {
+        stopRequestedAt = Date.now();
+        activeStreams.forEach(function(s) { stopStream(s); });
+        activeStreams.clear();
+        sweepShadowVideos(document);
+      };
+
+      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
+        var origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        navigator.mediaDevices.getUserMedia = function(constraints) {
+          var reqTime = Date.now();
+          return origGetUserMedia(constraints).then(function(stream) {
+            if (stopRequestedAt >= reqTime) {
+              stopStream(stream);
+              return stream;
+            }
+            activeStreams.add(stream);
+            try {
+              stream.getTracks().forEach(function(t) {
+                t.addEventListener('ended', function() { activeStreams.delete(stream); });
+              });
+            } catch (_) {}
+            return stream;
+          });
+        };
+      }
+
+      document.addEventListener('visibilitychange', function() {
+        if (document.hidden && activeStreams.size > 0) {
+          window.__ngamStopAllCameras();
+        }
+      });
+      window.addEventListener('pagehide', function() {
+        window.__ngamStopAllCameras();
+      });
+    })();
+  </script>
+
   <!-- Google Search Site Name (Top-Level WebSite JSON-LD) -->
   <script type="application/ld+json">
   {

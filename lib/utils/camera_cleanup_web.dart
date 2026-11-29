@@ -1,9 +1,13 @@
 // ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
 import 'dart:html' as html;
+import 'dart:js' as js;
 
-/// Explicitly stops all active MediaStreamTrack instances attached to any <video>
-/// element in the DOM so the browser camera hardware & LED turn off immediately.
-void _sweepDomVideoStreams() {
+void _invokeJsCameraStop() {
+  try {
+    if (js.context.hasProperty('__ngamStopAllCameras')) {
+      js.context.callMethod('__ngamStopAllCameras');
+    }
+  } catch (_) {}
   try {
     final videos = html.document.querySelectorAll('video');
     for (final node in videos) {
@@ -26,10 +30,9 @@ void _sweepDomVideoStreams() {
 }
 
 void stopAllWebCameraStreams({bool scheduleDelayedSweep = true}) {
-  _sweepDomVideoStreams();
+  _invokeJsCameraStop();
   if (scheduleDelayedSweep) {
-    // Catch any in-flight getUserMedia() promise that resolves just after navigating back.
-    Future<void>.delayed(const Duration(milliseconds: 350), _sweepDomVideoStreams);
-    Future<void>.delayed(const Duration(milliseconds: 900), _sweepDomVideoStreams);
+    Future<void>.delayed(const Duration(milliseconds: 250), _invokeJsCameraStop);
+    Future<void>.delayed(const Duration(milliseconds: 750), _invokeJsCameraStop);
   }
 }
