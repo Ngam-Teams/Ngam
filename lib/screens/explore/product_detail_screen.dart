@@ -645,6 +645,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       }
     }
 
+    final selectedPackQty =
+        _selectedVariant != null ? _product.variantPackQty(_selectedVariant!) : 1;
+
     StoreCartService.addItem(
       _shopId,
       effectiveProduct,
@@ -652,6 +655,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       selectedOption: opt,
       itemNote: note,
       optionExtraPrice: extra,
+      packQty: selectedPackQty,
     );
     showGlassToast(
       context,
@@ -699,12 +703,16 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final opt = _selectedOptionName;
     final note = _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim();
 
+    final selectedPackQty =
+        _selectedVariant != null ? _product.variantPackQty(_selectedVariant!) : 1;
+
     final item = CartItem(
       product: effectiveProduct,
       quantity: _quantity,
       selectedOption: opt,
       itemNote: note,
       optionExtraPrice: extra,
+      packQty: selectedPackQty,
     );
 
     Navigator.push(

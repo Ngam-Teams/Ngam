@@ -46,6 +46,7 @@ class StoreCartService {
     String? selectedOption,
     String? itemNote,
     double optionExtraPrice = 0.0,
+    int packQty = 1,
   }) {
     if (quantity <= 0) return;
     final bool hasCap = product.isProduct && product.trackInventory;
@@ -61,6 +62,7 @@ class StoreCartService {
     if (index >= 0) {
       final nextQty = updated[index].quantity + quantity;
       updated[index].quantity = hasCap ? nextQty.clamp(1, maxStock) : nextQty;
+      updated[index].packQty = packQty < 1 ? 1 : packQty;
     } else {
       final initQty = hasCap ? quantity.clamp(1, maxStock) : quantity;
       updated.add(CartItem(
@@ -69,6 +71,7 @@ class StoreCartService {
         selectedOption: selectedOption,
         itemNote: itemNote,
         optionExtraPrice: optionExtraPrice,
+        packQty: packQty < 1 ? 1 : packQty,
       ));
     }
     notifier.value = updated;

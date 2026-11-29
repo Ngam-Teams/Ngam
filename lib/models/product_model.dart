@@ -84,8 +84,25 @@ class ProductModel {
     return vp > 0 ? vp : price;
   }
 
-  /// Per-variant stock if explicitly stored on the variant, else null.
+  /// Number of base stock units drawn per pack for this variant (default 1).
+  int variantPackQty(Map<String, dynamic> v) {
+    final raw = v['pack_qty'];
+    final parsed = raw is num ? raw.toInt() : (int.tryParse(raw?.toString() ?? '') ?? 1);
+    return parsed < 1 ? 1 : parsed;
+  }
+
+  /// True when this variant draws from the single parent product stock pool.
+  bool variantUsesSharedStock(Map<String, dynamic> v) =>
+      v['use_shared_stock'] == true || variantPackQty(v) > 1;
+
+  /// Per-variant available stock:
+  /// - Shared-pool pack variants dynamically compute `parentStock ~/ packQty`.
+  /// - Standard per-variant stock returns explicit `v['stock']`, else null.
   int? variantStock(Map<String, dynamic> v) {
+    if (variantUsesSharedStock(v)) {
+      final pq = variantPackQty(v);
+      return stock <= 0 ? 0 : (stock ~/ pq);
+    }
     final raw = v['stock'];
     if (raw == null) return null;
     if (raw is num) return raw.toInt();
@@ -250,18 +267,24 @@ class ProductModel {
 
   int totalStockForVariants(List<Map<String, dynamic>> subset) {
     if (subset.isEmpty) return effectiveTotalStock;
+    if (subset.any((v) => variantUsesSharedStock(v))) return stock;
     final subsetHasStock = subset.any((v) => variantStock(v) != null);
     if (!subsetHasStock) return stock;
     return subset.fold<int>(0, (sum, v) => sum + ((variantStock(v) ?? 0).clamp(0, 999999)));
   }
 
-  /// True if at least one variant defines its own per-variant stock count.
-  bool get hasVariantStock => variants.any((v) => variantStock(v) != null);
+  /// True if at least one variant defines its own dedicated per-variant stock count
+  /// (excluding shared-pool pack variants that draw from parent `stock`).
+  bool get hasVariantStock =>
+      variants.any((v) => !variantUsesSharedStock(v) && variantStock(v) != null);
 
-  /// Combined stock across variants (if per-variant stock is tracked), else product `stock`.
+  /// Combined stock across variants (if dedicated per-variant stock is tracked), else parent `stock`.
   int get effectiveTotalStock {
     if (variants.isNotEmpty && hasVariantStock) {
-      return variants.fold<int>(0, (sum, v) => sum + ((variantStock(v) ?? 0).clamp(0, 999999)));
+      return variants.fold<int>(
+        0,
+        (sum, v) => sum + (variantUsesSharedStock(v) ? 0 : (variantStock(v) ?? 0).clamp(0, 999999)),
+      );
     }
     return stock;
   }

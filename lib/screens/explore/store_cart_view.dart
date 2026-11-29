@@ -29,6 +29,7 @@ class CartItem {
   String? selectedOption;
   String? itemNote;
   double optionExtraPrice;
+  int packQty;
 
   CartItem({
     required this.product,
@@ -36,6 +37,7 @@ class CartItem {
     this.selectedOption,
     this.itemNote,
     this.optionExtraPrice = 0.0,
+    this.packQty = 1,
   });
 
   double get unitPriceWithOption => product.price + optionExtraPrice;
@@ -1688,17 +1690,25 @@ class _StoreCartViewState extends State<StoreCartView> {
               .map((item) {
                     final rawPid = item.product.id.trim();
                     final isValidUuid = uuidRegex.hasMatch(rawPid);
-                    return {
+                    return <String, dynamic>{
                       'order_id': orderId,
                       if (isValidUuid) 'product_id': rawPid,
                       'product_name': item.formattedProductName,
                       'quantity': item.quantity,
+                      'pack_qty': item.packQty < 1 ? 1 : item.packQty,
                       'unit_price': item.unitPriceWithOption,
                       'subtotal': item.totalPrice,
                     };
                   })
               .toList();
-          await Supabase.instance.client.from('order_items').insert(itemsData);
+          try {
+            await Supabase.instance.client.from('order_items').insert(itemsData);
+          } catch (_) {
+            final legacyItems = itemsData
+                .map((m) => Map<String, dynamic>.from(m)..remove('pack_qty'))
+                .toList();
+            await Supabase.instance.client.from('order_items').insert(legacyItems);
+          }
         } catch (itemErr) {
           debugPrint('order_items insert failed, cancelling order #$orderId: $itemErr');
           _activeDraftOrderId = null;

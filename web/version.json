@@ -1,6 +1,6 @@
 {
-  "version": "1.0.133",
-  "build_number": 106,
-  "released_at": "2026-11-29T23:16:22Z",
-  "changelog": "Video mini komen Feed lebih besar (sheet komen dipendekkan)"
+  "version": "1.0.134",
+  "build_number": 107,
+  "released_at": "2026-11-29T23:47:06Z",
+  "changelog": "Sokong variasi Set/Pakej Stok Berkongsi (pack_qty) dengan pengiraan baki pakej dinamik serta migrasi SQL pengesahan manual pemulangan stok."
 }
