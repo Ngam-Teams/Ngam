@@ -19,9 +19,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import '../../services/r2_storage_service.dart';
 import '../../widgets/glass_toast.dart';
-import '../../widgets/glass_box.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/customer_desktop_sidebar.dart';
+import '../../widgets/bottom_nav_customer.dart';
 import '../../services/saved_service.dart';
 import '../../widgets/glass_share_sheet.dart';
 import '../explore/business_store_view.dart';
@@ -209,12 +209,14 @@ class CustomerFeedScreen extends StatefulWidget {
 }
 
 class _CustomerFeedScreenState extends State<CustomerFeedScreen>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   static int _persistedPageIndex = 0;
   static bool _persistedIsMuted = false;
 
   late PageController _pageController;
   late AnimationController _discAnimController;
+  late AnimationController _mobileCommentsAnim;
+  late Animation<double> _mobileCommentsCurve;
 
   int _activeTopTab = 1; // 0: 'Berhampiran', 1: 'Untuk Anda'
   int _currentPage = 0;
@@ -222,6 +224,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   bool _isModalOrRouteOpen = false;
   bool _isVideoPlaying = true;
   Map<String, dynamic>? _desktopCommentsPost; // TikTok/IG desktop right-side comments panel
+  Map<String, dynamic>? _mobileCommentsPost; // Real TikTok mobile squeeze-up comments panel
 
   // Double-tap heart animation items
   final List<_FloatingHeart> _hearts = [];
@@ -434,14 +437,43 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       vsync: this,
       duration: const Duration(seconds: 5),
     )..repeat();
+    _mobileCommentsAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+      reverseDuration: const Duration(milliseconds: 260),
+    );
+    _mobileCommentsCurve = CurvedAnimation(
+      parent: _mobileCommentsAnim,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
     _fetchLivePosts();
+  }
+
+  void _openMobileComments(Map<String, dynamic> post) {
+    BottomNavCustomer.isVisible.value = false;
+    setState(() => _mobileCommentsPost = post);
+    _mobileCommentsAnim.forward();
+  }
+
+  Future<void> _closeMobileComments() async {
+    FocusScope.of(context).unfocus();
+    await _mobileCommentsAnim.reverse();
+    if (mounted) {
+      setState(() => _mobileCommentsPost = null);
+    }
+    BottomNavCustomer.isVisible.value = true;
   }
 
   @override
   void dispose() {
+    if (_mobileCommentsPost != null) {
+      BottomNavCustomer.isVisible.value = true;
+    }
     WidgetsBinding.instance.removeObserver(this);
     _pageController.dispose();
     _discAnimController.dispose();
+    _mobileCommentsAnim.dispose();
     super.dispose();
   }
 
@@ -1160,137 +1192,200 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
               ? commentsPanelWidth
               : 0.0;
 
-          return Scaffold(
-        backgroundColor: scaffoldBg,
-        body: Stack(
-        fit: StackFit.expand,
-        children: [
-          // 0. Continuous Unified Ambient Mesh/Radial Gradient for Desktop
-          if (isDesktopLandscape)
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  gradient: RadialGradient(
-                    center: Alignment.center,
-                    radius: 1.35,
-                    colors: isDark
-                        ? [
-                            const Color(0xFF1E293B), // Deep slate blue glow in center
-                            const Color(0xFF0F172A), // Dark slate
-                            const Color(0xFF0B0F17), // Edge
-                          ]
-                        : [
-                            const Color(0xFFE2E8F0), // Soft slate center
-                            const Color(0xFFF1F5F9), // Light studio slate
-                            const Color(0xFFF8FAFC), // Crisp light white
-                          ],
-                  ),
-                ),
-              ),
-            ),
+          final double screenH = MediaQuery.sizeOf(context).height;
+          final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+          final double mobileSheetH = bottomInset > 80
+              ? math.min(
+                  math.max(200.0, screenH - bottomInset - safeTop - 24),
+                  screenH * 0.72,
+                )
+              : (screenH * 0.66).clamp(360.0, 620.0);
 
-          // 1. VERTICAL FULL SCREEN PAGEVIEW (TIKTOK STYLE - EDGE TO EDGE FULL BLEED)
-          Positioned.fill(
-            child: RefreshIndicator(
-              color: const Color(0xFF00E5FF),
-              backgroundColor: isDark ? const Color(0xFF141920) : Colors.white,
-              onRefresh: _fetchLivePosts,
-              child: MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                removeBottom: true,
-                child: _posts.isEmpty
-                ? ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
+          return PopScope(
+            canPop: _mobileCommentsPost == null,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop && _mobileCommentsPost != null) {
+                _closeMobileComments();
+              }
+            },
+            child: Scaffold(
+              backgroundColor: scaffoldBg,
+              body: AnimatedBuilder(
+                animation: _mobileCommentsCurve,
+                builder: (context, _) {
+                  final double t = isDesktopLandscape ? 0.0 : _mobileCommentsCurve.value;
+                  final double totalSheetFootprint = (mobileSheetH + bottomInset) * t;
+                  final double topStageTop = (safeTop + 6) * t;
+                  final double topStageH = math.max(96.0, screenH - topStageTop - totalSheetFootprint - (8 * t));
+                  final double targetMiniW = (topStageH * 9 / 16).clamp(110.0, screenWidth * 0.56);
+                  final double currentVideoW = ui.lerpDouble(screenWidth, targetMiniW, t) ?? screenWidth;
+                  final double horizPad = ((screenWidth - currentVideoW) / 2).clamp(0.0, screenWidth * 0.4);
+
+                  return Stack(
+                    fit: StackFit.expand,
                     children: [
-                      SizedBox(
-                        height: MediaQuery.of(context).size.height * 0.7,
-                        child: Center(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
+                      // 0. Continuous Unified Ambient Mesh/Radial Gradient for Desktop
+                      if (isDesktopLandscape)
+                        Positioned.fill(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                center: Alignment.center,
+                                radius: 1.35,
+                                colors: isDark
+                                    ? [
+                                        const Color(0xFF1E293B),
+                                        const Color(0xFF0F172A),
+                                        const Color(0xFF0B0F17),
+                                      ]
+                                    : [
+                                        const Color(0xFFE2E8F0),
+                                        const Color(0xFFF1F5F9),
+                                        const Color(0xFFF8FAFC),
+                                      ],
+                              ),
+                            ),
+                          ),
+                        ),
+
+                      // 1. VERTICAL FULL SCREEN PAGEVIEW (REAL TIKTOK SMOOTH SQUEEZE — CONTINUOUS LIVE VIDEO & AUDIO!)
+                      Positioned(
+                        top: topStageTop,
+                        bottom: totalSheetFootprint + (8 * t),
+                        left: horizPad,
+                        right: horizPad,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14.0 * t),
+                          child: Stack(
+                            fit: StackFit.expand,
                             children: [
-                              if (_isLoading) ...[
-                                const CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: Color(0xFF00E5FF),
+                              RefreshIndicator(
+                                color: const Color(0xFF00E5FF),
+                                backgroundColor: isDark ? const Color(0xFF141920) : Colors.white,
+                                onRefresh: _fetchLivePosts,
+                                child: MediaQuery.removePadding(
+                                  context: context,
+                                  removeTop: true,
+                                  removeBottom: true,
+                                  child: _posts.isEmpty
+                                      ? ListView(
+                                          physics: const AlwaysScrollableScrollPhysics(),
+                                          children: [
+                                            SizedBox(
+                                              height: MediaQuery.of(context).size.height * 0.7,
+                                              child: Center(
+                                                child: Column(
+                                                  mainAxisSize: MainAxisSize.min,
+                                                  children: [
+                                                    if (_isLoading) ...[
+                                                      const CircularProgressIndicator(
+                                                        strokeWidth: 2.5,
+                                                        color: Color(0xFF00E5FF),
+                                                      ),
+                                                      const SizedBox(height: 16),
+                                                      Text(
+                                                        'customer.feed_loading'.tr(),
+                                                        style: TextStyle(
+                                                          color: isDark ? Colors.white70 : const Color(0xFF475569),
+                                                          fontSize: 13,
+                                                          fontWeight: FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                    ] else ...[
+                                                      HugeIcon(
+                                                        icon: HugeIcons.strokeRoundedVideo01,
+                                                        size: 48,
+                                                        color: isDark ? Colors.white24 : Colors.black26,
+                                                      ),
+                                                      const SizedBox(height: 12),
+                                                      Text(
+                                                        'customer.feed_empty'.tr(),
+                                                        style: TextStyle(
+                                                          color: isDark ? Colors.white70 : const Color(0xFF1E293B),
+                                                          fontSize: 14,
+                                                          fontWeight: FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                      const SizedBox(height: 12),
+                                                      TextButton.icon(
+                                                        onPressed: _fetchLivePosts,
+                                                        icon: const HugeIcon(
+                                                            icon: HugeIcons.strokeRoundedRefresh,
+                                                            color: Color(0xFF00E5FF),
+                                                            size: 18),
+                                                        label: Text(
+                                                          'customer.reload'.tr(),
+                                                          style: const TextStyle(color: Color(0xFF00E5FF)),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        )
+                                      : PageView.builder(
+                                          controller: _pageController,
+                                          scrollDirection: Axis.vertical,
+                                          physics: _mobileCommentsPost != null
+                                              ? const NeverScrollableScrollPhysics()
+                                              : const PageScrollPhysics(
+                                                  parent: BouncingScrollPhysics(),
+                                                ),
+                                          onPageChanged: _onPageChanged,
+                                          itemCount: _posts.length,
+                                          itemBuilder: (context, index) {
+                                            final post = _posts[index];
+                                            return _buildFeedItem(
+                                              post,
+                                              bottomOffset,
+                                              index,
+                                              leftContentOffset: leftContentOffset,
+                                              rightContentOffset: rightContentOffset,
+                                            );
+                                          },
+                                        ),
                                 ),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'customer.feed_loading'.tr(),
-                                  style: TextStyle(
-                                    color: isDark ? Colors.white70 : const Color(0xFF475569),
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                              ),
+                              // When squeezed above comments, tapping the mini video smoothly closes comments
+                              if (t > 0.15)
+                                Positioned.fill(
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.opaque,
+                                    onTap: _closeMobileComments,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        border: Border.all(
+                                          color: Colors.white.withValues(alpha: 0.16 * t),
+                                          width: 1.0,
+                                        ),
+                                        borderRadius: BorderRadius.circular(14.0 * t),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ] else ...[
-                                HugeIcon(
-                                  icon: HugeIcons.strokeRoundedVideo01,
-                                  size: 48,
-                                  color: isDark ? Colors.white24 : Colors.black26,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  'customer.feed_empty'.tr(),
-                                  style: TextStyle(
-                                    color: isDark ? Colors.white70 : const Color(0xFF1E293B),
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                TextButton.icon(
-                                  onPressed: _fetchLivePosts,
-                                  icon: const HugeIcon(
-                                      icon: HugeIcons.strokeRoundedRefresh,
-                                      color: Color(0xFF00E5FF),
-                                      size: 18),
-                                  label: Text(
-                                    'customer.reload'.tr(),
-                                    style: const TextStyle(color: Color(0xFF00E5FF)),
-                                  ),
-                                ),
-                              ],
                             ],
                           ),
                         ),
                       ),
-                    ],
-                  )
-                : PageView.builder(
-                    controller: _pageController,
-                    scrollDirection: Axis.vertical,
-                    physics: const PageScrollPhysics(
-                      parent: BouncingScrollPhysics(),
-                    ),
-                    onPageChanged: _onPageChanged,
-                    itemCount: _posts.length,
-                    itemBuilder: (context, index) {
-                      final post = _posts[index];
-                      return _buildFeedItem(
-                        post,
-                        bottomOffset,
-                        index,
-                        leftContentOffset: leftContentOffset,
-                        rightContentOffset: rightContentOffset,
-                      );
-                    },
-                  ),
-              ),
-            ),
-          ),
 
-          // 2. DOUBLE-TAP POPPING HEARTS OVERLAY
-          ..._hearts,
+                      // 2. DOUBLE-TAP POPPING HEARTS OVERLAY
+                      ..._hearts,
 
-          // 3. TOP NAVIGATION OVERLAY (Header + FYP & Nearby Tabs)
-          AnimatedPositioned(
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.easeOutCubic,
-            top: safeTop > 0 ? safeTop + 6 : 14,
-            left: isDesktopLandscape ? leftContentOffset : 0,
-            right: isDesktopLandscape ? rightContentOffset : 0,
-            child: Center(
+                      // 3. TOP NAVIGATION OVERLAY (Fades out smoothly while mobile comments are open)
+                      if (t < 0.98)
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          top: safeTop > 0 ? safeTop + 6 : 14,
+                          left: isDesktopLandscape ? leftContentOffset : 0,
+                          right: isDesktopLandscape ? rightContentOffset : 0,
+                          child: IgnorePointer(
+                            ignoring: t > 0.1,
+                            child: Opacity(
+                              opacity: (1.0 - t).clamp(0.0, 1.0),
+                              child: Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   maxWidth: isDesktopLandscape ? 720 : double.infinity,
@@ -1429,6 +1524,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                 ),
               ),
             ),
+              ),
+            ),
           ),
 
           // 4. DESKTOP NAVIGATION ARROWS (TIKTOK STYLE)
@@ -1522,13 +1619,87 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                     )
                   : const SizedBox.shrink(),
             ),
-        ],
+
+          // 6. MOBILE REAL TIKTOK SLIDING COMMENTS SHEET (SQUEEZES LIVE VIDEO ABOVE WITH CONTINUOUS AUDIO)
+          if (!isDesktopLandscape && _mobileCommentsPost != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: mobileSheetH + bottomInset,
+              child: FractionalTranslation(
+                translation: Offset(0, 1.0 - t),
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: bottomInset),
+                  child: GestureDetector(
+                    onVerticalDragUpdate: (details) {
+                      if (details.primaryDelta != null && mobileSheetH > 0) {
+                        _mobileCommentsAnim.value = (_mobileCommentsAnim.value -
+                                (details.primaryDelta! / mobileSheetH))
+                            .clamp(0.0, 1.0);
+                      }
+                    },
+                    onVerticalDragEnd: (details) {
+                      final vel = details.primaryVelocity ?? 0.0;
+                      if (vel > 450 || _mobileCommentsAnim.value < 0.65) {
+                        _closeMobileComments();
+                      } else {
+                        _mobileCommentsAnim.forward();
+                      }
+                    },
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF16161B) : Colors.white,
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+                        border: Border(
+                          top: BorderSide(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.black.withValues(alpha: 0.06),
+                          ),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.14),
+                            blurRadius: 20,
+                            offset: const Offset(0, -6),
+                          ),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: _FeedCommentsView(
+                        key: ValueKey('mobile_comments_${_mobileCommentsPost!['id']}'),
+                        post: _mobileCommentsPost!,
+                        isDesktop: false,
+                        onClose: _closeMobileComments,
+                        onCommentCountChanged: (count, updatedList) {
+                          final activePost = _mobileCommentsPost;
+                          if (activePost == null) return;
+                          activePost['comments'] = count;
+                          activePost['commentList'] = updatedList;
+                          _syncPostCommentCount(
+                            activePost['id']?.toString() ?? '',
+                            count,
+                            updatedList,
+                          );
+                          if (mounted) setState(() {});
+                        },
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            );
-          },
-        ),
-      );
-    }
+            ),
+        ],
+                  );
+                },
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   // --- SINGLE FEED POST ITEM (RESPONSIVE TIKTOK DESKTOP / MOBILE ADAPTIVE) ---
   Widget _buildFeedItem(
@@ -1838,11 +2009,11 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
         Positioned(
           right: 12,
           bottom: bottomOffset + 8,
-          child: _buildActionBar(
+          child: _fadeOnComments(_buildActionBar(
             post,
             isShortPhone: isShortPhone,
             isDesktop: false,
-          ),
+          )),
         ),
 
         // 3. BOTTOM CONTENT OVERLAY (Mobile - for images & carousels; single video handles it inside _FeedVideoPlayerItem)
@@ -1851,9 +2022,20 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             left: 16,
             right: 76,
             bottom: bottomOffset + 6,
-            child: _buildBottomContent(post),
+            child: _fadeOnComments(_buildBottomContent(post)),
           ),
       ],
+    );
+  }
+
+  Widget _fadeOnComments(Widget child) {
+    return AnimatedBuilder(
+      animation: _mobileCommentsCurve,
+      builder: (_, c) {
+        final double o = (1 - _mobileCommentsCurve.value * 3).clamp(0.0, 1.0);
+        return IgnorePointer(ignoring: o < 1, child: Opacity(opacity: o, child: c));
+      },
+      child: child,
     );
   }
 
@@ -2528,90 +2710,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   }
 
   Future<void> _showCommentsBottomSheet(BuildContext context, Map<String, dynamic> post) async {
-    setState(() => _isModalOrRouteOpen = true);
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.88),
-      builder: (ctx) {
-        final bool isDark = Theme.of(context).brightness == Brightness.dark;
-        final size = MediaQuery.of(ctx).size;
-        final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
-        final topPad = MediaQuery.of(ctx).padding.top;
-        final bool keyboardOpen = bottomInset > 80;
-        final double maxAvail = math.max(180.0, size.height - bottomInset - topPad - 24);
-        final double sheetHeight = keyboardOpen
-            ? math.min(maxAvail, size.height * 0.76)
-            : math.min(maxAvail, (size.height * 0.70).clamp(360.0, 700.0));
-
-        return Column(
-          children: [
-            // 1. Mini Video / Media Preview Stage at Top (TikTok style)
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => Navigator.pop(ctx),
-                child: SafeArea(
-                  bottom: false,
-                  child: _MiniCommentPostStage(
-                    post: post,
-                    onClose: () => Navigator.pop(ctx),
-                  ),
-                ),
-              ),
-            ),
-
-            // 2. Solid TikTok Comments Sheet at Bottom
-            Padding(
-              padding: EdgeInsets.only(bottom: bottomInset),
-              child: Container(
-                height: sheetHeight,
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF16161B) : Colors.white,
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-                  border: Border(
-                    top: BorderSide(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : Colors.black.withValues(alpha: 0.06),
-                    ),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.14),
-                      blurRadius: 20,
-                      offset: const Offset(0, -6),
-                    ),
-                  ],
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: _FeedCommentsView(
-                  post: post,
-                  isDesktop: false,
-                  onClose: () => Navigator.pop(ctx),
-                  onCommentCountChanged: (count, updatedList) {
-                    post['comments'] = count;
-                    post['commentList'] = updatedList;
-                    _syncPostCommentCount(
-                      post['id']?.toString() ?? '',
-                      count,
-                      updatedList,
-                    );
-                    if (mounted) {
-                      setState(() {});
-                    }
-                  },
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-    if (mounted) {
-      setState(() => _isModalOrRouteOpen = false);
-    }
+    _openMobileComments(post);
   }
 }
 
@@ -4478,6 +4577,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
             10,
           ),
           child: SizedBox(
+            width: double.infinity,
             height: 32,
             child: Stack(
               alignment: Alignment.center,

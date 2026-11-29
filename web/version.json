@@ -1,6 +1,6 @@
 {
-  "version": "1.0.128",
-  "build_number": 101,
-  "released_at": "2026-11-29T16:55:15Z",
-  "changelog": "Luaskan pemulihan gambar WebGL Chrome/PWA ke seluruh app secara global (auto re-resolve semua Image & DecorationImage bila app disambung semula tanpa reset skrol), tambah widget piawai NgamNetworkImage & piawaian AGENTS.md untuk semua skrin akan datang."
+  "version": "1.0.129",
+  "build_number": 102,
+  "released_at": "2026-11-29T17:53:47Z",
+  "changelog": "Komen Feed gaya TikTok: sheet slide dari bawah & video hidup (audio berterusan) mengecil lancar, header komen tak bertindih"
 }
