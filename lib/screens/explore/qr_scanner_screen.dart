@@ -5,6 +5,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../widgets/glass_toast.dart';
+import '../../utils/camera_cleanup.dart';
 
 class QRScannerScreen extends StatefulWidget {
   const QRScannerScreen({super.key});
@@ -13,15 +14,58 @@ class QRScannerScreen extends StatefulWidget {
   State<QRScannerScreen> createState() => _QRScannerScreenState();
 }
 
-class _QRScannerScreenState extends State<QRScannerScreen> {
+class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingObserver {
   final MobileScannerController controller = MobileScannerController();
   bool _hasScanned = false;
+  bool _isClosing = false;
   bool _torchEnabled = false;
   bool _isProcessingImage = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _forceStopCamera();
+    } else if (state == AppLifecycleState.resumed && !_hasScanned && !_isClosing) {
+      try {
+        controller.start();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _forceStopCamera() async {
+    try {
+      await controller.stop();
+    } catch (_) {}
+    stopAllWebCameraStreams(scheduleDelayedSweep: true);
+  }
+
+  Future<void> _stopCameraAndExit([String? scannedValue]) async {
+    if (_isClosing) return;
+    _isClosing = true;
+    await _forceStopCamera();
+    if (!mounted) return;
+    if (scannedValue != null) {
+      Navigator.pop(context, scannedValue);
+    } else {
+      safeNavBack(context, fallbackRoute: '/customer-home');
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    controller.stop().catchError((_) {});
     controller.dispose();
+    stopAllWebCameraStreams(scheduleDelayedSweep: true);
     super.dispose();
   }
 
@@ -40,9 +84,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
         for (final barcode in capture.barcodes) {
           if (barcode.rawValue != null && barcode.rawValue!.isNotEmpty) {
             _hasScanned = true;
-            if (mounted) {
-              Navigator.pop(context, barcode.rawValue);
-            }
+            await _stopCameraAndExit(barcode.rawValue);
             return;
           }
         }
@@ -76,7 +118,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        safeNavBack(context, fallbackRoute: '/customer-home');
+        _stopCameraAndExit();
       },
       child: Scaffold(
         backgroundColor: Colors.black,
@@ -86,12 +128,12 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
           MobileScanner(
             controller: controller,
             onDetect: (capture) {
-              if (_hasScanned) return;
+              if (_hasScanned || _isClosing) return;
               final List<Barcode> barcodes = capture.barcodes;
               for (final barcode in barcodes) {
                 if (barcode.rawValue != null && barcode.rawValue!.isNotEmpty) {
                   _hasScanned = true;
-                  Navigator.pop(context, barcode.rawValue);
+                  _stopCameraAndExit(barcode.rawValue);
                   break;
                 }
               }
@@ -165,6 +207,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
                   GlassNavButton.close(
                     context: context,
                     isDark: true,
+                    onClose: () => _stopCameraAndExit(),
                     fallbackRoute: '/customer-home',
                     size: 42,
                     iconSize: 22,

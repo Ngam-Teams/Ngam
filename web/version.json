@@ -1,6 +1,6 @@
 {
-  "version": "1.0.123",
-  "build_number": 96,
-  "released_at": "2026-11-29T15:01:39Z",
-  "changelog": "Bersihkan header skrin Tempahan: buang butang kosong & ikon baucar di bucu kanan atas supaya nama premis lebih luas serta paparkan kategori perniagaan yang spesifik (cth. Gelanggang Futsal) dan bukannya 'Services'."
+  "version": "1.0.124",
+  "build_number": 97,
+  "released_at": "2026-11-29T15:27:52Z",
+  "changelog": "Betulkan pepijat privasi kritikal: pastikan kamera pengimbas QR (termasuk strim MediaStream pada pelayar Web/PWA) ditutup serta-merta sebaik selesai imbas, tekan kembali, atau tukar tab."
 }
