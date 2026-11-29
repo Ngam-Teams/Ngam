@@ -1,6 +1,6 @@
 {
-  "version": "1.0.126",
-  "build_number": 99,
-  "released_at": "2026-11-29T16:23:11Z",
-  "changelog": "Kurangkan separuh jurang antara kad karusel Nearby dan bar navigasi bawah di Discover serta gantikan kod mentah 'FNB' dengan label kategori perniagaan yang profesional & spesifik (cth. Makanan & Minuman, Kafe, Gelanggang Futsal) di seluruh app tanpa ubah logik pangkalan data."
+  "version": "1.0.127",
+  "build_number": 100,
+  "released_at": "2026-11-29T16:52:42Z",
+  "changelog": "Baiki pemulihan tekstur WebGL Chrome/PWA apabila buka semula aplikasi: kosongkan kedua-dua imageCache.clear() & clearLiveImages() supaya gambar tidak pernah jadi kosong selepas tukar tab/aplikasi."
 }

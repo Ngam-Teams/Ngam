@@ -18,6 +18,7 @@ class NaturalImageAspectCache {
 
   static void notifyAppResumed() {
     if (kIsWeb) {
+      PaintingBinding.instance.imageCache.clear();
       PaintingBinding.instance.imageCache.clearLiveImages();
       resumeEpoch.value = resumeEpoch.value + 1;
     }
