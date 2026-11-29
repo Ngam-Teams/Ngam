@@ -1,6 +1,6 @@
 {
-  "version": "1.0.121",
-  "build_number": 94,
-  "released_at": "2026-11-29T13:20:53Z",
-  "changelog": "Paparkan kad senarai gelanggang (Court A, Court B, kadar siang & lampu LED malam) secara boleh skrol terus di halaman premis pelanggan — tekan mana-mana kad gelanggang untuk terus tempah gelanggang tersebut."
+  "version": "1.0.122",
+  "build_number": 95,
+  "released_at": "2026-11-29T13:31:06Z",
+  "changelog": "Paparkan kad gelanggang futsal/sukan secara langsung dalam suapan penemuan (Discovery Feed) di Ngam Home — tekan kad gelanggang di Home untuk terus ke tempahan gelanggang tersebut."
 }

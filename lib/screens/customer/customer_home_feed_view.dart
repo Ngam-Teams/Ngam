@@ -23,6 +23,7 @@ import '../../models/product_model.dart';
 import '../../services/voucher_service.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/natural_aspect_image.dart';
+import '../explore/bookings_view.dart';
 import '../explore/business_store_view.dart';
 import '../explore/my_bookings_view.dart';
 import '../explore/order_status_tracker_screen.dart';
@@ -675,6 +676,38 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     }
   }
 
+  void _openDiscoveryItem(ProductModel product, Map<String, dynamic> shop) {
+    if (product.id.startsWith('court::')) {
+      final courtId = product.id.substring('court::'.length);
+      final shopId = (shop['id'] ?? product.shopId).toString();
+      final shopName = (shop['name'] ?? shop['business_name'] ?? product.name).toString();
+      final category = (shop['business_type'] ?? shop['business_industry'] ?? shop['category'] ?? product.category).toString();
+      final shopImage = (shop['business_cover_url'] ?? shop['image'] ?? shop['business_logo_url'] ?? product.imageUrl).toString();
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BookingsView(
+            shopId: shopId,
+            shopName: shopName,
+            category: category,
+            shopImage: shopImage,
+            initialCourtId: courtId,
+          ),
+        ),
+      );
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProductDetailScreen(
+          product: product,
+          shop: shop,
+        ),
+      ),
+    );
+  }
+
   Future<void> _fetchHomeDiscoveryData({bool isRetry = false}) async {
     try {
       final client = Supabase.instance.client;
@@ -693,10 +726,16 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             .order('created_at', ascending: false)
             .limit(12)
             .catchError((_) => <dynamic>[]),
+        client
+            .from('business_settings')
+            .select('business_id, operating_hours')
+            .limit(40)
+            .catchError((_) => <dynamic>[]),
       ]).timeout(const Duration(seconds: 7));
 
       final rawProducts = results[0] as List;
       final rawVouchers = results[1] as List;
+      final rawSettings = results[2] as List;
       final now = DateTime.now();
 
       final parsedProducts = rawProducts
@@ -704,6 +743,58 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           .map((row) => ProductModel.fromJson(Map<String, dynamic>.from(row)))
           .where((p) => p.name.trim().isNotEmpty && !p.isOutOfStock)
           .toList();
+
+      // Convert active sports/futsal courts from business_settings.operating_hours['courts']
+      // into discovery service cards so they appear seamlessly on Ngam Home!
+      final Map<String, Map<String, dynamic>> shopsById = {
+        for (final s in _nearbyShops)
+          if (s['id'] != null) s['id'].toString(): s,
+      };
+      final List<ProductModel> courtDiscoveryItems = [];
+      for (final row in rawSettings.whereType<Map>()) {
+        final bizId = row['business_id']?.toString() ?? '';
+        final op = row['operating_hours'];
+        if (bizId.isEmpty || op is! Map) continue;
+        final rawCourts = op['courts'];
+        if (rawCourts is! List || rawCourts.isEmpty) continue;
+        final shop = shopsById[bizId];
+        final shopCover = (shop?['business_cover_url'] ?? shop?['image'] ?? shop?['business_logo_url'] ?? '').toString();
+        final bizType = (op['business_type'] ?? shop?['business_type'] ?? '').toString().toLowerCase();
+        final categoryLabel = bizType.contains('futsal')
+            ? 'Futsal'
+            : (bizType.contains('badminton') ? 'Badminton' : 'Sports');
+
+        for (final c in rawCourts.whereType<Map>()) {
+          if (c['is_active'] == false) continue;
+          final cName = (c['name'] ?? '').toString().trim();
+          if (cName.isEmpty) continue;
+          final cId = (c['id'] ?? cName).toString();
+          final dayRate = (c['hourly_rate'] as num?)?.toDouble() ?? 0.0;
+          final surface = (c['surface'] ?? '').toString().trim();
+          final cImg = (c['image_url'] ?? '').toString().trim();
+          courtDiscoveryItems.add(
+            ProductModel(
+              id: 'court::$cId',
+              shopId: bizId,
+              name: cName,
+              description: surface,
+              price: dayRate,
+              category: categoryLabel,
+              imageUrl: cImg.isNotEmpty ? cImg : shopCover,
+              itemType: 'service',
+              durationMinutes: 60,
+              isActive: true,
+              stock: 99,
+              trackInventory: false,
+            ),
+          );
+        }
+      }
+
+      final combinedProducts = <ProductModel>[
+        ...courtDiscoveryItems,
+        ...parsedProducts,
+      ];
 
       final activeVouchers = rawVouchers
           .whereType<Map>()
@@ -718,14 +809,14 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           })
           .toList();
 
-      _saveDiscoveryCache(parsedProducts, activeVouchers);
+      _saveDiscoveryCache(combinedProducts, activeVouchers);
 
       if (!mounted) return;
       setState(() {
-        _discoveryProducts = parsedProducts;
+        _discoveryProducts = combinedProducts;
         _liveVouchers = activeVouchers;
         _isLoadingDiscovery = false;
-        _discoveryPageLimit = min(max(_discoveryPageLimit, 10), max(parsedProducts.length, 10));
+        _discoveryPageLimit = min(max(_discoveryPageLimit, 10), max(combinedProducts.length, 10));
       });
     } catch (e) {
       debugPrint('Error fetching home discovery data (retry=$isRetry): $e');
@@ -2376,17 +2467,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                     child: MouseRegion(
                       cursor: SystemMouseCursors.click,
                       child: GestureDetector(
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => ProductDetailScreen(
-                                product: product,
-                                shop: shop,
-                              ),
-                            ),
-                          );
-                        },
+                        onTap: () => _openDiscoveryItem(product, shop),
                         child: Column(
                           children: [
                             ClipRRect(
@@ -2754,17 +2835,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ProductDetailScreen(
-                  product: product,
-                  shop: shop,
-                ),
-              ),
-            );
-          },
+          onTap: () => _openDiscoveryItem(product, shop),
           child: Container(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
