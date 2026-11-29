@@ -1194,12 +1194,12 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
           final double screenH = MediaQuery.sizeOf(context).height;
           final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+          // Tinggi asas sheet tetap (video tidak berubah bila keyboard buka)
+          final double mobileSheetBaseH = (screenH * 0.66).clamp(360.0, 620.0);
+          // Bila keyboard buka, sheet hanya naik di atas keyboard (dihad ikut ruang tersedia)
           final double mobileSheetH = bottomInset > 80
-              ? math.min(
-                  math.max(200.0, screenH - bottomInset - safeTop - 24),
-                  screenH * 0.72,
-                )
-              : (screenH * 0.66).clamp(360.0, 620.0);
+              ? math.min(mobileSheetBaseH, math.max(200.0, screenH - bottomInset - safeTop - 8))
+              : mobileSheetBaseH;
 
           return PopScope(
             canPop: _mobileCommentsPost == null,
@@ -1215,7 +1215,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                 animation: _mobileCommentsCurve,
                 builder: (context, _) {
                   final double t = isDesktopLandscape ? 0.0 : _mobileCommentsCurve.value;
-                  final double totalSheetFootprint = (mobileSheetH + bottomInset) * t;
+                  final double totalSheetFootprint = mobileSheetBaseH * t;
                   final double topStageTop = (safeTop + 6) * t;
                   final double topStageH = math.max(96.0, screenH - topStageTop - totalSheetFootprint - (8 * t));
                   final double targetMiniW = (topStageH * 9 / 16).clamp(110.0, screenWidth * 0.56);
@@ -1626,12 +1626,12 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             Positioned(
               left: 0,
               right: 0,
-              bottom: 0,
-              height: mobileSheetH + bottomInset,
+              bottom: bottomInset,
+              height: mobileSheetH,
               child: FractionalTranslation(
                 translation: Offset(0, 1.0 - t),
                 child: Padding(
-                  padding: EdgeInsets.only(bottom: bottomInset),
+                  padding: EdgeInsets.zero,
                   child: GestureDetector(
                     onVerticalDragUpdate: (details) {
                       if (details.primaryDelta != null && mobileSheetH > 0) {
@@ -1852,7 +1852,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                               index,
                               bottomOffset: 16,
                               isDesktop: true,
-                              bottomContent: _buildBottomContent(post),
+                              bottomContent: _fadeOnComments(_buildBottomContent(post)),
                             ),
 
                             // For photo media only: subtle ambient gradients behind caption
@@ -1955,7 +1955,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                 index,
                 bottomOffset: bottomOffset,
                 isDesktop: false,
-                bottomContent: _buildBottomContent(post),
+                bottomContent: _fadeOnComments(_buildBottomContent(post)),
               ),
 
               // For photo media only: subtle ambient gradients strictly behind caption
