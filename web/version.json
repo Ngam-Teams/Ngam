@@ -1,6 +1,6 @@
 {
-  "version": "1.0.129",
-  "build_number": 102,
-  "released_at": "2026-11-29T17:53:47Z",
-  "changelog": "Komen Feed gaya TikTok: sheet slide dari bawah & video hidup (audio berterusan) mengecil lancar, header komen tak bertindih"
+  "version": "1.0.130",
+  "build_number": 103,
+  "released_at": "2026-11-29T18:01:54Z",
+  "changelog": "Betulkan ruang kosong besar bila keyboard komen dibuka, pra-muat emoji, papar punca ralat hantar komen"
 }

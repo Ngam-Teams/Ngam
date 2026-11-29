@@ -1210,6 +1210,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             },
             child: Scaffold(
               backgroundColor: scaffoldBg,
+              resizeToAvoidBottomInset: false,
               body: AnimatedBuilder(
                 animation: _mobileCommentsCurve,
                 builder: (context, _) {
@@ -3741,6 +3742,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
 
     // Simpan ke Supabase dan kemas kini ID tempatan dengan UUID sebenar supaya balasan (reply) merentas semua peranti 100% tepat
     bool dbInsertSucceeded = true;
+    String lastInsertError = '';
     if (postId.length > 20) {
       try {
         final inserted = await Supabase.instance.client
@@ -3781,6 +3783,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
       } catch (err) {
         dbInsertSucceeded = false;
         debugPrint('[FeedCommentsView] Supabase insert failed: $err');
+        lastInsertError = err.toString();
         // Rollback komen optimistik supaya tidak hilang secara tiba-tiba selepas 8 saat
         if (mounted) {
           setState(() {
@@ -3815,7 +3818,9 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
       } else {
         showGlassToast(
           context,
-          'feed_comments.send_failed'.tr(),
+          lastInsertError.isEmpty
+              ? 'feed_comments.send_failed'.tr()
+              : '${'feed_comments.send_failed'.tr()}\n${lastInsertError.length > 140 ? lastInsertError.substring(0, 140) : lastInsertError}',
           isError: true,
         );
       }
@@ -5265,6 +5270,15 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
               : Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
+                    // Pra-muat fon emoji secara tersembunyi supaya tiada kotak legap semasa buka kali pertama
+                    if (!_showEmojiStrip)
+                      Offstage(
+                        offstage: true,
+                        child: Text(
+                          _quickEmojis.join(),
+                          style: const TextStyle(fontSize: 20),
+                        ),
+                      ),
                     // Collapsible Quick Emoji Bar (opened via Emoji icon in pill)
                     AnimatedSize(
                       duration: const Duration(milliseconds: 180),
