@@ -2,7 +2,7 @@ name: ngam
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.132+105
+version: 1.0.133+106
 
 environment:
   sdk: ^3.8.1

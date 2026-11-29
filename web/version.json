@@ -1,6 +1,6 @@
 {
-  "version": "1.0.132",
-  "build_number": 105,
-  "released_at": "2026-11-29T23:15:50Z",
-  "changelog": "Komen Feed: video bersih tanpa CTA/caption bila komen dibuka, keyboard tak lagi tolak video/buat gap"
+  "version": "1.0.133",
+  "build_number": 106,
+  "released_at": "2026-11-29T23:16:22Z",
+  "changelog": "Video mini komen Feed lebih besar (sheet komen dipendekkan)"
 }

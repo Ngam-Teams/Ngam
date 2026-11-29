@@ -1195,7 +1195,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
           final double screenH = MediaQuery.sizeOf(context).height;
           final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
           // Tinggi asas sheet tetap (video tidak berubah bila keyboard buka)
-          final double mobileSheetBaseH = (screenH * 0.66).clamp(360.0, 620.0);
+          final double mobileSheetBaseH = (screenH * 0.54).clamp(320.0, 520.0);
           // Bila keyboard buka, sheet hanya naik di atas keyboard (dihad ikut ruang tersedia)
           final double mobileSheetH = bottomInset > 80
               ? math.min(mobileSheetBaseH, math.max(200.0, screenH - bottomInset - safeTop - 8))
