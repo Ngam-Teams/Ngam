@@ -1,6 +1,6 @@
 {
-  "version": "1.0.125",
-  "build_number": 98,
-  "released_at": "2026-11-29T16:06:42Z",
-  "changelog": "Baiki menyeluruh penutupan kamera pengimbas QR pada Web/PWA: pintas & rekod setiap strim getUserMedia serta sapu Shadow DOM Flutter supaya perkakasan & lampu kamera mati 100% serta-merta apabila keluar."
+  "version": "1.0.126",
+  "build_number": 99,
+  "released_at": "2026-11-29T16:23:11Z",
+  "changelog": "Kurangkan separuh jurang antara kad karusel Nearby dan bar navigasi bawah di Discover serta gantikan kod mentah 'FNB' dengan label kategori perniagaan yang profesional & spesifik (cth. Makanan & Minuman, Kafe, Gelanggang Futsal) di seluruh app tanpa ubah logik pangkalan data."
 }

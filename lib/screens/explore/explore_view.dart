@@ -1861,7 +1861,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
             ? 24.0
             : (MediaQuery.of(context).viewInsets.bottom > 0
                 ? MediaQuery.of(context).viewInsets.bottom + 20
-                : 105.0));
+                : 90.0));
 
     return PopScope(
       canPop: !_searchFocus.hasFocus && _searchController.text.isEmpty,
@@ -3195,7 +3195,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                           children: [
                             Flexible(
                               child: Text(
-                                (shop['category'] ?? '').toString().toUpperCase(),
+                                NgamCategoryCatalog.formatShopLabel(shop),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -4227,7 +4227,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
-                                (shop['category'] ?? '').toString().toUpperCase(),
+                                NgamCategoryCatalog.formatShopLabel(shop),
                                 style: const TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
@@ -4748,7 +4748,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                           crossAxisAlignment: CrossAxisAlignment.center,
                                           children: [
                                             Text(
-                                              (shop['category'] ?? '').toString().toUpperCase(),
+                                              NgamCategoryCatalog.formatShopLabel(shop),
                                               style: const TextStyle(
                                                 fontSize: 12,
                                                 color: Colors.blue,

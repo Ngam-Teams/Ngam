@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 
@@ -709,5 +710,97 @@ class NgamCategoryCatalog {
       }
     }
     return false;
+  }
+
+  /// Returns a clean, professional, localized customer-facing category label for a shop.
+  /// Keeps internal DB values (`fnb`, `services`, `retail`, etc.) untouched for business logic
+  /// while displaying specific `business_type` names (e.g. "Cafe & Coffee", "Futsal Arena / Court",
+  /// "Food & Drinks") instead of raw codes like "FNB".
+  static String formatShopLabel(Map<String, dynamic> shop) {
+    final op = shop['operating_hours'];
+    final String bizType = (shop['business_type'] ??
+            (op is Map ? op['business_type'] : null) ??
+            '')
+        .toString()
+        .trim()
+        .toLowerCase();
+
+    if (bizType.isNotEmpty) {
+      for (final g in groups) {
+        for (final c in g.children) {
+          if (c.id == bizType) return c.titleKey.tr();
+        }
+      }
+    }
+
+    final String catGroup = (shop['category_group'] ??
+            (op is Map ? op['category_group'] : null) ??
+            '')
+        .toString()
+        .trim()
+        .toLowerCase();
+    final String raw = (catGroup.isNotEmpty
+            ? catGroup
+            : (shop['business_industry'] ?? shop['category'] ?? ''))
+        .toString()
+        .trim()
+        .toLowerCase();
+
+    if (raw.isEmpty) return 'category_explore.groups.home_services'.tr();
+
+    // Exact match against any sub-category or main group
+    for (final g in groups) {
+      if (g.id == raw) return g.titleKey.tr();
+      for (final c in g.children) {
+        if (c.id == raw) return c.titleKey.tr();
+      }
+    }
+
+    // Legacy canonical DB codes -> clean localized display labels
+    switch (raw) {
+      case 'fnb':
+      case 'f&b':
+      case 'food':
+      case 'dining':
+        return 'category_explore.groups.fnb'.tr();
+      case 'barber':
+      case 'barbershop':
+        return 'category_explore.items.barbershop'.tr();
+      case 'retail':
+      case 'shop':
+      case 'shopping':
+        return 'category_explore.groups.retail'.tr();
+      case 'sports':
+      case 'sport':
+        return 'category_explore.groups.sports'.tr();
+      case 'beauty':
+      case 'salon':
+      case 'spa':
+        return 'category_explore.groups.beauty'.tr();
+      case 'automotive':
+      case 'auto':
+      case 'car':
+        return 'category_explore.groups.automotive'.tr();
+      case 'health':
+      case 'clinic':
+        return 'category_explore.groups.health'.tr();
+      case 'stay':
+      case 'hotel':
+      case 'hospitality':
+        return 'category_explore.groups.stay'.tr();
+      case 'pets':
+      case 'pet':
+        return 'category_explore.groups.pets'.tr();
+      case 'services':
+      case 'service':
+        return 'category_explore.groups.home_services'.tr();
+    }
+
+    return raw
+        .replaceAll('_', ' ')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .map((w) => '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
+        .join(' ');
   }
 }

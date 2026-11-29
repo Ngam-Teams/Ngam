@@ -2053,7 +2053,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
     double? compactWidth,
   }) {
     final String name = (shop['business_name'] ?? shop['name'] ?? 'Ngam').toString();
-    final String cat = (shop['business_industry'] ?? shop['category'] ?? 'Service').toString();
+    final String cat = NgamCategoryCatalog.formatShopLabel(shop);
     final String imgUrl = (shop['business_logo_url'] ?? shop['business_cover_url'] ?? '').toString().trim();
     final dynamic distRaw = shop['distanceKm'];
     String distLabel = '';

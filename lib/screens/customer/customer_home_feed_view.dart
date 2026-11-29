@@ -2205,10 +2205,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                 final shop = shops[idx];
                 final String name =
                     (shop['business_name'] ?? shop['name'] ?? 'Ngam').toString().trim();
-                final String cat =
-                    (shop['business_industry'] ?? shop['category'] ?? 'services')
-                        .toString()
-                        .toUpperCase();
+                final String cat = NgamCategoryCatalog.formatShopLabel(shop);
                 final String rawImg = (shop['business_logo_url'] ??
                         shop['business_cover_url'] ??
                         shop['cover'] ??
