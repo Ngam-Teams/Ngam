@@ -1,6 +1,6 @@
 {
-  "version": "1.0.127",
-  "build_number": 100,
-  "released_at": "2026-11-29T16:52:42Z",
-  "changelog": "Baiki pemulihan tekstur WebGL Chrome/PWA apabila buka semula aplikasi: kosongkan kedua-dua imageCache.clear() & clearLiveImages() supaya gambar tidak pernah jadi kosong selepas tukar tab/aplikasi."
+  "version": "1.0.128",
+  "build_number": 101,
+  "released_at": "2026-11-29T16:55:15Z",
+  "changelog": "Luaskan pemulihan gambar WebGL Chrome/PWA ke seluruh app secara global (auto re-resolve semua Image & DecorationImage bila app disambung semula tanpa reset skrol), tambah widget piawai NgamNetworkImage & piawaian AGENTS.md untuk semua skrin akan datang."
 }

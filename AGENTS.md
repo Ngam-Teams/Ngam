@@ -62,4 +62,11 @@
   - `HOTFIX:` — Urgent production bug fixes
   - `PERFORMANCE:` — Indexes, materialized views, query optimizations
 
-
+## 6. WebGL-Safe & Resilient Network Images Mandate (CRITICAL — Web/PWA & Mobile)
+- **NEVER** use raw `DecorationImage(image: NetworkImage(...))` without `errorBuilder` or `Image.network` without `cacheWidth` on Flutter Web/PWA — Android Chrome evicts full-res WebGL textures on background/resume, leaving blank circles/cards.
+- **ALWAYS** use **`NgamNetworkImage`** (`lib/widgets/ngam_network_image.dart` in both `Ngam` and `Ngam_Business`) — or `NaturalAspectNetworkImage` for masonry grids — for all new and refactored network images.
+- Every network image MUST include:
+  1. `cacheWidth` (e.g. `160–240` for avatars/thumbs, `500–600` for cards, `900–1080` for hero/covers) to prevent WebGL OOM/eviction.
+  2. `gaplessPlayback: true` and a graceful `errorBuilder` fallback (never a blank container).
+  3. Transparent PNG/WebP support: never put a solid black background behind product cutouts, never pass `imageQuality` to `ImagePicker` when picking product photos (preserves alpha transparency), and use `BoxFit.contain` for `.png`/`.webp` cutouts.
+- Global Web/PWA resume recovery (`NaturalImageAspectCache.notifyAppResumed()` in `Ngam` and `WebImageRecovery.notifyAppResumed()` in `Ngam_Business`) is wired in `main.dart` to purge `imageCache.clear()` + `clearLiveImages()` and re-resolve every mounted `Image`/`DecoratedBox` across the entire app on resume.
