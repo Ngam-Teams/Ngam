@@ -89,6 +89,16 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     return name.contains('futsal') || cat.contains('futsal');
   }
 
+  List<Map<String, dynamic>> get _activeCourts {
+    final raw = _effectiveOperatingHours?['courts'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((c) => c['is_active'] != false && (c['name'] ?? '').toString().trim().isNotEmpty)
+        .toList();
+  }
+
   String get _shopCategory {
     if (_syncedIndustry != null && _syncedIndustry!.trim().isNotEmpty) {
       return _syncedIndustry!.trim();
@@ -817,7 +827,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     );
   }
 
-  void _openBookings() {
+  void _openBookings({String? initialCourtId}) {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
       showGlassToast(
@@ -837,6 +847,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           shopName: _shopName,
           category: _shopCategory,
           shopImage: _coverUrl.isNotEmpty ? _coverUrl : (_logoUrl.isNotEmpty ? _logoUrl : (widget.shop['image'] ?? '')),
+          initialCourtId: initialCourtId,
         ),
       ),
     );
@@ -1143,6 +1154,190 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     );
   }
 
+  String _fmtCourtMoney(num v) =>
+      v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+
+  Widget _buildStoreCourtCard(
+    Map<String, dynamic> court,
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    const emerald = Color(0xFF10B981);
+    const emeraldDark = Color(0xFF059669);
+    final String courtId = (court['id'] ?? court['name'] ?? '').toString();
+    final String name = (court['name'] ?? '').toString().trim();
+    final String surface = (court['surface'] ?? '').toString().trim();
+    final double dayRate = (court['hourly_rate'] as num?)?.toDouble() ?? 0.0;
+    final double nightRate = (court['night_rate'] as num?)?.toDouble() ?? 0.0;
+    final int nightStart = (court['night_start_hour'] as num?)?.toInt() ?? 19;
+    final int maxPlayers = (court['max_players'] as num?)?.toInt() ?? 10;
+    final bool isIndoor = court['is_indoor'] == true;
+    final bool hasLed = court['has_led'] == true;
+
+    Widget tagPill(String label, Color color) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: isDark ? 0.14 : 0.1),
+            borderRadius: BorderRadius.circular(100),
+            border: Border.all(color: color.withValues(alpha: 0.35), width: 0.8),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isDark ? color : color.withValues(alpha: 0.95),
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        );
+
+    return GestureDetector(
+      onTap: () => _openBookings(initialCourtId: courtId),
+      child: _glassBox(
+        isDark: isDark,
+        radius: 22,
+        padding: const EdgeInsets.all(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        emerald.withValues(alpha: 0.24),
+                        emeraldDark.withValues(alpha: 0.12),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: emerald.withValues(alpha: 0.4)),
+                  ),
+                  child: const Center(
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedFootballPitch,
+                      color: emerald,
+                      size: 22,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: textPrimary,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (surface.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          surface,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: textSecondary, fontSize: 12),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [emerald, emeraldDark]),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                  child: Text(
+                    'store.court_book_btn'.tr(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                tagPill('booking.players_unit'.tr(args: ['$maxPlayers']), const Color(0xFF38BDF8)),
+                if (isIndoor) tagPill('Indoor', const Color(0xFFA78BFA)),
+                if (hasLed) tagPill('LED', const Color(0xFFFBBF24)),
+              ],
+            ),
+            if (dayRate > 0) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    'RM${_fmtCourtMoney(dayRate)}',
+                    style: const TextStyle(
+                      color: emerald,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'store.court_per_hour'.tr(),
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (nightRate > 0) ...[
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.16 : 0.12),
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.38),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.nightlight_round, size: 11, color: Color(0xFFFBBF24)),
+                          const SizedBox(width: 4),
+                          Text(
+                            'RM${_fmtCourtMoney(nightRate)} • $nightStart:00+',
+                            style: TextStyle(
+                              color: isDark ? const Color(0xFFFDE68A) : const Color(0xFFB45309),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildQuickActionButton({
     required dynamic icon,
     required String label,
@@ -1405,6 +1600,20 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     }
 
     if (_filteredProducts.isEmpty) {
+      if (_activeCourts.isNotEmpty && _selectedCategory == 'All items') {
+        return ListView.separated(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 40),
+          itemCount: _activeCourts.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          itemBuilder: (context, index) => _buildStoreCourtCard(
+            _activeCourts[index],
+            isDark,
+            textPrimary,
+            textSecondary,
+          ),
+        );
+      }
       if (_enableBooking && !_enableWalkIn && _selectedCategory == 'All items') {
         return Center(
           child: SingleChildScrollView(
@@ -1994,6 +2203,47 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           ),
         ),
 
+        // 1b. Scrollable Sports / Futsal Court Cards (directly from database)
+        if (_isSettingsLoaded && !_isLoading && _activeCourts.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, _filteredProducts.isEmpty ? 100 : 20),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: [
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedFootballPitch,
+                            color: Color(0xFF10B981),
+                            size: 16,
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            'store.courts_section_title'.tr(),
+                            style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  final court = _activeCourts[index - 1];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _buildStoreCourtCard(court, isDark, textPrimary, textSecondary),
+                  );
+                },
+                childCount: _activeCourts.length + 1,
+              ),
+            ),
+          ),
+
         // 2. Product Grid or Empty State
         if (_isLoading || !_isSettingsLoaded)
           SliverPadding(
@@ -2023,7 +2273,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               },
             ),
           )
-        else if (_filteredProducts.isEmpty)
+        else if (_filteredProducts.isEmpty && _activeCourts.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
@@ -2057,7 +2307,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               ),
             ),
           )
-        else
+        else if (_filteredProducts.isNotEmpty)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
             sliver: SliverMasonryGrid.count(

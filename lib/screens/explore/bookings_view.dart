@@ -41,6 +41,7 @@ class BookingsView extends StatefulWidget {
   final String shopImage;
   final String? initialServiceId;
   final String? initialServiceName;
+  final String? initialCourtId;
 
   const BookingsView({
     super.key,
@@ -50,6 +51,7 @@ class BookingsView extends StatefulWidget {
     this.shopImage = "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=400",
     this.initialServiceId,
     this.initialServiceName,
+    this.initialCourtId,
   });
 
   @override
@@ -1779,8 +1781,17 @@ class _BookingsViewState extends State<BookingsView> {
             }
             _staffs = dbCourts;
             if (dbCourts.isNotEmpty) {
-              final firstMax = int.tryParse(dbCourts.first['max_players'] ?? '') ?? 10;
-              _paxCount = firstMax;
+              int initialIdx = 0;
+              final targetCourtId = widget.initialCourtId?.trim() ?? '';
+              if (targetCourtId.isNotEmpty) {
+                final found = dbCourts.indexWhere(
+                  (c) => (c['id'] ?? '').trim() == targetCourtId,
+                );
+                if (found >= 0) initialIdx = found;
+              }
+              _frontCardIndex = initialIdx;
+              final chosenMax = int.tryParse(dbCourts[initialIdx]['max_players'] ?? '') ?? 10;
+              _paxCount = chosenMax;
             }
           }
         }

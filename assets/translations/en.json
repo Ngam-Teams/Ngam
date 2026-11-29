@@ -1309,7 +1309,10 @@
     "booking_pill_live_slots": "Live Slots",
     "booking_pill_instant": "Instant Confirm",
     "booking_pill_multi_hour": "1–4 Hr Slots",
-    "booking_pill_night_led": "Night LED"
+    "booking_pill_night_led": "Night LED",
+    "courts_section_title": "Available Courts",
+    "court_per_hour": "/ hr",
+    "court_book_btn": "Book Court"
   },
   "feed": {
     "title": "Ngam Feed",

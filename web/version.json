@@ -1,6 +1,6 @@
 {
-  "version": "1.0.120",
-  "build_number": 93,
-  "released_at": "2026-11-29T07:13:49Z",
-  "changelog": "Tempahan gelanggang futsal/sukan kini 100% mengikut pangkalan data Ngam Business (tiada lagi gelanggang atau harga hardcoded) dengan kiraan automatik kadar Siang vs Malam LED per jam."
+  "version": "1.0.121",
+  "build_number": 94,
+  "released_at": "2026-11-29T13:20:53Z",
+  "changelog": "Paparkan kad senarai gelanggang (Court A, Court B, kadar siang & lampu LED malam) secara boleh skrol terus di halaman premis pelanggan — tekan mana-mana kad gelanggang untuk terus tempah gelanggang tersebut."
 }
