@@ -1,6 +1,6 @@
 {
-  "version": "1.0.130",
-  "build_number": 103,
-  "released_at": "2026-11-29T18:01:54Z",
+  "version": "1.0.131",
+  "build_number": 104,
+  "released_at": "2026-11-29T18:15:58Z",
   "changelog": "Betulkan ruang kosong besar bila keyboard komen dibuka, pra-muat emoji, papar punca ralat hantar komen"
 }
