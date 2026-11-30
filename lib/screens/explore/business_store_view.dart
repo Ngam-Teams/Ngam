@@ -2,6 +2,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../widgets/stable_masonry.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:ngam/widgets/glass_box.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
@@ -2268,7 +2269,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         if (_isLoading || !_isSettingsLoaded)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-            sliver: SliverMasonryGrid.count(
+            sliver: SliverStableMasonry(
               crossAxisCount: 2,
               mainAxisSpacing: 14,
               crossAxisSpacing: 14,
@@ -2330,7 +2331,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         else if (_filteredProducts.isNotEmpty)
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
-            sliver: SliverMasonryGrid.count(
+            sliver: SliverStableMasonry(
               crossAxisCount: 2,
               mainAxisSpacing: 14,
               crossAxisSpacing: 14,

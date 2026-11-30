@@ -7,12 +7,12 @@ import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../widgets/stable_masonry.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../widgets/liquid_glass_compat.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:shimmer/shimmer.dart';
 
 import 'category_explore_screen.dart';
@@ -2724,7 +2724,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       return [
         SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          sliver: SliverMasonryGrid.count(
+          sliver: SliverStableMasonry(
             crossAxisCount: isDesktop ? 3 : 2,
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
@@ -2779,11 +2779,17 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     return [
       SliverPadding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
-        sliver: SliverMasonryGrid.count(
+        sliver: SliverStableMasonry(
           crossAxisCount: isDesktop ? 3 : 2,
           mainAxisSpacing: 10,
           crossAxisSpacing: 10,
           childCount: visibleCount + (hasMore ? 2 : 0),
+          estimateHeight: (index) {
+            if (index >= visibleCount) return 200;
+            final r = (NaturalImageAspectCache.get(filtered[index].imageUrl) ?? 1.0)
+                .clamp(0.45, 2.2);
+            return 170 / r + 110;
+          },
           itemBuilder: (context, index) {
             if (index >= visibleCount) {
               return _buildDiscoveryShimmerCard(isDark, index);

@@ -7,7 +7,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import '../../widgets/stable_masonry.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shimmer/shimmer.dart';
@@ -1478,7 +1478,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
         else if (suggestedProducts.isNotEmpty)
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            sliver: SliverMasonryGrid.count(
+            sliver: SliverStableMasonry(
               crossAxisCount: isDesktop ? 3 : 2,
               mainAxisSpacing: 12,
               crossAxisSpacing: 12,
@@ -1804,7 +1804,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
                       ),
                       SliverPadding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        sliver: SliverMasonryGrid.count(
+                        sliver: SliverStableMasonry(
                           crossAxisCount: isDesktop ? 3 : 2,
                           mainAxisSpacing: 12,
                           crossAxisSpacing: 12,
