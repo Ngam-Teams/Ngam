@@ -1,6 +1,6 @@
 {
-  "version": "1.0.134",
-  "build_number": 107,
-  "released_at": "2026-11-29T23:47:06Z",
-  "changelog": "Sokong variasi Set/Pakej Stok Berkongsi (pack_qty) dengan pengiraan baki pakej dinamik serta migrasi SQL pengesahan manual pemulangan stok."
+  "version": "1.0.135",
+  "build_number": 108,
+  "released_at": "2026-11-30T04:39:11Z",
+  "changelog": "Baiki pepijat tempahan gelanggang berbilang jam melebihi waktu tutup premis (kini sahkan slot berturut-turut hingga waktu tutup & tiada pertindihan) serta seragamkan semua kad Select Date, Match Duration, Available Time dan Players (Pax) dengan bekas kaca & lencana ikon."
 }

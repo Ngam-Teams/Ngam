@@ -155,6 +155,8 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   bool _dbCourtsLoaded = false;
+  String _openTimeLabel = '09:00';
+  String _closeTimeLabel = '22:00';
 
   Map<String, String>? get _selectedCourtMap {
     if (!_isFacilityBooking || _staffs.isEmpty) return null;
@@ -1353,7 +1355,7 @@ class _BookingsViewState extends State<BookingsView> {
     }
   }
 
-  bool _isTimeValid(String timeStr, int dateIndex) {
+  bool _isSingleSlotAvailable(String timeStr, int dateIndex) {
     if (dateIndex < 0 || dateIndex >= _dates.length) return false;
 
     final String targetDate = _dates[dateIndex]['fullDate']!.substring(0, 10);
@@ -1401,6 +1403,45 @@ class _BookingsViewState extends State<BookingsView> {
     final timeToCompare = DateTime(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
 
     return timeToCompare.isAfter(now);
+  }
+
+  /// Checks whether a booking starting at [timeStr] on [dateIndex] can fit
+  /// [durationHours] consecutive open & unbooked hourly slots without exceeding
+  /// the venue's closing time.
+  bool _canFitDurationFrom(String timeStr, int dateIndex, {int? durationHours}) {
+    if (!_isFacilityBooking) {
+      return _isSingleSlotAvailable(timeStr, dateIndex);
+    }
+    final int hours = (durationHours ?? _facilityDurationHours).clamp(1, 8);
+    final int startIdx = _times.indexOf(timeStr);
+    if (startIdx < 0 || startIdx + hours > _times.length) return false;
+
+    final int? startMins = _parseTimeToMinutes(timeStr);
+    if (startMins == null) return false;
+
+    for (int offset = 0; offset < hours; offset++) {
+      final String slot = _times[startIdx + offset];
+      final int? slotMins = _parseTimeToMinutes(slot);
+      if (slotMins == null) return false;
+      final int diff = slotMins >= startMins
+          ? slotMins - startMins
+          : (slotMins + 24 * 60) - startMins;
+      if (diff != offset * 60) return false;
+      if (!_isSingleSlotAvailable(slot, dateIndex)) return false;
+    }
+    return true;
+  }
+
+  bool _isTimeValid(String timeStr, int dateIndex) {
+    return _canFitDurationFrom(timeStr, dateIndex);
+  }
+
+  void _clampDurationForDate(int dateIndex) {
+    if (!_isFacilityBooking) return;
+    while (_facilityDurationHours > 1 &&
+        !_times.any((t) => _canFitDurationFrom(t, dateIndex, durationHours: _facilityDurationHours))) {
+      _facilityDurationHours--;
+    }
   }
 
   String get _fullServiceSummary {
@@ -1738,6 +1779,8 @@ class _BookingsViewState extends State<BookingsView> {
         if (closeStr != null && closeStr.contains(':')) {
           closeH = int.tryParse(closeStr.split(':')[0]) ?? 22;
         }
+        _openTimeLabel = '${openH.toString().padLeft(2, '0')}:00';
+        _closeTimeLabel = '${closeH.toString().padLeft(2, '0')}:00';
 
         List<String> dynamicTimes = [];
         if (closeH > openH) {
@@ -3439,48 +3482,80 @@ class _BookingsViewState extends State<BookingsView> {
         _buildStaffSelector(isDark),
         const SizedBox(height: 20),
 
-        // 2. Date Header + Glowing Date Badge
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              l10n.bkApptDate,
-              style: TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w700,
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFF3B82F6).withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: const Color(0xFF3B82F6).withValues(alpha: 0.35),
-                ),
-              ),
-              child: Text(
-                "$selDay, $selDate $selMonth",
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF3B82F6),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        // 3. Clean Modern Glass Calendar (always shows full month cleanly)
+        // 2 & 3. Unified Select Date Calendar Card (matches Match Duration card template)
         _buildGlassBox(
           isDark: isDark,
-          radius: 22,
-          padding: const EdgeInsets.all(16),
+          radius: 20,
+          padding: const EdgeInsets.all(14),
           child: Column(
             children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedCalendar03,
+                      size: 16,
+                      color: _accentPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.bkApptDate,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          'booking.select_date_sub'.tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: _accentPrimary.withValues(alpha: isDark ? 0.2 : 0.13),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(
+                        color: _accentPrimary.withValues(alpha: 0.45),
+                        width: 0.9,
+                      ),
+                    ),
+                    child: Text(
+                      "$selDay, $selDate $selMonth",
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: isDark
+                            ? (_isFacilityBooking ? const Color(0xFF34D399) : _accentPrimary)
+                            : _accentSecondary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -3621,6 +3696,7 @@ class _BookingsViewState extends State<BookingsView> {
                               }
                               _selectedTimeIndex = -1;
                               _selectedTime = '';
+                              _clampDurationForDate(_selectedDateIndex);
                             });
                           },
                     child: AnimatedContainer(
@@ -3691,117 +3767,186 @@ class _BookingsViewState extends State<BookingsView> {
           const SizedBox(height: 18),
         ],
 
-        // 4. Time Slots Section
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Text(
-                l10n.bkAvailTime,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                ),
-              ),
-            ),
-            if (_isFacilityBooking)
+        // 4. Unified Available Time Card (matches Match Duration card template)
+        _buildGlassBox(
+          isDark: isDark,
+          radius: 20,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(
-                    Icons.nightlight_round,
-                    size: 12,
-                    color: Color(0xFFFBBF24),
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    'booking.night_led_hint'.tr(),
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedClock01,
+                      size: 16,
+                      color: _accentPrimary,
                     ),
                   ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.bkAvailTime,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          'booking.avail_time_hours_sub'.tr(
+                            args: [_openTimeLabel, _closeTimeLabel],
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_isFacilityBooking) ...[
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFBBF24).withValues(alpha: isDark ? 0.14 : 0.12),
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(
+                          color: const Color(0xFFFBBF24).withValues(alpha: 0.35),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.nightlight_round,
+                            size: 11,
+                            color: Color(0xFFFBBF24),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'booking.night_led_hint'.tr(),
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? const Color(0xFFFDE68A) : const Color(0xFFB45309),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
-          ],
-        ),
-        const SizedBox(height: 10),
-
-        if (!hasAnyValidSlot)
-          _buildGlassBox(
-            isDark: isDark,
-            radius: 16,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            child: Row(
-              children: [
-                HugeIcon(
-                  icon: HugeIcons.strokeRoundedClock01,
-                  size: 18,
-                  color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'booking.no_slots_today'.tr(),
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color:
-                          isDark ? Colors.white60 : const Color(0xFF64748B),
-                    ),
+              const SizedBox(height: 12),
+              if (!hasAnyValidSlot)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.04)
+                        : Colors.black.withValues(alpha: 0.03),
+                    borderRadius: BorderRadius.circular(14),
                   ),
+                  child: Row(
+                    children: [
+                      HugeIcon(
+                        icon: HugeIcons.strokeRoundedClock01,
+                        size: 18,
+                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'booking.no_slots_today'.tr(),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    const double spacing = 8;
+                    final int cols = constraints.maxWidth > 520 ? 5 : 4;
+                    final double itemWidth =
+                        (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+                    return Wrap(
+                      spacing: spacing,
+                      runSpacing: spacing,
+                      children: List.generate(_times.length, (i) {
+                        final bool isValid = _isTimeValid(_times[i], _selectedDateIndex);
+                        final bool isSelected = i == _selectedTimeIndex;
+                        final bool isInRange = _isSlotIncludedInSelectedRange(i);
+                        return SizedBox(
+                          width: itemWidth,
+                          child: _buildModernTimeChip(
+                            _times[i],
+                            isSelected: isSelected,
+                            isInRange: isInRange,
+                            isValid: isValid,
+                            isDark: isDark,
+                            index: i,
+                          ),
+                        );
+                      }),
+                    );
+                  },
                 ),
-              ],
-            ),
-          )
-        else
-          LayoutBuilder(
-            builder: (context, constraints) {
-              const double spacing = 8;
-              final int cols = constraints.maxWidth > 520 ? 5 : 4;
-              final double itemWidth =
-                  (constraints.maxWidth - (spacing * (cols - 1))) / cols;
-              return Wrap(
-                spacing: spacing,
-                runSpacing: spacing,
-                children: List.generate(_times.length, (i) {
-                  final bool isValid = _isTimeValid(_times[i], _selectedDateIndex);
-                  final bool isSelected = i == _selectedTimeIndex;
-                  final bool isInRange = _isSlotIncludedInSelectedRange(i);
-                  return SizedBox(
-                    width: itemWidth,
-                    child: _buildModernTimeChip(
-                      _times[i],
-                      isSelected: isSelected,
-                      isInRange: isInRange,
-                      isValid: isValid,
-                      isDark: isDark,
-                      index: i,
-                    ),
-                  );
-                }),
-              );
-            },
+            ],
           ),
+        ),
 
         // 5. Pax / Pets & Nights section for Hospitality, Pet Hotel, Dining & Facility
         if (_isOvernightBooking ||
             _bookingType == BookingType.dining ||
             _bookingType == BookingType.facility) ...[
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
           _buildGlassBox(
             isDark: isDark,
             radius: 20,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             child: Column(
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: HugeIcon(
+                        icon: _bookingType == BookingType.petHotel
+                            ? HugeIcons.strokeRoundedHome01
+                            : HugeIcons.strokeRoundedUserGroup,
+                        size: 16,
+                        color: _accentPrimary,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -3816,13 +3961,13 @@ class _BookingsViewState extends State<BookingsView> {
                                         : 'booking.guests_facility'.tr())),
                             style: TextStyle(
                               fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               color: isDark
                                   ? Colors.white
                                   : const Color(0xFF0F172A),
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 1),
                           Text(
                             _bookingType == BookingType.petHotel
                                 ? 'booking.guests_pet_sub'.tr()
@@ -3839,6 +3984,7 @@ class _BookingsViewState extends State<BookingsView> {
                         ],
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Row(
                       children: [
                         HoldRepeatButton(
@@ -4090,46 +4236,68 @@ class _BookingsViewState extends State<BookingsView> {
           Row(
             children: [1, 2, 3, 4].map((hours) {
               final bool active = _facilityDurationHours == hours;
+              final bool canFitAnySlot = _times.any(
+                (t) => _canFitDurationFrom(t, _selectedDateIndex, durationHours: hours),
+              );
               return Expanded(
                 child: Padding(
                   padding: EdgeInsets.only(right: hours < 4 ? 7 : 0),
                   child: GestureDetector(
-                    onTap: () {
-                      if (_facilityDurationHours == hours) return;
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        _facilityDurationHours = hours;
-                        if (_selectedTimeIndex >= 0 &&
-                            _selectedTimeIndex < _times.length &&
-                            !_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
-                          _selectedTimeIndex = -1;
-                          _selectedTime = '';
-                        }
-                      });
-                    },
+                    onTap: !canFitAnySlot
+                        ? null
+                        : () {
+                            if (_facilityDurationHours == hours) return;
+                            HapticFeedback.selectionClick();
+                            bool clearedLateSlot = false;
+                            setState(() {
+                              _facilityDurationHours = hours;
+                              if (_selectedTimeIndex >= 0 &&
+                                  _selectedTimeIndex < _times.length &&
+                                  !_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
+                                _selectedTimeIndex = -1;
+                                _selectedTime = '';
+                                clearedLateSlot = true;
+                              }
+                            });
+                            if (clearedLateSlot && mounted) {
+                              showGlassToast(
+                                context,
+                                'booking.duration_exceeds_closing'.tr(args: [_closeTimeLabel]),
+                                isError: true,
+                              );
+                            }
+                          },
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 180),
                       height: 38,
                       decoration: BoxDecoration(
-                        gradient: active
+                        gradient: active && canFitAnySlot
                             ? LinearGradient(
                                 colors: [_accentPrimary, _accentSecondary],
                               )
                             : null,
-                        color: active
+                        color: active && canFitAnySlot
                             ? null
-                            : (isDark
-                                ? Colors.white.withValues(alpha: 0.06)
-                                : Colors.black.withValues(alpha: 0.04)),
+                            : (!canFitAnySlot
+                                ? (isDark
+                                    ? Colors.white.withValues(alpha: 0.025)
+                                    : Colors.black.withValues(alpha: 0.025))
+                                : (isDark
+                                    ? Colors.white.withValues(alpha: 0.06)
+                                    : Colors.black.withValues(alpha: 0.04))),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: active
+                          color: active && canFitAnySlot
                               ? _accentPrimary
-                              : (isDark
-                                  ? Colors.white.withValues(alpha: 0.12)
-                                  : Colors.black.withValues(alpha: 0.08)),
+                              : (!canFitAnySlot
+                                  ? (isDark
+                                      ? Colors.white.withValues(alpha: 0.05)
+                                      : Colors.black.withValues(alpha: 0.04))
+                                  : (isDark
+                                      ? Colors.white.withValues(alpha: 0.12)
+                                      : Colors.black.withValues(alpha: 0.08))),
                         ),
-                        boxShadow: active
+                        boxShadow: active && canFitAnySlot
                             ? [
                                 BoxShadow(
                                   color: _accentSecondary.withValues(alpha: 0.32),
@@ -4144,10 +4312,13 @@ class _BookingsViewState extends State<BookingsView> {
                           'booking.hours_unit'.tr(args: ['$hours']),
                           style: TextStyle(
                             fontSize: 12.5,
-                            fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                            color: active
+                            fontWeight: active && canFitAnySlot ? FontWeight.w800 : FontWeight.w600,
+                            decoration: !canFitAnySlot ? TextDecoration.lineThrough : null,
+                            color: active && canFitAnySlot
                                 ? Colors.white
-                                : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                                : (!canFitAnySlot
+                                    ? (isDark ? Colors.white24 : Colors.black26)
+                                    : (isDark ? Colors.white70 : const Color(0xFF334155))),
                           ),
                         ),
                       ),
