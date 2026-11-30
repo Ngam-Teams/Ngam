@@ -1976,5 +1976,24 @@
       "gadget_repair": "Phone & Laptop Repair",
       "coworking_space": "Co-working Space"
     }
+  },
+  "global_cart": {
+    "title": "My Cart",
+    "subtitle": "{} items • {} shops",
+    "subtitle_empty": "All your shops in one cart",
+    "empty_title": "Your Cart is Empty",
+    "empty_desc": "Browse local shops on Ngam and add products to your cart — items from every store will appear right here.",
+    "explore_btn": "Explore Stores",
+    "items_count": "{} items",
+    "subtotal_label": "Subtotal",
+    "checkout_shop_btn": "Checkout",
+    "clear_all_tooltip": "Clear Cart",
+    "clear_all_title": "Clear All Cart Items?",
+    "clear_all_desc": "Remove all items from all shops in your cart?",
+    "clear_confirm_btn": "Clear All",
+    "clear_shop_title": "Remove Shop Items?",
+    "clear_shop_desc": "Remove all items from {}?",
+    "remove_btn": "Remove",
+    "default_shop_name": "Ngam Store"
   }
 }

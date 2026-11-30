@@ -1976,5 +1976,24 @@
       "gadget_repair": "Baiki Telefon & Laptop",
       "coworking_space": "Ruang Kerja Bersama"
     }
+  },
+  "global_cart": {
+    "title": "Troli Saya",
+    "subtitle": "{} item • {} kedai",
+    "subtitle_empty": "Semua kedai dalam satu troli",
+    "empty_title": "Troli Anda Kosong",
+    "empty_desc": "Teroka kedai tempatan di Ngam dan tambah produk ke troli — barang daripada semua kedai akan terkumpul di sini.",
+    "explore_btn": "Teroka Kedai",
+    "items_count": "{} item",
+    "subtotal_label": "Jumlah",
+    "checkout_shop_btn": "Bayar",
+    "clear_all_tooltip": "Kosongkan Troli",
+    "clear_all_title": "Kosongkan Semua Troli?",
+    "clear_all_desc": "Buang semua barang daripada semua kedai dalam troli anda?",
+    "clear_confirm_btn": "Kosongkan",
+    "clear_shop_title": "Buang Barang Kedai Ini?",
+    "clear_shop_desc": "Buang semua barang daripada {}?",
+    "remove_btn": "Buang",
+    "default_shop_name": "Kedai Ngam"
   }
 }

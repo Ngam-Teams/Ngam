@@ -21,11 +21,13 @@ import 'notifications_sheet.dart';
 import '../../models/notification_data.dart';
 import '../../models/product_model.dart';
 import '../../services/home_personalization_service.dart';
+import '../../services/store_cart_service.dart';
 import '../../services/voucher_service.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/natural_aspect_image.dart';
 import '../explore/bookings_view.dart';
 import '../explore/business_store_view.dart';
+import '../explore/global_cart_screen.dart';
 import '../explore/my_bookings_view.dart';
 import '../explore/order_status_tracker_screen.dart';
 import '../explore/product_detail_screen.dart';
@@ -1359,7 +1361,68 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // 1. QR Scanner (First)
+                // 1. Global Multi-Shop Cart (Shopee-style)
+                GestureDetector(
+                  onTap: () {
+                    Navigator.of(context, rootNavigator: true).push(
+                      MaterialPageRoute(
+                        builder: (_) => const GlobalCartScreen(),
+                      ),
+                    );
+                  },
+                  behavior: HitTestBehavior.opaque,
+                  child: SizedBox(
+                    width: 38,
+                    height: 42,
+                    child: Center(
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedShoppingCart02,
+                            color: isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF1E293B),
+                            size: 19,
+                          ),
+                          ValueListenableBuilder<int>(
+                            valueListenable: StoreCartService.totalCountNotifier,
+                            builder: (context, count, _) {
+                              if (count <= 0) return const SizedBox.shrink();
+                              return Positioned(
+                                top: -5,
+                                right: -6,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                  constraints: const BoxConstraints(minWidth: 15, minHeight: 15),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF00B8D4),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: isDark ? const Color(0xFF161622) : Colors.white,
+                                      width: 1.2,
+                                    ),
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      count > 99 ? '99+' : count.toString(),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 8.5,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                // 2. QR Scanner
                 GestureDetector(
                   onTap: _openQrScanner,
                   behavior: HitTestBehavior.opaque,

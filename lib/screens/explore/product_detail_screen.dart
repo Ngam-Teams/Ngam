@@ -656,6 +656,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       itemNote: note,
       optionExtraPrice: extra,
       packQty: selectedPackQty,
+      shopMeta: {
+        ...widget.shop,
+        if (_shopDetails != null) ..._shopDetails!,
+        'id': _shopId,
+        'name': _shopName,
+        'business_name': _shopName,
+      },
     );
     showGlassToast(
       context,

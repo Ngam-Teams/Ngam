@@ -190,6 +190,15 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
       return;
     }
 
+    final shopMetaPayload = {
+      ...widget.shop,
+      'id': _shopId,
+      'name': _shopName,
+      'business_name': _shopName,
+      if (_syncedIndustry != null) 'business_industry': _syncedIndustry,
+      if (_syncedOperatingHours != null) 'operating_hours': _syncedOperatingHours,
+    };
+
     StoreCartService.addItem(
       _shopId,
       product,
@@ -197,6 +206,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
       selectedOption: selectedOption,
       itemNote: itemNote,
       optionExtraPrice: optionExtraPrice,
+      shopMeta: shopMetaPayload,
     );
     showGlassToast(context, 'Ditambah "${product.name}" ke dalam troli!');
   }
@@ -215,7 +225,17 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
     final index = _cart.indexWhere((c) => c.product.id == product.id);
     if (index < 0) {
-      StoreCartService.addItem(_shopId, product, quantity: 1);
+      StoreCartService.addItem(
+        _shopId,
+        product,
+        quantity: 1,
+        shopMeta: {
+          ...widget.shop,
+          'id': _shopId,
+          'name': _shopName,
+          'business_name': _shopName,
+        },
+      );
     }
 
     Navigator.push(
