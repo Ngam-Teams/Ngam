@@ -1,6 +1,6 @@
 {
-  "version": "1.0.140",
-  "build_number": 113,
-  "released_at": "2026-11-30T14:04:43Z",
-  "changelog": "Ganti kotak QR Pickup untuk pesanan penghantaran kurier kepada kad status kurier bertema Ngam (tanpa warna pink) dengan paparan status terkini serta halaman Jejak Penghantaran penuh gaya Shopee menggunakan GlassScaffold 1:1."
+  "version": "1.0.141",
+  "build_number": 114,
+  "released_at": "2026-11-30T14:42:04Z",
+  "changelog": "Kemas kini skrin Jejak Pesanan: paparan nombor tracking penuh, buang butang e-Receipt bertindih & elak overflow butang WhatsApp, kekalkan satu butang Dispute sahaja, susun e-Receipt & Download PDF sebelah-menyebelah gaya kaca gelap, dan buang butang Back bawah."
 }

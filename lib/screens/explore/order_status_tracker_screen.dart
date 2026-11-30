@@ -390,72 +390,36 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    child: Row(
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                courierLabel,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: textPrimary,
-                                ),
-                              ),
+                        Expanded(
+                          child: Text(
+                            courierLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: textPrimary,
                             ),
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                              decoration: BoxDecoration(
-                                color: (hasTracking ? accent : cyan).withValues(alpha: 0.15),
-                                borderRadius: BorderRadius.circular(100),
-                              ),
-                              child: Text(
-                                statusBadge,
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: hasTracking ? accent : cyan,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (hasTracking) ...[
-                          const SizedBox(height: 3),
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  '${'easyparcel.tracking_no_label'.tr()}: $_trackingNumber',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: textSecondary,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              GestureDetector(
-                                onTap: () {
-                                  Clipboard.setData(ClipboardData(text: _trackingNumber!));
-                                  showGlassToast(context, 'easyparcel.tracking_copied'.tr());
-                                },
-                                child: Icon(
-                                  Icons.copy_rounded,
-                                  size: 14,
-                                  color: cyan,
-                                ),
-                              ),
-                            ],
                           ),
-                        ],
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: (hasTracking ? accent : cyan).withValues(alpha: 0.15),
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                          child: Text(
+                            statusBadge,
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: hasTracking ? accent : cyan,
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -468,7 +432,41 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                 ],
               ),
 
-              const SizedBox(height: 14),
+              if (hasTracking) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${'easyparcel.tracking_no_label'.tr()}: $_trackingNumber',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: textSecondary,
+                          letterSpacing: 0.1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () {
+                        Clipboard.setData(ClipboardData(text: _trackingNumber!));
+                        showGlassToast(context, 'easyparcel.tracking_copied'.tr());
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Icon(
+                          Icons.copy_rounded,
+                          size: 15,
+                          color: cyan,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+
+              const SizedBox(height: 12),
 
               // Row 2: Single latest tracking status inside clean inner bar
               Container(
@@ -2396,118 +2394,78 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                       ),
                                     ],
                                   ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
                                     children: [
-                                    if (widget.orderId.isNotEmpty)
-                                      GestureDetector(
-                                        onTap: () {
-                                          Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                              builder: (_) => EreceiptScreen(orderId: widget.orderId),
-                                            ),
-                                          );
-                                        },
-                                        child: Container(
-                                          margin: const EdgeInsets.only(right: 6),
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF00E5FF).withValues(alpha: 0.14),
-                                            borderRadius: BorderRadius.circular(10),
-                                            border: Border.all(
-                                              color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
-                                            ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const HugeIcon(
-                                                icon: HugeIcons.strokeRoundedInvoice01,
-                                                color: Color(0xFF00E5FF),
-                                                size: 14,
+                                      if ((_shopId ?? widget.shopId ?? '').isNotEmpty)
+                                        GestureDetector(
+                                          onTap: _openShopChat,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF42A5F5).withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: const Color(0xFF42A5F5).withValues(alpha: 0.35),
                                               ),
-                                              const SizedBox(width: 5),
-                                              Text(
-                                                'order_status.action_view_ereceipt'.tr(),
-                                                style: const TextStyle(
-                                                  color: Color(0xFF00E5FF),
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    if ((_shopId ?? widget.shopId ?? '').isNotEmpty)
-                                      GestureDetector(
-                                        onTap: _openShopChat,
-                                        child: Container(
-                                          margin: const EdgeInsets.only(right: 6),
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF42A5F5).withValues(alpha: 0.14),
-                                            borderRadius: BorderRadius.circular(10),
-                                            border: Border.all(
-                                              color: const Color(0xFF42A5F5).withValues(alpha: 0.35),
                                             ),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const HugeIcon(
-                                                icon: HugeIcons.strokeRoundedChatting01,
-                                                color: Color(0xFF42A5F5),
-                                                size: 14,
-                                              ),
-                                              const SizedBox(width: 5),
-                                              Text(
-                                                'store.chat_shop'.tr(),
-                                                style: const TextStyle(
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const HugeIcon(
+                                                  icon: HugeIcons.strokeRoundedChatting01,
                                                   color: Color(0xFF42A5F5),
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.bold,
+                                                  size: 14,
                                                 ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    if (_shopPhone != null && _shopPhone!.trim().isNotEmpty)
-                                      GestureDetector(
-                                        onTap: _contactShopWhatsApp,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                                          decoration: BoxDecoration(
-                                            color: const Color(0xFF25D366).withValues(alpha: 0.14),
-                                            borderRadius: BorderRadius.circular(10),
-                                            border: Border.all(
-                                              color: const Color(0xFF25D366).withValues(alpha: 0.35),
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  'store.chat_shop'.tr(),
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF42A5F5),
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const HugeIcon(
-                                                icon: HugeIcons.strokeRoundedWhatsapp,
-                                                color: Color(0xFF25D366),
-                                                size: 14,
+                                        ),
+                                      if (_shopPhone != null && _shopPhone!.trim().isNotEmpty)
+                                        GestureDetector(
+                                          onTap: _contactShopWhatsApp,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF25D366).withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: const Color(0xFF25D366).withValues(alpha: 0.35),
                                               ),
-                                              const SizedBox(width: 5),
-                                              Text(
-                                                'order_status.contact_shop'.tr(),
-                                                style: const TextStyle(
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const HugeIcon(
+                                                  icon: HugeIcons.strokeRoundedWhatsapp,
                                                   color: Color(0xFF25D366),
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.bold,
+                                                  size: 14,
                                                 ),
-                                              ),
-                                            ],
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  'order_status.contact_shop'.tr(),
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF25D366),
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                  ],
-                                ),
+                                    ],
+                                  ),
                               ],
                             ),
                             ),
@@ -2914,55 +2872,6 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                      ] else if ((_status == 'preparing' || _status == 'in_progress' || _status == 'ready') &&
-                          _paymentStatus == 'paid') ...[
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.amber.withValues(alpha: isDark ? 0.10 : 0.07),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: Colors.amber.withValues(alpha: 0.30),
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              Text(
-                                'order_status.paid_preparing_cancel_info'.tr(),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark ? Colors.white70 : const Color(0xFF334155),
-                                  height: 1.35,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              SizedBox(
-                                width: double.infinity,
-                                height: 42,
-                                child: OutlinedButton.icon(
-                                  onPressed: _handleDisputeAction,
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: Colors.amber.shade700,
-                                    side: BorderSide(color: Colors.amber.withValues(alpha: 0.55)),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                  ),
-                                  icon: HugeIcon(
-                                    icon: HugeIcons.strokeRoundedAlert02,
-                                    color: Colors.amber.shade700,
-                                    size: 16,
-                                  ),
-                                  label: Text(
-                                    'order_status.request_refund_dispute_btn'.tr(),
-                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(height: 12),
                       ],
 
                       // 2. Star Review Button (Completed only & not reviewed) - Gold-Accented Glass Pill
@@ -3083,178 +2992,124 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                         const SizedBox(height: 12),
                       ],
 
-                      // 2.5 View Full Digital e-Receipt Button (save & claim Ngam points)
-                      if (widget.orderId.isNotEmpty) ...[
-                        Container(
-                          width: double.infinity,
-                          height: 50,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF38BDF8).withValues(alpha: isDark ? 0.10 : 0.08),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
-                              width: 1.2,
-                            ),
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(18),
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (_) => EreceiptScreen(orderId: widget.orderId),
+                      // 3. Side-by-side e-Receipt & Download PDF (matching Digital e-Receipt glass style)
+                      Row(
+                        children: [
+                          if (widget.orderId.isNotEmpty) ...[
+                            Expanded(
+                              child: Container(
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.04)
+                                      : Colors.black.withValues(alpha: 0.03),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.12)
+                                        : Colors.black.withValues(alpha: 0.09),
                                   ),
-                                );
-                              },
-                              child: Center(
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const HugeIcon(
-                                      icon: HugeIcons.strokeRoundedInvoice01,
-                                      color: Color(0xFF38BDF8),
-                                      size: 19,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      'payment_result.view_ereceipt_btn'.tr(),
-                                      style: const TextStyle(
-                                        color: Color(0xFF38BDF8),
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.2,
+                                ),
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(16),
+                                    onTap: () {
+                                      Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) => EreceiptScreen(orderId: widget.orderId),
+                                        ),
+                                      );
+                                    },
+                                    child: Center(
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          HugeIcon(
+                                            icon: HugeIcons.strokeRoundedInvoice01,
+                                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                            size: 17,
+                                          ),
+                                          const SizedBox(width: 7),
+                                          Flexible(
+                                            child: Text(
+                                              'order_status.action_view_ereceipt'.tr(),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                fontSize: 13.5,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
-                                  ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: Container(
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.04)
+                                    : Colors.black.withValues(alpha: 0.03),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.12)
+                                      : Colors.black.withValues(alpha: 0.09),
+                                ),
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: _isDownloadingPdf ? null : _downloadPdfReceipt,
+                                  child: Center(
+                                    child: _isDownloadingPdf
+                                        ? SizedBox(
+                                            width: 18,
+                                            height: 18,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                            ),
+                                          )
+                                        : Row(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              HugeIcon(
+                                                icon: HugeIcons.strokeRoundedDownload04,
+                                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                size: 17,
+                                              ),
+                                              const SizedBox(width: 7),
+                                              Flexible(
+                                                child: Text(
+                                                  'ereceipt.download_pdf_btn'.tr(),
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                                    fontSize: 13.5,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(height: 12),
-                      ],
-
-                      // 3. Primary PDF Receipt Download Button - Signature Ngam Electric Blue Pill
-                      Container(
-                        width: double.infinity,
-                        height: 52,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [AppTheme.primary, AppTheme.primaryDark],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(18),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppTheme.primary.withValues(alpha: 0.34),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(18),
-                            onTap: _isDownloadingPdf ? null : _downloadPdfReceipt,
-                            child: Center(
-                              child: _isDownloadingPdf
-                                  ? Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2.2,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 10),
-                                        Text(
-                                          'order_status.action_downloading_pdf'.tr(),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 14.5,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                      ],
-                                    )
-                                  : Row(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        const HugeIcon(
-                                          icon: HugeIcons.strokeRoundedInvoice01,
-                                          color: Colors.white,
-                                          size: 20,
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Text(
-                                          'order_status.action_download_pdf_receipt'.tr(),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 14.5,
-                                            fontWeight: FontWeight.w800,
-                                            letterSpacing: -0.2,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-
-                      // 4. Return Back Button - Signature Ngam Frosted Glass Pill
-                      Container(
-                        width: double.infinity,
-                        height: 50,
-                        decoration: BoxDecoration(
-                          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: isDark ? Colors.white.withValues(alpha: 0.14) : Colors.black.withValues(alpha: 0.09),
-                            width: 1,
-                          ),
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(18),
-                            onTap: () {
-                              if (Navigator.canPop(context)) {
-                                Navigator.pop(context);
-                              } else {
-                                Navigator.of(context).popUntil((route) => route.isFirst);
-                              }
-                            },
-                            child: Center(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  HugeIcon(
-                                    icon: HugeIcons.strokeRoundedArrowLeft01,
-                                    color: isDark ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF0F172A),
-                                    size: 18,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'order_status.action_back'.tr(),
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: isDark ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
+                        ],
                       ),
                     ],
                   ),
