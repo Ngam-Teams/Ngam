@@ -1996,7 +1996,14 @@
       "photography_studio": "Photo Studio",
       "printing_banner": "Printing & Banner",
       "gadget_repair": "Phone & Laptop Repair",
-      "coworking_space": "Co-working Space"
+      "coworking_space": "Co-working Space",
+      "plant_nursery": "Plant Shop & Nursery",
+      "bookstore_stationery": "Books & Stationery",
+      "electronics_shop": "Electronics & Gadgets",
+      "hardware_store": "Hardware & Building",
+      "furniture_decor": "Furniture & Decor",
+      "baby_toy_shop": "Baby & Toys",
+      "cosmetics_store": "Cosmetics & Skincare"
     }
   },
   "global_cart": {

@@ -1996,7 +1996,14 @@
       "photography_studio": "Studio Foto",
       "printing_banner": "Percetakan & Banner",
       "gadget_repair": "Baiki Telefon & Laptop",
-      "coworking_space": "Ruang Kerja Bersama"
+      "coworking_space": "Ruang Kerja Bersama",
+      "plant_nursery": "Kedai Pokok & Nurseri",
+      "bookstore_stationery": "Buku & Alat Tulis",
+      "electronics_shop": "Elektronik & Gajet",
+      "hardware_store": "Perkakasan & Bahan Binaan",
+      "furniture_decor": "Perabot & Hiasan Rumah",
+      "baby_toy_shop": "Bayi & Mainan",
+      "cosmetics_store": "Kosmetik & Penjagaan Kulit"
     }
   },
   "global_cart": {
