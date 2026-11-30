@@ -1,6 +1,6 @@
 {
-  "version": "1.0.142",
-  "build_number": 115,
-  "released_at": "2026-11-30T16:03:20Z",
-  "changelog": "Bina Troli Global Pelbagai Kedai gaya Shopee (GlobalCartScreen) dengan ikon troli & lencana jumlah langsung di header Laman Utama, pengelompokan item ikut kedai, kawalan kuantiti, dan checkout terus bagi setiap kedai."
+  "version": "1.0.143",
+  "build_number": 116,
+  "released_at": "2026-11-30T16:27:32Z",
+  "changelog": "Selaraskan status pesanan penghantaran kepada 4 langkah (Preparing → Shipped Out → Out for Delivery → Delivered) bersama kurier, paparkan kad Sedang Disediakan tanpa butang QR sebelum dihantar, dan aktifkan kad jejak kurier (3 langkah dalam skrin penuh) selepas penjual ship out."
 }

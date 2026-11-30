@@ -297,6 +297,101 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
         lowerFulfill.contains('pos');
   }
 
+  /// True once the merchant has shipped out / generated courier AWB or courier tracking is live.
+  bool get _hasCourierShippedOut {
+    if (!_isCourierDelivery) return false;
+    if (_trackingNumber != null && _trackingNumber!.trim().isNotEmpty) return true;
+    final s = '${_shipmentStatus ?? ''} ${_latestTrackingStatus ?? ''}'.toLowerCase();
+    return s.contains('in_transit') ||
+        s.contains('transit') ||
+        s.contains('shipped') ||
+        s.contains('picked') ||
+        s.contains('out_for_delivery') ||
+        s.contains('out for delivery') ||
+        s.contains('delivered') ||
+        _status == 'completed';
+  }
+
+  /// 4-step delivery flow synced with Ngam Business (step 0) + Courier (steps 1..3):
+  /// 0: Preparing -> 1: Shipped Out -> 2: Out for Delivery -> 3: Delivered
+  int get _deliveryStepIndex {
+    final s = '${_shipmentStatus ?? ''} ${_latestTrackingStatus ?? ''} $_status'.toLowerCase();
+    if (s.contains('delivered') || _status == 'completed') return 3;
+    if (s.contains('out_for_delivery') || s.contains('out for delivery')) return 2;
+    if (_hasCourierShippedOut) return 1;
+    return 0;
+  }
+
+  /// Pre-shipout card shown for courier delivery orders before seller ships out (NO QR button).
+  Widget _buildCourierPreparingCard(bool isDark) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF14141F) : Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.1)
+              : Colors.black.withValues(alpha: 0.08),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.04),
+            blurRadius: 18,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: const Center(
+              child: HugeIcon(
+                icon: HugeIcons.strokeRoundedPackage,
+                color: Color(0xFF00E5FF),
+                size: 22,
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _status == 'pending'
+                      ? 'order_status.prep_title_pending'.tr()
+                      : 'order_status.prep_title_cooking'.tr(),
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'order_status.delivery_prep_card_desc'.tr(),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openParcelTracking() {
     Navigator.push(
       context,
@@ -1670,6 +1765,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
   }
 
   int get _stepIndex {
+    if (_isCourierDelivery) return _deliveryStepIndex;
     switch (_status) {
       case 'pending':
         return 0;
@@ -1686,6 +1782,19 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
   }
 
   Color get _statusColor {
+    if (_status == 'cancelled') return Colors.redAccent;
+    if (_isAwaitingOnlinePayment) return const Color(0xFFF59E0B);
+    if (_isCourierDelivery) {
+      switch (_deliveryStepIndex) {
+        case 0:
+          return const Color(0xFF00B0FF);
+        case 1:
+          return const Color(0xFF00B8D4);
+        case 2:
+        case 3:
+          return const Color(0xFF10B981);
+      }
+    }
     switch (_status) {
       case 'pending':
         return const Color(0xFFFFB300);
@@ -1707,6 +1816,21 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
     if (_isAwaitingOnlinePayment) {
       return 'order_status.status_awaiting_payment_title'.tr();
     }
+    if (_status == 'cancelled') {
+      return 'order_status.status_cancelled_title'.tr();
+    }
+    if (_isCourierDelivery) {
+      switch (_deliveryStepIndex) {
+        case 0:
+          return 'order_status.delivery_preparing_title'.tr();
+        case 1:
+          return 'order_status.delivery_shipped_title'.tr();
+        case 2:
+          return 'order_status.delivery_out_title'.tr();
+        case 3:
+          return 'order_status.delivery_delivered_title'.tr();
+      }
+    }
     switch (_status) {
       case 'pending':
         return 'order_status.status_pending_title'.tr();
@@ -1727,6 +1851,23 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
   String get _statusSubtitle {
     if (_isAwaitingOnlinePayment) {
       return 'order_status.status_awaiting_payment_sub'.tr();
+    }
+    if (_status == 'cancelled') {
+      return _paymentStatus == 'refund_pending'
+          ? 'order_status.payment_refund_pending'.tr()
+          : 'order_status.status_cancelled_sub'.tr();
+    }
+    if (_isCourierDelivery) {
+      switch (_deliveryStepIndex) {
+        case 0:
+          return 'order_status.delivery_preparing_sub'.tr();
+        case 1:
+          return 'order_status.delivery_shipped_sub'.tr();
+        case 2:
+          return 'order_status.delivery_out_sub'.tr();
+        case 3:
+          return 'order_status.delivery_delivered_sub'.tr();
+      }
     }
     switch (_status) {
       case 'pending':
@@ -1848,11 +1989,17 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                       ? HugeIcons.strokeRoundedCancel01
                                       : (_isAwaitingOnlinePayment
                                           ? HugeIcons.strokeRoundedWallet02
-                                          : (_status == 'ready' || _status == 'completed'
-                                              ? HugeIcons.strokeRoundedCheckmarkCircle03
-                                              : (_status == 'preparing' || _status == 'in_progress'
-                                                  ? HugeIcons.strokeRoundedPackage
-                                                  : HugeIcons.strokeRoundedTime02))),
+                                          : (_isCourierDelivery
+                                              ? (_deliveryStepIndex >= 3
+                                                  ? HugeIcons.strokeRoundedCheckmarkCircle03
+                                                  : (_deliveryStepIndex >= 1
+                                                      ? HugeIcons.strokeRoundedDeliveryTruck01
+                                                      : HugeIcons.strokeRoundedPackage))
+                                              : (_status == 'ready' || _status == 'completed'
+                                                  ? HugeIcons.strokeRoundedCheckmarkCircle03
+                                                  : (_status == 'preparing' || _status == 'in_progress'
+                                                      ? HugeIcons.strokeRoundedPackage
+                                                      : HugeIcons.strokeRoundedTime02)))),
                                   color: _statusColor,
                                   size: 38,
                                 ),
@@ -1883,16 +2030,41 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                             if (_status != 'cancelled') ...[
                               const SizedBox(height: 24),
 
-                              // 4-Step Progress Indicator
+                              // 4-Step Progress Indicator (Delivery: Preparing -> Shipped Out -> Out for Delivery -> Delivered)
                               Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _buildStepNode('order_status.step_node_received'.tr(), 0, isDark),
+                                  _buildStepNode(
+                                    _isCourierDelivery
+                                        ? 'order_status.delivery_step_preparing'.tr()
+                                        : 'order_status.step_node_received'.tr(),
+                                    0,
+                                    isDark,
+                                  ),
                                   _buildStepLine(0, isDark),
-                                  _buildStepNode('order_status.step_node_preparing'.tr(), 1, isDark),
+                                  _buildStepNode(
+                                    _isCourierDelivery
+                                        ? 'order_status.delivery_step_shipped'.tr()
+                                        : 'order_status.step_node_preparing'.tr(),
+                                    1,
+                                    isDark,
+                                  ),
                                   _buildStepLine(1, isDark),
-                                  _buildStepNode('order_status.step_node_ready'.tr(), 2, isDark),
+                                  _buildStepNode(
+                                    _isCourierDelivery
+                                        ? 'order_status.delivery_step_out'.tr()
+                                        : 'order_status.step_node_ready'.tr(),
+                                    2,
+                                    isDark,
+                                  ),
                                   _buildStepLine(2, isDark),
-                                  _buildStepNode('order_status.step_node_completed'.tr(), 3, isDark),
+                                  _buildStepNode(
+                                    _isCourierDelivery
+                                        ? 'order_status.delivery_step_delivered'.tr()
+                                        : 'order_status.step_node_completed'.tr(),
+                                    3,
+                                    isDark,
+                                  ),
                                 ],
                               ),
                             ],
@@ -2043,7 +2215,9 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                       // Courier Delivery Card OR Pickup Verification / Kitchen Preparation Card
                       else if (_status != 'cancelled') ...[
                         if (_isCourierDelivery) ...[
-                          _buildCourierSummaryCard(isDark),
+                          _hasCourierShippedOut
+                              ? _buildCourierSummaryCard(isDark)
+                              : _buildCourierPreparingCard(isDark),
                         ] else if (_status == 'ready') ...[
                           // --- 1. READY FOR PICKUP: SHOW ACTIVE QR CODE ---
                           Container(
@@ -3142,51 +3316,59 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
     final bool isCompleted = _stepIndex >= index;
     final bool isCurrent = _stepIndex == index;
 
-    return Column(
-      children: [
-        Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isCompleted
-                ? _statusColor
-                : (isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.08)),
-            boxShadow: isCurrent
-                ? [
-                    BoxShadow(
-                      color: _statusColor.withValues(alpha: 0.4),
-                      blurRadius: 10,
-                      spreadRadius: 1,
-                    )
-                  ]
-                : [],
-          ),
-          child: Center(
-            child: isCompleted
-                ? const Icon(Icons.check, size: 16, color: Colors.black)
-                : Text(
-                    '${index + 1}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white54 : Colors.black45,
+    return SizedBox(
+      width: 64,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isCompleted
+                  ? _statusColor
+                  : (isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.08)),
+              boxShadow: isCurrent
+                  ? [
+                      BoxShadow(
+                        color: _statusColor.withValues(alpha: 0.4),
+                        blurRadius: 10,
+                        spreadRadius: 1,
+                      )
+                    ]
+                  : [],
+            ),
+            child: Center(
+              child: isCompleted
+                  ? const Icon(Icons.check, size: 16, color: Colors.black)
+                  : Text(
+                      '${index + 1}',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: isDark ? Colors.white54 : Colors.black45,
+                      ),
                     ),
-                  ),
+            ),
           ),
-        ),
-        const SizedBox(height: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
-            color: isCurrent
-                ? (isDark ? Colors.white : Colors.black87)
-                : (isDark ? Colors.white38 : Colors.black38),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 10,
+              height: 1.2,
+              fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+              color: isCurrent
+                  ? (isDark ? Colors.white : Colors.black87)
+                  : (isDark ? Colors.white38 : Colors.black38),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -3195,7 +3377,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
     return Expanded(
       child: Container(
         height: 2.5,
-        margin: const EdgeInsets.only(bottom: 16),
+        margin: const EdgeInsets.only(top: 13),
         color: isPassed
             ? _statusColor
             : (isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.08)),
