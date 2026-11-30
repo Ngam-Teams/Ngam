@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -19,12 +20,28 @@ class MyBookingsView extends StatefulWidget {
   State<MyBookingsView> createState() => _MyBookingsViewState();
 }
 
-class _MyBookingsViewState extends State<MyBookingsView> {
+class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObserver {
+  // Sticky in-memory cache per user so reopening or WebSocket reconnect never flashes/disappears
+  static String? _cachedUid;
+  static List<Map<String, dynamic>> _cachedBookings = [];
+  static List<Map<String, dynamic>> _cachedOrders = [];
+  static final Map<String, Map<String, dynamic>> _staticBusinessCache = {};
+  static final Map<String, List<Map<String, dynamic>>> _staticOrderItemsCache = {};
+  static final Map<String, Map<String, dynamic>> _staticOrderShipmentCache = {};
+
   int _selectedTab = 0; // 0 = Aktif / Akan Datang, 1 = Sejarah
   late int _categoryFilter; // 0 = Semua, 1 = Tempahan (Booking), 2 = Pesanan (Order)
 
-  late final Stream<List<Map<String, dynamic>>> _bookingsStream;
-  late final Stream<List<Map<String, dynamic>>> _ordersStream;
+  List<Map<String, dynamic>> _bookings = [];
+  List<Map<String, dynamic>> _orders = [];
+  bool _isInitialLoading = true;
+  bool _isRefreshing = false;
+
+  RealtimeChannel? _realtimeChannel;
+  Timer? _periodicRefreshTimer;
+  Timer? _debounceRefreshTimer;
+  final Set<String> _autoExpiredOrderIds = {};
+
   final Map<String, Map<String, dynamic>> _businessCache = {};
   final Map<String, List<Map<String, dynamic>>> _orderItemsCache = {};
   final Map<String, Map<String, dynamic>> _orderShipmentCache = {};
@@ -61,17 +78,22 @@ class _MyBookingsViewState extends State<MyBookingsView> {
       setState(() {
         for (final id in toFetch) {
           _orderItemsCache[id] = [];
+          _staticOrderItemsCache[id] = [];
         }
         for (final r in (rows as List)) {
           final oid = (r['order_id']?.toString() ?? '').trim().toLowerCase();
           if (oid.isNotEmpty) {
-            _orderItemsCache.putIfAbsent(oid, () => []).add(Map<String, dynamic>.from(r as Map));
+            final map = Map<String, dynamic>.from(r as Map);
+            _orderItemsCache.putIfAbsent(oid, () => []).add(map);
+            _staticOrderItemsCache.putIfAbsent(oid, () => []).add(map);
           }
         }
         for (final s in shipmentRows) {
           final oid = (s['order_id']?.toString() ?? '').trim().toLowerCase();
           if (oid.isNotEmpty && !_orderShipmentCache.containsKey(oid)) {
-            _orderShipmentCache[oid] = Map<String, dynamic>.from(s as Map);
+            final map = Map<String, dynamic>.from(s as Map);
+            _orderShipmentCache[oid] = map;
+            _staticOrderShipmentCache[oid] = map;
           }
         }
       });
@@ -159,19 +181,196 @@ class _MyBookingsViewState extends State<MyBookingsView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _categoryFilter = widget.initialCategoryFilter;
 
-    _bookingsStream = Supabase.instance.client
-        .from('bookings')
-        .stream(primaryKey: ['id'])
-        .order('created_at', ascending: false);
-
-    _ordersStream = Supabase.instance.client
-        .from('orders')
-        .stream(primaryKey: ['id'])
-        .order('created_at', ascending: false);
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid != null && uid == _cachedUid) {
+      _bookings = List<Map<String, dynamic>>.from(_cachedBookings);
+      _orders = List<Map<String, dynamic>>.from(_cachedOrders);
+      _businessCache.addAll(_staticBusinessCache);
+      _orderItemsCache.addAll(_staticOrderItemsCache);
+      _orderShipmentCache.addAll(_staticOrderShipmentCache);
+      if (_bookings.isNotEmpty || _orders.isNotEmpty) {
+        _isInitialLoading = false;
+      }
+    } else if (uid != _cachedUid) {
+      _cachedUid = uid;
+      _cachedBookings = [];
+      _cachedOrders = [];
+      _staticOrderItemsCache.clear();
+      _staticOrderShipmentCache.clear();
+    }
 
     _preloadBusinesses();
+    _refreshAll(silent: !_isInitialLoading);
+    _setupRealtime();
+
+    // Keep data fresh even when WebSocket sleeps on mobile Chrome/PWA
+    _periodicRefreshTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      if (mounted) _refreshAll(silent: true);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _periodicRefreshTimer?.cancel();
+    _debounceRefreshTimer?.cancel();
+    if (_realtimeChannel != null) {
+      try {
+        Supabase.instance.client.removeChannel(_realtimeChannel!);
+      } catch (_) {}
+      _realtimeChannel = null;
+    }
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      _refreshAll(silent: true);
+    }
+  }
+
+  void _setupRealtime() {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      _realtimeChannel = Supabase.instance.client
+          .channel('my_bookings_live_${uid.substring(0, 8)}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'bookings',
+            callback: (_) => _scheduleSilentRefresh(),
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'orders',
+            callback: (_) => _scheduleSilentRefresh(),
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'order_shipments',
+            callback: (_) => _scheduleSilentRefresh(),
+          )
+          .subscribe();
+    } catch (e) {
+      debugPrint('[MyBookingsView] Realtime channel setup error: $e');
+    }
+  }
+
+  void _scheduleSilentRefresh() {
+    _debounceRefreshTimer?.cancel();
+    _debounceRefreshTimer = Timer(const Duration(milliseconds: 450), () {
+      if (mounted) _refreshAll(silent: true);
+    });
+  }
+
+  Future<void> _refreshAll({bool silent = true}) async {
+    if (_isRefreshing) return;
+    final myUid = Supabase.instance.client.auth.currentUser?.id;
+    if (myUid == null) {
+      if (mounted && _isInitialLoading) {
+        setState(() => _isInitialLoading = false);
+      }
+      return;
+    }
+
+    _isRefreshing = true;
+    final db = Supabase.instance.client;
+
+    try {
+      List<Map<String, dynamic>>? fetchedBookings;
+      List<Map<String, dynamic>>? fetchedOrders;
+
+      // 1. Fetch user bookings (with resilient fallback)
+      try {
+        final bRows = await db
+            .from('bookings')
+            .select('*')
+            .or('customer_id.eq.$myUid,booking_metadata->>customer_auth_id.eq.$myUid')
+            .order('created_at', ascending: false)
+            .limit(100);
+        fetchedBookings = (bRows as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      } catch (_) {
+        try {
+          final bRows = await db
+              .from('bookings')
+              .select('*')
+              .order('created_at', ascending: false)
+              .limit(150);
+          fetchedBookings = (bRows as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        } catch (be) {
+          debugPrint('[MyBookingsView] Bookings fetch error (keeping cache): $be');
+        }
+      }
+
+      // 2. Fetch user orders
+      try {
+        final oRows = await db
+            .from('orders')
+            .select('*')
+            .eq('owner_user_id', myUid)
+            .order('created_at', ascending: false)
+            .limit(100);
+        fetchedOrders = (oRows as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      } catch (oe) {
+        debugPrint('[MyBookingsView] Orders fetch error (keeping cache): $oe');
+      }
+
+      // 3. Always refresh order_shipments for current orders so courier steps stay up to date
+      final ordersForShipments = fetchedOrders ?? _orders;
+      final orderIds = ordersForShipments
+          .map((o) => (o['id']?.toString() ?? '').trim().toLowerCase())
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+
+      Map<String, Map<String, dynamic>>? freshShipments;
+      if (orderIds.isNotEmpty) {
+        try {
+          final sRows = await db
+              .from('order_shipments')
+              .select('order_id, courier_name, awb_number, status, latest_tracking_status, created_at')
+              .inFilter('order_id', orderIds)
+              .order('created_at', ascending: false);
+          freshShipments = {};
+          for (final s in (sRows as List)) {
+            final oid = (s['order_id']?.toString() ?? '').trim().toLowerCase();
+            if (oid.isNotEmpty && !freshShipments.containsKey(oid)) {
+              freshShipments[oid] = Map<String, dynamic>.from(s as Map);
+            }
+          }
+        } catch (se) {
+          debugPrint('[MyBookingsView] Shipments refresh skipped: $se');
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        if (fetchedBookings != null) {
+          _bookings = fetchedBookings;
+          _cachedUid = myUid;
+          _cachedBookings = List<Map<String, dynamic>>.from(fetchedBookings);
+        }
+        if (fetchedOrders != null) {
+          _orders = fetchedOrders;
+          _cachedUid = myUid;
+          _cachedOrders = List<Map<String, dynamic>>.from(fetchedOrders);
+        }
+        if (freshShipments != null) {
+          _orderShipmentCache.addAll(freshShipments);
+          _staticOrderShipmentCache.addAll(freshShipments);
+        }
+        _isInitialLoading = false;
+      });
+    } finally {
+      _isRefreshing = false;
+    }
   }
 
   Future<void> _preloadBusinesses() async {
@@ -184,7 +383,9 @@ class _MyBookingsViewState extends State<MyBookingsView> {
         for (final r in (rows as List)) {
           final id = r['id']?.toString() ?? '';
           if (id.isNotEmpty) {
-            _businessCache[id] = Map<String, dynamic>.from(r as Map);
+            final map = Map<String, dynamic>.from(r as Map);
+            _businessCache[id] = map;
+            _staticBusinessCache[id] = map;
           }
         }
       });
@@ -320,16 +521,11 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                   ),
                   const SizedBox(height: 16),
 
-                  // --- COMBINED REALTIME STREAM AREA (BOOKINGS + ORDERS) ---
+                  // --- COMBINED CACHED + AUTO-REFRESH AREA (BOOKINGS + ORDERS) ---
                   Expanded(
-                    child: StreamBuilder<List<Map<String, dynamic>>>(
-                      stream: _bookingsStream,
-                      builder: (context, bookingSnap) {
-                        return StreamBuilder<List<Map<String, dynamic>>>(
-                          stream: _ordersStream,
-                          builder: (context, orderSnap) {
-                            if (bookingSnap.connectionState == ConnectionState.waiting &&
-                                orderSnap.connectionState == ConnectionState.waiting) {
+                    child: Builder(
+                      builder: (context) {
+                            if (_isInitialLoading && _bookings.isEmpty && _orders.isEmpty) {
                               return const Center(
                                 child: CircularProgressIndicator(color: Color(0xFF2196F3)),
                               );
@@ -338,7 +534,7 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                             final myUid = Supabase.instance.client.auth.currentUser?.id;
 
                             // 1. Format Bookings
-                            final rawBookings = bookingSnap.data ?? [];
+                            final rawBookings = _bookings;
                             final myBookings = rawBookings.where((b) {
                               final meta = b['booking_metadata'] as Map<String, dynamic>?;
                               final belongsToUser =
@@ -418,7 +614,7 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                             }).toList();
 
                             // 2. Format Orders
-                            final rawOrders = orderSnap.data ?? [];
+                            final rawOrders = _orders;
                             final myOrders = rawOrders.where((o) {
                               if (myUid == null) return false;
                               if (o['owner_user_id'] != myUid) return false;
@@ -437,7 +633,8 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                                 if (createdDt != null &&
                                     DateTime.now().difference(createdDt).inMinutes >= 15) {
                                   final oid = o['id']?.toString() ?? '';
-                                  if (oid.isNotEmpty) {
+                                  if (oid.isNotEmpty && !_autoExpiredOrderIds.contains(oid)) {
+                                    _autoExpiredOrderIds.add(oid);
                                     final expReason = 'order_status.cancel_reason_auto_expired'.tr();
                                     final cleanNotes = rawNotes.replaceAll(RegExp(r'\[Sebab Batal:[^\]]*\]'), '').trim();
                                     final newNotes = cleanNotes.isEmpty
@@ -448,7 +645,7 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                                         .update({'status': 'cancelled', 'notes': newNotes})
                                         .eq('id', oid)
                                         .neq('payment_status', 'paid')
-                                        .then((_) {}, onError: (_) {});
+                                        .then((_) => _scheduleSilentRefresh(), onError: (_) {});
                                   }
                                 }
                               }
@@ -596,8 +793,6 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                                   ? _buildListView(upcomingList, isDark, isHistory: false)
                                   : _buildListView(historyList, isDark, isHistory: true),
                             );
-                          },
-                        );
                       },
                     ),
                   ),
@@ -723,57 +918,73 @@ class _MyBookingsViewState extends State<MyBookingsView> {
       final emptyText = isHistory
           ? 'my_bookings.empty_history'.tr()
           : 'my_bookings.empty_active'.tr();
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
-                  shape: BoxShape.circle,
-                ),
-                child: HugeIcon(
-                  icon: isHistory ? HugeIcons.strokeRoundedClock01 : HugeIcons.strokeRoundedCalendar03,
-                  color: isDark ? Colors.white38 : Colors.grey.shade400,
-                  size: 32,
+      return RefreshIndicator(
+        color: const Color(0xFF2196F3),
+        onRefresh: () => _refreshAll(silent: true),
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
+                          shape: BoxShape.circle,
+                        ),
+                        child: HugeIcon(
+                          icon: isHistory ? HugeIcons.strokeRoundedClock01 : HugeIcons.strokeRoundedCalendar03,
+                          color: isDark ? Colors.white38 : Colors.grey.shade400,
+                          size: 32,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        emptyText,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: isDark ? Colors.white54 : Colors.grey.shade600,
+                          height: 1.5,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(
-                emptyText,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: isDark ? Colors.white54 : Colors.grey.shade600,
-                  height: 1.5,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       );
     }
 
-    return ListView.builder(
-      physics: const BouncingScrollPhysics(),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        final isOrder = item['record_type'] == 'order';
+    return RefreshIndicator(
+      color: const Color(0xFF2196F3),
+      onRefresh: () => _refreshAll(silent: true),
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
+        itemCount: items.length,
+        itemBuilder: (context, index) {
+          final item = items[index];
+          final isOrder = item['record_type'] == 'order';
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: isOrder
-              ? _buildOrderCard(context, item, isDark, isHistory: isHistory)
-              : (isHistory
-                  ? _buildHistoryTicket(context, item, isDark)
-                  : _buildUpcomingTicket(context, item, isDark)),
-        );
-      },
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: isOrder
+                ? _buildOrderCard(context, item, isDark, isHistory: isHistory)
+                : (isHistory
+                    ? _buildHistoryTicket(context, item, isDark)
+                    : _buildUpcomingTicket(context, item, isDark)),
+          );
+        },
+      ),
     );
   }
 
