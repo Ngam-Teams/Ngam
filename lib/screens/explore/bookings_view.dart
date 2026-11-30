@@ -158,6 +158,15 @@ class _BookingsViewState extends State<BookingsView> {
   String _openTimeLabel = '09:00';
   String _closeTimeLabel = '22:00';
 
+  /// Context-aware booking order for Sports / Facility venues:
+  /// - Entered from QR Banner / Discover / General "Book" button (no initialCourtId):
+  ///   Date -> Match Duration -> Available Time -> Choose Available Court (Time-First).
+  /// - Entered from a specific Court card on Ngam Home / Storefront (initialCourtId set):
+  ///   Pre-selected Court on top -> Date -> Match Duration -> Available Time (Court-First).
+  bool get _isTimeFirstFacilityMode =>
+      _isFacilityBooking &&
+      (widget.initialCourtId == null || widget.initialCourtId!.trim().isEmpty);
+
   Map<String, String>? get _selectedCourtMap {
     if (!_isFacilityBooking || _staffs.isEmpty) return null;
     final idx = _frontCardIndex.clamp(0, _staffs.length - 1);
@@ -171,11 +180,11 @@ class _BookingsViewState extends State<BookingsView> {
     return rate > 0;
   }
 
-  /// Calculates exact court rental total across _facilityDurationHours,
-  /// applying Day Rate vs Night LED Rate hour-by-hour based on night_start_hour.
-  double _calculateSelectedCourtTotal() {
-    final c = _selectedCourtMap;
-    if (c == null) return 0.0;
+  /// Calculates exact court rental total for a specific court index across
+  /// _facilityDurationHours, applying Day Rate vs Night LED Rate hour-by-hour.
+  double _calculateCourtTotalForIndex(int courtIdx) {
+    if (courtIdx < 0 || courtIdx >= _staffs.length) return 0.0;
+    final c = _staffs[courtIdx];
     final double dayRate = double.tryParse(c['hourly_rate'] ?? '') ?? 0.0;
     final double nightRate = double.tryParse(c['night_rate'] ?? '') ?? 0.0;
     final int nightStart = int.tryParse(c['night_start_hour'] ?? '') ?? 19;
@@ -199,6 +208,13 @@ class _BookingsViewState extends State<BookingsView> {
       sum += isNight ? nightRate : dayRate;
     }
     return double.parse(sum.toStringAsFixed(2));
+  }
+
+  /// Calculates exact court rental total across _facilityDurationHours,
+  /// applying Day Rate vs Night LED Rate hour-by-hour based on night_start_hour.
+  double _calculateSelectedCourtTotal() {
+    if (!_isFacilityBooking || _staffs.isEmpty) return 0.0;
+    return _calculateCourtTotalForIndex(_frontCardIndex.clamp(0, _staffs.length - 1));
   }
   List<Map<String, String>> _staffs = [];
   final List<Map<String, String>> _dates = [];
@@ -1355,15 +1371,16 @@ class _BookingsViewState extends State<BookingsView> {
     }
   }
 
-  bool _isSingleSlotAvailable(String timeStr, int dateIndex) {
+  bool _isSingleSlotAvailable(String timeStr, int dateIndex, {int? courtIndex}) {
     if (dateIndex < 0 || dateIndex >= _dates.length) return false;
 
+    final int targetIdx = courtIndex ?? _frontCardIndex;
     final String targetDate = _dates[dateIndex]['fullDate']!.substring(0, 10);
-    final String selectedStaffName = _staffs.isNotEmpty && _frontCardIndex < _staffs.length
-        ? (_staffs[_frontCardIndex]['name'] ?? '')
+    final String selectedStaffName = _staffs.isNotEmpty && targetIdx >= 0 && targetIdx < _staffs.length
+        ? (_staffs[targetIdx]['name'] ?? '')
         : '';
-    final String selectedStaffId = _staffs.isNotEmpty && _frontCardIndex < _staffs.length
-        ? (_staffs[_frontCardIndex]['id'] ?? '')
+    final String selectedStaffId = _staffs.isNotEmpty && targetIdx >= 0 && targetIdx < _staffs.length
+        ? (_staffs[targetIdx]['id'] ?? '')
         : '';
     final bool isSpecificStaff = selectedStaffId.isNotEmpty &&
         selectedStaffId != 'any' &&
@@ -1408,10 +1425,33 @@ class _BookingsViewState extends State<BookingsView> {
   /// Checks whether a booking starting at [timeStr] on [dateIndex] can fit
   /// [durationHours] consecutive open & unbooked hourly slots without exceeding
   /// the venue's closing time.
-  bool _canFitDurationFrom(String timeStr, int dateIndex, {int? durationHours}) {
+  ///
+  /// When [courtIndex] is null and [_isTimeFirstFacilityMode] is active, returns
+  /// true if AT LEAST ONE court is available for the entire match window.
+  bool _canFitDurationFrom(
+    String timeStr,
+    int dateIndex, {
+    int? durationHours,
+    int? courtIndex,
+  }) {
     if (!_isFacilityBooking) {
-      return _isSingleSlotAvailable(timeStr, dateIndex);
+      return _isSingleSlotAvailable(timeStr, dateIndex, courtIndex: courtIndex);
     }
+
+    if (courtIndex == null && _isTimeFirstFacilityMode && _staffs.isNotEmpty) {
+      for (int cIdx = 0; cIdx < _staffs.length; cIdx++) {
+        if (_canFitDurationFrom(
+          timeStr,
+          dateIndex,
+          durationHours: durationHours,
+          courtIndex: cIdx,
+        )) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     final int hours = (durationHours ?? _facilityDurationHours).clamp(1, 8);
     final int startIdx = _times.indexOf(timeStr);
     if (startIdx < 0 || startIdx + hours > _times.length) return false;
@@ -1427,9 +1467,41 @@ class _BookingsViewState extends State<BookingsView> {
           ? slotMins - startMins
           : (slotMins + 24 * 60) - startMins;
       if (diff != offset * 60) return false;
-      if (!_isSingleSlotAvailable(slot, dateIndex)) return false;
+      if (!_isSingleSlotAvailable(slot, dateIndex, courtIndex: courtIndex)) return false;
     }
     return true;
+  }
+
+  int _availableCourtCountForSlot(String timeStr, int dateIndex) {
+    if (!_isFacilityBooking || _staffs.isEmpty) return 0;
+    int free = 0;
+    for (int cIdx = 0; cIdx < _staffs.length; cIdx++) {
+      if (_canFitDurationFrom(timeStr, dateIndex, courtIndex: cIdx)) {
+        free++;
+      }
+    }
+    return free;
+  }
+
+  void _ensureAvailableCourtForSelectedTime() {
+    if (!_isTimeFirstFacilityMode ||
+        _staffs.isEmpty ||
+        _selectedTimeIndex < 0 ||
+        _selectedTimeIndex >= _times.length) {
+      return;
+    }
+    final String slot = _times[_selectedTimeIndex];
+    if (_frontCardIndex >= 0 &&
+        _frontCardIndex < _staffs.length &&
+        _canFitDurationFrom(slot, _selectedDateIndex, courtIndex: _frontCardIndex)) {
+      return;
+    }
+    for (int cIdx = 0; cIdx < _staffs.length; cIdx++) {
+      if (_canFitDurationFrom(slot, _selectedDateIndex, courtIndex: cIdx)) {
+        _frontCardIndex = cIdx;
+        return;
+      }
+    }
   }
 
   bool _isTimeValid(String timeStr, int dateIndex) {
@@ -3479,8 +3551,11 @@ class _BookingsViewState extends State<BookingsView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // 1. Horizontal Glass Staff / Station / Suite Selector
-        _buildStaffSelector(isDark),
-        const SizedBox(height: 20),
+        // (In Time-First facility mode — QR / Discover / general Book — courts appear right below Available Time)
+        if (!_isTimeFirstFacilityMode) ...[
+          _buildStaffSelector(isDark),
+          const SizedBox(height: 20),
+        ],
 
         // 2 & 3. Unified Select Date Calendar Card (matches Match Duration card template)
         _buildGlassBox(
@@ -3918,6 +3993,12 @@ class _BookingsViewState extends State<BookingsView> {
           ),
         ),
 
+        // 4b. Time-First Available Court Selector (for QR / Discover / general Book entry)
+        if (_isTimeFirstFacilityMode) ...[
+          const SizedBox(height: 18),
+          _buildTimeFirstCourtSelector(isDark),
+        ],
+
         // 5. Pax / Pets & Nights section for Hospitality, Pet Hotel, Dining & Facility
         if (_isOvernightBooking ||
             _bookingType == BookingType.dining ||
@@ -4257,6 +4338,8 @@ class _BookingsViewState extends State<BookingsView> {
                                 _selectedTimeIndex = -1;
                                 _selectedTime = '';
                                 clearedLateSlot = true;
+                              } else {
+                                _ensureAvailableCourtForSelectedTime();
                               }
                             });
                             if (clearedLateSlot && mounted) {
@@ -4333,6 +4416,298 @@ class _BookingsViewState extends State<BookingsView> {
     );
   }
 
+  /// Time-First Available Court Selector (shown below Available Time when entered
+  /// from QR Banner / Discover / general "Book" button without a pre-selected court).
+  Widget _buildTimeFirstCourtSelector(bool isDark) {
+    final bool hasTime = _selectedTimeIndex >= 0 && _selectedTimeIndex < _times.length;
+    final String? chosenSlot = hasTime ? _times[_selectedTimeIndex] : null;
+    final String rangeText = _selectedTimeRangeLabel;
+    final int freeCount = chosenSlot != null
+        ? _availableCourtCountForSlot(chosenSlot, _selectedDateIndex)
+        : _staffs.length;
+
+    return _buildGlassBox(
+      isDark: isDark,
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: HugeIcon(
+                  icon: _providerSummaryIcon,
+                  size: 16,
+                  color: _accentPrimary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'booking.time_first_court_title'.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    const SizedBox(height: 1),
+                    Text(
+                      hasTime && rangeText.isNotEmpty
+                          ? 'booking.time_first_court_sub_for_window'.tr(args: [rangeText])
+                          : 'booking.time_first_court_sub_pick_time'.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_staffs.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: (freeCount > 0 ? _accentPrimary : const Color(0xFFEF4444))
+                        .withValues(alpha: isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(100),
+                    border: Border.all(
+                      color: (freeCount > 0 ? _accentPrimary : const Color(0xFFEF4444))
+                          .withValues(alpha: 0.4),
+                      width: 0.9,
+                    ),
+                  ),
+                  child: Text(
+                    'booking.courts_free_badge'.tr(args: ['$freeCount']),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: freeCount > 0
+                          ? (isDark ? const Color(0xFF34D399) : _accentSecondary)
+                          : const Color(0xFFF87171),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_staffs.isEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.04)
+                    : Colors.black.withValues(alpha: 0.03),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  HugeIcon(
+                    icon: _providerSummaryIcon,
+                    size: 18,
+                    color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'booking.courts_not_configured_desc'.tr(),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Column(
+              children: List.generate(_staffs.length, (cIdx) {
+                final court = _staffs[cIdx];
+                final bool isAvailable = chosenSlot == null
+                    ? true
+                    : _canFitDurationFrom(chosenSlot, _selectedDateIndex, courtIndex: cIdx);
+                final bool isSelected = _frontCardIndex == cIdx && isAvailable;
+                final double totalRm = _calculateCourtTotalForIndex(cIdx);
+                final double hourlyRm = double.tryParse(court['hourly_rate'] ?? '') ?? 0.0;
+                final String priceLabel = hasTime && totalRm > 0
+                    ? 'RM${_fmtMoney(totalRm)}'
+                    : (hourlyRm > 0 ? 'RM${_fmtMoney(hourlyRm)}/hr' : '');
+
+                return Padding(
+                  padding: EdgeInsets.only(bottom: cIdx < _staffs.length - 1 ? 8 : 0),
+                  child: GestureDetector(
+                    onTap: !isAvailable
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            setState(() {
+                              _frontCardIndex = cIdx;
+                              final mp = int.tryParse(court['max_players'] ?? '');
+                              if (mp != null && mp > 0) {
+                                _paxCount = mp.clamp(1, 30);
+                              }
+                            });
+                          },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12)
+                            : (!isAvailable
+                                ? (isDark
+                                    ? Colors.white.withValues(alpha: 0.025)
+                                    : Colors.black.withValues(alpha: 0.025))
+                                : (isDark
+                                    ? Colors.white.withValues(alpha: 0.05)
+                                    : Colors.black.withValues(alpha: 0.03))),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isSelected
+                              ? _accentPrimary
+                              : (!isAvailable
+                                  ? (isDark
+                                      ? Colors.white.withValues(alpha: 0.05)
+                                      : Colors.black.withValues(alpha: 0.04))
+                                  : (isDark
+                                      ? Colors.white.withValues(alpha: 0.1)
+                                      : Colors.black.withValues(alpha: 0.07))),
+                          width: isSelected ? 1.4 : 1.0,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? _accentPrimary
+                                  : (isDark
+                                      ? Colors.white.withValues(alpha: 0.07)
+                                      : Colors.black.withValues(alpha: 0.05)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Center(
+                              child: HugeIcon(
+                                icon: _providerSummaryIcon,
+                                size: 16,
+                                color: isSelected
+                                    ? Colors.white
+                                    : (!isAvailable
+                                        ? (isDark ? Colors.white24 : Colors.black26)
+                                        : _accentPrimary),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 11),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  court['name'] ?? '',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: !isAvailable
+                                        ? (isDark ? Colors.white30 : Colors.black38)
+                                        : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                  ),
+                                ),
+                                if ((court['role'] ?? '').isNotEmpty) ...[
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    court['role']!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: !isAvailable
+                                          ? (isDark ? Colors.white24 : Colors.black26)
+                                          : (isDark ? Colors.white54 : const Color(0xFF64748B)),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              if (priceLabel.isNotEmpty)
+                                Text(
+                                  priceLabel,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w900,
+                                    color: !isAvailable
+                                        ? (isDark ? Colors.white24 : Colors.black26)
+                                        : (isSelected
+                                            ? (isDark ? const Color(0xFF34D399) : _accentSecondary)
+                                            : (isDark ? Colors.white : const Color(0xFF0F172A))),
+                                  ),
+                                ),
+                              const SizedBox(height: 2),
+                              Text(
+                                isAvailable
+                                    ? 'booking.court_status_available'.tr()
+                                    : 'booking.court_status_booked'.tr(),
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isAvailable
+                                      ? (isDark ? const Color(0xFF34D399) : const Color(0xFF059669))
+                                      : const Color(0xFFF87171),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(width: 8),
+                          Icon(
+                            isSelected
+                                ? Icons.check_circle_rounded
+                                : (isAvailable
+                                    ? Icons.radio_button_unchecked_rounded
+                                    : Icons.block_rounded),
+                            size: 18,
+                            color: isSelected
+                                ? _accentPrimary
+                                : (!isAvailable
+                                    ? (isDark ? Colors.white24 : Colors.black26)
+                                    : (isDark ? Colors.white30 : Colors.black26)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildModernTimeChip(
     String time, {
     required bool isSelected,
@@ -4379,6 +4754,7 @@ class _BookingsViewState extends State<BookingsView> {
                 _selectedTimeIndex = index;
                 _selectedTime = time;
                 _shopName = _resolvedShopName;
+                _ensureAvailableCourtForSelectedTime();
               });
               _saveDraftToPreventLoss(_shopName, _selectedTime);
             }
