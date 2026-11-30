@@ -1,6 +1,6 @@
 {
-  "version": "1.0.139",
-  "build_number": 112,
-  "released_at": "2026-11-30T12:51:10Z",
-  "changelog": "Seragamkan header Digital e-Receipt & Payment Successful menggunakan GlassScaffold 1:1 Ngam serta selaraskan warna kad & garisan Payment Successful mengikut tema gelap/cerah sebenar."
+  "version": "1.0.140",
+  "build_number": 113,
+  "released_at": "2026-11-30T14:04:43Z",
+  "changelog": "Ganti kotak QR Pickup untuk pesanan penghantaran kurier kepada kad status kurier bertema Ngam (tanpa warna pink) dengan paparan status terkini serta halaman Jejak Penghantaran penuh gaya Shopee menggunakan GlassScaffold 1:1."
 }

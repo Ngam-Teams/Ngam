@@ -1433,7 +1433,12 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                                             item['paymentStatus'] == 'pending' &&
                                             !(payMethod.toLowerCase().contains('cash') || payMethod.toLowerCase().contains('tunai')))
                                         ? 'my_bookings.action_pay_now'.tr()
-                                        : 'my_bookings.action_track_order'.tr()),
+                                        : ((item['courier_name']?.toString().trim().isNotEmpty == true ||
+                                                item['tracking_number']?.toString().trim().isNotEmpty == true ||
+                                                (item['notes']?.toString().toLowerCase() ?? '').contains('[courier:') ||
+                                                (item['notes']?.toString().toLowerCase() ?? '').contains('[kurier:'))
+                                            ? 'my_bookings.action_track_delivery'.tr()
+                                            : 'my_bookings.action_track_order'.tr())),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(

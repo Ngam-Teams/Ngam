@@ -21,6 +21,7 @@ import '../../widgets/glass_toast.dart';
 import '../receipt/ereceipt_screen.dart';
 import '../shared/chat_screen.dart';
 import 'dispute_center_screen.dart';
+import 'parcel_tracking_screen.dart';
 
 class OrderStatusTrackerScreen extends StatefulWidget {
   final String orderId;
@@ -73,6 +74,8 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
   String? _trackingUrl;
   String? _shipmentStatus;
   String? _latestTrackingStatus;
+  DateTime? _shipmentUpdatedAt;
+  List<Map<String, dynamic>> _trackingEvents = [];
   String? _chipPurchaseId;
   String? _fulfillmentLabel;
   String? _bookingTime;
@@ -270,21 +273,293 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
   String? _extractCourierFromNotes(String? notes) {
     if (notes == null || notes.isEmpty) return null;
     final m = RegExp(r'\[Kurier:\s*([^|\]]+)', caseSensitive: false).firstMatch(notes);
+    if (m != null) return m.group(1)?.trim();
+    final c = RegExp(r'\[Courier:\s*([^(\]]+)', caseSensitive: false).firstMatch(notes);
+    return c?.group(1)?.trim();
+  }
+
+  String? _extractDeliveryAddressFromNotes(String? notes) {
+    if (notes == null || notes.isEmpty) return null;
+    final m = RegExp(r'Alamat:\s*([^)\]]+)', caseSensitive: false).firstMatch(notes);
     return m?.group(1)?.trim();
+  }
+
+  bool get _isCourierDelivery {
+    if (_courierName != null && _courierName!.trim().isNotEmpty) return true;
+    if (_trackingNumber != null && _trackingNumber!.trim().isNotEmpty) return true;
+    final lowerNotes = (_notes ?? '').toLowerCase();
+    final lowerFulfill = (_fulfillmentLabel ?? widget.fulfillmentType ?? '').toLowerCase();
+    return lowerNotes.contains('[courier:') ||
+        lowerNotes.contains('[kurier:') ||
+        lowerFulfill.contains('courier') ||
+        lowerFulfill.contains('kurier') ||
+        lowerFulfill.contains('delivery') ||
+        lowerFulfill.contains('pos');
+  }
+
+  void _openParcelTracking() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ParcelTrackingScreen(
+          orderRef: _displayOrderRef,
+          courierName: _courierName ?? _extractCourierFromNotes(_notes),
+          trackingNumber: _trackingNumber,
+          trackingUrl: _trackingUrl,
+          shipmentStatus: _shipmentStatus,
+          latestTrackingStatus: _latestTrackingStatus,
+          orderStatus: _status,
+          deliveryAddress: _extractDeliveryAddressFromNotes(_notes),
+          orderCreatedAt: _orderCreatedAt,
+          shipmentUpdatedAt: _shipmentUpdatedAt,
+          trackingEvents: _trackingEvents,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCourierSummaryCard(bool isDark) {
+    final accent = const Color(0xFF10B981);
+    final cyan = const Color(0xFF00B8D4);
+    final cardBg = isDark ? const Color(0xFF14141F) : Colors.white;
+    final cardBorder = isDark
+        ? Colors.white.withValues(alpha: 0.1)
+        : Colors.black.withValues(alpha: 0.08);
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textSecondary = isDark ? Colors.white60 : const Color(0xFF64748B);
+    final courierLabel = (_courierName != null && _courierName!.trim().isNotEmpty)
+        ? _courierName!.trim()
+        : (_extractCourierFromNotes(_notes) ?? 'easyparcel.order_shipping_title'.tr());
+    final hasTracking = _trackingNumber != null && _trackingNumber!.trim().isNotEmpty;
+
+    final String statusBadge = (_shipmentStatus != null && _shipmentStatus!.trim().isNotEmpty)
+        ? _shipmentStatus!.replaceAll('_', ' ').toUpperCase()
+        : (hasTracking
+            ? 'easyparcel.status_shipped'.tr()
+            : 'easyparcel.status_awaiting_awb'.tr());
+
+    final String singleStatusLine =
+        (_latestTrackingStatus != null && _latestTrackingStatus!.trim().isNotEmpty)
+            ? _latestTrackingStatus!.trim()
+            : (_status == 'completed'
+                ? 'easyparcel.event_delivered'.tr()
+                : (hasTracking
+                    ? 'easyparcel.event_awb_arranged'.tr(args: [courierLabel])
+                    : 'easyparcel.event_seller_preparing'.tr()));
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: _openParcelTracking,
+        borderRadius: BorderRadius.circular(24),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: cardBorder),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.04),
+                blurRadius: 18,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Row 1: Truck icon + Courier name + Status pill + Chevron
+              Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: (hasTracking ? accent : cyan).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Center(
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedDeliveryTruck01,
+                        color: hasTracking ? accent : cyan,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                courierLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: textPrimary,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: (hasTracking ? accent : cyan).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(100),
+                              ),
+                              child: Text(
+                                statusBadge,
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: hasTracking ? accent : cyan,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (hasTracking) ...[
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  '${'easyparcel.tracking_no_label'.tr()}: $_trackingNumber',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: textSecondary,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              GestureDetector(
+                                onTap: () {
+                                  Clipboard.setData(ClipboardData(text: _trackingNumber!));
+                                  showGlassToast(context, 'easyparcel.tracking_copied'.tr());
+                                },
+                                child: Icon(
+                                  Icons.copy_rounded,
+                                  size: 14,
+                                  color: cyan,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: textSecondary,
+                    size: 22,
+                  ),
+                ],
+              ),
+
+              const SizedBox(height: 14),
+
+              // Row 2: Single latest tracking status inside clean inner bar
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.04)
+                      : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.07)
+                        : Colors.black.withValues(alpha: 0.05),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: hasTracking ? accent : cyan,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            singleStatusLine,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: hasTracking ? accent : textPrimary,
+                              height: 1.3,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'easyparcel.tap_for_timeline'.tr(),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadShipmentTracking() async {
     try {
-      final row = await Supabase.instance.client
-          .from('order_shipments')
-          .select('courier_name, awb_number, tracking_url, status, latest_tracking_status')
-          .eq('order_id', widget.orderId)
-          .order('created_at', ascending: false)
-          .limit(1)
-          .maybeSingle();
+      Map<String, dynamic>? row;
+      try {
+        row = await Supabase.instance.client
+            .from('order_shipments')
+            .select('courier_name, awb_number, tracking_url, status, latest_tracking_status, tracking_events, updated_at, created_at')
+            .eq('order_id', widget.orderId)
+            .order('created_at', ascending: false)
+            .limit(1)
+            .maybeSingle();
+      } catch (_) {
+        row = await Supabase.instance.client
+            .from('order_shipments')
+            .select('courier_name, awb_number, tracking_url, status, latest_tracking_status, updated_at, created_at')
+            .eq('order_id', widget.orderId)
+            .order('created_at', ascending: false)
+            .limit(1)
+            .maybeSingle();
+      }
       if (row != null && mounted) {
+        final rawEvents = row['tracking_events'];
+        final parsedEvents = rawEvents is List
+            ? rawEvents.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+            : <Map<String, dynamic>>[];
+        final tsStr = (row['updated_at'] ?? row['created_at'])?.toString();
         setState(() {
-          final cn = row['courier_name']?.toString();
+          final cn = row!['courier_name']?.toString();
           if (cn != null && cn.isNotEmpty) _courierName = cn;
           final awb = row['awb_number']?.toString();
           if (awb != null && awb.isNotEmpty) _trackingNumber = awb;
@@ -292,6 +567,8 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
           if (tUrl != null && tUrl.isNotEmpty) _trackingUrl = tUrl;
           _shipmentStatus = row['status']?.toString();
           _latestTrackingStatus = row['latest_tracking_status']?.toString();
+          _shipmentUpdatedAt = tsStr != null ? DateTime.tryParse(tsStr)?.toLocal() : null;
+          _trackingEvents = parsedEvents;
         });
       }
     } catch (_) {}
@@ -1765,9 +2042,11 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                         ),
                         const SizedBox(height: 18),
                       ]
-                      // Pickup Verification or Kitchen Preparation Card (hide if cancelled or awaiting online payment)
+                      // Courier Delivery Card OR Pickup Verification / Kitchen Preparation Card
                       else if (_status != 'cancelled') ...[
-                        if (_status == 'ready') ...[
+                        if (_isCourierDelivery) ...[
+                          _buildCourierSummaryCard(isDark),
+                        ] else if (_status == 'ready') ...[
                           // --- 1. READY FOR PICKUP: SHOW ACTIVE QR CODE ---
                           Container(
                             width: double.infinity,
@@ -2373,141 +2652,6 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                             if (_providerName != null && _providerName!.isNotEmpty) ...[
                               _divider(isDark),
                               _detailRow('order_status.staff_assigned'.tr(), _providerName!, isDark),
-                            ],
-
-                            // 9.5 Status Penghantaran Kurier (EasyParcel)
-                            if ((_courierName != null && _courierName!.isNotEmpty) ||
-                                (_trackingNumber != null && _trackingNumber!.isNotEmpty)) ...[
-                              _divider(isDark),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFEC008C).withValues(alpha: isDark ? 0.10 : 0.06),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: const Color(0xFFEC008C).withValues(alpha: isDark ? 0.35 : 0.22),
-                                  ),
-                                ),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.local_shipping_rounded, color: Color(0xFFEC008C), size: 16),
-                                        const SizedBox(width: 7),
-                                        Expanded(
-                                          child: Text(
-                                            'easyparcel.order_shipping_title'.tr(),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w800,
-                                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                            ),
-                                          ),
-                                        ),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                          decoration: BoxDecoration(
-                                            color: (_trackingNumber != null && _trackingNumber!.isNotEmpty)
-                                                ? const Color(0xFF10B981).withValues(alpha: 0.18)
-                                                : Colors.amber.withValues(alpha: 0.18),
-                                            borderRadius: BorderRadius.circular(100),
-                                          ),
-                                          child: Text(
-                                            (_shipmentStatus != null && _shipmentStatus!.isNotEmpty)
-                                                ? _shipmentStatus!.toUpperCase()
-                                                : ((_trackingNumber != null && _trackingNumber!.isNotEmpty)
-                                                    ? 'easyparcel.status_shipped'.tr()
-                                                    : 'easyparcel.status_awaiting_awb'.tr()),
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.w800,
-                                              color: (_trackingNumber != null && _trackingNumber!.isNotEmpty)
-                                                  ? const Color(0xFF10B981)
-                                                  : Colors.amber.shade700,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    if (_courierName != null && _courierName!.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        _courierName!,
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: isDark ? Colors.white : const Color(0xFF1E293B),
-                                        ),
-                                      ),
-                                    ],
-                                    if (_trackingNumber != null && _trackingNumber!.isNotEmpty) ...[
-                                      const SizedBox(height: 6),
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              '${'easyparcel.tracking_no_label'.tr()}: $_trackingNumber',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.w600,
-                                                color: isDark ? Colors.white70 : const Color(0xFF334155),
-                                              ),
-                                            ),
-                                          ),
-                                          GestureDetector(
-                                            onTap: () {
-                                              Clipboard.setData(ClipboardData(text: _trackingNumber!));
-                                              showGlassToast(context, 'easyparcel.tracking_copied'.tr());
-                                            },
-                                            child: const Padding(
-                                              padding: EdgeInsets.all(4),
-                                              child: Icon(Icons.copy_rounded, size: 15, color: Color(0xFFEC008C)),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                    if (_latestTrackingStatus != null && _latestTrackingStatus!.isNotEmpty) ...[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        _latestTrackingStatus!,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF2563EB),
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ],
-                                    if (_trackingUrl != null && _trackingUrl!.isNotEmpty) ...[
-                                      const SizedBox(height: 8),
-                                      SizedBox(
-                                        width: double.infinity,
-                                        child: OutlinedButton.icon(
-                                          style: OutlinedButton.styleFrom(
-                                            foregroundColor: const Color(0xFFEC008C),
-                                            side: BorderSide(color: const Color(0xFFEC008C).withValues(alpha: 0.5)),
-                                            padding: const EdgeInsets.symmetric(vertical: 8),
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                          ),
-                                          onPressed: () async {
-                                            final uri = Uri.tryParse(_trackingUrl!);
-                                            if (uri != null) {
-                                              await launchUrl(uri, mode: LaunchMode.externalApplication);
-                                            }
-                                          },
-                                          icon: const Icon(Icons.open_in_new_rounded, size: 15),
-                                          label: Text(
-                                            'easyparcel.track_parcel_btn'.tr(),
-                                            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
                             ],
 
                             // 10. Nota Pelanggan
