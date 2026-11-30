@@ -615,7 +615,15 @@
     "receipt_date": "Tarikh",
     "receipt_unpaid_cash": "BELUM BAYAR (Tunai di Kaunter)",
     "receipt_paid": "LULUS BAYAR",
-    "receipt_thanks": "Terima kasih atas pesanan anda!"
+    "receipt_thanks": "Terima kasih atas pesanan anda!",
+    "qr_total_payment": "Jumlah Bayaran",
+    "qr_payment_within": "Bayar Dalam Masa",
+    "qr_due_on": "Tamat pada {}",
+    "qr_scan_below": "Imbas kod DuitNow QR di bawah",
+    "qr_malaysia_national_qr": "MALAYSIA NATIONAL QR",
+    "qr_awaiting_payment": "Menunggu pembayaran",
+    "qr_powered_by_chip": "DIKUASAKAN OLEH CHIP",
+    "qr_proof_note": "Simpan salinan bukti pembayaran anda untuk tujuan pengesahan, jika perlu."
   },
   "chat": {
     "messages": "Mesej",

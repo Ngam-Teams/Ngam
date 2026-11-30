@@ -1121,131 +1121,241 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
                         ),
                       ] else ...[
                         // -----------------------------------------------------
-                        // 2B. DUITNOW QR — KEKAL DALAM HALAMAN (GAYA SHOPEE)
-                        // -----------------------------------------------------
+                        // 2B. DUITNOW QR — REKA BENTUK BARU (CHIP/SHOPEE INSPIRED)
+                        Builder(builder: (_) {
+                          final due = DateTime.now().add(Duration(seconds: _secondsRemaining));
+                          final h12 = due.hour % 12 == 0 ? 12 : due.hour % 12;
+                          final dueStr =
+                              '${due.day.toString().padLeft(2, '0')}/${due.month.toString().padLeft(2, '0')}/${due.year} '
+                              '${h12.toString().padLeft(2, '0')}:${due.minute.toString().padLeft(2, '0')} ${due.hour >= 12 ? 'PM' : 'AM'}';
+                          final mmss =
+                              '${(_secondsRemaining ~/ 60).toString().padLeft(2, '0')}:${(_secondsRemaining % 60).toString().padLeft(2, '0')}';
+                          const pink = Color(0xFFED0058);
+                          return Container(
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: cardBg,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: cardBorder),
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'payment_modal.qr_total_payment'.tr(),
+                                        style: TextStyle(color: textSecondary, fontSize: 13, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                    Text(
+                                      currencyFormat.format(_purchase?.amount ?? widget.amount),
+                                      style: TextStyle(color: textPrimary, fontSize: 20, fontWeight: FontWeight.w900),
+                                    ),
+                                  ],
+                                ),
+                                Divider(height: 22, color: cardBorder),
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'payment_modal.qr_payment_within'.tr(),
+                                        style: TextStyle(color: textSecondary, fontSize: 13, fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                    Column(
+                                      crossAxisAlignment: CrossAxisAlignment.end,
+                                      children: [
+                                        Text(
+                                          mmss,
+                                          style: const TextStyle(color: pink, fontSize: 18, fontWeight: FontWeight.w900),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'payment_modal.qr_due_on'.tr(args: [dueStr]),
+                                          style: TextStyle(color: textSecondary, fontSize: 11.5),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 14),
+
                         RepaintBoundary(
                           key: _qrCardBoundaryKey,
                           child: Container(
-                            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+                            padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
                             decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(24),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFFFF2D7A), Color(0xFFED0058), Color(0xFFC8004B)],
+                              ),
+                              borderRadius: BorderRadius.circular(26),
                               boxShadow: [
                                 BoxShadow(
-                                  color: const Color(0xFFED0058).withValues(alpha: isDark ? 0.18 : 0.10),
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 8),
+                                  color: const Color(0xFFED0058).withValues(alpha: isDark ? 0.30 : 0.22),
+                                  blurRadius: 26,
+                                  offset: const Offset(0, 10),
                                 ),
                               ],
                             ),
                             child: Column(
                               children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4.5),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFED0058),
-                                        borderRadius: BorderRadius.circular(8),
-                                      ),
-                                      child: const Text(
-                                        'DuitNow QR',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 12.5,
-                                          letterSpacing: 0.4,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
                                 Text(
-                                  widget.shopName,
+                                  'payment_modal.qr_scan_below'.tr(),
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
-                                    color: Color(0xFF334155),
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w700,
+                                    color: Colors.white,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
-                                const SizedBox(height: 14),
+                                const SizedBox(height: 12),
                                 Container(
-                                  padding: const EdgeInsets.all(12),
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
                                   decoration: BoxDecoration(
                                     color: Colors.white,
-                                    borderRadius: BorderRadius.circular(18),
-                                    border: Border.all(
-                                      color: const Color(0xFFED0058).withValues(alpha: 0.22),
-                                      width: 1.5,
-                                    ),
+                                    borderRadius: BorderRadius.circular(20),
                                   ),
-                                  child: SizedBox(
-                                    width: 220,
-                                    height: 220,
-                                    child: QrImageView(
-                                      data: (_purchase?.duitNowUrl.isNotEmpty == true)
-                                          ? _purchase!.duitNowUrl
-                                          : (_purchase?.checkoutUrl.isNotEmpty == true
-                                              ? _purchase!.checkoutUrl
-                                              : 'https://gate.chip-in.asia'),
-                                      version: QrVersions.auto,
-                                      eyeStyle: const QrEyeStyle(
-                                        eyeShape: QrEyeShape.square,
-                                        color: Color(0xFFED0058),
-                                      ),
-                                      dataModuleStyle: const QrDataModuleStyle(
-                                        dataModuleShape: QrDataModuleShape.square,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                Text(
-                                  currencyFormat.format(_purchase?.amount ?? widget.amount),
-                                  style: const TextStyle(
-                                    color: Color(0xFF0F172A),
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.6,
-                                  ),
-                                ),
-                                const SizedBox(height: 6),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const SizedBox(
-                                      width: 12,
-                                      height: 12,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Color(0xFFED0058),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        'payment_modal.waiting_realtime_conf'.tr(),
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: Color(0xFF64748B),
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
+                                  child: Column(
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4.5),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFED0058),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: const Text(
+                                          'DuitNow QR',
+                                          style: TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 12.5,
+                                            letterSpacing: 0.4,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        widget.shopName,
+                                        textAlign: TextAlign.center,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Color(0xFF334155),
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      LayoutBuilder(builder: (context, c) {
+                                        final side = c.maxWidth.clamp(160.0, 240.0);
+                                        return SizedBox(
+                                          width: side,
+                                          height: side,
+                                          child: QrImageView(
+                                            data: (_purchase?.duitNowUrl.isNotEmpty == true)
+                                                ? _purchase!.duitNowUrl
+                                                : (_purchase?.checkoutUrl.isNotEmpty == true
+                                                    ? _purchase!.checkoutUrl
+                                                    : 'https://gate.chip-in.asia'),
+                                            version: QrVersions.auto,
+                                            backgroundColor: Colors.white,
+                                            eyeStyle: const QrEyeStyle(
+                                              eyeShape: QrEyeShape.square,
+                                              color: Color(0xFFED0058),
+                                            ),
+                                            dataModuleStyle: const QrDataModuleStyle(
+                                              dataModuleShape: QrDataModuleShape.square,
+                                              color: Colors.black,
+                                            ),
+                                          ),
+                                        );
+                                      }),
+                                      const SizedBox(height: 10),
+                                      Text(
+                                        currencyFormat.format(_purchase?.amount ?? widget.amount),
+                                        style: const TextStyle(
+                                          color: Color(0xFF0F172A),
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w900,
+                                          letterSpacing: -0.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  'payment_modal.qr_malaysia_national_qr'.tr(),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.4,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                         ),
+                        const SizedBox(height: 12),
+
+                        // Status + Powered by CHIP
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: cardBg,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: cardBorder),
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const SizedBox(
+                                    width: 13,
+                                    height: 13,
+                                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFED0058)),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Flexible(
+                                    child: Text(
+                                      'payment_modal.qr_awaiting_payment'.tr(),
+                                      style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w800),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'payment_modal.waiting_realtime_conf'.tr(),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(color: textSecondary, fontSize: 11.5),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'payment_modal.qr_powered_by_chip'.tr(),
+                                style: TextStyle(
+                                  color: textSecondary.withValues(alpha: 0.8),
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.0,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         const SizedBox(height: 14),
 
-                        // Primary Actions (Shopee-style Save QR + Verify Paid)
                         _buildActionButton(
                           label: _isSavingQr
                               ? 'payment_modal.saving_qr'.tr()
@@ -1274,33 +1384,47 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
                         ),
                         const SizedBox(height: 14),
 
-                        // Shopee-style 3-step DuitNow QR guide card
+                        // Collapsible How To Pay
                         Container(
-                          padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
                             color: cardBg,
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(color: cardBorder),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
+                          child: Theme(
+                            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                            child: ExpansionTile(
+                              tilePadding: const EdgeInsets.symmetric(horizontal: 16),
+                              childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                              iconColor: textSecondary,
+                              collapsedIconColor: textSecondary,
+                              title: Text(
                                 'payment_modal.qr_how_to_pay'.tr(),
-                                style: TextStyle(
-                                  color: textPrimary,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
+                                style: TextStyle(color: textPrimary, fontSize: 13.5, fontWeight: FontWeight.w800),
                               ),
-                              const SizedBox(height: 10),
-                              _buildStepLine('1', 'payment_modal.qr_step_1'.tr(), textSecondary),
-                              const SizedBox(height: 8),
-                              _buildStepLine('2', 'payment_modal.qr_step_2'.tr(), textSecondary),
-                              const SizedBox(height: 8),
-                              _buildStepLine('3', 'payment_modal.qr_step_3'.tr(), textSecondary),
-                            ],
+                              children: [
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      _buildStepLine('1', 'payment_modal.qr_step_1'.tr(), textSecondary),
+                                      const SizedBox(height: 8),
+                                      _buildStepLine('2', 'payment_modal.qr_step_2'.tr(), textSecondary),
+                                      const SizedBox(height: 8),
+                                      _buildStepLine('3', 'payment_modal.qr_step_3'.tr(), textSecondary),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'payment_modal.qr_proof_note'.tr(),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: textSecondary, fontSize: 11.5, height: 1.4),
                         ),
                         const SizedBox(height: 12),
 

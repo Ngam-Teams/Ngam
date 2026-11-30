@@ -615,7 +615,15 @@
     "receipt_date": "Date",
     "receipt_unpaid_cash": "UNPAID (Cash at Counter)",
     "receipt_paid": "PAYMENT APPROVED",
-    "receipt_thanks": "Thank you for your order!"
+    "receipt_thanks": "Thank you for your order!",
+    "qr_total_payment": "Total Payment",
+    "qr_payment_within": "Payment Within",
+    "qr_due_on": "Due on {}",
+    "qr_scan_below": "Scan DuitNow QR code below",
+    "qr_malaysia_national_qr": "MALAYSIA NATIONAL QR",
+    "qr_awaiting_payment": "Awaiting payment",
+    "qr_powered_by_chip": "POWERED BY CHIP",
+    "qr_proof_note": "Keep a copy of your payment proof for verification purposes, if needed."
   },
   "chat": {
     "messages": "Messages",

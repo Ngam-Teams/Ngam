@@ -1,6 +1,8 @@
 {
-  "version": "1.0.147",
-  "build_number": 120,
-  "released_at": "2026-11-30T17:18:47Z",
-  "changelog": "Baiki pepijat kritikal harga berbeza semasa pembayaran CHIP (harga varian & kos penghantaran kini disahkan tepat pada RPC pelayan, e-Resit & PDF), serta gabungkan kad Menunggu Pembayaran dengan kad status utama tanpa garisan status sementara belum dibayar."
+  "version": "1.0.148",
+  "build_number": 121,
+  "released_at": "2026-11-30T17:23:36Z",
+  "changelog": [
+    "Reka bentuk baru halaman DuitNow QR: kad jumlah + kiraan 'Payment Within' + tarikh tamat, bingkai pink DuitNow dengan QR putih (sesuai dark/light), MALAYSIA NATIONAL QR, status 'Awaiting payment', Powered by CHIP, Save QR, How To Pay boleh lipat & nota bukti bayaran."
+  ]
 }
