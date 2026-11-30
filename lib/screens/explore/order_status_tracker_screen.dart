@@ -294,6 +294,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
         lowerFulfill.contains('courier') ||
         lowerFulfill.contains('kurier') ||
         lowerFulfill.contains('delivery') ||
+        lowerFulfill.contains('penghantaran') ||
         lowerFulfill.contains('pos');
   }
 
@@ -2031,42 +2032,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                               const SizedBox(height: 24),
 
                               // 4-Step Progress Indicator (Delivery: Preparing -> Shipped Out -> Out for Delivery -> Delivered)
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildStepNode(
-                                    _isCourierDelivery
-                                        ? 'order_status.delivery_step_preparing'.tr()
-                                        : 'order_status.step_node_received'.tr(),
-                                    0,
-                                    isDark,
-                                  ),
-                                  _buildStepLine(0, isDark),
-                                  _buildStepNode(
-                                    _isCourierDelivery
-                                        ? 'order_status.delivery_step_shipped'.tr()
-                                        : 'order_status.step_node_preparing'.tr(),
-                                    1,
-                                    isDark,
-                                  ),
-                                  _buildStepLine(1, isDark),
-                                  _buildStepNode(
-                                    _isCourierDelivery
-                                        ? 'order_status.delivery_step_out'.tr()
-                                        : 'order_status.step_node_ready'.tr(),
-                                    2,
-                                    isDark,
-                                  ),
-                                  _buildStepLine(2, isDark),
-                                  _buildStepNode(
-                                    _isCourierDelivery
-                                        ? 'order_status.delivery_step_delivered'.tr()
-                                        : 'order_status.step_node_completed'.tr(),
-                                    3,
-                                    isDark,
-                                  ),
-                                ],
-                              ),
+                              _buildHeroStepper(isDark),
                             ],
                           ],
                         ),
@@ -3312,76 +3278,113 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
     );
   }
 
-  Widget _buildStepNode(String label, int index, bool isDark) {
-    final bool isCompleted = _stepIndex >= index;
-    final bool isCurrent = _stepIndex == index;
+  Widget _buildHeroStepper(bool isDark) {
+    final labels = _isCourierDelivery
+        ? [
+            'order_status.delivery_step_preparing'.tr(),
+            'order_status.delivery_step_shipped'.tr(),
+            'order_status.delivery_step_out'.tr(),
+            'order_status.delivery_step_delivered'.tr(),
+          ]
+        : [
+            'order_status.step_node_received'.tr(),
+            'order_status.step_node_preparing'.tr(),
+            'order_status.step_node_ready'.tr(),
+            'order_status.step_node_completed'.tr(),
+          ];
 
-    return SizedBox(
-      width: 64,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: isCompleted
-                  ? _statusColor
-                  : (isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.08)),
-              boxShadow: isCurrent
-                  ? [
-                      BoxShadow(
-                        color: _statusColor.withValues(alpha: 0.4),
-                        blurRadius: 10,
-                        spreadRadius: 1,
-                      )
-                    ]
-                  : [],
-            ),
-            child: Center(
-              child: isCompleted
-                  ? const Icon(Icons.check, size: 16, color: Colors.black)
-                  : Text(
-                      '${index + 1}',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white54 : Colors.black45,
+    final inactiveColor = isDark
+        ? Colors.white12
+        : Colors.black.withValues(alpha: 0.08);
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: List.generate(labels.length, (index) {
+        final bool isCompleted = _stepIndex >= index;
+        final bool isCurrent = _stepIndex == index;
+        final bool isFirst = index == 0;
+        final bool isLast = index == labels.length - 1;
+        final bool leftPassed = _stepIndex >= index;
+        final bool rightPassed = _stepIndex > index;
+
+        return Expanded(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: 30,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: isFirst
+                          ? const SizedBox.shrink()
+                          : Container(
+                              height: 2.5,
+                              color: leftPassed ? _statusColor : inactiveColor,
+                            ),
+                    ),
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isCompleted ? _statusColor : inactiveColor,
+                        boxShadow: isCurrent
+                            ? [
+                                BoxShadow(
+                                  color: _statusColor.withValues(alpha: 0.4),
+                                  blurRadius: 10,
+                                  spreadRadius: 1,
+                                )
+                              ]
+                            : [],
+                      ),
+                      child: Center(
+                        child: isCompleted
+                            ? const Icon(Icons.check, size: 16, color: Colors.black)
+                            : Text(
+                                '${index + 1}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark ? Colors.white54 : Colors.black45,
+                                ),
+                              ),
                       ),
                     ),
-            ),
+                    Expanded(
+                      child: isLast
+                          ? const SizedBox.shrink()
+                          : Container(
+                              height: 2.5,
+                              color: rightPassed ? _statusColor : inactiveColor,
+                            ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 2),
+                child: Text(
+                  labels[index],
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    height: 1.2,
+                    fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
+                    color: isCurrent
+                        ? (isDark ? Colors.white : Colors.black87)
+                        : (isDark ? Colors.white38 : Colors.black38),
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 10,
-              height: 1.2,
-              fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
-              color: isCurrent
-                  ? (isDark ? Colors.white : Colors.black87)
-                  : (isDark ? Colors.white38 : Colors.black38),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStepLine(int index, bool isDark) {
-    final bool isPassed = _stepIndex > index;
-    return Expanded(
-      child: Container(
-        height: 2.5,
-        margin: const EdgeInsets.only(top: 13),
-        color: isPassed
-            ? _statusColor
-            : (isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.08)),
-      ),
+        );
+      }),
     );
   }
 

@@ -27,6 +27,7 @@ class _MyBookingsViewState extends State<MyBookingsView> {
   late final Stream<List<Map<String, dynamic>>> _ordersStream;
   final Map<String, Map<String, dynamic>> _businessCache = {};
   final Map<String, List<Map<String, dynamic>>> _orderItemsCache = {};
+  final Map<String, Map<String, dynamic>> _orderShipmentCache = {};
   final Set<String> _pendingOrderItemFetches = {};
   final Set<String> _pendingBizFetches = {};
 
@@ -45,6 +46,17 @@ class _MyBookingsViewState extends State<MyBookingsView> {
           .select('order_id, product_name, quantity, unit_price, subtotal')
           .inFilter('order_id', toFetch);
 
+      List<dynamic> shipmentRows = [];
+      try {
+        shipmentRows = await Supabase.instance.client
+            .from('order_shipments')
+            .select('order_id, courier_name, awb_number, status, latest_tracking_status, created_at')
+            .inFilter('order_id', toFetch)
+            .order('created_at', ascending: false);
+      } catch (se) {
+        debugPrint('[MyBookingsView] Shipment fetch skipped/error: $se');
+      }
+
       if (!mounted) return;
       setState(() {
         for (final id in toFetch) {
@@ -54,6 +66,12 @@ class _MyBookingsViewState extends State<MyBookingsView> {
           final oid = (r['order_id']?.toString() ?? '').trim().toLowerCase();
           if (oid.isNotEmpty) {
             _orderItemsCache.putIfAbsent(oid, () => []).add(Map<String, dynamic>.from(r as Map));
+          }
+        }
+        for (final s in shipmentRows) {
+          final oid = (s['order_id']?.toString() ?? '').trim().toLowerCase();
+          if (oid.isNotEmpty && !_orderShipmentCache.containsKey(oid)) {
+            _orderShipmentCache[oid] = Map<String, dynamic>.from(s as Map);
           }
         }
       });
@@ -532,6 +550,10 @@ class _MyBookingsViewState extends State<MyBookingsView> {
                                 'paymentStatus': payStatus,
                                 'notes': rawNotes,
                                 'customerNote': cleanNote,
+                                'source': o['source']?.toString().toLowerCase() ?? '',
+                                'courierName': o['courier_name']?.toString() ?? '',
+                                'trackingNumber': o['tracking_number']?.toString() ?? '',
+                                'shipment': _orderShipmentCache[oid],
                                 'items': _orderItemsCache[oid] ?? [],
                               };
                             }).toList();
@@ -1152,7 +1174,7 @@ class _MyBookingsViewState extends State<MyBookingsView> {
           if (!isHistory) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildOrderProgressTracker(status, isDark),
+              child: _buildOrderProgressTracker(item, isDark),
             ),
             const SizedBox(height: 12),
           ],
@@ -1462,7 +1484,60 @@ class _MyBookingsViewState extends State<MyBookingsView> {
     );
   }
 
-  Widget _buildOrderProgressTracker(String status, bool isDark) {
+  bool _isOrderCourierDelivery(Map<String, dynamic> item) {
+    final shipment = item['shipment'] as Map<String, dynamic>?;
+    final courierName = (shipment?['courier_name'] ?? item['courierName'] ?? '').toString().trim();
+    final awb = (shipment?['awb_number'] ?? item['trackingNumber'] ?? '').toString().trim();
+    if (courierName.isNotEmpty || awb.isNotEmpty || shipment != null) return true;
+    final source = (item['source'] ?? '').toString().toLowerCase();
+    if (source == 'delivery') return true;
+    final lowerNotes = (item['notes'] ?? '').toString().toLowerCase();
+    final lowerFulfill = (item['category'] ?? '').toString().toLowerCase();
+    return lowerNotes.contains('[courier:') ||
+        lowerNotes.contains('[kurier:') ||
+        lowerFulfill.contains('courier') ||
+        lowerFulfill.contains('kurier') ||
+        lowerFulfill.contains('delivery') ||
+        lowerFulfill.contains('penghantaran') ||
+        lowerFulfill.contains('pos');
+  }
+
+  int _resolveDeliveryStepIndex(Map<String, dynamic> item) {
+    final status = (item['status'] ?? 'pending').toString().toLowerCase();
+    final shipment = item['shipment'] as Map<String, dynamic>?;
+    final awb = (shipment?['awb_number'] ?? item['trackingNumber'] ?? '').toString().trim();
+    final shipStatus = (shipment?['status'] ?? '').toString();
+    final latestStatus = (shipment?['latest_tracking_status'] ?? '').toString();
+    final combined = '$shipStatus $latestStatus $status'.toLowerCase();
+
+    if (combined.contains('delivered') || status == 'completed') return 3;
+    if (combined.contains('out_for_delivery') || combined.contains('out for delivery')) return 2;
+    if (awb.isNotEmpty ||
+        combined.contains('in_transit') ||
+        combined.contains('transit') ||
+        combined.contains('shipped') ||
+        combined.contains('picked')) {
+      return 1;
+    }
+    return 0;
+  }
+
+  Widget _buildOrderProgressTracker(Map<String, dynamic> item, bool isDark) {
+    if (_isOrderCourierDelivery(item)) {
+      return _buildSegmentedStepper(
+        steps: [
+          'order_status.delivery_step_preparing'.tr(),
+          'order_status.delivery_step_shipped'.tr(),
+          'order_status.delivery_step_out'.tr(),
+          'order_status.delivery_step_delivered'.tr(),
+        ],
+        activeStep: _resolveDeliveryStepIndex(item),
+        accentColor: const Color(0xFF00B8D4),
+        isDark: isDark,
+      );
+    }
+
+    final status = (item['status'] ?? 'pending').toString().toLowerCase();
     int activeStep = 0;
     if (status == 'preparing' || status == 'in_progress') {
       activeStep = 1;

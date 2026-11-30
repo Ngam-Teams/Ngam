@@ -1,6 +1,6 @@
 {
-  "version": "1.0.143",
-  "build_number": 116,
-  "released_at": "2026-11-30T16:27:32Z",
-  "changelog": "Selaraskan status pesanan penghantaran kepada 4 langkah (Preparing → Shipped Out → Out for Delivery → Delivered) bersama kurier, paparkan kad Sedang Disediakan tanpa butang QR sebelum dihantar, dan aktifkan kad jejak kurier (3 langkah dalam skrin penuh) selepas penjual ship out."
+  "version": "1.0.144",
+  "build_number": 117,
+  "released_at": "2026-11-30T16:40:45Z",
+  "changelog": "Selaraskan stepper pesanan penghantaran di skrin Tempahan Saya (Preparing → Shipped Out → Out for Delivery → Delivered) bersama data kurier, serta cantumkan garisan penghubung stepper pada skrin Status Pesanan tanpa ruang kosong."
 }
