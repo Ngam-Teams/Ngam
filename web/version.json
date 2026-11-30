@@ -1,6 +1,6 @@
 {
-  "version": "1.0.138",
-  "build_number": 111,
-  "released_at": "2026-11-30T12:48:16Z",
-  "changelog": "Susunan Home dinamik Fasa 1: pemperibadian minat klik, konteks kedai buka & jarak, kesesuaian waktu, kepelbagaian kedai & segar setiap refresh"
+  "version": "1.0.139",
+  "build_number": 112,
+  "released_at": "2026-11-30T12:51:10Z",
+  "changelog": "Seragamkan header Digital e-Receipt & Payment Successful menggunakan GlassScaffold 1:1 Ngam serta selaraskan warna kad & garisan Payment Successful mengikut tema gelap/cerah sebenar."
 }

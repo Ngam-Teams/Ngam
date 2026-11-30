@@ -16,6 +16,7 @@ import '../utils/ngam_ref.dart';
 import '../utils/payment_method_formatter.dart';
 import '../services/chip_payment_service.dart';
 import '../services/receipt_pdf_service.dart';
+import 'glass_nav_button.dart';
 import 'glass_toast.dart';
 
 enum PaymentStep { selectMethod, duitNowQr, receipt }
@@ -685,8 +686,8 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final currencyFormat = NumberFormat.currency(locale: 'ms_MY', symbol: 'RM ');
-    final pageBg = isDark ? const Color(0xFF0A0F1A) : const Color(0xFFF4F7FB);
-    final cardBg = isDark ? const Color(0xFF131B2E) : Colors.white;
+    final pageBg = Theme.of(context).scaffoldBackgroundColor;
+    final cardBg = isDark ? const Color(0xFF14141F) : Colors.white;
     final cardBorder = isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0);
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textSecondary = isDark ? Colors.white60 : const Color(0xFF64748B);
@@ -694,124 +695,74 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
     final bool showCountdown =
         _currentStep == PaymentStep.duitNowQr && _gatewayError == null && !_isLoadingQr;
 
+    void handleBackAction() {
+      if (_isCancelling) return;
+      if (_currentStep == PaymentStep.receipt) {
+        Navigator.pop(context, true);
+      } else if (_currentStep == PaymentStep.duitNowQr && _gatewayError == null) {
+        _handleSafeCancel();
+      } else {
+        Navigator.pop(context, false);
+      }
+    }
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (_currentStep == PaymentStep.receipt) {
-          Navigator.pop(context, true);
-          return;
-        }
-        if (_currentStep == PaymentStep.duitNowQr && _gatewayError == null) {
-          _handleSafeCancel();
-        } else {
-          Navigator.pop(context, false);
-        }
+        handleBackAction();
       },
-      child: Scaffold(
+      child: GlassScaffold(
         backgroundColor: pageBg,
-        appBar: AppBar(
-          backgroundColor: pageBg,
-          surfaceTintColor: Colors.transparent,
-          elevation: 0,
-          centerTitle: false,
-          leading: IconButton(
-            onPressed: _isCancelling
-                ? null
-                : () {
-                    if (_currentStep == PaymentStep.receipt) {
-                      Navigator.pop(context, true);
-                    } else if (_currentStep == PaymentStep.duitNowQr && _gatewayError == null) {
-                      _handleSafeCancel();
-                    } else {
-                      Navigator.pop(context, false);
-                    }
-                  },
-            icon: _isCancelling
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF00E5FF)),
-                  )
-                : Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    size: 19,
-                    color: textPrimary,
+        isDark: isDark,
+        title: _pageTitle,
+        subtitle: widget.shopName,
+        onBack: handleBackAction,
+        actions: [
+          if (showCountdown)
+            Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(100),
+                color: isDark
+                    ? const Color(0xFF14141F).withValues(alpha: 0.85)
+                    : Colors.white.withValues(alpha: 0.9),
+                border: Border.all(
+                  color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const HugeIcon(
+                    icon: HugeIcons.strokeRoundedTime02,
+                    color: Color(0xFF00B8D4),
+                    size: 14,
                   ),
-          ),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _pageTitle,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: textPrimary,
-                ),
-              ),
-              Text(
-                widget.shopName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
-                  color: textSecondary,
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            if (showCountdown)
-              Padding(
-                padding: const EdgeInsets.only(right: 16),
-                child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(100),
-                      color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.14 : 0.12),
-                      border: Border.all(
-                        color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const HugeIcon(
-                          icon: HugeIcons.strokeRoundedTime02,
-                          color: Color(0xFF00B8D4),
-                          size: 13,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          '${(_secondsRemaining ~/ 60).toString().padLeft(2, '0')}:${(_secondsRemaining % 60).toString().padLeft(2, '0')}',
-                          style: TextStyle(
-                            color: textPrimary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
+                  const SizedBox(width: 5),
+                  Text(
+                    '${(_secondsRemaining ~/ 60).toString().padLeft(2, '0')}:${(_secondsRemaining % 60).toString().padLeft(2, '0')}',
+                    style: TextStyle(
+                      color: textPrimary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                ),
+                ],
               ),
-          ],
-        ),
-        body: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 460),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
+            ),
+        ],
+        body: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(16, 76, 16, 32),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
                     // =========================================================
                     // STEP 1: PILIH KAEDAH BAYARAN
                     // =========================================================
@@ -1456,16 +1407,16 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
                                     '#${NgamRef.isBookingReference(widget.orderId) ? NgamRef.booking(widget.orderId) : NgamRef.order(widget.orderId)}',
                                     isDark,
                                   ),
-                                  const Divider(height: 18),
+                                  Divider(height: 20, thickness: 0.8, color: cardBorder),
                                   _buildReceiptRow('payment_modal.store'.tr(), widget.shopName, isDark),
-                                  const Divider(height: 18),
+                                  Divider(height: 20, thickness: 0.8, color: cardBorder),
                                   _buildReceiptRow(
                                     'payment_modal.payment_method'.tr(),
                                     _displayMethodLabel,
                                     isDark,
                                     valueColor: const Color(0xFF00B8D4),
                                   ),
-                                  const Divider(height: 18),
+                                  Divider(height: 20, thickness: 0.8, color: cardBorder),
                                   _buildReceiptRow(
                                     _isCash ? 'payment_modal.amount_to_pay'.tr() : 'payment_modal.amount_paid'.tr(),
                                     currencyFormat.format(widget.amount),
@@ -1565,8 +1516,7 @@ $thanksStr
             ),
           ),
         ),
-      ),
-    );
+      );
   }
 
   Widget _buildStepLine(String numText, String text, Color textColor) {

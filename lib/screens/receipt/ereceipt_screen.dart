@@ -399,58 +399,34 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
         (_receipt['business_id']?.toString().trim().isNotEmpty == true) ||
             (_receipt['store_handle']?.toString().trim().isNotEmpty == true);
 
-    return Scaffold(
+    return GlassScaffold(
       backgroundColor: bgColor,
-      body: SafeArea(
-        child: _isLoading
-            ? const Center(child: CircularProgressIndicator())
-            : Column(
-                children: [
-                  // Top Header Bar
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                    child: Row(
-                      children: [
-                        GlassNavButton.back(context: context, isDark: isDark),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                            'ereceipt.title'.tr(),
-                            style: GoogleFonts.outfit(
-                              color: textPrimary,
-                              fontSize: 19,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        if (!widget.openedFromArchive)
-                          GlassNavButton(
-                            icon: HugeIcons.strokeRoundedInvoice01,
-                            tooltip: 'ereceipt.view_all_receipts_btn'.tr(),
-                            isDark: isDark,
-                            onTap: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => const MyReceiptsScreen(),
-                                ),
-                              );
-                            },
-                          ),
-                      ],
-                    ),
-                  ),
-
-                  Expanded(
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                      child: Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 520),
-                          child: Column(
+      isDark: isDark,
+      title: 'ereceipt.title'.tr(),
+      actionItems: [
+        if (!widget.openedFromArchive)
+          GlassNavPillItem(
+            icon: HugeIcons.strokeRoundedInvoice01,
+            tooltip: 'ereceipt.view_all_receipts_btn'.tr(),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const MyReceiptsScreen(),
+                ),
+              );
+            },
+          ),
+      ],
+      body: _isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 76, 16, 28),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Column(
                             children: [
                               // Ngam Points Banner Card
                               ValueListenableBuilder<int>(
@@ -977,10 +953,6 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-      ),
     );
   }
 
