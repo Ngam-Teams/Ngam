@@ -1,6 +1,6 @@
 {
-  "version": "1.0.137",
-  "build_number": 110,
-  "released_at": "2026-11-30T11:12:52Z",
-  "changelog": "Reka semula penjejak status pesanan & tempahan (My Bookings) kepada susunan 2-baris seimbang dengan garisan penghubung kemas dan nod aktif bercahaya supaya tidak bersesak di skrin telefon."
+  "version": "1.0.138",
+  "build_number": 111,
+  "released_at": "2026-11-30T12:48:16Z",
+  "changelog": "Susunan Home dinamik Fasa 1: pemperibadian minat klik, konteks kedai buka & jarak, kesesuaian waktu, kepelbagaian kedai & segar setiap refresh"
 }

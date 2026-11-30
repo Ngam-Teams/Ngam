@@ -20,6 +20,7 @@ import 'home_search_screen.dart';
 import 'notifications_sheet.dart';
 import '../../models/notification_data.dart';
 import '../../models/product_model.dart';
+import '../../services/home_personalization_service.dart';
 import '../../services/voucher_service.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/natural_aspect_image.dart';
@@ -68,6 +69,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   double? _userLat;
   double? _userLng;
   double _categoryScrollProgress = 0.0;
+  int _rankingSeed = DateTime.now().millisecondsSinceEpoch;
 
   final ScrollController _scrollController = ScrollController();
   final ScrollController _categoryScrollController = ScrollController();
@@ -488,8 +490,10 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         }
       }
 
+      await HomePersonalizationService.instance.ensureLoaded();
       if (!mounted) return;
       if (cachedShops != null || cachedProducts != null || cachedVouchers != null) {
+        final effectiveShops = cachedShops ?? _nearbyShops;
         setState(() {
           if (cachedShops != null) {
             _nearbyShops = cachedShops;
@@ -497,7 +501,10 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             _isUsingCachedData = true;
           }
           if (cachedProducts != null) {
-            _discoveryProducts = cachedProducts;
+            _discoveryProducts = _rankDiscoveryProducts(
+              cachedProducts,
+              shopsOverride: effectiveShops,
+            );
             _isLoadingDiscovery = false;
           }
           if (cachedVouchers != null) {
@@ -508,6 +515,22 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     } catch (e) {
       debugPrint('Error loading cached home data: $e');
     }
+  }
+
+  List<ProductModel> _rankDiscoveryProducts(
+    List<ProductModel> source, {
+    List<Map<String, dynamic>>? shopsOverride,
+  }) {
+    final shops = shopsOverride ?? _nearbyShops;
+    final Map<String, Map<String, dynamic>> shopsById = {
+      for (final s in shops)
+        if (s['id'] != null) s['id'].toString(): s,
+    };
+    return HomePersonalizationService.instance.rankProducts(
+      source,
+      shopsById: shopsById,
+      sessionSeed: _rankingSeed,
+    );
   }
 
   Future<void> _saveShopsToCache(List<Map<String, dynamic>> list) async {
@@ -603,6 +626,12 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       _saveShopsToCache(loaded);
       setState(() {
         _nearbyShops = loaded;
+        if (_discoveryProducts.isNotEmpty) {
+          _discoveryProducts = _rankDiscoveryProducts(
+            _discoveryProducts,
+            shopsOverride: loaded,
+          );
+        }
         _isLoadingShops = false;
         _hasFetchError = false;
         _isUsingCachedData = false;
@@ -677,6 +706,12 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   }
 
   void _openDiscoveryItem(ProductModel product, Map<String, dynamic> shop) {
+    unawaited(
+      HomePersonalizationService.instance.recordProductTap(
+        product,
+        shop: shop,
+      ),
+    );
     if (product.id.startsWith('court::')) {
       final courtId = product.id.substring('court::'.length);
       final shopId = (shop['id'] ?? product.shopId).toString();
@@ -718,7 +753,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             .eq('is_active', true)
             .order('is_featured', ascending: false)
             .order('created_at', ascending: false)
-            .limit(30),
+            .limit(60),
         client
             .from('vouchers')
             .select()
@@ -809,14 +844,17 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           })
           .toList();
 
-      _saveDiscoveryCache(combinedProducts, activeVouchers);
+      await HomePersonalizationService.instance.ensureLoaded();
+      final rankedProducts = _rankDiscoveryProducts(combinedProducts);
+
+      _saveDiscoveryCache(rankedProducts, activeVouchers);
 
       if (!mounted) return;
       setState(() {
-        _discoveryProducts = combinedProducts;
+        _discoveryProducts = rankedProducts;
         _liveVouchers = activeVouchers;
         _isLoadingDiscovery = false;
-        _discoveryPageLimit = min(max(_discoveryPageLimit, 10), max(combinedProducts.length, 10));
+        _discoveryPageLimit = min(max(_discoveryPageLimit, 10), max(rankedProducts.length, 10));
       });
     } catch (e) {
       debugPrint('Error fetching home discovery data (retry=$isRetry): $e');
@@ -836,6 +874,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   Future<void> _handleRefresh() async {
     _offlineDialogShown = false;
     _shopsRetryTimer?.cancel();
+    _rankingSeed = DateTime.now().millisecondsSinceEpoch;
     setState(() {
       _hasFetchError = false;
     });
@@ -1659,6 +1698,9 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                             );
                             return;
                           }
+                          unawaited(
+                            HomePersonalizationService.instance.recordCategoryTap(catKey),
+                          );
                           Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -2229,6 +2271,9 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                             'category': cat,
                             'business_industry': shop['business_industry'] ?? cat,
                           };
+                          unawaited(
+                            HomePersonalizationService.instance.recordShopTap(shopWithCat),
+                          );
                           Navigator.push(
                             context,
                             MaterialPageRoute(
