@@ -1,6 +1,6 @@
 {
-  "version": "1.0.136",
-  "build_number": 109,
-  "released_at": "2026-11-30T05:51:57Z",
-  "changelog": "Pasang aliran tempahan gelanggang pintar mengikut pintu masuk: dari QR banner / Discover / butang Book umum terus ikut Tarikh → Tempoh → Masa → Pilih Gelanggang Kosong (lengkap harga & status tersedia), manakala dari kad gelanggang spesifik di Ngam Home kekal pra-pilih gelanggang di atas."
+  "version": "1.0.137",
+  "build_number": 110,
+  "released_at": "2026-11-30T11:12:52Z",
+  "changelog": "Reka semula penjejak status pesanan & tempahan (My Bookings) kepada susunan 2-baris seimbang dengan garisan penghubung kemas dan nod aktif bercahaya supaya tidak bersesak di skrin telefon."
 }

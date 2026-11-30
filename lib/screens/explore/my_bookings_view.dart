@@ -1474,66 +1474,164 @@ class _MyBookingsViewState extends State<MyBookingsView> {
       'my_bookings.step_completed'.tr(),
     ];
 
+    return _buildSegmentedStepper(
+      steps: steps,
+      activeStep: activeStep,
+      accentColor: const Color(0xFF00B8D4),
+      isDark: isDark,
+    );
+  }
+
+  Widget _buildSegmentedStepper({
+    required List<String> steps,
+    required int activeStep,
+    required Color accentColor,
+    required bool isDark,
+  }) {
+    final trackInactive = isDark
+        ? Colors.white.withValues(alpha: 0.1)
+        : Colors.grey.shade300;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 10),
       decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.grey[50],
-        borderRadius: BorderRadius.circular(14),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.035)
+            : Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.06)
+              : Colors.grey.shade200,
+          width: 1,
+        ),
       ),
       child: Row(
-        children: List.generate(steps.length * 2 - 1, (index) {
-          if (index.isOdd) {
-            final lineIndex = index ~/ 2;
-            final isDone = lineIndex < activeStep;
-            return Expanded(
-              child: Container(
-                height: 2,
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                color: isDone ? const Color(0xFF00B8D4) : (isDark ? Colors.white12 : Colors.grey[300]),
-              ),
-            );
-          }
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: List.generate(steps.length, (i) {
+          final isDone = i < activeStep;
+          final isCurrent = i == activeStep;
+          final isFirst = i == 0;
+          final isLast = i == steps.length - 1;
 
-          final stepIdx = index ~/ 2;
-          final isDone = stepIdx < activeStep;
-          final isCurrent = stepIdx == activeStep;
-
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
-                  color: (isDone || isCurrent)
-                      ? const Color(0xFF00B8D4)
-                      : (isDark ? Colors.white12 : Colors.grey[300]),
-                  shape: BoxShape.circle,
+          return Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  height: 22,
+                  child: Row(
+                    children: [
+                      // Left connector
+                      Expanded(
+                        child: isFirst
+                            ? const SizedBox.shrink()
+                            : Container(
+                                height: 2.5,
+                                decoration: BoxDecoration(
+                                  color: (isDone || isCurrent)
+                                      ? accentColor
+                                      : trackInactive,
+                                  borderRadius: const BorderRadius.horizontal(
+                                    left: Radius.circular(2),
+                                  ),
+                                ),
+                              ),
+                      ),
+                      // Step node
+                      Container(
+                        width: isCurrent ? 22 : 16,
+                        height: isCurrent ? 22 : 16,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: isCurrent
+                              ? accentColor.withValues(alpha: 0.2)
+                              : Colors.transparent,
+                        ),
+                        child: Center(
+                          child: Container(
+                            width: 15,
+                            height: 15,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: (isDone || isCurrent)
+                                  ? accentColor
+                                  : (isDark
+                                      ? const Color(0xFF1F2230)
+                                      : Colors.white),
+                              border: (isDone || isCurrent)
+                                  ? null
+                                  : Border.all(
+                                      color: isDark
+                                          ? Colors.white24
+                                          : Colors.grey.shade400,
+                                      width: 1.5,
+                                    ),
+                            ),
+                            child: Center(
+                              child: isDone
+                                  ? const HugeIcon(
+                                      icon: HugeIcons.strokeRoundedTick01,
+                                      size: 9,
+                                      color: Colors.white,
+                                    )
+                                  : isCurrent
+                                      ? Container(
+                                          width: 5,
+                                          height: 5,
+                                          decoration: const BoxDecoration(
+                                            color: Colors.white,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        )
+                                      : null,
+                            ),
+                          ),
+                        ),
+                      ),
+                      // Right connector
+                      Expanded(
+                        child: isLast
+                            ? const SizedBox.shrink()
+                            : Container(
+                                height: 2.5,
+                                decoration: BoxDecoration(
+                                  color: isDone ? accentColor : trackInactive,
+                                  borderRadius: const BorderRadius.horizontal(
+                                    right: Radius.circular(2),
+                                  ),
+                                ),
+                              ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Center(
-                  child: isDone
-                      ? const HugeIcon(icon: HugeIcons.strokeRoundedTick01, size: 9, color: Colors.white)
-                      : isCurrent
-                          ? Container(
-                              width: 4,
-                              height: 4,
-                              decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                            )
-                          : null,
+                const SizedBox(height: 6),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Text(
+                    steps[i],
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.2,
+                      fontWeight: isCurrent
+                          ? FontWeight.w700
+                          : (isDone ? FontWeight.w600 : FontWeight.w500),
+                      color: isCurrent
+                          ? (isDark ? Colors.white : Colors.black87)
+                          : isDone
+                              ? accentColor.withValues(alpha: 0.9)
+                              : (isDark
+                                  ? Colors.white38
+                                  : Colors.grey.shade500),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                steps[stepIdx],
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
-                  color: isCurrent
-                      ? (isDark ? Colors.white : Colors.black87)
-                      : (isDark ? Colors.white38 : Colors.grey[500]),
-                ),
-              ),
-            ],
+              ],
+            ),
           );
         }),
       ),
@@ -2123,63 +2221,11 @@ class _MyBookingsViewState extends State<MyBookingsView> {
       'my_bookings.step_ready'.tr(),
     ];
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.grey[50],
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: List.generate(steps.length * 2 - 1, (index) {
-          if (index.isOdd) {
-            final lineIndex = index ~/ 2;
-            final isDone = lineIndex < activeStep;
-            return Expanded(
-              child: Container(
-                height: 2,
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                color: isDone ? Colors.blue : (isDark ? Colors.white12 : Colors.grey[300]),
-              ),
-            );
-          }
-
-          final stepIdx = index ~/ 2;
-          final isDone = stepIdx < activeStep;
-          final isCurrent = stepIdx == activeStep;
-
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
-                  color: (isDone || isCurrent) ? Colors.blue : (isDark ? Colors.white12 : Colors.grey[300]),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: isDone
-                      ? const HugeIcon(icon: HugeIcons.strokeRoundedTick01, size: 9, color: Colors.white)
-                      : isCurrent
-                          ? Container(width: 4, height: 4, decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle))
-                          : null,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                steps[stepIdx],
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: isCurrent ? FontWeight.bold : FontWeight.w500,
-                  color: isCurrent
-                      ? (isDark ? Colors.white : Colors.black87)
-                      : (isDark ? Colors.white38 : Colors.grey[500]),
-                ),
-              ),
-            ],
-          );
-        }),
-      ),
+    return _buildSegmentedStepper(
+      steps: steps,
+      activeStep: activeStep,
+      accentColor: Colors.blue,
+      isDark: isDark,
     );
   }
 
