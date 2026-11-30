@@ -210,6 +210,14 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
             }
             _receipt['total'] = (orderRes['total'] as num?)?.toDouble() ?? _receipt['total'];
             _receipt['subtotal'] = (orderRes['subtotal'] as num?)?.toDouble() ?? _receipt['subtotal'];
+            final shipFee = (orderRes['shipping_fee'] as num?)?.toDouble();
+            if (shipFee != null && shipFee > 0) {
+              _receipt['shipping_fee'] = shipFee;
+            }
+            final discCents = (orderRes['discount_cents'] as num?)?.toDouble();
+            if (discCents != null && discCents > 0) {
+              _receipt['discount'] = discCents / 100.0;
+            }
             _receipt['payment_method'] = orderRes['payment_method'] ?? _receipt['payment_method'];
             _receipt['payment_status'] = orderRes['payment_status'] ?? _receipt['payment_status'];
             _receipt['status'] = orderRes['status'] ?? _receipt['status'];
@@ -323,6 +331,7 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
         subtotal: (_receipt['subtotal'] as num?)?.toDouble() ??
             (_receipt['total'] as num?)?.toDouble() ??
             0.0,
+        shippingFee: (_receipt['shipping_fee'] as num?)?.toDouble() ?? 0.0,
         tax: tax,
         discount: (_receipt['discount'] as num?)?.toDouble() ?? 0.0,
         totalAmount: (_receipt['total'] as num?)?.toDouble() ?? 0.0,
@@ -383,14 +392,15 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
     final subtotal = rawSubtotal > 0
         ? rawSubtotal
         : (itemsSum > 0 ? itemsSum : total);
+    final shippingFee = (_receipt['shipping_fee'] as num?)?.toDouble() ?? 0.0;
     final tax = (_receipt['tax'] as num?)?.toDouble() ?? 0.0;
     final svc = (_receipt['service_charge'] as num?)?.toDouble() ?? 0.0;
     final rounding = (_receipt['rounding'] as num?)?.toDouble() ?? 0.0;
     final rawDiscount = (_receipt['discount'] as num?)?.toDouble() ?? 0.0;
     final discount = rawDiscount > 0
         ? rawDiscount
-        : (subtotal > total + 0.009 && tax == 0 && svc == 0
-            ? double.parse((subtotal - total).toStringAsFixed(2))
+        : ((subtotal + shippingFee + tax + svc) > total + 0.009
+            ? double.parse(((subtotal + shippingFee + tax + svc) - total).toStringAsFixed(2))
             : 0.0);
 
     final dt = DateTime.tryParse((_receipt['date'] ?? '').toString())?.toLocal() ?? DateTime.now();
@@ -725,6 +735,15 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
                                       textSecondary,
                                       textPrimary,
                                     ),
+                                    if (shippingFee > 0) ...[
+                                      const SizedBox(height: 6),
+                                      _buildMetaRow(
+                                        'order_status.shipping_fee_label'.tr(),
+                                        'RM ${shippingFee.toStringAsFixed(2)}',
+                                        textSecondary,
+                                        textPrimary,
+                                      ),
+                                    ],
                                     if (tax > 0) ...[
                                       const SizedBox(height: 6),
                                       _buildMetaRow(

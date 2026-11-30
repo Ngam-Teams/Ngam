@@ -296,6 +296,7 @@
     "method_cash": "Tunai (Di Kaunter)",
     "method_online_fallback": "Bayaran Dalam Talian",
     "subtotal": "Jumlah Kecil",
+    "shipping_fee_label": "Kos Penghantaran",
     "tax_service": "Cukai / Caj Perkhidmatan",
     "discount": "Diskaun",
     "total_amount": "Jumlah Keseluruhan",

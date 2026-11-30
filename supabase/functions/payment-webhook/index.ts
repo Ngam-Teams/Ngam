@@ -711,6 +711,16 @@ serve(async (req: Request) => {
               }
             }
 
+            const shippingCents = Math.max(0, Math.round(Number(calcData.shipping_fee_cents || 0)));
+            if (shippingCents > 0) {
+              parsedItems.push({
+                name: "Caj Penghantaran Kurier",
+                price: shippingCents,
+                quantity: 1,
+              });
+              itemsSumCents += shippingCents;
+            }
+
             if (parsedItems.length > 0) {
               if (itemsSumCents === verifiedCents) {
                 chipProducts = parsedItems;

@@ -61,7 +61,8 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
   String? _shopId;
   double _totalAmount = 0.0;
   double _subtotal = 0.0;
-  double _tax = 0.0;
+  double _shippingFee = 0.0;
+  final double _tax = 0.0;
   double _discount = 0.0;
   DateTime? _orderCreatedAt;
   DateTime? _orderPaidAt;
@@ -803,6 +804,10 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
               _paymentMethod = dbMethod;
             }
             _totalAmount = (res['total'] as num?)?.toDouble() ?? _totalAmount;
+            final dbShipFee = (res['shipping_fee'] as num?)?.toDouble();
+            if (dbShipFee != null && dbShipFee > 0) {
+              _shippingFee = dbShipFee;
+            }
             final discountCents = (res['discount_cents'] as num?)?.toDouble();
             final discountRm = (res['discount'] as num?)?.toDouble();
             if (discountCents != null && discountCents > 0) {
@@ -811,6 +816,13 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
               _discount = discountRm;
             }
             _notes = res['notes']?.toString();
+            if (_shippingFee <= 0 && _notes != null) {
+              final posMatch = RegExp(r'Pos:\s*RM\s*([0-9]+(?:\.[0-9]{1,2})?)', caseSensitive: false).firstMatch(_notes!);
+              final parsedShip = double.tryParse(posMatch?.group(1) ?? '');
+              if (parsedShip != null && parsedShip > 0) {
+                _shippingFee = parsedShip;
+              }
+            }
             _cancelReason = _extractCancelReason(_notes);
             _courierName = res['courier_name']?.toString() ?? _extractCourierFromNotes(_notes);
             _trackingNumber = res['tracking_number']?.toString();
@@ -1041,8 +1053,9 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
     if (_subtotal == 0.0) {
       _subtotal = _totalAmount;
     }
-    if (_discount <= 0.0 && _subtotal > 0.0 && _totalAmount > 0.0 && (_subtotal - _totalAmount) > 0.009) {
-      _discount = double.parse((_subtotal - _totalAmount).toStringAsFixed(2));
+    final grossBeforeDiscount = _subtotal + _shippingFee + _tax;
+    if (_discount <= 0.0 && grossBeforeDiscount > 0.0 && _totalAmount > 0.0 && (grossBeforeDiscount - _totalAmount) > 0.009) {
+      _discount = double.parse((grossBeforeDiscount - _totalAmount).toStringAsFixed(2));
     }
   }
 
@@ -1732,6 +1745,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
         notes: _notes,
         items: _loadedItems,
         subtotal: _subtotal > 0 ? _subtotal : _totalAmount,
+        shippingFee: _shippingFee,
         tax: _tax,
         discount: _discount,
         totalAmount: _totalAmount,
@@ -2028,88 +2042,49 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                               ),
                             ),
 
-                            if (_status != 'cancelled') ...[
-                              const SizedBox(height: 24),
-
-                              // 4-Step Progress Indicator (Delivery: Preparing -> Shipped Out -> Out for Delivery -> Delivered)
-                              _buildHeroStepper(isDark),
-                            ],
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: 18),
-
-                      // --- 0. AWAITING PAYMENT CARD (Shopee & TikTok Shop Style) ---
-                      if (_isAwaitingOnlinePayment) ...[
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(20),
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF131822) : Colors.white,
-                            borderRadius: BorderRadius.circular(24),
-                            border: Border.all(
-                              color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
-                              width: 1.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.18 : 0.08),
-                                blurRadius: 20,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(12),
+                            if (_isAwaitingOnlinePayment) ...[
+                              const SizedBox(height: 14),
+                              // Countdown pill badge
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const HugeIcon(
+                                      icon: HugeIcons.strokeRoundedClock01,
+                                      color: Color(0xFFF59E0B),
+                                      size: 14,
                                     ),
-                                    child: const Center(
-                                      child: HugeIcon(
-                                        icon: HugeIcons.strokeRoundedWallet02,
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'order_status.awaiting_payment_countdown'.tr(args: [countdownStr]),
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
                                         color: Color(0xFFF59E0B),
-                                        size: 22,
                                       ),
                                     ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'order_status.awaiting_payment_banner_title'.tr(),
-                                          style: TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w800,
-                                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          'order_status.awaiting_payment_countdown'.tr(args: [countdownStr]),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: Color(0xFFF59E0B),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                              const SizedBox(height: 12),
+                              const SizedBox(height: 18),
+                              Divider(
+                                height: 1,
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.08)
+                                    : Colors.black.withValues(alpha: 0.06),
+                              ),
+                              const SizedBox(height: 16),
                               Text(
                                 'order_status.awaiting_payment_desc'.tr(),
+                                textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 12.5,
                                   color: isDark ? Colors.white70 : const Color(0xFF475569),
@@ -2126,6 +2101,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                     backgroundColor: const Color(0xFFF59E0B),
                                     foregroundColor: Colors.white,
                                     elevation: 0,
+                                    padding: const EdgeInsets.symmetric(horizontal: 16),
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(16),
                                     ),
@@ -2147,11 +2123,12 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                               const SizedBox(height: 10),
                               SizedBox(
                                 width: double.infinity,
-                                height: 46,
+                                height: 48,
                                 child: OutlinedButton.icon(
                                   onPressed: () => _retryOrChangePayment(startAtMethodSelect: true),
                                   style: OutlinedButton.styleFrom(
                                     foregroundColor: const Color(0xFF00E5FF),
+                                    padding: const EdgeInsets.symmetric(horizontal: 16),
                                     side: BorderSide(
                                       color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
                                     ),
@@ -2173,13 +2150,20 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                   ),
                                 ),
                               ),
+                            ] else if (_status != 'cancelled') ...[
+                              const SizedBox(height: 24),
+
+                              // 4-Step Progress Indicator (Delivery: Preparing -> Shipped Out -> Out for Delivery -> Delivered)
+                              _buildHeroStepper(isDark),
                             ],
-                          ),
+                          ],
                         ),
-                        const SizedBox(height: 18),
-                      ]
-                      // Courier Delivery Card OR Pickup Verification / Kitchen Preparation Card
-                      else if (_status != 'cancelled') ...[
+                      ),
+
+                      const SizedBox(height: 18),
+
+                      // Courier Delivery Card OR Pickup Verification / Kitchen Preparation Card (hidden while awaiting payment)
+                      if (!_isAwaitingOnlinePayment && _status != 'cancelled') ...[
                         if (_isCourierDelivery) ...[
                           _hasCourierShippedOut
                               ? _buildCourierSummaryCard(isDark)
@@ -2942,6 +2926,14 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                               currency.format(_subtotal > 0 ? _subtotal : _totalAmount),
                               isDark,
                             ),
+                            if (_shippingFee > 0) ...[
+                              const SizedBox(height: 6),
+                              _detailRow(
+                                'order_status.shipping_fee_label'.tr(),
+                                currency.format(_shippingFee),
+                                isDark,
+                              ),
+                            ],
                             if (_tax > 0) ...[
                               const SizedBox(height: 6),
                               _detailRow('order_status.tax_service'.tr(), currency.format(_tax), isDark),

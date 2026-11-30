@@ -1,6 +1,6 @@
 {
-  "version": "1.0.146",
-  "build_number": 119,
-  "released_at": "2026-11-30T16:57:03Z",
-  "changelog": "Baiki teks kos penghantaran yang overflow pada kad Ringkasan Pembayaran di skrin Troli apabila nama kurier panjang."
+  "version": "1.0.147",
+  "build_number": 120,
+  "released_at": "2026-11-30T17:18:47Z",
+  "changelog": "Baiki pepijat kritikal harga berbeza semasa pembayaran CHIP (harga varian & kos penghantaran kini disahkan tepat pada RPC pelayan, e-Resit & PDF), serta gabungkan kad Menunggu Pembayaran dengan kad status utama tanpa garisan status sementara belum dibayar."
 }

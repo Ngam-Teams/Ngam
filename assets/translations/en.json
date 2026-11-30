@@ -296,6 +296,7 @@
     "method_cash": "Cash (At Counter)",
     "method_online_fallback": "Online Payment",
     "subtotal": "Subtotal",
+    "shipping_fee_label": "Shipping Fee",
     "tax_service": "Tax / Service Charge",
     "discount": "Discount",
     "total_amount": "Total Amount",

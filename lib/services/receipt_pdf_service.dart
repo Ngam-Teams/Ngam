@@ -71,6 +71,7 @@ class ReceiptPdfService {
     String? notes,
     List<Map<String, dynamic>> items = const [],
     double subtotal = 0.0,
+    double shippingFee = 0.0,
     double tax = 0.0,
     double discount = 0.0,
     required double totalAmount,
@@ -209,6 +210,13 @@ class ReceiptPdfService {
     commands.add('BT /F1 9.5 Tf 0.1 0.15 0.22 rg 480 $y Td (${_escapePdf(subtotalStr)}) Tj ET');
     y -= 18;
 
+    if (shippingFee > 0) {
+      final shipStr = currency.format(shippingFee);
+      commands.add('BT /F1 9 Tf 0.35 0.4 0.5 rg 330 $y Td (${_escapePdf("Kos Penghantaran:")}) Tj ET');
+      commands.add('BT /F1 9.5 Tf 0.1 0.15 0.22 rg 480 $y Td (${_escapePdf(shipStr)}) Tj ET');
+      y -= 18;
+    }
+
     if (discount > 0) {
       final discountStr = '- ${currency.format(discount)}';
       commands.add('BT /F1 9 Tf 0.05 0.6 0.35 rg 330 $y Td (${_escapePdf("Diskaun / Baucar:")}) Tj ET');
@@ -312,6 +320,7 @@ class ReceiptPdfService {
     String? notes,
     List<Map<String, dynamic>> items = const [],
     double subtotal = 0.0,
+    double shippingFee = 0.0,
     double tax = 0.0,
     double discount = 0.0,
     required double totalAmount,
@@ -333,6 +342,7 @@ class ReceiptPdfService {
       notes: notes,
       items: items,
       subtotal: subtotal,
+      shippingFee: shippingFee,
       tax: tax,
       discount: discount,
       totalAmount: totalAmount,
