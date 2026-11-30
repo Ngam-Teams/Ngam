@@ -22,6 +22,8 @@ BEGIN;
 ALTER TABLE public.orders
   ADD COLUMN IF NOT EXISTS shipping_fee NUMERIC(10, 2) NOT NULL DEFAULT 0.00;
 
+DROP FUNCTION IF EXISTS public.calculate_and_lock_order_for_chip(TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION public.calculate_and_lock_order_for_chip(
   p_order_id TEXT,
   p_payment_channel TEXT
