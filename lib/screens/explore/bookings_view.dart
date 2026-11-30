@@ -3235,6 +3235,17 @@ class _BookingsViewState extends State<BookingsView> {
             if (staffId != null) 'staff_id': staffId,
             'booking_metadata': pendingMeta,
           });
+        } on PostgrestException catch (e) {
+          debugPrint('[BookingsView] pre-payment hold update warning: ${e.code} ${e.message}');
+          if (e.code == '23505') {
+            if (!mounted) return;
+            showGlassToast(context, "Slot masa ini baru sahaja diambil. Sila pilih masa lain.", isError: true);
+            setState(() {
+              _currentStep = 0;
+              _selectedTimeIndex = -1;
+            });
+            return;
+          }
         } catch (e) {
           debugPrint('[BookingsView] pre-payment hold update warning: $e');
         }
@@ -3254,6 +3265,17 @@ class _BookingsViewState extends State<BookingsView> {
             'booking_metadata': pendingMeta,
           });
           _holdingRecordId = insertedHold['id']?.toString();
+        } on PostgrestException catch (e) {
+          debugPrint('[BookingsView] pre-payment hold insert warning: ${e.code} ${e.message}');
+          if (e.code == '23505') {
+            if (!mounted) return;
+            showGlassToast(context, "Slot masa ini baru sahaja diambil. Sila pilih masa lain.", isError: true);
+            setState(() {
+              _currentStep = 0;
+              _selectedTimeIndex = -1;
+            });
+            return;
+          }
         } catch (e) {
           debugPrint('[BookingsView] pre-payment hold insert warning: $e');
         }
