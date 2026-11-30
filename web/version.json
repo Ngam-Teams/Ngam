@@ -1,6 +1,6 @@
 {
-  "version": "1.0.145",
-  "build_number": 118,
-  "released_at": "2026-11-30T16:49:06Z",
-  "changelog": "Baiki isu halaman Tempahan & Pesanan yang hilang tiba-tiba akibat sambungan WebSocket terputus dengan cache memori melekat, muat semula REST + Realtime automatik setiap 20 saat & apabila kembali ke aplikasi, serta sokongan pull-to-refresh."
+  "version": "1.0.146",
+  "build_number": 119,
+  "released_at": "2026-11-30T16:57:03Z",
+  "changelog": "Baiki teks kos penghantaran yang overflow pada kad Ringkasan Pembayaran di skrin Troli apabila nama kurier panjang."
 }
