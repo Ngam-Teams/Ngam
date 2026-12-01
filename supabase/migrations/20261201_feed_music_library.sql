@@ -88,3 +88,8 @@ ALTER TABLE public.feed_posts
 CREATE INDEX IF NOT EXISTS idx_feed_posts_music_track_id
   ON public.feed_posts (music_track_id)
   WHERE music_track_id IS NOT NULL;
+
+-- 4. Table privileges for anon & authenticated (RLS enforces row-level access)
+GRANT SELECT ON public.feed_music_tracks TO anon, authenticated;
+GRANT INSERT, UPDATE, DELETE ON public.feed_music_tracks TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.saved_feed_music TO authenticated;
