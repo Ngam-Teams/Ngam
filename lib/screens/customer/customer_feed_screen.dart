@@ -226,6 +226,57 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   bool _isMuted = _persistedIsMuted; // Unmuted by default so videos play with full sound!
   bool _isModalOrRouteOpen = false;
   bool _isVideoPlaying = true;
+  VideoPlayerController? _bgMusicController;
+  String? _bgMusicUrl;
+
+  Future<void> _syncBackgroundMusic() async {
+    if (!mounted || _posts.isEmpty || _currentPage < 0 || _currentPage >= _posts.length) {
+      await _stopBackgroundMusic();
+      return;
+    }
+    final post = _posts[_currentPage];
+    final musicUrl = (post['music_audio_url'] ?? '').toString().trim();
+    final shouldPlay = musicUrl.isNotEmpty && widget.isTabActive && !_isModalOrRouteOpen;
+    if (!shouldPlay) {
+      await _stopBackgroundMusic();
+      return;
+    }
+    if (_bgMusicUrl == musicUrl && _bgMusicController != null) {
+      try {
+        await _bgMusicController!.setVolume(_isMuted ? 0.0 : 1.0);
+        if (!_bgMusicController!.value.isPlaying) {
+          await _bgMusicController!.play();
+        }
+      } catch (_) {}
+      return;
+    }
+    await _stopBackgroundMusic();
+    _bgMusicUrl = musicUrl;
+    try {
+      final ctrl = VideoPlayerController.networkUrl(Uri.parse(musicUrl));
+      _bgMusicController = ctrl;
+      await ctrl.initialize();
+      await ctrl.setLooping(true);
+      await ctrl.setVolume(_isMuted ? 0.0 : 1.0);
+      if (mounted && _bgMusicUrl == musicUrl && widget.isTabActive && !_isModalOrRouteOpen) {
+        await ctrl.play();
+      }
+    } catch (_) {
+      await _stopBackgroundMusic();
+    }
+  }
+
+  Future<void> _stopBackgroundMusic() async {
+    final c = _bgMusicController;
+    _bgMusicController = null;
+    _bgMusicUrl = null;
+    if (c != null) {
+      try {
+        await c.pause();
+        await c.dispose();
+      } catch (_) {}
+    }
+  }
   Map<String, dynamic>? _desktopCommentsPost; // TikTok/IG desktop right-side comments panel
   Map<String, dynamic>? _mobileCommentsPost; // Real TikTok mobile squeeze-up comments panel
 
@@ -474,6 +525,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       BottomNavCustomer.isVisible.value = true;
     }
     WidgetsBinding.instance.removeObserver(this);
+    _stopBackgroundMusic();
     _pageController.dispose();
     _discAnimController.dispose();
     _mobileCommentsAnim.dispose();
@@ -516,6 +568,10 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             comments_count,
             shares_count,
             views_count,
+            music_track_id,
+            music_title,
+            music_artist,
+            music_audio_url,
             created_at,
             businesses (
               id,
@@ -637,6 +693,10 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             'ctaType': ctaType,
             'ctaText': ctaText,
             'views': (row['views_count'] as num?)?.toInt() ?? 0,
+            'music_track_id': row['music_track_id']?.toString() ?? '',
+            'music_title': row['music_title']?.toString() ?? '',
+            'music_artist': row['music_artist']?.toString() ?? '',
+            'music_audio_url': row['music_audio_url']?.toString() ?? '',
             'likes': isPostLiked && dbLikes == 0 ? 1 : dbLikes,
             'isLiked': isPostLiked,
             'isSaved': SavedService.isPostSaved(postIdStr),
@@ -678,6 +738,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
           });
           _preloadNearbyVideos(_currentPage);
           _recordPostView(_currentPage);
+          _syncBackgroundMusic();
         }
         return;
       }
@@ -780,6 +841,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   static final Set<String> _viewedPostIdsInSession = {};
 
   void _recordPostView(int index) {
+    _syncBackgroundMusic();
     if (index < 0 || index >= _posts.length) return;
     final post = _posts[index];
     final postId = post['id']?.toString() ?? '';

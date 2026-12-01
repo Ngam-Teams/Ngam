@@ -1,8 +1,8 @@
 {
-  "version": "1.0.161",
-  "build_number": 134,
-  "released_at": "2026-12-01T13:47:07Z",
+  "version": "1.0.162",
+  "build_number": 135,
+  "released_at": "2026-12-01T16:48:48Z",
   "changelog": [
-    "Tapisan kurier ketat: hanya kurier yang diaktifkan daripada senarai rasmi Ngam Business dipaparkan kepada pelanggan (kurier luar/'other' tidak lagi terlepas)."
+    "Sokongan penuh muzik latar Feed: papar tajuk lagu dipilih & mainkan audio latar daripada Pustaka Muzik Ngam pada siaran gambar/video."
   ]
 }
