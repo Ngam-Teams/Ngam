@@ -1118,6 +1118,7 @@
     "status_paid": "PAID",
     "status_pay_at_counter": "PAY AT COUNTER",
     "hold_kept_5_mins": "Your slot is held for 5 minutes while awaiting payment.",
+    "slot_taken_choose_another": "This time slot is already booked. Please choose another time.",
     "match_window_label": "Match Time",
     "court_rental_line": "Court Rental ({} hr)",
     "courts_not_configured_title": "Courts Not Set Up Yet",

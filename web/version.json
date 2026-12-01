@@ -1,8 +1,8 @@
 {
-  "version": "1.0.154",
-  "build_number": 127,
-  "released_at": "2026-12-01T08:30:09Z",
+  "version": "1.0.155",
+  "build_number": 128,
+  "released_at": "2026-12-01T08:44:02Z",
   "changelog": [
-    "Sembunyikan slot masa tidak tersedia sepenuhnya (tiada garis pangkah), baiki pengesanan slot barber bertindih, kekalkan tempoh pegangan bayaran 5 minit bila keluar skrin QR bersama butang Save QR & Verify Payment sebelah-menyebelah tanpa kotak Awaiting Payment, seragamkan header & data langsung Tiket Tempahan, serta buang bingkai hitam pada logo kedai."
+    "Baiki pepijat masa tempahan (sentiasa simpan booking_date & booking_time terkini semasa sahkan hold dan elak konfigurasi async mengosongkan pilihan slot pengguna) serta naik taraf modal Tukar Jadual (Reschedule) menggunakan bottom sheet pemilih tarikh kaca Ngam seperti Order bersama tapisan waktu operasi sebenar & slot bertindih."
   ]
 }

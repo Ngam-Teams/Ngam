@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -1927,30 +1929,98 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
   }
 
   Future<void> _showRescheduleDialog(BuildContext context, Map<String, dynamic> item, bool isDark) async {
-    DateTime pickedDate = DateTime.now().add(const Duration(days: 1));
+    final now = DateTime.now();
+    final minDate = DateTime(now.year, now.month, now.day);
+    final maxDate = minDate.add(const Duration(days: 90));
+
+    DateTime pickedDate = minDate;
     try {
       if (item['rawDate'] != null && item['rawDate'].toString().isNotEmpty) {
-        pickedDate = DateTime.parse(item['rawDate'].toString());
+        final parsed = DateTime.parse(item['rawDate'].toString());
+        final dayOnly = DateTime(parsed.year, parsed.month, parsed.day);
+        pickedDate = dayOnly.isBefore(minDate) ? minDate : dayOnly;
       }
     } catch (_) {}
 
-    String selectedTime = item['time']?.toString().isNotEmpty == true ? item['time'].toString() : '10:00';
-    final timeOptions = [
-      '09:00',
-      '10:00',
-      '11:00',
-      '12:00',
-      '14:00',
-      '15:00',
-      '16:00',
-      '17:00',
-      '18:00',
-      '20:00',
-      '21:00',
-    ];
-    if (!timeOptions.contains(selectedTime)) {
-      timeOptions.insert(0, selectedTime);
+    final String shopId = (item['shopId'] ?? '').toString().trim();
+    final String bookingDbId = (item['db_id'] ?? '').toString().trim();
+    final String myProvider = (item['providerName'] ?? '').toString().trim().toLowerCase();
+
+    int openH = 9;
+    int closeH = 22;
+    List<Map<String, dynamic>> bookedSlots = [];
+    bool loadingSlots = shopId.length > 20;
+
+    List<String> buildShopHours(int startH, int endH) {
+      final out = <String>[];
+      if (endH > startH) {
+        for (int h = startH; h < endH; h++) {
+          out.add('${h.toString().padLeft(2, '0')}:00');
+        }
+      } else if (endH < startH) {
+        for (int h = startH; h < 24; h++) {
+          out.add('${h.toString().padLeft(2, '0')}:00');
+        }
+        for (int h = 0; h < endH; h++) {
+          out.add('${h.toString().padLeft(2, '0')}:00');
+        }
+      }
+      return out;
     }
+
+    bool isSlotAvailableForDate(String hhmm, DateTime date) {
+      final parts = hhmm.split(':');
+      final h = int.tryParse(parts[0]) ?? 0;
+      final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+      // Block past times if date is today
+      if (date.year == now.year && date.month == now.month && date.day == now.day) {
+        final slotDt = DateTime(date.year, date.month, date.day, h, m);
+        if (!slotDt.isAfter(now)) return false;
+      }
+      final dateStr =
+          '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+      final slotMins = h * 60 + m;
+      for (final b in bookedSlots) {
+        if (bookingDbId.isNotEmpty && b['id']?.toString() == bookingDbId) continue;
+        final bStatus = (b['status'] ?? '').toString().toLowerCase();
+        if (const ['cancelled', 'rejected', 'declined', 'no_show'].contains(bStatus)) continue;
+        final rawBDate = b['booking_date']?.toString().trim() ?? '';
+        final bDate = rawBDate.length >= 10 ? rawBDate.substring(0, 10) : rawBDate;
+        if (bDate != dateStr) continue;
+
+        final meta = b['booking_metadata'] is Map
+            ? Map<String, dynamic>.from(b['booking_metadata'] as Map)
+            : <String, dynamic>{};
+        final bProv = (meta['provider_name'] ?? '').toString().trim().toLowerCase();
+        if (myProvider.isNotEmpty &&
+            !myProvider.contains('mana-mana') &&
+            bProv.isNotEmpty &&
+            !bProv.contains('mana-mana') &&
+            bProv != myProvider &&
+            !bProv.contains(myProvider) &&
+            !myProvider.contains(bProv)) {
+          continue;
+        }
+
+        final bTime = (b['booking_time'] ?? '').toString().trim();
+        final bp = bTime.split(':');
+        if (bp.length >= 2) {
+          final bh = int.tryParse(bp[0]);
+          final bm = int.tryParse(bp[1]);
+          if (bh != null && bm != null) {
+            final bStart = bh * 60 + bm;
+            final bDur = (meta['estimated_duration_mins'] as num?)?.toInt() ?? 60;
+            final bEnd = bStart + (bDur > 60 ? bDur : 60);
+            if (slotMins < bEnd && (slotMins + 60) > bStart) return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    String selectedTime = '';
+    bool isSaving = false;
+    bool initializedFetch = false;
 
     final saved = await showModalBottomSheet<bool>(
       context: context,
@@ -1958,74 +2028,238 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModal) {
+          if (!initializedFetch) {
+            initializedFetch = true;
+            if (shopId.length > 20) {
+              Future.wait([
+                Supabase.instance.client
+                    .from('business_settings')
+                    .select('operating_hours')
+                    .eq('business_id', shopId)
+                    .maybeSingle()
+                    .catchError((_) => null),
+                Supabase.instance.client
+                    .rpc('get_booked_slots', params: {'p_business_id': shopId})
+                    .catchError((_) => const []),
+              ]).then((results) {
+                if (!ctx.mounted) return;
+                final settings = results[0];
+                if (settings is Map && settings['operating_hours'] is Map) {
+                  final op = settings['operating_hours'] as Map;
+                  final oStr = op['open_time']?.toString() ?? '';
+                  final cStr = op['close_time']?.toString() ?? '';
+                  if (oStr.contains(':')) openH = int.tryParse(oStr.split(':')[0]) ?? 9;
+                  if (cStr.contains(':')) closeH = int.tryParse(cStr.split(':')[0]) ?? 22;
+                }
+                final rpcRes = results[1];
+                if (rpcRes is List) {
+                  bookedSlots = rpcRes.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+                }
+                final avail = buildShopHours(openH, closeH)
+                    .where((t) => isSlotAvailableForDate(t, pickedDate))
+                    .toList();
+                setModal(() {
+                  loadingSlots = false;
+                  if (avail.isEmpty && pickedDate == minDate) {
+                    pickedDate = minDate.add(const Duration(days: 1));
+                    final tmrAvail = buildShopHours(openH, closeH)
+                        .where((t) => isSlotAvailableForDate(t, pickedDate))
+                        .toList();
+                    selectedTime = tmrAvail.isNotEmpty ? tmrAvail.first : '';
+                  } else if (avail.isNotEmpty && !avail.contains(selectedTime)) {
+                    final rawCurrent = (item['time'] ?? '').toString().trim();
+                    final normCurrent = rawCurrent.length >= 5 ? rawCurrent.substring(0, 5) : rawCurrent;
+                    selectedTime = avail.contains(normCurrent) ? normCurrent : avail.first;
+                  }
+                });
+              });
+            } else {
+              final avail = buildShopHours(openH, closeH)
+                  .where((t) => isSlotAvailableForDate(t, pickedDate))
+                  .toList();
+              selectedTime = avail.isNotEmpty ? avail.first : '';
+            }
+          }
+
+          final availableTimes = buildShopHours(openH, closeH)
+              .where((t) => isSlotAvailableForDate(t, pickedDate))
+              .toList();
+          if (selectedTime.isNotEmpty && !availableTimes.contains(selectedTime)) {
+            selectedTime = availableTimes.isNotEmpty ? availableTimes.first : '';
+          }
+
+          final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+          final textSecondary = isDark ? Colors.white60 : const Color(0xFF64748B);
+
+          Future<void> openNgamDateSheet() async {
+            DateTime tempDate = pickedDate.isBefore(minDate) ? minDate : pickedDate;
+            await showModalBottomSheet<void>(
+              context: ctx,
+              backgroundColor: Colors.transparent,
+              builder: (pickerCtx) => Container(
+                height: 320,
+                decoration: BoxDecoration(
+                  color: isDark ? const Color(0xFF121420) : Colors.white,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                  border: Border.all(
+                    color: isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08),
+                  ),
+                ),
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                    child: Column(
+                      children: [
+                        Center(
+                          child: Container(
+                            margin: const EdgeInsets.only(top: 12, bottom: 4),
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: isDark ? Colors.white24 : Colors.black26,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              TextButton(
+                                onPressed: () {
+                                  setModal(() {
+                                    pickedDate = minDate;
+                                    final nextAvail = buildShopHours(openH, closeH)
+                                        .where((t) => isSlotAvailableForDate(t, pickedDate))
+                                        .toList();
+                                    selectedTime = nextAvail.isNotEmpty ? nextAvail.first : '';
+                                  });
+                                  Navigator.pop(pickerCtx);
+                                },
+                                child: Text(
+                                  'cart.picker_today'.tr(),
+                                  style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                              Text(
+                                'cart.select_date_title'.tr(),
+                                style: TextStyle(color: textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
+                              ),
+                              TextButton(
+                                onPressed: () {
+                                  setModal(() {
+                                    pickedDate = DateTime(tempDate.year, tempDate.month, tempDate.day);
+                                    final nextAvail = buildShopHours(openH, closeH)
+                                        .where((t) => isSlotAvailableForDate(t, pickedDate))
+                                        .toList();
+                                    selectedTime = nextAvail.isNotEmpty ? nextAvail.first : '';
+                                  });
+                                  Navigator.pop(pickerCtx);
+                                },
+                                child: Text(
+                                  'cart.picker_done'.tr(),
+                                  style: const TextStyle(color: Color(0xFF38BDF8), fontWeight: FontWeight.w800),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Expanded(
+                          child: CupertinoTheme(
+                            data: CupertinoThemeData(
+                              brightness: isDark ? Brightness.dark : Brightness.light,
+                              textTheme: CupertinoTextThemeData(
+                                dateTimePickerTextStyle: TextStyle(
+                                  color: textPrimary,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            child: CupertinoDatePicker(
+                              mode: CupertinoDatePickerMode.date,
+                              initialDateTime: tempDate,
+                              minimumDate: minDate,
+                              maximumDate: maxDate,
+                              onDateTimeChanged: (d) => tempDate = d,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }
+
           return Container(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.fromLTRB(20, 12, 20, MediaQuery.of(ctx).padding.bottom + 24),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF161B22) : Colors.white,
+              color: isDark ? const Color(0xFF121420) : Colors.white,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border.all(
+                color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.06),
+              ),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white24 : Colors.black26,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                ),
                 Text(
                   'my_bookings.reschedule_title'.tr(),
                   style: TextStyle(
                     fontSize: 18,
                     fontWeight: FontWeight.w900,
-                    color: isDark ? Colors.white : Colors.black87,
+                    color: textPrimary,
                   ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   item['title'] ?? 'my_bookings.default_store'.tr(),
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: isDark ? Colors.white60 : Colors.black54,
-                  ),
+                  style: TextStyle(fontSize: 13, color: textSecondary),
                 ),
                 const SizedBox(height: 18),
                 Text(
                   'my_bookings.reschedule_pick_date'.tr(),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white70 : Colors.black87,
-                  ),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textSecondary),
                 ),
                 const SizedBox(height: 8),
                 InkWell(
-                  onTap: () async {
-                    final d = await showDatePicker(
-                      context: ctx,
-                      initialDate: pickedDate.isBefore(DateTime.now()) ? DateTime.now() : pickedDate,
-                      firstDate: DateTime.now(),
-                      lastDate: DateTime.now().add(const Duration(days: 90)),
-                    );
-                    if (d != null) {
-                      setModal(() => pickedDate = d);
-                    }
-                  },
+                  onTap: openNgamDateSheet,
                   borderRadius: BorderRadius.circular(14),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.grey.shade100,
+                      color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.06),
+                      ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           DateFormat('EEE, d MMM yyyy').format(pickedDate),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : Colors.black87,
-                          ),
+                          style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: textPrimary),
                         ),
                         const HugeIcon(
                           icon: HugeIcons.strokeRoundedCalendar03,
-                          color: Color(0xFF2196F3),
+                          color: Color(0xFF38BDF8),
                           size: 18,
                         ),
                       ],
@@ -2035,67 +2269,116 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                 const SizedBox(height: 16),
                 Text(
                   'my_bookings.reschedule_pick_time'.tr(),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white70 : Colors.black87,
-                  ),
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: textSecondary),
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: timeOptions.map((t) {
-                    final sel = t == selectedTime;
-                    return GestureDetector(
-                      onTap: () => setModal(() => selectedTime = t),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: sel
-                              ? const Color(0xFF2196F3)
-                              : (isDark ? Colors.white.withValues(alpha: 0.06) : Colors.grey.shade100),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Text(
-                          t,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.bold,
-                            color: sel ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                if (loadingSlots)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2.2, color: Color(0xFF38BDF8)),
+                      ),
+                    ),
+                  )
+                else if (availableTimes.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      'booking.no_slots_today'.tr(),
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: textSecondary),
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: availableTimes.map((t) {
+                      final sel = t == selectedTime;
+                      return GestureDetector(
+                        onTap: () => setModal(() => selectedTime = t),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: sel
+                                ? const Color(0xFF2563EB)
+                                : (isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF1F5F9)),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: sel
+                                  ? const Color(0xFF3B82F6)
+                                  : (isDark ? Colors.white.withValues(alpha: 0.09) : Colors.black.withValues(alpha: 0.06)),
+                            ),
+                          ),
+                          child: Text(
+                            t,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: sel ? Colors.white : textPrimary,
+                            ),
                           ),
                         ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 24),
+                      );
+                    }).toList(),
+                  ),
+                const SizedBox(height: 22),
                 SizedBox(
                   width: double.infinity,
                   height: 50,
                   child: ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2196F3),
+                      backgroundColor: const Color(0xFF2563EB),
                       foregroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.white.withValues(alpha: 0.1),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      elevation: 0,
                     ),
-                    onPressed: () async {
-                      final newDateStr =
-                          '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
-                      try {
-                        await Supabase.instance.client.from('bookings').update({
-                          'booking_date': newDateStr,
-                          'booking_time': selectedTime,
-                        }).eq('id', item['db_id']);
-                        if (ctx.mounted) Navigator.pop(ctx, true);
-                      } catch (e) {
-                        if (ctx.mounted) Navigator.pop(ctx, false);
-                      }
-                    },
-                    child: Text(
-                      'my_bookings.reschedule_save_btn'.tr(),
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                    ),
+                    onPressed: (isSaving || selectedTime.isEmpty || loadingSlots)
+                        ? null
+                        : () async {
+                            setModal(() => isSaving = true);
+                            final newDateStr =
+                                '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
+                            try {
+                              await Supabase.instance.client.from('bookings').update({
+                                'booking_date': newDateStr,
+                                'booking_time': selectedTime,
+                              }).eq('id', item['db_id']);
+                              if (ctx.mounted) Navigator.pop(ctx, true);
+                            } catch (e) {
+                              setModal(() => isSaving = false);
+                              if (ctx.mounted) {
+                                final isConflict = e.toString().contains('23505') ||
+                                    e.toString().toLowerCase().contains('overlap');
+                                showGlassToast(
+                                  ctx,
+                                  isConflict
+                                      ? 'booking.slot_taken_choose_another'.tr()
+                                      : e.toString(),
+                                  isError: true,
+                                );
+                              }
+                            }
+                          },
+                    child: isSaving
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          )
+                        : Text(
+                            'my_bookings.reschedule_save_btn'.tr(),
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                          ),
                   ),
                 ),
               ],

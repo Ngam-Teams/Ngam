@@ -1118,6 +1118,7 @@
     "status_paid": "DIBAYAR",
     "status_pay_at_counter": "BAYAR DI KAUNTER",
     "hold_kept_5_mins": "Slot anda dipegang selama 5 minit sementara menunggu bayaran.",
+    "slot_taken_choose_another": "Slot masa ini telah ditempah. Sila pilih masa lain.",
     "match_window_label": "Waktu Main",
     "court_rental_line": "Sewa Gelanggang ({} Jam)",
     "courts_not_configured_title": "Gelanggang Belum Ditetapkan",

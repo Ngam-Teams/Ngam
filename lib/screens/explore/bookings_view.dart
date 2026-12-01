@@ -2030,11 +2030,21 @@ class _BookingsViewState extends State<BookingsView> {
 
     if (mounted) {
       setState(() {
-        if (_selectedTimeIndex >= _times.length) {
-          _selectedTimeIndex = -1;
-          _selectedTime = '';
+        if (_selectedTime.isNotEmpty) {
+          final restoredIdx = _times.indexOf(_selectedTime);
+          if (restoredIdx >= 0 && _isTimeValid(_times[restoredIdx], _selectedDateIndex)) {
+            _selectedTimeIndex = restoredIdx;
+          } else {
+            _selectedTimeIndex = -1;
+            _selectedTime = '';
+          }
+        } else {
+          if (_selectedTimeIndex >= _times.length) {
+            _selectedTimeIndex = -1;
+            _selectedTime = '';
+          }
+          _selectFirstAvailableSlot();
         }
-        _selectFirstAvailableSlot();
       });
     }
   }
@@ -3404,6 +3414,9 @@ class _BookingsViewState extends State<BookingsView> {
         final rows = await _updateBooking(oldHold, {
           'customer_name': finalCustomerName,
           'service_name': combinedServiceTitle,
+          'booking_date': targetDate,
+          'booking_time': targetTime,
+          'pax': _paxCount,
           'status': 'pending',
           'total_price': _totalPrice,
           if (staffId != null) 'staff_id': staffId,
