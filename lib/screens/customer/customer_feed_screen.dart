@@ -619,6 +619,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             'shopHandle': shopHandle,
             'shopAvatar': shopAvatar,
             'category': row['category'] ?? biz['business_industry'] ?? 'general',
+            'createdAt': createdAt,
             'timeAgo': timeAgo,
             'location': location,
             'image': primaryUrl,
@@ -663,11 +664,13 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
         await _hydrateSavedCommentCounts(loaded);
 
+        final ranked = _rankFeedPosts(loaded, forYou: _activeTopTab == 1);
+
         if (mounted) {
           setState(() {
-            _posts = loaded;
+            _posts = ranked;
             _isLoading = false;
-            if (_currentPage >= loaded.length) {
+            if (_currentPage >= ranked.length) {
               _currentPage = 0;
             }
           });
@@ -692,6 +695,84 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       });
       _preloadNearbyVideos(_currentPage);
     }
+  }
+
+  static final int _feedSessionSeed = DateTime.now().millisecondsSinceEpoch;
+
+  /// TikTok-inspired For You ranking engine:
+  /// Combines weighted engagement (likes/comments/saves/views), time-decay freshness,
+  /// unseen priority, category affinity from saved/liked posts, controlled discovery
+  /// jitter (~15%), and creator-diversity interleaving (no back-to-back same shop).
+  List<Map<String, dynamic>> _rankFeedPosts(
+    List<Map<String, dynamic>> input, {
+    required bool forYou,
+  }) {
+    if (input.length <= 1) return List<Map<String, dynamic>>.from(input);
+
+    final now = DateTime.now();
+    final preferredCategories = <String>{};
+    for (final p in input) {
+      if (p['isLiked'] == true || p['isSaved'] == true) {
+        final cat = (p['category'] ?? '').toString().toLowerCase().trim();
+        if (cat.isNotEmpty) preferredCategories.add(cat);
+      }
+    }
+
+    double scorePost(Map<String, dynamic> p) {
+      final id = (p['id'] ?? '').toString();
+      final likes = (p['likes'] as num?)?.toDouble() ?? 0;
+      final comments = (p['comments'] as num?)?.toDouble() ?? 0;
+      final views = (p['views'] as num?)?.toDouble() ?? 0;
+      final isSaved = p['isSaved'] == true;
+      final isVideo = p['mediaType'] == 'video';
+      final created = p['createdAt'] is DateTime
+          ? p['createdAt'] as DateTime
+          : now.subtract(const Duration(days: 2));
+      final ageHours = math.max(0.5, now.difference(created).inMinutes / 60.0);
+
+      final double engagement = (likes * 3.0) +
+          (comments * 5.0) +
+          (isSaved ? 6.0 : 0.0) +
+          (views * 0.25) +
+          (isVideo ? 6.0 : 0.0);
+      final double gravity = forYou ? 0.85 : 1.15;
+      double score = (engagement + 14.0) / math.pow(ageHours + 2.0, gravity);
+
+      if (!_viewedPostIdsInSession.contains(id)) {
+        score *= 1.30;
+      }
+
+      if (forYou && preferredCategories.isNotEmpty) {
+        final cat = (p['category'] ?? '').toString().toLowerCase().trim();
+        if (preferredCategories.contains(cat)) {
+          score *= 1.25;
+        }
+      }
+
+      final hash = (id.hashCode ^ _feedSessionSeed).abs() % 1000;
+      final jitter = 0.85 + (hash / 1000.0) * 0.30;
+      return score * jitter;
+    }
+
+    final scored = input.map((p) => MapEntry(p, scorePost(p))).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+
+    final remaining = scored.map((e) => e.key).toList();
+    final result = <Map<String, dynamic>>[];
+    String? lastBizId;
+    while (remaining.isNotEmpty) {
+      int pickIdx = 0;
+      if (lastBizId != null) {
+        final altIdx = remaining.indexWhere(
+          (p) => (p['businessId'] ?? p['shopHandle'] ?? '').toString() != lastBizId,
+        );
+        if (altIdx != -1) pickIdx = altIdx;
+      }
+      final chosen = remaining.removeAt(pickIdx);
+      result.add(chosen);
+      lastBizId = (chosen['businessId'] ?? chosen['shopHandle'] ?? '').toString();
+    }
+    return result;
   }
 
   static final Set<String> _viewedPostIdsInSession = {};
@@ -1420,7 +1501,12 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                                 setState(() {
                                   _activeTopTab = 0;
                                   _desktopCommentsPost = null;
+                                  _posts = _rankFeedPosts(_posts, forYou: false);
+                                  _currentPage = 0;
                                 });
+                                if (_pageController.hasClients) {
+                                  _pageController.jumpToPage(0);
+                                }
                                 showGlassToast(
                                   context,
                                   'Menapis pos dalam radius 10KM',
@@ -1463,7 +1549,12 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                                 setState(() {
                                   _activeTopTab = 1;
                                   _desktopCommentsPost = null;
+                                  _posts = _rankFeedPosts(_posts, forYou: true);
+                                  _currentPage = 0;
                                 });
+                                if (_pageController.hasClients) {
+                                  _pageController.jumpToPage(0);
+                                }
                                 showGlassToast(
                                   context,
                                   'Memaparkan pos paling trending',
@@ -2490,7 +2581,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     final bool isFollowed = post['isFollowed'] ?? false;
     final int likes = post['likes'] ?? 0;
     final int comments = post['comments'] ?? 0;
-    final double actionSpacing = isShortPhone ? 10 : (isDesktop ? 16 : 14);
+    final double actionSpacing = isShortPhone ? 8 : (isDesktop ? 14 : 11);
     final bool isCommentsActive = isDesktop &&
         _desktopCommentsPost != null &&
         _desktopCommentsPost!['id'] == post['id'];
@@ -2553,7 +2644,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
           ),
         ),
 
-        SizedBox(height: isShortPhone ? 12 : (isDesktop ? 18 : 16)),
+        SizedBox(height: isShortPhone ? 10 : (isDesktop ? 14 : 12)),
 
         // Like (Hati) Action (TikTok Style: Solid #FE2C55 heart with bounce when liked)
         _buildRightActionButton(
@@ -2591,7 +2682,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             return _buildRightActionButton(
               hugeIcon: isItemSaved ? Icons.bookmark_rounded : HugeIcons.strokeRoundedBookmark02,
               iconColor: isItemSaved ? const Color(0xFFFBBF24) : Colors.white,
-              label: 'Simpan',
+              label: '',
               isCompact: isShortPhone,
               isDesktop: isDesktop,
               isDark: isDark,
@@ -2602,40 +2693,23 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
         SizedBox(height: actionSpacing),
 
-        // Share Action
+        // Share Action (Ultra-compact: icon only)
         _buildRightActionButton(
           hugeIcon: HugeIcons.strokeRoundedShare01,
-          label: 'Kongsi',
+          label: '',
           isCompact: isShortPhone,
           isDesktop: isDesktop,
           isDark: isDark,
           onTap: () => _sharePost(post),
         ),
 
-        SizedBox(height: actionSpacing),
-
-        // Audio Mute/Unmute Action for Video
-        if (post['mediaType'] == 'video' || (post['image']?.toString() ?? '').toLowerCase().contains('.mp4')) ...[
-          _buildRightActionButton(
-            hugeIcon: _isMuted
-                ? HugeIcons.strokeRoundedVolumeOff
-                : HugeIcons.strokeRoundedVolumeHigh,
-            iconColor: _isMuted ? Colors.white54 : const Color(0xFF00E5FF),
-            label: _isMuted ? 'Bisu' : 'Audio',
-            isCompact: isShortPhone,
-            isDesktop: isDesktop,
-            isDark: isDark,
-            onTap: _toggleMute,
-          ),
-        ],
-
-        SizedBox(height: actionSpacing),
+        SizedBox(height: actionSpacing + 2),
 
         // TikTok-style Spinning Music Disc (taps open Sound Detail Page)
         _SpinningMusicDisc(
           coverUrl: (post['shopAvatar'] ?? post['avatar'] ?? '').toString(),
           isSpinning: _isVideoPlaying && widget.isTabActive && !_isModalOrRouteOpen,
-          size: isShortPhone ? 40 : 44,
+          size: isShortPhone ? 36 : 40,
           onTap: () => _openSoundDetail(post),
         ),
       ],
@@ -2714,70 +2788,89 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     bool isLikedBounce = false,
     required VoidCallback onTap,
   }) {
-    final double buttonSize = isCompact ? 38 : 44;
     final bool useLightDesktop = isDesktop && !isDark;
     final Color effectiveIconColor = (useLightDesktop && iconColor == Colors.white)
         ? const Color(0xFF1E293B)
         : iconColor;
+    final double iconSize = isCompact ? 24 : 28;
 
     return GestureDetector(
+      behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Column(
-        children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: isLikedBounce ? 0.75 : 1.0, end: 1.0),
-            duration: const Duration(milliseconds: 280),
-            curve: Curves.elasticOut,
-            builder: (context, scale, child) {
-              return Transform.scale(
-                scale: scale,
-                child: Container(
-                  width: buttonSize,
-                  height: buttonSize,
-                  decoration: BoxDecoration(
-                    color: useLightDesktop
-                        ? Colors.white
-                        : Colors.black.withValues(alpha: 0.35),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: useLightDesktop
-                          ? Colors.black.withValues(alpha: 0.08)
-                          : Colors.white12,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: useLightDesktop
-                            ? Colors.black.withValues(alpha: 0.08)
-                            : Colors.black.withValues(alpha: 0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                  child: Center(
-                    child: hugeIcon is IconData
-                        ? Icon(hugeIcon, color: effectiveIconColor, size: isCompact ? 22 : 26)
-                        : HugeIcon(icon: hugeIcon, color: effectiveIconColor, size: isCompact ? 19 : 22),
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              color: useLightDesktop ? const Color(0xFF334155) : Colors.white,
-              fontSize: isCompact ? 10 : 11,
-              fontWeight: FontWeight.w700,
-              shadows: useLightDesktop
-                  ? null
-                  : const [
-                      Shadow(color: Colors.black, blurRadius: 6),
-                    ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: isLikedBounce ? 0.75 : 1.0, end: 1.0),
+              duration: const Duration(milliseconds: 280),
+              curve: Curves.elasticOut,
+              builder: (context, scale, child) {
+                return Transform.scale(
+                  scale: scale,
+                  child: isDesktop
+                      ? Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: useLightDesktop
+                                ? Colors.white
+                                : Colors.black.withValues(alpha: 0.35),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: useLightDesktop
+                                  ? Colors.black.withValues(alpha: 0.08)
+                                  : Colors.white12,
+                            ),
+                          ),
+                          child: Center(
+                            child: hugeIcon is IconData
+                                ? Icon(hugeIcon, color: effectiveIconColor, size: 24)
+                                : HugeIcon(icon: hugeIcon, color: effectiveIconColor, size: 22),
+                          ),
+                        )
+                      : SizedBox(
+                          width: 36,
+                          height: 32,
+                          child: Center(
+                            child: hugeIcon is IconData
+                                ? Icon(
+                                    hugeIcon,
+                                    color: effectiveIconColor,
+                                    size: iconSize,
+                                    shadows: const [
+                                      Shadow(color: Colors.black54, blurRadius: 8, offset: Offset(0, 1)),
+                                    ],
+                                  )
+                                : HugeIcon(
+                                    icon: hugeIcon,
+                                    color: effectiveIconColor,
+                                    size: iconSize - 2,
+                                  ),
+                          ),
+                        ),
+                );
+              },
             ),
-          ),
-        ],
+            if (label.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  color: useLightDesktop ? const Color(0xFF334155) : Colors.white,
+                  fontSize: isCompact ? 10 : 11,
+                  fontWeight: FontWeight.w700,
+                  shadows: useLightDesktop
+                      ? null
+                      : const [
+                          Shadow(color: Colors.black87, blurRadius: 5),
+                        ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
