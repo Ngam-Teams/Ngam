@@ -1377,7 +1377,9 @@
     "speed_2x": "2X SPEED",
     "copy_link": "Copy Link",
     "link_copied": "Link copied to clipboard!",
-    "load_error": "Error loading post"
+    "load_error": "Error loading post",
+    "caption_more": "more",
+    "caption_less": "less"
   },
   "notifications": {
     "title": "Notifications",

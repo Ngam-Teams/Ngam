@@ -3,6 +3,6 @@
   "build_number": 128,
   "released_at": "2026-12-01T08:44:02Z",
   "changelog": [
-    "Baiki pepijat masa tempahan (sentiasa simpan booking_date & booking_time terkini semasa sahkan hold dan elak konfigurasi async mengosongkan pilihan slot pengguna) serta naik taraf modal Tukar Jadual (Reschedule) menggunakan bottom sheet pemilih tarikh kaca Ngam seperti Order bersama tapisan waktu operasi sebenar & slot bertindih."
+    "Gaya TikTok pada Feed: caption expand kini guna gradient penuh licin tanpa kotak pelik + butang less/Ringkaskan di kanan, serta slider video edge-to-edge monokrom putih dengan titik putih."
   ]
 }

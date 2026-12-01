@@ -1881,18 +1881,30 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                                 bottom: 0,
                                 left: 0,
                                 right: 0,
-                                height: 180,
                                 child: IgnorePointer(
-                                  child: Container(
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 220),
+                                    curve: Curves.easeOut,
+                                    height: _expandedCaptionPosts.contains((post['id'] ?? '').toString()) ? 360 : 180,
                                     decoration: BoxDecoration(
                                       gradient: LinearGradient(
                                         begin: Alignment.topCenter,
                                         end: Alignment.bottomCenter,
-                                        colors: [
-                                          Colors.transparent,
-                                          Colors.black.withValues(alpha: 0.25),
-                                          Colors.black.withValues(alpha: 0.65),
-                                        ],
+                                        stops: _expandedCaptionPosts.contains((post['id'] ?? '').toString())
+                                            ? const [0.0, 0.28, 0.68, 1.0]
+                                            : const [0.0, 0.5, 1.0],
+                                        colors: _expandedCaptionPosts.contains((post['id'] ?? '').toString())
+                                            ? [
+                                                Colors.transparent,
+                                                Colors.black.withValues(alpha: 0.42),
+                                                Colors.black.withValues(alpha: 0.80),
+                                                Colors.black.withValues(alpha: 0.94),
+                                              ]
+                                            : [
+                                                Colors.transparent,
+                                                Colors.black.withValues(alpha: 0.25),
+                                                Colors.black.withValues(alpha: 0.65),
+                                              ],
                                       ),
                                     ),
                                   ),
@@ -1984,18 +1996,32 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                   bottom: 0,
                   left: 0,
                   right: 0,
-                  height: 200,
                   child: IgnorePointer(
-                    child: Container(
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOut,
+                      height: _expandedCaptionPosts.contains((post['id'] ?? '').toString())
+                          ? (bottomOffset + 420)
+                          : (bottomOffset + 180),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.25),
-                            Colors.black.withValues(alpha: 0.65),
-                          ],
+                          stops: _expandedCaptionPosts.contains((post['id'] ?? '').toString())
+                              ? const [0.0, 0.28, 0.68, 1.0]
+                              : const [0.0, 0.5, 1.0],
+                          colors: _expandedCaptionPosts.contains((post['id'] ?? '').toString())
+                              ? [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.42),
+                                  Colors.black.withValues(alpha: 0.80),
+                                  Colors.black.withValues(alpha: 0.94),
+                                ]
+                              : [
+                                  Colors.transparent,
+                                  Colors.black.withValues(alpha: 0.25),
+                                  Colors.black.withValues(alpha: 0.65),
+                                ],
                         ),
                       ),
                     ),
@@ -2100,6 +2126,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
         isMuted: _isMuted,
         bottomOffset: bottomOffset,
         isDesktop: isDesktop,
+        isCaptionExpanded: _expandedCaptionPosts.contains((post['id'] ?? '').toString()),
         bottomContent: bottomContent,
         onToggleMute: _toggleMute,
         onDoubleTap: (pos) => _handleDoubleTap(pos, post),
@@ -2325,13 +2352,11 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                     ),
                     children: [
                       TextSpan(text: '$truncated... '),
-                      const TextSpan(
-                        text: 'lagi',
-                        style: TextStyle(
+                      TextSpan(
+                        text: 'feed.caption_more'.tr(),
+                        style: const TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          decoration: TextDecoration.underline,
-                          decorationColor: Colors.white70,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
@@ -2341,79 +2366,54 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             }
 
             void collapse() => setState(() => _expandedCaptionPosts.remove(postId));
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: BackdropFilter(
-                filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.black.withValues(alpha: 0.32),
-                        Colors.black.withValues(alpha: 0.62),
-                      ],
-                    ),
-                  ),
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: collapse,
-                    child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 180),
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    child: Text(
-                      rawCaption,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 12.5,
-                        height: 1.35,
-                        fontWeight: FontWeight.w500,
-                        shadows: [
-                          Shadow(color: Colors.black87, blurRadius: 6),
-                        ],
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: collapse,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 260),
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: Text(
+                        rawCaption,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          height: 1.4,
+                          fontWeight: FontWeight.w500,
+                          shadows: [
+                            Shadow(color: Colors.black87, blurRadius: 8),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      _expandedCaptionPosts.remove(postId);
-                    });
-                  },
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 2),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.25),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: const Text(
-                      'Ringkaskan',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 11,
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: collapse,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text(
+                          'feed.caption_less'.tr(),
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.88),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12.5,
+                            shadows: const [
+                              Shadow(color: Colors.black87, blurRadius: 6),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-                    ),
-                  ),
-                ),
+                ],
               ),
             );
           },
@@ -5754,6 +5754,7 @@ class _FeedVideoPlayerItem extends StatefulWidget {
   final bool isMuted;
   final double bottomOffset;
   final bool isDesktop;
+  final bool isCaptionExpanded;
   final bool isInsideCarousel;
   final Widget? bottomContent;
   final VoidCallback onToggleMute;
@@ -5769,6 +5770,7 @@ class _FeedVideoPlayerItem extends StatefulWidget {
     required this.isMuted,
     required this.bottomOffset,
     required this.isDesktop,
+    this.isCaptionExpanded = false,
     this.isInsideCarousel = false,
     this.bottomContent,
     required this.onToggleMute,
@@ -6186,23 +6188,37 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
               ),
             ),
 
-            // 1.2 Bottom Subtle Shadow Gradient (Strictly BEHIND caption, text is NEVER tinted or darkened!)
+            // 1.2 Bottom TikTok Gradient Scrim (Smoothly expands & darkens when caption is expanded)
             Positioned(
               bottom: 0,
               left: 0,
               right: 0,
-              height: widget.isDesktop ? 180 : (widget.bottomOffset + 180),
               child: IgnorePointer(
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOut,
+                  height: widget.isCaptionExpanded
+                      ? (widget.isDesktop ? 360 : (widget.bottomOffset + 420))
+                      : (widget.isDesktop ? 180 : (widget.bottomOffset + 180)),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [
-                        Colors.transparent,
-                        Colors.black.withValues(alpha: 0.25),
-                        Colors.black.withValues(alpha: 0.65),
-                      ],
+                      stops: widget.isCaptionExpanded
+                          ? const [0.0, 0.28, 0.68, 1.0]
+                          : const [0.0, 0.5, 1.0],
+                      colors: widget.isCaptionExpanded
+                          ? [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.42),
+                              Colors.black.withValues(alpha: 0.80),
+                              Colors.black.withValues(alpha: 0.94),
+                            ]
+                          : [
+                              Colors.transparent,
+                              Colors.black.withValues(alpha: 0.25),
+                              Colors.black.withValues(alpha: 0.65),
+                            ],
                     ),
                   ),
                 ),
@@ -6388,40 +6404,25 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
                       color: Colors.black.withValues(alpha: 0.82),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: const Color(0xFF00E5FF).withValues(alpha: 0.65),
-                        width: 1.2,
+                        color: Colors.white.withValues(alpha: 0.16),
+                        width: 1.0,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
-                          blurRadius: 18,
-                        ),
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.6),
-                          blurRadius: 16,
+                          color: Colors.black.withValues(alpha: 0.55),
+                          blurRadius: 14,
                           offset: const Offset(0, 4),
                         ),
                       ],
                     ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const HugeIcon(
-                          icon: HugeIcons.strokeRoundedPlay,
-                          color: Color(0xFF00E5FF),
-                          size: 14,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '${_formatDuration(scrubTime)} / ${_formatDuration(duration)}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 14,
-                            letterSpacing: 0.8,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      '${_formatDuration(scrubTime)} / ${_formatDuration(duration)}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15,
+                        letterSpacing: 0.4,
+                      ),
                     ),
                   ),
                 ),
@@ -6434,7 +6435,9 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
           left: 0,
           right: widget.isDesktop ? 0 : 76,
           bottom: 0,
-          height: widget.isDesktop ? 220 : (widget.bottomOffset + 260),
+          height: widget.isCaptionExpanded
+              ? (widget.isDesktop ? 360 : (widget.bottomOffset + 420))
+              : (widget.isDesktop ? 220 : (widget.bottomOffset + 260)),
           child: widget.isInsideCarousel
               ? IgnorePointer(
                   ignoring: widget.bottomContent == null,
@@ -6507,78 +6510,53 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
                   _controller.seekTo(Duration(milliseconds: targetMs));
                 },
                 child: Container(
-                  height: 38, // Large touch hit target for effortless scrubbing
+                  height: 36, // Large touch hit target for effortless scrubbing
                   alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  padding: EdgeInsets.zero,
                   child: Stack(
                     alignment: Alignment.centerLeft,
+                    clipBehavior: Clip.none,
                     children: [
-                      // Base background track with subtle glass/shadow effect
-                      Container(
-                        height: _isScrubbing ? 6.0 : 3.0,
+                      // Base translucent track (TikTok edge-to-edge)
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 120),
+                        height: _isScrubbing ? 4.5 : 2.5,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: _isScrubbing ? 0.35 : 0.22),
-                          borderRadius: BorderRadius.circular(4),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.5),
-                              blurRadius: 3,
-                            ),
-                          ],
+                          color: Colors.white.withValues(alpha: _isScrubbing ? 0.36 : 0.24),
+                          borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                      // Progress track with glowing cyan / bright white accent
+                      // Crisp pure-white progress track
                       FractionallySizedBox(
                         widthFactor: currentRatio,
-                        child: Container(
-                          height: _isScrubbing ? 6.0 : 3.0,
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 120),
+                          height: _isScrubbing ? 4.5 : 2.5,
                           decoration: BoxDecoration(
-                            gradient: _isScrubbing
-                                ? const LinearGradient(
-                                    colors: [Color(0xFF00E5FF), Color(0xFF38BDF8)],
-                                  )
-                                : null,
-                            color: _isScrubbing ? null : Colors.white.withValues(alpha: 0.88),
-                            borderRadius: BorderRadius.circular(4),
-                            boxShadow: _isScrubbing
-                                ? [
-                                    BoxShadow(
-                                      color: const Color(0xFF00E5FF).withValues(alpha: 0.8),
-                                      blurRadius: 8,
-                                    ),
-                                  ]
-                                : null,
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(2),
                           ),
                         ),
                       ),
-                      // Glowing scrubber thumb when dragging (like TikTok)
-                      if (_isScrubbing)
-                        Align(
-                          alignment: Alignment(-1.0 + (currentRatio * 2.0), 0.0),
-                          child: Container(
-                            width: 14,
-                            height: 14,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFF00E5FF),
-                                width: 2.5,
+                      // TikTok clean solid white thumb dot (subtle when playing, larger when scrubbing)
+                      Align(
+                        alignment: Alignment(-1.0 + (currentRatio * 2.0), 0.0),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 120),
+                          width: _isScrubbing ? 13 : 8,
+                          height: _isScrubbing ? 13 : 8,
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.45),
+                                blurRadius: 4,
                               ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: const Color(0xFF00E5FF).withValues(alpha: 0.9),
-                                  blurRadius: 10,
-                                  spreadRadius: 2,
-                                ),
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.5),
-                                  blurRadius: 6,
-                                ),
-                              ],
-                            ),
+                            ],
                           ),
                         ),
+                      ),
                     ],
                   ),
                 ),

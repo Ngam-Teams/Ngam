@@ -1377,7 +1377,9 @@
     "speed_2x": "2X KELAJUAN",
     "copy_link": "Salin Pautan",
     "link_copied": "Pautan berjaya disalin!",
-    "load_error": "Ralat memuatkan hantaran"
+    "load_error": "Ralat memuatkan hantaran",
+    "caption_more": "lagi",
+    "caption_less": "Ringkaskan"
   },
   "notifications": {
     "title": "Notifikasi",
