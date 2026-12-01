@@ -1,8 +1,8 @@
 {
-  "version": "1.0.163",
-  "build_number": 136,
-  "released_at": "2026-12-01T16:57:11Z",
+  "version": "1.0.164",
+  "build_number": 137,
+  "released_at": "2026-12-01T23:54:22Z",
   "changelog": [
-    "Baiki muzik latar Feed: kini automatik berhenti serta-merta bila tukar tab, buka halaman lain, atau keluar/minimize app."
+    "Baiki pratonton kad video pada Halaman Muzik supaya papar bingkai video/gambar sebenar (bukan kotak kosong) serta jumlah tontonan sebenar."
   ]
 }

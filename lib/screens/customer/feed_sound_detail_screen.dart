@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -371,22 +372,31 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
                         itemCount: _posts.length,
                         itemBuilder: (_, i) {
                           final post = _posts[i];
-                          final mediaUrl = (post['media_url'] ?? '').toString();
-                          final likes = (post['likes_count'] as num?)?.toInt() ?? 0;
+                          final resolved = _extractFirstMedia(
+                            (post['media_url'] ?? '').toString(),
+                            (post['media_type'] ?? '').toString(),
+                          );
+                          final mediaUrl = resolved.$1;
+                          final isVideo = resolved.$2;
+                          final views = (post['views_count'] as num?)?.toInt() ??
+                              (post['likes_count'] as num?)?.toInt() ??
+                              0;
                           final isOriginalPost = post['id']?.toString() == _track.sourcePostId;
-                          final isImg = mediaUrl.isNotEmpty &&
-                              !mediaUrl.toLowerCase().contains('.mp4') &&
-                              !mediaUrl.toLowerCase().contains('.mov');
                           return ClipRRect(
                             borderRadius: BorderRadius.circular(12),
                             child: Stack(
                               fit: StackFit.expand,
                               children: [
-                                if (isImg)
+                                if (mediaUrl.isNotEmpty && !isVideo)
                                   NgamNetworkImage(
                                     imageUrl: mediaUrl,
                                     cacheWidth: 320,
                                     fit: BoxFit.cover,
+                                  )
+                                else if (mediaUrl.isNotEmpty && isVideo)
+                                  _VideoFirstFrameThumb(
+                                    videoUrl: mediaUrl,
+                                    isDark: isDark,
                                   )
                                 else
                                   Container(
@@ -457,7 +467,7 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
                                       ),
                                       const SizedBox(width: 3),
                                       Text(
-                                        '$likes',
+                                        '$views',
                                         style: const TextStyle(
                                           color: Colors.white,
                                           fontSize: 11,
@@ -554,6 +564,110 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+(String, bool) _extractFirstMedia(String rawMediaUrl, String mediaType) {
+  final trimmed = rawMediaUrl.trim();
+  if (trimmed.isEmpty) return ('', false);
+  String url = trimmed;
+  String type = mediaType.toLowerCase();
+  if (trimmed.startsWith('[')) {
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is List && decoded.isNotEmpty) {
+        final first = decoded.first;
+        if (first is Map) {
+          url = (first['url'] ?? '').toString().trim();
+          type = (first['type'] ?? type).toString().toLowerCase();
+        } else if (first is String) {
+          url = first.trim();
+        }
+      }
+    } catch (_) {}
+  }
+  final lower = url.toLowerCase();
+  final isVid = type == 'video' ||
+      lower.endsWith('.mp4') ||
+      lower.endsWith('.mov') ||
+      lower.endsWith('.webm') ||
+      lower.contains('.mp4?');
+  return (url, isVid);
+}
+
+class _VideoFirstFrameThumb extends StatefulWidget {
+  final String videoUrl;
+  final bool isDark;
+
+  const _VideoFirstFrameThumb({
+    required this.videoUrl,
+    required this.isDark,
+  });
+
+  @override
+  State<_VideoFirstFrameThumb> createState() => _VideoFirstFrameThumbState();
+}
+
+class _VideoFirstFrameThumbState extends State<_VideoFirstFrameThumb> {
+  VideoPlayerController? _ctrl;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      final c = VideoPlayerController.networkUrl(Uri.parse(widget.videoUrl));
+      _ctrl = c;
+      await c.initialize();
+      await c.setVolume(0);
+      await c.seekTo(const Duration(milliseconds: 200));
+      await c.pause();
+      if (mounted) setState(() => _ready = true);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _ctrl?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_ready && _ctrl != null && _ctrl!.value.isInitialized) {
+      final size = _ctrl!.value.size;
+      return FittedBox(
+        fit: BoxFit.cover,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox(
+          width: size.width > 0 ? size.width : 360,
+          height: size.height > 0 ? size.height : 640,
+          child: VideoPlayer(_ctrl!),
+        ),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: widget.isDark
+              ? const [Color(0xFF1E293B), Color(0xFF0F172A)]
+              : const [Color(0xFF334155), Color(0xFF0F172A)],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: const SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white38),
       ),
     );
   }

@@ -214,7 +214,7 @@ class FeedMusicService {
       if (!track.isOriginalSound && track.id.length > 20) {
         final rows = await _db
             .from('feed_posts')
-            .select('id, caption, media_url, media_type, likes_count, created_at')
+            .select('id, caption, media_url, media_type, views_count, likes_count, created_at')
             .eq('music_track_id', track.id)
             .order('created_at', ascending: false)
             .limit(30);
@@ -223,7 +223,7 @@ class FeedMusicService {
       if (track.sourcePostId != null && track.sourcePostId!.isNotEmpty) {
         final rows = await _db
             .from('feed_posts')
-            .select('id, caption, media_url, media_type, likes_count, created_at')
+            .select('id, caption, media_url, media_type, views_count, likes_count, created_at')
             .eq('id', track.sourcePostId!)
             .limit(1);
         return (rows as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
