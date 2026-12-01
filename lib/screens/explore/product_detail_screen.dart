@@ -4259,97 +4259,42 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  // ── Discover-Inspired Glassmorphic Sticky Bottom Bar ───────────
-  // Product: [Chat 1/4] [Cart 1/4] [Buy Now 1/2]
-  // Service: [Chat 1/3] [Book Now 2/3]
+  // ── Sleek Modern Sticky Bottom Bar (Shopee / TikTok Shop / Apple Glass) ──
+  // Product: [Chat compact] | [Add to Cart tinted pill] [Buy Now gradient pill]
+  // Service: [Chat compact] | [Book Now wide gradient pill]
 
-  BoxDecoration _glassActionDecoration(bool isDark) {
-    return BoxDecoration(
-      borderRadius: BorderRadius.circular(16),
-      gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: isDark
-            ? [
-                Colors.white.withValues(alpha: 0.12),
-                Colors.white.withValues(alpha: 0.05),
-              ]
-            : [
-                Colors.white.withValues(alpha: 0.80),
-                Colors.white.withValues(alpha: 0.55),
-              ],
-      ),
-      border: Border.all(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.22)
-            : Colors.black.withValues(alpha: 0.10),
-        width: 1.1,
-      ),
-      boxShadow: [
-        BoxShadow(
-          color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.05),
-          blurRadius: 10,
-          offset: const Offset(0, 3),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildGlassSecondaryAction({
+  Widget _buildCompactIconAction({
     required bool isDark,
     required dynamic icon,
     required String label,
-    required Color accentColor,
     required VoidCallback onTap,
-    bool horizontal = false,
   }) {
-    final textColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final iconColor = isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF0F172A);
+    final labelColor = isDark ? Colors.white.withValues(alpha: 0.68) : const Color(0xFF475569);
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
-        child: Ink(
-          height: 50,
-          decoration: _glassActionDecoration(isDark),
-          child: Center(
-            child: horizontal
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      HugeIcon(icon: icon, color: accentColor, size: 18),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ],
-                  )
-                : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      HugeIcon(icon: icon, color: accentColor, size: 18),
-                      const SizedBox(height: 2),
-                      Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
+        child: SizedBox(
+          width: 56,
+          height: 46,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              HugeIcon(icon: icon, color: iconColor, size: 20),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: labelColor,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -4365,108 +4310,136 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final bool isService = _product.isService;
     final BorderRadius barRadius = isInlineDesktop
         ? BorderRadius.circular(22)
-        : const BorderRadius.vertical(top: Radius.circular(24));
+        : const BorderRadius.vertical(top: Radius.circular(22));
 
     return ClipRRect(
       borderRadius: barRadius,
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
           padding: EdgeInsets.fromLTRB(
-            14,
             12,
+            10,
             14,
-            bottomPadding > 0 ? bottomPadding + 4 : 12,
+            bottomPadding > 0 ? bottomPadding + 6 : 12,
           ),
           decoration: BoxDecoration(
             color: isDark
-                ? const Color(0xFF161622).withValues(alpha: 0.78)
-                : Colors.white.withValues(alpha: 0.84),
+                ? const Color(0xFF10131C).withValues(alpha: 0.88)
+                : Colors.white.withValues(alpha: 0.92),
             borderRadius: barRadius,
             border: isInlineDesktop
                 ? Border.all(
-                    color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.72),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.10)
+                        : Colors.black.withValues(alpha: 0.07),
                     width: 1.0,
                   )
                 : Border(
                     top: BorderSide(
                       color: isDark
-                          ? Colors.white.withValues(alpha: 0.14)
-                          : Colors.black.withValues(alpha: 0.08),
+                          ? Colors.white.withValues(alpha: 0.09)
+                          : Colors.black.withValues(alpha: 0.07),
                       width: 1.0,
                     ),
                   ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
-                blurRadius: 18,
-                offset: isInlineDesktop ? const Offset(0, 6) : const Offset(0, -4),
-              ),
-            ],
           ),
           child: Row(
             children: [
-              // 1/4 (Product) or 1/3 (Service): Chat Kedai
-              Expanded(
-                flex: 2,
-                child: _buildGlassSecondaryAction(
-                  isDark: isDark,
-                  icon: HugeIcons.strokeRoundedChatting01,
-                  label: 'product_detail.bottom_chat'.tr(),
-                  accentColor: const Color(0xFF38BDF8),
-                  onTap: _openChat,
-                  horizontal: isService,
-                ),
+              // Compact borderless Chat button
+              _buildCompactIconAction(
+                isDark: isDark,
+                icon: HugeIcons.strokeRoundedChatting01,
+                label: 'product_detail.bottom_chat'.tr(),
+                onTap: _openChat,
+              ),
+
+              // Hairline divider
+              Container(
+                width: 1,
+                height: 26,
+                margin: const EdgeInsets.symmetric(horizontal: 6),
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.10)
+                    : Colors.black.withValues(alpha: 0.08),
               ),
 
               if (!isService) ...[
-                const SizedBox(width: 8),
-                // 1/4 (Product only): Add to Cart
+                // Secondary tinted pill: Add to Cart
                 Expanded(
-                  flex: 2,
-                  child: _buildGlassSecondaryAction(
-                    isDark: isDark,
-                    icon: HugeIcons.strokeRoundedShoppingCart02,
-                    label: 'product_detail.bottom_add_to_cart'.tr(),
-                    accentColor: const Color(0xFFF59E0B),
-                    onTap: _onAddToCartPressed,
+                  flex: 4,
+                  child: Container(
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF007AFF).withValues(alpha: 0.15)
+                          : const Color(0xFF007AFF).withValues(alpha: 0.10),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: const Color(0xFF007AFF).withValues(alpha: isDark ? 0.35 : 0.25),
+                        width: 1.0,
+                      ),
+                    ),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(999),
+                        onTap: _onAddToCartPressed,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedShoppingCart02,
+                              color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF007AFF),
+                              size: 17,
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'product_detail.bottom_add_to_cart'.tr(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF007AFF),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
               ],
 
-              const SizedBox(width: 10),
-
-              // 1/2 (Product) or 2/3 (Service): Buy Now / Book Now
+              // Primary full-pill gradient CTA: Buy Now / Book Now
               Expanded(
-                flex: 4,
-                child: Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: _onBuyNowPressed,
-                    child: Ink(
-                      height: 50,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: isService
-                              ? const [Color(0xFF007AFF), Color(0xFF2563EB)]
-                              : const [Color(0xFF007AFF), Color(0xFF1D4ED8)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.25),
-                          width: 1.0,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF007AFF).withValues(alpha: 0.38),
-                            blurRadius: 14,
-                            offset: const Offset(0, 5),
-                          ),
-                        ],
+                flex: isService ? 1 : 5,
+                child: Container(
+                  height: 46,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0A84FF), Color(0xFF2563EB)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF0A84FF).withValues(alpha: isDark ? 0.32 : 0.26),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
                       ),
+                    ],
+                  ),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(999),
+                      onTap: _onBuyNowPressed,
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -4475,7 +4448,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 ? HugeIcons.strokeRoundedCalendar03
                                 : HugeIcons.strokeRoundedFlash,
                             color: Colors.white,
-                            size: 18,
+                            size: 17,
                           ),
                           const SizedBox(width: 6),
                           Flexible(
@@ -4487,7 +4460,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
                                 color: Colors.white,
-                                fontSize: 14,
+                                fontSize: 13.5,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.2,
                               ),
