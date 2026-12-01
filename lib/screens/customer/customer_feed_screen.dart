@@ -2228,6 +2228,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
         bottomOffset: bottomOffset,
         isDesktop: isDesktop,
         isCaptionExpanded: _expandedCaptionPosts.contains((post['id'] ?? '').toString()),
+        hideScrubber: _mobileCommentsPost != null,
         bottomContent: bottomContent,
         onToggleMute: _toggleMute,
         onDoubleTap: (pos) => _handleDoubleTap(pos, post),
@@ -5923,6 +5924,7 @@ class _FeedVideoPlayerItem extends StatefulWidget {
   final double bottomOffset;
   final bool isDesktop;
   final bool isCaptionExpanded;
+  final bool hideScrubber;
   final bool isInsideCarousel;
   final Widget? bottomContent;
   final VoidCallback onToggleMute;
@@ -5939,6 +5941,7 @@ class _FeedVideoPlayerItem extends StatefulWidget {
     required this.bottomOffset,
     required this.isDesktop,
     this.isCaptionExpanded = false,
+    this.hideScrubber = false,
     this.isInsideCarousel = false,
     this.bottomContent,
     required this.onToggleMute,
@@ -6652,7 +6655,8 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
                 ),
         ),
 
-        // 7. Interactive Video Timeline Scrubber (TikTok Signature Ultra-Clean Progress Bar)
+        // 7. Interactive Video Timeline Scrubber (hidden when mobile comments squeeze-up is open)
+        if (!widget.hideScrubber)
         Positioned(
           left: 0,
           right: 0,

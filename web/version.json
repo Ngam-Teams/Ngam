@@ -1,8 +1,8 @@
 {
-  "version": "1.0.158",
-  "build_number": 131,
-  "released_at": "2026-12-01T13:33:35Z",
+  "version": "1.0.159",
+  "build_number": 132,
+  "released_at": "2026-12-01T13:38:17Z",
   "changelog": [
-    "Ikon hati pada halaman produk kini bertukar merah penuh (#FE2C55) bila disukai/disimpan, selaras dengan Feed."
+    "Sorokkan slider video secara automatik bila panel komen dibuka supaya tidak bertindih di tengah video."
   ]
 }
