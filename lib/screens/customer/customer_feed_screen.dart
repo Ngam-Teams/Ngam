@@ -2340,7 +2340,27 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
               );
             }
 
-            return Column(
+            void collapse() => setState(() => _expandedCaptionPosts.remove(postId));
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: BackdropFilter(
+                filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        Colors.black.withValues(alpha: 0.32),
+                        Colors.black.withValues(alpha: 0.62),
+                      ],
+                    ),
+                  ),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: collapse,
+                    child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -2391,6 +2411,10 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                   ),
                 ),
               ],
+                    ),
+                  ),
+                ),
+              ),
             );
           },
         ),
