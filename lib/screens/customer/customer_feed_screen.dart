@@ -26,6 +26,9 @@ import '../../services/saved_service.dart';
 import '../../widgets/glass_share_sheet.dart';
 import '../explore/business_store_view.dart';
 import 'home_search_screen.dart';
+import '../../widgets/ngam_network_image.dart';
+import '../../services/feed_music_service.dart';
+import 'feed_sound_detail_screen.dart';
 
 // ---------------------------------------------------------------------------
 // FeedVideoPreloadManager — Pengurus Pemuatan Awal Video (TikTok-Style Preloading)
@@ -2418,8 +2421,62 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             );
           },
         ),
+
+        // TikTok-style Music Ticker Row (opens Sound Detail Page)
+        const SizedBox(height: 6),
+        Builder(
+          builder: (context) {
+            final track = FeedMusicTrack.fromFeedPost(
+              post,
+              originalSoundPrefix: 'feed.music_original_sound'.tr(),
+            );
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _openSoundDetail(post),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const HugeIcon(
+                    icon: HugeIcons.strokeRoundedMusicNote03,
+                    color: Colors.white,
+                    size: 13,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      track.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        shadows: [
+                          Shadow(color: Colors.black87, blurRadius: 6),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
       ],
     );
+  }
+
+  Future<void> _openSoundDetail(Map<String, dynamic> post) async {
+    final track = FeedMusicTrack.fromFeedPost(
+      post,
+      originalSoundPrefix: 'feed.music_original_sound'.tr(),
+    );
+    setState(() => _isModalOrRouteOpen = true);
+    try {
+      await FeedSoundDetailScreen.show(context, track: track);
+    } finally {
+      if (mounted) setState(() => _isModalOrRouteOpen = false);
+    }
   }
 
   // --- FLOATING ACTION BAR (AVATAR, LIKE, COMMENT, SAVE, SHARE, MUTE, VINYL) ---
@@ -2571,6 +2628,16 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             onTap: _toggleMute,
           ),
         ],
+
+        SizedBox(height: actionSpacing),
+
+        // TikTok-style Spinning Music Disc (taps open Sound Detail Page)
+        _SpinningMusicDisc(
+          coverUrl: (post['shopAvatar'] ?? post['avatar'] ?? '').toString(),
+          isSpinning: _isVideoPlaying && widget.isTabActive && !_isModalOrRouteOpen,
+          size: isShortPhone ? 40 : 44,
+          onTap: () => _openSoundDetail(post),
+        ),
       ],
     );
   }
@@ -7211,6 +7278,133 @@ class _FeedCarouselMediaViewState extends State<_FeedCarouselMediaView> {
                 ),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+
+class _SpinningMusicDisc extends StatefulWidget {
+  final String coverUrl;
+  final bool isSpinning;
+  final double size;
+  final VoidCallback onTap;
+
+  const _SpinningMusicDisc({
+    required this.coverUrl,
+    required this.isSpinning,
+    required this.size,
+    required this.onTap,
+  });
+
+  @override
+  State<_SpinningMusicDisc> createState() => _SpinningMusicDiscState();
+}
+
+class _SpinningMusicDiscState extends State<_SpinningMusicDisc>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 6),
+    );
+    if (widget.isSpinning) _ctrl.repeat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _SpinningMusicDisc oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isSpinning && !_ctrl.isAnimating) {
+      _ctrl.repeat();
+    } else if (!widget.isSpinning && _ctrl.isAnimating) {
+      _ctrl.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: widget.onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          RotationTransition(
+            turns: _ctrl,
+            child: Container(
+              width: widget.size,
+              height: widget.size,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF18181B), Color(0xFF3F3F46), Color(0xFF09090B)],
+                ),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.25),
+                  width: 1.5,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.45),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: ClipOval(
+                child: widget.coverUrl.trim().isNotEmpty
+                    ? NgamNetworkImage(
+                        imageUrl: widget.coverUrl,
+                        cacheWidth: 120,
+                        fit: BoxFit.cover,
+                      )
+                    : Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Color(0xFFED0058), Color(0xFF7C3AED)],
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: const HugeIcon(
+                          icon: HugeIcons.strokeRoundedMusicNote03,
+                          color: Colors.white,
+                          size: 14,
+                        ),
+                      ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: -3,
+            right: -3,
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: const BoxDecoration(
+                color: Color(0xFFED0058),
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: const HugeIcon(
+                icon: HugeIcons.strokeRoundedMusicNote03,
+                color: Colors.white,
+                size: 9,
+              ),
+            ),
+          ),
         ],
       ),
     );
