@@ -1,8 +1,8 @@
 {
-  "version": "1.0.160",
-  "build_number": 133,
-  "released_at": "2026-12-01T13:40:36Z",
+  "version": "1.0.161",
+  "build_number": 134,
+  "released_at": "2026-12-01T13:47:07Z",
   "changelog": [
-    "Reka bentuk semula bar bawah halaman produk & servis: butang Chat kompak tanpa kotak tebal, pil Cart lutsinar & pil Buy Now / Book Now bulat bersih tanpa bayang petak."
+    "Tapisan kurier ketat: hanya kurier yang diaktifkan daripada senarai rasmi Ngam Business dipaparkan kepada pelanggan (kurier luar/'other' tidak lagi terlepas)."
   ]
 }

@@ -240,12 +240,20 @@ class EasyParcelCustomerService {
 
       // Customers only choose the courier; dropoff vs pickup is a merchant-side
       // fulfillment choice. Collapse duplicate pickup/dropoff rows to 1 per courier.
+      const supportedCourierKeys = {
+        'dhl', 'poslaju', 'ninjavan', 'spx', 'flash', 'citylink',
+        'gdex', 'jnt', 'skynet', 'pgeon', 'lex', 'lineclear', 'abx',
+      };
       final Map<String, CustomerCourierRate> uniqueByCourier = {};
       for (final rate in parsedRates) {
         final key = rate.courierKey.trim().isNotEmpty
             ? rate.courierKey.trim().toLowerCase()
             : rate.courierName.trim().toLowerCase();
         if (key.isEmpty) continue;
+        // Strict filter: never display unlisted / 'other' couriers outside the merchant's managed courier list
+        if (rate.courierKey.trim().isNotEmpty && !supportedCourierKeys.contains(key)) {
+          continue;
+        }
         final existing = uniqueByCourier[key];
         if (existing == null) {
           uniqueByCourier[key] = rate;

@@ -722,7 +722,14 @@ serve(async (req: Request) => {
               estimated_days: parseEstimatedDays(r.delivery),
             };
           })
-          .filter((r) => !disabledCouriers.includes(r.courier_key))
+          // Strict whitelist: only show couriers managed in Ngam Business courier list (never leak unlisted/'other' couriers)
+          .filter((r) => {
+            const allowedKeys = new Set([
+              "dhl", "poslaju", "ninjavan", "spx", "flash", "citylink",
+              "gdex", "jnt", "skynet", "pgeon", "lex", "lineclear", "abx",
+            ]);
+            return allowedKeys.has(r.courier_key) && !disabledCouriers.includes(r.courier_key);
+          })
           .filter((r) => {
             if (serviceMode === "pickup") {
               return r.service_detail.toLowerCase().includes("pickup");
