@@ -236,7 +236,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     }
     final post = _posts[_currentPage];
     final musicUrl = (post['music_audio_url'] ?? '').toString().trim();
-    final shouldPlay = musicUrl.isNotEmpty && widget.isTabActive && !_isModalOrRouteOpen;
+    final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
+    final shouldPlay = musicUrl.isNotEmpty && widget.isTabActive && !_isModalOrRouteOpen && isCurrentRoute;
     if (!shouldPlay) {
       await _stopBackgroundMusic();
       return;
@@ -533,11 +534,31 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   }
 
   @override
+  void didUpdateWidget(covariant CustomerFeedScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isTabActive != widget.isTabActive) {
+      if (!widget.isTabActive) {
+        _stopBackgroundMusic();
+      } else {
+        _syncBackgroundMusic();
+      }
+    }
+  }
+
+  @override
+  void deactivate() {
+    _stopBackgroundMusic();
+    super.deactivate();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed) {
+      _stopBackgroundMusic();
       if (mounted) setState(() => _isModalOrRouteOpen = true);
     } else {
       if (mounted) setState(() => _isModalOrRouteOpen = false);
+      _syncBackgroundMusic();
     }
   }
 
@@ -1152,6 +1173,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
           ? HugeIcons.strokeRoundedVolumeOff
           : HugeIcons.strokeRoundedVolumeHigh,
     );
+    _bgMusicController?.setVolume(_isMuted ? 0.0 : 1.0);
   }
 
   List<Map<String, String>> _parseCtaItems(Map<String, dynamic> post) {
@@ -1261,6 +1283,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   }
 
   Future<void> _openStore(Map<String, dynamic> post) async {
+    _stopBackgroundMusic();
     setState(() => _isModalOrRouteOpen = true);
     await Navigator.push(
       context,
@@ -1270,6 +1293,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     );
     if (mounted) {
       setState(() => _isModalOrRouteOpen = false);
+      _syncBackgroundMusic();
     }
   }
 
@@ -2632,11 +2656,15 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       post,
       originalSoundPrefix: 'feed.music_original_sound'.tr(),
     );
+    _stopBackgroundMusic();
     setState(() => _isModalOrRouteOpen = true);
     try {
       await FeedSoundDetailScreen.show(context, track: track);
     } finally {
-      if (mounted) setState(() => _isModalOrRouteOpen = false);
+      if (mounted) {
+        setState(() => _isModalOrRouteOpen = false);
+        _syncBackgroundMusic();
+      }
     }
   }
 

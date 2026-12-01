@@ -1,8 +1,8 @@
 {
-  "version": "1.0.162",
-  "build_number": 135,
-  "released_at": "2026-12-01T16:48:48Z",
+  "version": "1.0.163",
+  "build_number": 136,
+  "released_at": "2026-12-01T16:57:11Z",
   "changelog": [
-    "Sokongan penuh muzik latar Feed: papar tajuk lagu dipilih & mainkan audio latar daripada Pustaka Muzik Ngam pada siaran gambar/video."
+    "Baiki muzik latar Feed: kini automatik berhenti serta-merta bila tukar tab, buka halaman lain, atau keluar/minimize app."
   ]
 }
