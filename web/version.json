@@ -1,8 +1,8 @@
 {
-  "version": "1.0.152",
-  "build_number": 125,
-  "released_at": "2026-11-30T23:49:32Z",
+  "version": "1.0.153",
+  "build_number": 126,
+  "released_at": "2026-12-01T07:08:15Z",
   "changelog": [
-    "Elak tempahan berganda: pelayan kini menolak slot masa + staf yang bertindih (duration diambil kira) dan app berhenti sebelum bayaran jika slot dah diambil."
+    "Reka semula tab bar langkah tempahan mengikut gaya kemas Order, auto-isi no. telefon pelanggan dari pangkalan data, baiki medan teks satu lapisan kaca Ngam, ringkaskan 'DuitNow QR', dan seragamkan paparan Pengesahan Tempahan."
   ]
 }

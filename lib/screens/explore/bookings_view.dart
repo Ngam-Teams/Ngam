@@ -986,21 +986,21 @@ class _BookingsViewState extends State<BookingsView> {
 
   final List<Map<String, dynamic>> _paymentMethods = [
     {
-      "name": "DuitNow QR Pantas (Zero Fee)",
-      "subtitle": "Imbas guna mana-mana aplikasi Bank atau e-Wallet (TNG, GrabPay, MAE)",
+      "nameKey": "booking.pay_duitnow_qr_title",
+      "subtitleKey": "booking.pay_duitnow_qr_sub",
       "icon": HugeIcons.strokeRoundedQrCode,
       "type": "duitnow",
-      "badge": "DISYORKAN",
+      "badgeKey": "booking.pay_recommended_badge",
     },
     {
-      "name": "DuitNow Online Banking & Kad",
-      "subtitle": "Maybank2u, CIMB Clicks, Bank Islam, Visa & Mastercard",
+      "nameKey": "booking.pay_fpx_title",
+      "subtitleKey": "booking.pay_fpx_sub",
       "icon": HugeIcons.strokeRoundedCreditCard,
       "type": "fpx_card",
     },
     {
-      "name": "Bayar di Kaunter (Tunai)",
-      "subtitle": "Buat bayaran secara fizikal terus di premis kedai",
+      "nameKey": "booking.pay_counter_title",
+      "subtitleKey": "booking.pay_counter_sub",
       "icon": HugeIcons.strokeRoundedCash01,
       "type": "cash",
     },
@@ -2088,10 +2088,40 @@ class _BookingsViewState extends State<BookingsView> {
     _generateUpcomingDates();
     _selectFirstAvailableSlot();
     _recoverLostDraft();
+    _prefillCustomerPhoneFromDb();
     _listenToRealtimeBookings();
     _fetchMerchantLiveConfig();
     _refreshBookedSlots();
     _slotRefreshTimer = Timer.periodic(const Duration(seconds: 20), (_) => _refreshBookedSlots());
+  }
+
+  Future<void> _prefillCustomerPhoneFromDb() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null || uid.isEmpty) return;
+    if (_customerPhoneCtrl.text.trim().isNotEmpty &&
+        _customerNameCtrl.text.trim().isNotEmpty) {
+      return;
+    }
+    try {
+      final row = await Supabase.instance.client
+          .from('users')
+          .select('user_phone, user_name')
+          .eq('user_id', uid)
+          .maybeSingle();
+      if (!mounted || row == null) return;
+      final dbPhone = (row['user_phone'] ?? '').toString().trim();
+      final dbName = (row['user_name'] ?? '').toString().trim();
+      if (_customerPhoneCtrl.text.trim().isEmpty && dbPhone.isNotEmpty) {
+        _customerPhoneCtrl.text = dbPhone;
+        UserData.userPhone.value = dbPhone;
+      }
+      if ((_customerNameCtrl.text.trim().isEmpty || _customerNameCtrl.text.trim() == 'Guest') &&
+          dbName.isNotEmpty) {
+        _customerNameCtrl.text = dbName;
+        UserData.userName.value = dbName;
+      }
+      if (mounted) setState(() {});
+    } catch (_) {}
   }
 
   @override
@@ -2346,10 +2376,19 @@ class _BookingsViewState extends State<BookingsView> {
       (label: 'booking.step_confirm'.tr(), icon: HugeIcons.strokeRoundedCheckmarkCircle02),
     ];
 
-    return _buildGlassBox(
-      isDark: isDark,
-      radius: 18,
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.06)
+            : Colors.black.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.06),
+        ),
+      ),
       child: Row(
         children: List.generate(steps.length, (i) {
           final bool isActive = _currentStep == i;
@@ -2367,27 +2406,21 @@ class _BookingsViewState extends State<BookingsView> {
                     }
                   : null,
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 240),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+                duration: const Duration(milliseconds: 200),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
                 decoration: BoxDecoration(
-                  gradient: isActive
-                      ? const LinearGradient(
-                          colors: [Color(0xFF3B82F6), Color(0xFF2563EB)],
-                        )
-                      : null,
-                  color: !isActive && isDone
-                      ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.16 : 0.12)
+                  color: isActive
+                      ? (isDark ? Colors.white.withValues(alpha: 0.14) : Colors.white)
                       : Colors.transparent,
-                  borderRadius: BorderRadius.circular(13),
+                  borderRadius: BorderRadius.circular(12),
                   boxShadow: isActive
                       ? [
                           BoxShadow(
-                            color: const Color(0xFF2563EB).withValues(alpha: 0.32),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
+                            color: Colors.black.withValues(alpha: isDark ? 0.18 : 0.06),
+                            blurRadius: 6,
                           ),
                         ]
-                      : null,
+                      : const [],
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -2398,7 +2431,7 @@ class _BookingsViewState extends State<BookingsView> {
                           : steps[i].icon,
                       size: 14,
                       color: isActive
-                          ? Colors.white
+                          ? _accentPrimary
                           : (isDone
                               ? const Color(0xFF10B981)
                               : (isDark ? Colors.white54 : const Color(0xFF64748B))),
@@ -2410,13 +2443,13 @@ class _BookingsViewState extends State<BookingsView> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: isActive || isDone ? FontWeight.w700 : FontWeight.w600,
+                          fontSize: 12,
+                          fontWeight: isActive ? FontWeight.w700 : FontWeight.w600,
                           color: isActive
-                              ? Colors.white
+                              ? (isDark ? Colors.white : const Color(0xFF0F172A))
                               : (isDone
-                                  ? const Color(0xFF10B981)
-                                  : (isDark ? Colors.white60 : const Color(0xFF475569))),
+                                  ? (isDark ? Colors.white70 : const Color(0xFF334155))
+                                  : (isDark ? Colors.white54 : const Color(0xFF64748B))),
                         ),
                       ),
                     ),
@@ -3140,7 +3173,7 @@ class _BookingsViewState extends State<BookingsView> {
     }
 
     final String chosenPaymentType = _paymentMethods[_selectedPaymentIndex]["type"] as String;
-    final String chosenPaymentName = _paymentMethods[_selectedPaymentIndex]["name"] as String;
+    final String chosenPaymentName = (_paymentMethods[_selectedPaymentIndex]["nameKey"] as String).tr();
 
     if (chosenPaymentType == "fpx_card" && _totalPrice < 10.0) {
       showGlassToast(context, 'booking.fpx_min_spend_error'.tr(), isError: true);
@@ -3467,61 +3500,77 @@ class _BookingsViewState extends State<BookingsView> {
     TextCapitalization? textCapitalization,
     String? Function(String?)? validator,
   }) {
+    final borderRadius = BorderRadius.circular(14);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label.toUpperCase(),
-          style: TextStyle(
-            color: isDark ? Colors.white60 : const Color(0xFF64748B),
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.9,
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 6),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isDark ? Colors.white60 : const Color(0xFF64748B),
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.1,
+            ),
           ),
         ),
-        const SizedBox(height: 6),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.06)
-                : Colors.white.withValues(alpha: 0.65),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.10)
-                  : Colors.black.withValues(alpha: 0.06),
-            ),
+        TextFormField(
+          controller: controller,
+          keyboardType: keyboardType,
+          inputFormatters: formatters,
+          validator: validator,
+          textCapitalization: textCapitalization ?? TextCapitalization.none,
+          style: TextStyle(
+            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
           ),
-          child: TextFormField(
-            controller: controller,
-            keyboardType: keyboardType,
-            inputFormatters: formatters,
-            validator: validator,
-            textCapitalization: textCapitalization ?? TextCapitalization.none,
-            style: TextStyle(
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
+          decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: TextStyle(
+              color: isDark ? Colors.white30 : const Color(0xFF94A3B8),
+              fontWeight: FontWeight.w500,
+              fontSize: 13.5,
             ),
-            decoration: InputDecoration(
-              hintText: hint,
-              hintStyle: TextStyle(
-                color: isDark ? Colors.white30 : Colors.black26,
-                fontWeight: FontWeight.normal,
-                fontSize: 13,
+            filled: true,
+            fillColor: isDark
+                ? Colors.white.withValues(alpha: 0.05)
+                : Colors.black.withValues(alpha: 0.035),
+            isDense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+            prefixIcon: Padding(
+              padding: const EdgeInsets.only(left: 14, right: 10),
+              child: HugeIcon(
+                icon: icon,
+                color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                size: 17,
               ),
-              prefixIcon: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                child: HugeIcon(
-                  icon: icon,
-                  color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                  size: 16,
-                ),
+            ),
+            prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 20),
+            border: OutlineInputBorder(
+              borderRadius: borderRadius,
+              borderSide: BorderSide(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.09)
+                    : Colors.black.withValues(alpha: 0.08),
               ),
-              prefixIconConstraints:
-                  const BoxConstraints(minWidth: 34, minHeight: 36),
-              border: InputBorder.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: borderRadius,
+              borderSide: BorderSide(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.09)
+                    : Colors.black.withValues(alpha: 0.08),
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: borderRadius,
+              borderSide: BorderSide(
+                color: _accentPrimary.withValues(alpha: 0.85),
+                width: 1.3,
+              ),
             ),
           ),
         ),
@@ -5080,23 +5129,61 @@ class _BookingsViewState extends State<BookingsView> {
           ),
         ),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
 
-        Text(
-          "booking.customer_info_notes".tr(),
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-          ),
-        ),
-        const SizedBox(height: 10),
+        // ─── Unified Customer Info & Notes Card ─────────────────────────
         _buildGlassBox(
           isDark: isDark,
-          radius: 22,
-          padding: const EdgeInsets.all(14),
+          radius: 20,
+          padding: const EdgeInsets.all(16),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedUser,
+                      size: 16,
+                      color: _accentPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "booking.customer_info_notes".tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          "booking.customer_info_sub".tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
               _buildPremiumInput(
                 isDark: isDark,
                 label: "booking.customer_name_label".tr(),
@@ -5105,7 +5192,7 @@ class _BookingsViewState extends State<BookingsView> {
                 controller: _customerNameCtrl,
                 keyboardType: TextInputType.name,
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               _buildPremiumInput(
                 isDark: isDark,
                 label: "booking.phone_label".tr(),
@@ -5118,7 +5205,7 @@ class _BookingsViewState extends State<BookingsView> {
                   _bookingType == BookingType.service ||
                   _bookingType == BookingType.petHotel ||
                   _bookingType == BookingType.petService) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 _buildPremiumInput(
                   isDark: isDark,
                   label: (_bookingType == BookingType.petHotel ||
@@ -5143,7 +5230,7 @@ class _BookingsViewState extends State<BookingsView> {
                   keyboardType: TextInputType.text,
                 ),
               ],
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               _buildPremiumInput(
                 isDark: isDark,
                 label: "booking.notes_label".tr(),
@@ -5156,194 +5243,242 @@ class _BookingsViewState extends State<BookingsView> {
           ),
         ),
 
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
         _buildBookingVoucherSection(isDark),
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
 
-        Text(
-          "booking.payment_method".tr(),
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-          ),
-        ),
-        const SizedBox(height: 10),
-
-        Column(
-          children: List.generate(_paymentMethods.length, (i) {
-            if (_totalPrice < 10.0 &&
-                _selectedPaymentIndex < _paymentMethods.length &&
-                _paymentMethods[_selectedPaymentIndex]["type"] == "fpx_card") {
-              _selectedPaymentIndex = 0;
-            }
-            final String pType = (_paymentMethods[i]["type"] ?? '').toString();
-            final bool isFpx = pType == "fpx_card";
-            final bool isFpxDisabled = isFpx && _totalPrice < 10.0;
-            final bool isSel = _selectedPaymentIndex == i && !isFpxDisabled;
-
-            final String? badge = isFpxDisabled
-                ? 'booking.fpx_min_spend_badge'.tr()
-                : (_paymentMethods[i]["badge"] as String?);
-            final Color badgeColor = isFpxDisabled
-                ? Colors.amber.shade800
-                : const Color(0xFFED0058);
-            final String subtitle = isFpxDisabled
-                ? 'booking.fpx_min_spend_subtitle'.tr()
-                : ((_paymentMethods[i]["subtitle"] ?? '') as String);
-
-            return AnimatedOpacity(
-              duration: const Duration(milliseconds: 200),
-              opacity: isFpxDisabled ? 0.45 : 1.0,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: GestureDetector(
-                  onTap: () {
-                    if (isFpxDisabled) {
-                      HapticFeedback.heavyImpact();
-                      showGlassToast(
-                        context,
-                        'booking.fpx_min_spend_error'.tr(),
-                        isError: true,
-                      );
-                      return;
-                    }
-                    setState(() => _selectedPaymentIndex = i);
-                  },
-                  behavior: HitTestBehavior.opaque,
-                  child: _buildGlassBox(
-                    isDark: isDark,
-                    radius: 18,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 14,
+        // ─── Unified Payment Method Card ────────────────────────────────
+        _buildGlassBox(
+          isDark: isDark,
+          radius: 20,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                      borderRadius: BorderRadius.circular(11),
                     ),
-                    fillColor: isSel
-                        ? const Color(0xFF2563EB)
-                            .withValues(alpha: isDark ? 0.20 : 0.12)
-                        : null,
-                    borderColor: isSel ? const Color(0xFF3B82F6) : null,
-                    child: Row(
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedCreditCard,
+                      size: 16,
+                      color: _accentPrimary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 38,
-                          height: 38,
-                          decoration: BoxDecoration(
-                            color: isSel
-                                ? const Color(0xFF3B82F6).withValues(alpha: 0.16)
-                                : (isDark
-                                    ? Colors.white.withValues(alpha: 0.06)
-                                    : Colors.black.withValues(alpha: 0.04)),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Center(
-                            child: HugeIcon(
-                              icon: _paymentMethods[i]["icon"],
-                              color: isFpxDisabled
-                                  ? Colors.grey
-                                  : (isSel
-                                      ? const Color(0xFF3B82F6)
-                                      : (isDark
-                                          ? Colors.white70
-                                          : const Color(0xFF475569))),
-                              size: 20,
-                            ),
+                        Text(
+                          "booking.payment_method".tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
+                        const SizedBox(height: 1),
+                        Text(
+                          "booking.payment_method_sub".tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              ...List.generate(_paymentMethods.length, (i) {
+                if (_totalPrice < 10.0 &&
+                    _selectedPaymentIndex < _paymentMethods.length &&
+                    _paymentMethods[_selectedPaymentIndex]["type"] == "fpx_card") {
+                  _selectedPaymentIndex = 0;
+                }
+                final String pType = (_paymentMethods[i]["type"] ?? '').toString();
+                final bool isFpx = pType == "fpx_card";
+                final bool isFpxDisabled = isFpx && _totalPrice < 10.0;
+                final bool isSel = _selectedPaymentIndex == i && !isFpxDisabled;
+
+                final String methodName = (_paymentMethods[i]["nameKey"] as String).tr();
+                final String? badgeKey = _paymentMethods[i]["badgeKey"] as String?;
+                final String? badge = isFpxDisabled
+                    ? 'booking.fpx_min_spend_badge'.tr()
+                    : (badgeKey != null ? badgeKey.tr() : null);
+                final Color badgeColor = isFpxDisabled
+                    ? Colors.amber.shade700
+                    : const Color(0xFF10B981);
+                final String subtitle = isFpxDisabled
+                    ? 'booking.fpx_min_spend_subtitle'.tr()
+                    : (_paymentMethods[i]["subtitleKey"] as String).tr();
+
+                return AnimatedOpacity(
+                  duration: const Duration(milliseconds: 200),
+                  opacity: isFpxDisabled ? 0.45 : 1.0,
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: i < _paymentMethods.length - 1 ? 8 : 0),
+                    child: GestureDetector(
+                      onTap: () {
+                        if (isFpxDisabled) {
+                          HapticFeedback.heavyImpact();
+                          showGlassToast(
+                            context,
+                            'booking.fpx_min_spend_error'.tr(),
+                            isError: true,
+                          );
+                          return;
+                        }
+                        HapticFeedback.selectionClick();
+                        setState(() => _selectedPaymentIndex = i);
+                      },
+                      behavior: HitTestBehavior.opaque,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: isSel
+                              ? _accentPrimary.withValues(alpha: isDark ? 0.14 : 0.10)
+                              : (isDark
+                                  ? Colors.white.withValues(alpha: 0.04)
+                                  : Colors.black.withValues(alpha: 0.025)),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: isSel
+                                ? _accentPrimary.withValues(alpha: 0.85)
+                                : (isDark
+                                    ? Colors.white.withValues(alpha: 0.08)
+                                    : Colors.black.withValues(alpha: 0.06)),
+                            width: isSel ? 1.3 : 1.0,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 38,
+                              height: 38,
+                              decoration: BoxDecoration(
+                                color: isSel
+                                    ? _accentPrimary.withValues(alpha: 0.18)
+                                    : (isDark
+                                        ? Colors.white.withValues(alpha: 0.06)
+                                        : Colors.black.withValues(alpha: 0.04)),
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: Center(
+                                child: HugeIcon(
+                                  icon: _paymentMethods[i]["icon"],
+                                  color: isFpxDisabled
+                                      ? Colors.grey
+                                      : (isSel
+                                          ? _accentPrimary
+                                          : (isDark
+                                              ? Colors.white70
+                                              : const Color(0xFF475569))),
+                                  size: 19,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Flexible(
-                                    child: Text(
-                                      _paymentMethods[i]["name"],
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: isSel
-                                            ? FontWeight.w800
-                                            : FontWeight.w700,
-                                        color: isFpxDisabled
-                                            ? (isDark
-                                                ? Colors.white38
-                                                : Colors.black38)
-                                            : (isSel
-                                                ? const Color(0xFF3B82F6)
-                                                : (isDark
-                                                    ? Colors.white
-                                                    : const Color(0xFF0F172A))),
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          methodName,
+                                          style: TextStyle(
+                                            fontSize: 13.5,
+                                            fontWeight: isSel ? FontWeight.w800 : FontWeight.w700,
+                                            color: isFpxDisabled
+                                                ? (isDark ? Colors.white38 : Colors.black38)
+                                                : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
                                       ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
+                                      if (badge != null) ...[
+                                        const SizedBox(width: 7),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 7,
+                                            vertical: 2,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: badgeColor.withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(100),
+                                            border: Border.all(
+                                              color: badgeColor.withValues(alpha: 0.35),
+                                              width: 0.8,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            badge,
+                                            style: TextStyle(
+                                              color: isDark && !isFpxDisabled
+                                                  ? const Color(0xFF34D399)
+                                                  : badgeColor,
+                                              fontSize: 9.5,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
                                   ),
-                                  if (badge != null) ...[
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 6,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color:
-                                            badgeColor.withValues(alpha: 0.15),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(
-                                          color: badgeColor.withValues(
-                                              alpha: 0.4),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        badge,
-                                        style: TextStyle(
-                                          color: badgeColor,
-                                          fontSize: 9,
-                                          fontWeight: FontWeight.w900,
-                                        ),
+                                  if (subtitle.isNotEmpty) ...[
+                                    const SizedBox(height: 2.5),
+                                    Text(
+                                      subtitle,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        height: 1.3,
+                                        color: isDark
+                                            ? Colors.white54
+                                            : const Color(0xFF64748B),
                                       ),
                                     ),
                                   ],
                                 ],
                               ),
-                              if (subtitle.isNotEmpty) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  subtitle,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    color: isDark
-                                        ? Colors.white54
-                                        : const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                            ),
+                            const SizedBox(width: 8),
+                            HugeIcon(
+                              icon: isSel
+                                  ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                  : HugeIcons.strokeRoundedCircle,
+                              color: isFpxDisabled
+                                  ? Colors.transparent
+                                  : (isSel
+                                      ? _accentPrimary
+                                      : (isDark ? Colors.white30 : Colors.black26)),
+                              size: 20,
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 8),
-                        HugeIcon(
-                          icon: isSel
-                              ? HugeIcons.strokeRoundedCheckmarkCircle02
-                              : HugeIcons.strokeRoundedCircle,
-                          color: isFpxDisabled
-                              ? Colors.transparent
-                              : (isSel
-                                  ? const Color(0xFF3B82F6)
-                                  : (isDark ? Colors.white30 : Colors.black26)),
-                          size: 20,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
-            );
-          }),
+                );
+              }),
+            ],
+          ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
 
         _buildGlassBox(
           isDark: isDark,
@@ -5406,16 +5541,21 @@ class _BookingsViewState extends State<BookingsView> {
                     ),
                   ],
                 ),
-                const Divider(height: 20),
+                Divider(
+                  height: 22,
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.08),
+                ),
               ],
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.end,
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
                     "booking.grand_total".tr(),
                     style: TextStyle(
-                      fontSize: 15,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w700,
                       color: isDark ? Colors.white70 : const Color(0xFF475569),
                     ),
@@ -5423,7 +5563,7 @@ class _BookingsViewState extends State<BookingsView> {
                   Text(
                     "RM$_totalPriceLabel",
                     style: TextStyle(
-                      fontSize: 28,
+                      fontSize: 26,
                       fontWeight: FontWeight.w900,
                       height: 1.0,
                       color: isDark ? Colors.white : const Color(0xFF0F172A),
