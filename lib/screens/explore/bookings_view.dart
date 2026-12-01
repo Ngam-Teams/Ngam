@@ -1263,11 +1263,12 @@ class _BookingsViewState extends State<BookingsView> {
 
   bool _rowTakesSlot(Map<String, dynamic> b, String targetDate, String timeStr,
       bool isSpecificStaff, String selectedStaffId, String selectedStaffName) {
-    final status = (b['status'] ?? '').toString();
+    final status = (b['status'] ?? '').toString().toLowerCase().trim();
     if (const ['cancelled', 'rejected', 'declined', 'no_show'].contains(status)) return false;
     if (_isStaleHold(b)) return false;
-    final String bDate = b['booking_date']?.toString() ?? '';
-    final String bTime = b['booking_time']?.toString() ?? '';
+    final String rawBDate = b['booking_date']?.toString().trim() ?? '';
+    final String bDate = rawBDate.length >= 10 ? rawBDate.substring(0, 10) : rawBDate;
+    final String bTime = b['booking_time']?.toString().trim() ?? '';
     final metaMap = (b['booking_metadata'] is Map)
         ? Map<String, dynamic>.from(b['booking_metadata'] as Map)
         : <String, dynamic>{};
@@ -1315,9 +1316,16 @@ class _BookingsViewState extends State<BookingsView> {
     }
 
     if (isSpecificStaff) {
-      final String bStaffId = (b['staff_id'] ?? metaMap['staff_id'] ?? '').toString();
-      final String bProviderName = (metaMap['provider_name'] ?? '').toString();
+      final String bStaffId = (b['staff_id'] ?? metaMap['staff_id'] ?? '').toString().trim();
+      final String bProviderName = (metaMap['provider_name'] ?? '').toString().trim();
       final String lowerProvider = bProviderName.toLowerCase();
+      final String lowerSelected = selectedStaffName.toLowerCase().trim();
+
+      // Exact staff UUID match -> definitely taken by this barber/staff regardless of service or name suffix!
+      if (bStaffId.isNotEmpty && selectedStaffId.isNotEmpty) {
+        return bStaffId == selectedStaffId;
+      }
+
       if (bStaffId.isEmpty &&
           (lowerProvider.isEmpty ||
               lowerProvider.contains('mana-mana') ||
@@ -1329,11 +1337,11 @@ class _BookingsViewState extends State<BookingsView> {
             .length;
         return specificStaffCount <= 1;
       }
-      if (bStaffId.isNotEmpty && bStaffId != selectedStaffId) return false;
-      if (bProviderName.isNotEmpty &&
-          !lowerProvider.contains('mana-mana') &&
-          bProviderName != selectedStaffName) {
-        return false;
+
+      if (lowerProvider.isNotEmpty && lowerSelected.isNotEmpty) {
+        return lowerProvider == lowerSelected ||
+            lowerProvider.contains(lowerSelected) ||
+            lowerSelected.contains(lowerProvider);
       }
     }
     return true;
@@ -3362,6 +3370,12 @@ class _BookingsViewState extends State<BookingsView> {
         } catch (_) {}
 
         if (!alreadyPaid) {
+          if (CustomerPaymentModal.lastExitWasPending) {
+            // Keep the booking hold alive for the 5-minute payment window (do NOT cancel immediately)
+            if (!mounted) return;
+            showGlassToast(context, 'booking.hold_kept_5_mins'.tr());
+            return;
+          }
           await _releaseHold();
           if (!mounted) return;
           showGlassToast(context, 'booking.payment_cancelled'.tr(), isError: true);
@@ -4038,10 +4052,17 @@ class _BookingsViewState extends State<BookingsView> {
                     final int cols = constraints.maxWidth > 520 ? 5 : 4;
                     final double itemWidth =
                         (constraints.maxWidth - (spacing * (cols - 1))) / cols;
+                    final validIndices = <int>[];
+                    for (int i = 0; i < _times.length; i++) {
+                      if (_isTimeValid(_times[i], _selectedDateIndex) ||
+                          _isSlotIncludedInSelectedRange(i)) {
+                        validIndices.add(i);
+                      }
+                    }
                     return Wrap(
                       spacing: spacing,
                       runSpacing: spacing,
-                      children: List.generate(_times.length, (i) {
+                      children: validIndices.map((i) {
                         final bool isValid = _isTimeValid(_times[i], _selectedDateIndex);
                         final bool isSelected = i == _selectedTimeIndex;
                         final bool isInRange = _isSlotIncludedInSelectedRange(i);
@@ -4056,7 +4077,7 @@ class _BookingsViewState extends State<BookingsView> {
                             index: i,
                           ),
                         );
-                      }),
+                      }).toList(),
                     );
                   },
                 ),

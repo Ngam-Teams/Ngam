@@ -1,8 +1,8 @@
 {
-  "version": "1.0.153",
-  "build_number": 126,
-  "released_at": "2026-12-01T07:08:15Z",
+  "version": "1.0.154",
+  "build_number": 127,
+  "released_at": "2026-12-01T08:30:09Z",
   "changelog": [
-    "Reka semula tab bar langkah tempahan mengikut gaya kemas Order, auto-isi no. telefon pelanggan dari pangkalan data, baiki medan teks satu lapisan kaca Ngam, ringkaskan 'DuitNow QR', dan seragamkan paparan Pengesahan Tempahan."
+    "Sembunyikan slot masa tidak tersedia sepenuhnya (tiada garis pangkah), baiki pengesanan slot barber bertindih, kekalkan tempoh pegangan bayaran 5 minit bila keluar skrin QR bersama butang Save QR & Verify Payment sebelah-menyebelah tanpa kotak Awaiting Payment, seragamkan header & data langsung Tiket Tempahan, serta buang bingkai hitam pada logo kedai."
   ]
 }

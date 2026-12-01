@@ -133,20 +133,17 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
 
     return ClipRRect(
       borderRadius: radius,
-      child: Container(
+      child: SizedBox(
         width: size,
         height: size,
-        decoration: BoxDecoration(
-          color: const Color(0xFF1E293B),
-          borderRadius: radius,
-          border: Border.all(color: Colors.white.withValues(alpha: 0.1), width: 1),
-        ),
         child: hasUrl
             ? Image.network(
                 logoUrl,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
+                cacheWidth: (size * 3).round().clamp(160, 240),
+                gaplessPlayback: true,
                 errorBuilder: (_, __, ___) => _buildAvatarFallback(initial, size),
               )
             : _buildAvatarFallback(initial, size),

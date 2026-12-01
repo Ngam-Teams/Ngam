@@ -63,6 +63,8 @@ class CustomerPaymentModal extends StatefulWidget {
 
   static bool _isModalOpen = false;
 
+  static bool lastExitWasPending = false;
+
   static Future<bool> show({
     required BuildContext context,
     required double amount,
@@ -81,6 +83,7 @@ class CustomerPaymentModal extends StatefulWidget {
   }) async {
     if (_isModalOpen) return false;
     _isModalOpen = true;
+    lastExitWasPending = false;
     try {
       final res = await Navigator.of(context).push<bool>(
         MaterialPageRoute(
@@ -699,8 +702,12 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
       if (_isCancelling) return;
       if (_currentStep == PaymentStep.receipt) {
         Navigator.pop(context, true);
-      } else if (_currentStep == PaymentStep.duitNowQr && _gatewayError == null) {
-        _handleSafeCancel();
+      } else if (_currentStep == PaymentStep.duitNowQr && _gatewayError == null && _secondsRemaining > 0) {
+        // Keep the 5-minute payment window alive so customer can complete payment in their bank app
+        _statusTimer?.cancel();
+        _countdownTimer?.cancel();
+        CustomerPaymentModal.lastExitWasPending = true;
+        Navigator.pop(context, false);
       } else {
         Navigator.pop(context, false);
       }
@@ -726,10 +733,12 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(100),
                 color: isDark
-                    ? const Color(0xFF14141F).withValues(alpha: 0.85)
-                    : Colors.white.withValues(alpha: 0.9),
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.white.withValues(alpha: 0.85),
                 border: Border.all(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : Colors.black.withValues(alpha: 0.08),
                 ),
               ),
               child: Row(
@@ -737,7 +746,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
                 children: [
                   const HugeIcon(
                     icon: HugeIcons.strokeRoundedTime02,
-                    color: Color(0xFF00B8D4),
+                    color: Color(0xFFED0058),
                     size: 14,
                   ),
                   const SizedBox(width: 5),
@@ -1306,81 +1315,40 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
                             ),
                           ),
                         ),
-                        const SizedBox(height: 12),
-
-                        // Status + Powered by CHIP
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                          decoration: BoxDecoration(
-                            color: cardBg,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: cardBorder),
-                          ),
-                          child: Column(
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  const SizedBox(
-                                    width: 13,
-                                    height: 13,
-                                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFED0058)),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      'payment_modal.qr_awaiting_payment'.tr(),
-                                      style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w800),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'payment_modal.waiting_realtime_conf'.tr(),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(color: textSecondary, fontSize: 11.5),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'payment_modal.qr_powered_by_chip'.tr(),
-                                style: TextStyle(
-                                  color: textSecondary.withValues(alpha: 0.8),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.0,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
                         const SizedBox(height: 14),
 
-                        _buildActionButton(
-                          label: _isSavingQr
-                              ? 'payment_modal.saving_qr'.tr()
-                              : 'payment_modal.save_qr_btn'.tr(),
-                          onTap: (_isSavingQr || _isCancelling) ? null : _saveQrCodeImage,
-                          isDark: isDark,
-                          isPrimary: true,
-                          customGradient: const [Color(0xFFED0058), Color(0xFFC8004B)],
-                          customBorderColor: const Color(0xFFFF4D8D),
-                          textColor: Colors.white,
-                        ),
-                        const SizedBox(height: 10),
-
-                        _buildActionButton(
-                          label: _isVerifyingManual
-                              ? 'payment_modal.checking_status'.tr()
-                              : 'payment_modal.i_have_paid'.tr(),
-                          onTap: (_isVerifyingManual || _isCancelling)
-                              ? null
-                              : _verifyPaymentStatusNow,
-                          isDark: isDark,
-                          isPrimary: true,
-                          customGradient: const [Color(0xFF10B981), Color(0xFF059669)],
-                          customBorderColor: const Color(0xFF34D399),
-                          textColor: Colors.white,
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _buildActionButton(
+                                label: _isSavingQr
+                                    ? 'payment_modal.saving_qr'.tr()
+                                    : 'payment_modal.save_qr_btn'.tr(),
+                                onTap: (_isSavingQr || _isCancelling) ? null : _saveQrCodeImage,
+                                isDark: isDark,
+                                isPrimary: true,
+                                customGradient: const [Color(0xFFED0058), Color(0xFFC8004B)],
+                                customBorderColor: const Color(0xFFFF4D8D),
+                                textColor: Colors.white,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _buildActionButton(
+                                label: _isVerifyingManual
+                                    ? 'payment_modal.checking_status'.tr()
+                                    : 'payment_modal.i_have_paid'.tr(),
+                                onTap: (_isVerifyingManual || _isCancelling)
+                                    ? null
+                                    : _verifyPaymentStatusNow,
+                                isDark: isDark,
+                                isPrimary: true,
+                                customGradient: const [Color(0xFF10B981), Color(0xFF059669)],
+                                customBorderColor: const Color(0xFF34D399),
+                                textColor: Colors.white,
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 14),
 

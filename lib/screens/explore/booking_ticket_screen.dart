@@ -12,6 +12,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/chat_service.dart';
 import '../../services/dispute_service.dart';
 import '../../utils/glass_toast.dart';
+import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import '../shared/chat_screen.dart';
 import 'bookings_view.dart';
@@ -61,6 +62,13 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   bool _isPast = false;
   late DateTime _targetDateTime;
   late String _currentStatus;
+  late String _displayDate;
+  late String _displayTime;
+  late String _displayProvider;
+  late String _displayTotalPrice;
+  late String _displayCategory;
+  String? _displayPaymentMethod;
+  String? _displayPaymentStatus;
   StreamSubscription<List<Map<String, dynamic>>>? _statusSubscription;
   String? _shopPhoneNumber;
 
@@ -69,6 +77,13 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     super.initState();
 
     _currentStatus = widget.isCancelled ? 'cancelled' : widget.status;
+    _displayDate = widget.date;
+    _displayTime = widget.time;
+    _displayProvider = widget.providerName;
+    _displayTotalPrice = widget.totalPrice;
+    _displayCategory = widget.category;
+    _displayPaymentMethod = widget.paymentMethod;
+    _displayPaymentStatus = widget.paymentStatus;
     _fetchShopPhone();
 
     //  Realtime Supabase status sync with merchant
@@ -76,7 +91,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
 
     //  ONLY run the timer if the booking is NOT cancelled!
     if (!widget.isCancelled && _currentStatus != 'cancelled') {
-      _targetDateTime = _parseBookingDateTime(widget.date, widget.time);
+      _targetDateTime = _parseBookingDateTime(_displayDate, _displayTime);
       _updateTimeLeft();
 
       _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -85,28 +100,80 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     }
   }
 
+  void _applyBookingRow(Map<String, dynamic> row) {
+    final dbStatus = row['status']?.toString();
+    final dbDate = row['booking_date']?.toString().trim() ?? '';
+    final dbTime = row['booking_time']?.toString().trim() ?? '';
+    final dbService = row['service_name']?.toString().trim() ?? '';
+    final dbTotal = (row['total_price'] as num?)?.toDouble();
+    final meta = row['booking_metadata'] is Map
+        ? Map<String, dynamic>.from(row['booking_metadata'] as Map)
+        : <String, dynamic>{};
+
+    bool dateOrTimeChanged = false;
+    if (dbStatus != null && dbStatus.isNotEmpty) {
+      _currentStatus = dbStatus;
+    }
+    if (dbDate.isNotEmpty) {
+      final parsed = DateTime.tryParse(dbDate);
+      final formatted = parsed != null ? DateFormat('EEE, d MMM').format(parsed) : dbDate;
+      if (formatted != _displayDate) {
+        _displayDate = formatted;
+        dateOrTimeChanged = true;
+      }
+    }
+    if (dbTime.isNotEmpty) {
+      final shortTime = dbTime.length >= 5 ? dbTime.substring(0, 5) : dbTime;
+      if (shortTime != _displayTime) {
+        _displayTime = shortTime;
+        dateOrTimeChanged = true;
+      }
+    }
+    final metaProvider = meta['provider_name']?.toString().trim() ?? '';
+    if (metaProvider.isNotEmpty) _displayProvider = metaProvider;
+    if (dbService.isNotEmpty) _displayCategory = dbService;
+    if (dbTotal != null && dbTotal > 0) {
+      _displayTotalPrice = 'RM${dbTotal == dbTotal.roundToDouble() ? dbTotal.toInt() : dbTotal.toStringAsFixed(2)}';
+    }
+    final metaPayMethod = meta['payment_method']?.toString().trim() ?? '';
+    if (metaPayMethod.isNotEmpty) _displayPaymentMethod = metaPayMethod;
+    final metaPayStatus = meta['payment_status']?.toString().trim() ?? '';
+    if (metaPayStatus.isNotEmpty) _displayPaymentStatus = metaPayStatus;
+
+    if (dateOrTimeChanged && _currentStatus != 'cancelled') {
+      _targetDateTime = _parseBookingDateTime(
+        dbDate.isNotEmpty ? dbDate : _displayDate,
+        _displayTime,
+      );
+      _updateTimeLeft();
+    }
+  }
+
   String? _resolvedBookingDbId;
   DisputeCase? _activeDispute;
 
   Future<void> _initRealtimeBookingStatusSync() async {
     _resolvedBookingDbId = widget.bookingDbId;
-    if ((_resolvedBookingDbId == null || _resolvedBookingDbId!.isEmpty) &&
-        widget.bookingId.isNotEmpty) {
-      try {
-        final found = await Supabase.instance.client
+    try {
+      Map<String, dynamic>? found;
+      if (_resolvedBookingDbId != null && _resolvedBookingDbId!.isNotEmpty) {
+        found = await Supabase.instance.client
             .from('bookings')
-            .select('id, status')
+            .select('id, status, booking_date, booking_time, service_name, total_price, booking_metadata')
+            .eq('id', _resolvedBookingDbId!)
+            .maybeSingle();
+      } else if (widget.bookingId.isNotEmpty) {
+        found = await Supabase.instance.client
+            .from('bookings')
+            .select('id, status, booking_date, booking_time, service_name, total_price, booking_metadata')
             .eq('booking_metadata->>booking_id', widget.bookingId)
             .maybeSingle();
-        if (found != null && mounted) {
-          _resolvedBookingDbId = found['id']?.toString();
-          final dbStatus = found['status'] as String?;
-          if (dbStatus != null && dbStatus != _currentStatus) {
-            setState(() => _currentStatus = dbStatus);
-          }
-        }
-      } catch (_) {}
-    }
+      }
+      if (found != null && mounted) {
+        _resolvedBookingDbId = found['id']?.toString() ?? _resolvedBookingDbId;
+        setState(() => _applyBookingRow(found!));
+      }
+    } catch (_) {}
 
     final disp = await DisputeService.fetchDisputeByBooking(
       bookingId: _resolvedBookingDbId,
@@ -124,12 +191,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
         .eq('id', _resolvedBookingDbId!)
         .listen((rows) {
       if (rows.isNotEmpty && mounted) {
-        final dbStatus = rows.first['status'] as String?;
-        if (dbStatus != null && dbStatus != _currentStatus) {
-          setState(() {
-            _currentStatus = dbStatus;
-          });
-        }
+        setState(() => _applyBookingRow(rows.first));
       }
     }, onError: (_) {});
   }
@@ -984,9 +1046,12 @@ Disahkan melalui aplikasi *Ngam*.
                                         color: isDark ? Colors.white : Colors.black,
                                       ),
                                     ),
-                                    const SizedBox(height: 24),
+                                    const SizedBox(height: 4),
                                     Text(
-                                      widget.category,
+                                      NgamCategoryCatalog.formatShopLabel({
+                                        'category': _displayCategory,
+                                        'business_type': _displayCategory,
+                                      }),
                                       style: const TextStyle(
                                         fontSize: 13,
                                         color: Colors.blueAccent,
@@ -1007,11 +1072,11 @@ Disahkan melalui aplikasi *Ngam*.
                           padding: const EdgeInsets.all(20),
                           child: Column(
                             children: [
-                              _buildDetailRow(_providerLabel, widget.providerName, isDark),
+                              _buildDetailRow(_providerLabel, _displayProvider, isDark),
                               const SizedBox(height: 12),
-                              _buildDetailRow(l10n.ticketDate, widget.date, isDark),
+                              _buildDetailRow(l10n.ticketDate, _displayDate, isDark),
                               const SizedBox(height: 12),
-                              _buildDetailRow(l10n.ticketTime, widget.time, isDark),
+                              _buildDetailRow(l10n.ticketTime, _displayTime, isDark),
                               const SizedBox(height: 12),
                               Builder(
                                 builder: (context) {
@@ -1064,13 +1129,26 @@ Disahkan melalui aplikasi *Ngam*.
                                 },
                               ),
                               const SizedBox(height: 12),
-                              _buildDetailRow(l10n.ticketTotalPaid, widget.totalPrice, isDark, isBold: true),
-                              const SizedBox(height: 12),
-                              _buildDetailRow('Kaedah Bayaran', widget.paymentMethod ?? 'Bayar di Kedai (Tunai)', isDark),
+                              _buildDetailRow(
+                                _displayPaymentStatus == 'paid'
+                                    ? l10n.ticketTotalPaid
+                                    : 'booking.total_due'.tr(),
+                                _displayTotalPrice,
+                                isDark,
+                                isBold: true,
+                              ),
                               const SizedBox(height: 12),
                               _buildDetailRow(
-                                'Status Bayaran',
-                                widget.paymentStatus == 'paid' ? 'DIBAYAR (PAID)' : 'BAYAR SEMASA HADIR',
+                                'booking.payment_method_label'.tr(),
+                                _displayPaymentMethod ?? 'booking.pay_counter_title'.tr(),
+                                isDark,
+                              ),
+                              const SizedBox(height: 12),
+                              _buildDetailRow(
+                                'booking.payment_status_label'.tr(),
+                                _displayPaymentStatus == 'paid'
+                                    ? 'booking.status_paid'.tr()
+                                    : 'booking.status_pay_at_counter'.tr(),
                                 isDark,
                                 isBold: true,
                               ),
@@ -1334,14 +1412,15 @@ Disahkan melalui aplikasi *Ngam*.
             FloatingTopBar(
               isDark: isDark,
               fallbackRoute: '/customer-home',
-              leading: GlassNavButton.close(
+              leading: GlassNavButton.back(
                 context: context,
                 isDark: isDark,
                 fallbackRoute: '/customer-home',
                 size: 44,
                 iconSize: 20,
               ),
-              title: l10n.ticketOrderTitle,
+              title: 'booking.ticket_title'.tr(),
+              subtitle: widget.shopName,
               actions: [
                 GlassNavButton(
                   icon: HugeIcons.strokeRoundedShare01,
@@ -1353,11 +1432,6 @@ Disahkan melalui aplikasi *Ngam*.
                 ),
                 const SizedBox(width: 8),
                 PopupMenuButton<String>(
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedMoreHorizontal,
-                    color: isDark ? Colors.white : Colors.black,
-                    size: 22.0,
-                  ),
                   color: isDark ? const Color(0xFF161622) : Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   onSelected: (value) {
@@ -1369,6 +1443,28 @@ Disahkan melalui aplikasi *Ngam*.
                       _shareTicketToWhatsApp();
                     }
                   },
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.85),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.14)
+                            : Colors.black.withValues(alpha: 0.08),
+                      ),
+                    ),
+                    child: Center(
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedMoreHorizontal,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        size: 20.0,
+                      ),
+                    ),
+                  ),
                   itemBuilder: (context) => [
                     if (_currentStatus != 'cancelled' && _currentStatus != 'completed' && _currentStatus != 'disputed')
                       PopupMenuItem(
