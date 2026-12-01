@@ -1,8 +1,8 @@
 {
-  "version": "1.0.156",
-  "build_number": 129,
-  "released_at": "2026-12-01T13:24:45Z",
+  "version": "1.0.157",
+  "build_number": 130,
+  "released_at": "2026-12-01T13:31:46Z",
   "changelog": [
-    "Bar kanan Feed gaya TikTok ultra-kompak (buang butang mute & bulatan gelap, ikon Simpan/Kongsi tanpa label) + enjin algoritma susunan video For You & Berhampiran."
+    "Papar bilangan Simpan (saves) & Kongsi (shares) di bawah ikon bar kanan Feed gaya TikTok."
   ]
 }

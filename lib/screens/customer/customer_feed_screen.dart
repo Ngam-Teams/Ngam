@@ -640,6 +640,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             'likes': isPostLiked && dbLikes == 0 ? 1 : dbLikes,
             'isLiked': isPostLiked,
             'isSaved': SavedService.isPostSaved(postIdStr),
+            'saves': (row['saves_count'] as num?)?.toInt() ?? (SavedService.isPostSaved(postIdStr) ? 1 : 0),
+            'shares': (row['shares_count'] as num?)?.toInt() ?? 0,
             'isFollowed': false,
             'comments': (row['comments_count'] as num?)?.toInt() ?? 0,
             'commentList': <Map<String, dynamic>>[],
@@ -1165,6 +1167,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     HapticFeedback.lightImpact();
     setState(() {
       post['isSaved'] = willBeSaved;
+      final cur = (post['saves'] as num?)?.toInt() ?? 0;
+      post['saves'] = willBeSaved ? cur + 1 : math.max(0, cur - 1);
     });
 
     showGlassToast(
@@ -1180,6 +1184,9 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
   void _sharePost(Map<String, dynamic> post) {
     HapticFeedback.lightImpact();
+    setState(() {
+      post['shares'] = ((post['shares'] as num?)?.toInt() ?? 0) + 1;
+    });
     showGlassShareSheet(
       context,
       post: post,
@@ -2679,10 +2686,11 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
           builder: (context, _, __) {
             final String postId = (post['id'] ?? '').toString();
             final bool isItemSaved = SavedService.isPostSaved(postId);
+            final int savesCount = (post['saves'] as num?)?.toInt() ?? (isItemSaved ? 1 : 0);
             return _buildRightActionButton(
               hugeIcon: isItemSaved ? Icons.bookmark_rounded : HugeIcons.strokeRoundedBookmark02,
               iconColor: isItemSaved ? const Color(0xFFFBBF24) : Colors.white,
-              label: '',
+              label: '$savesCount',
               isCompact: isShortPhone,
               isDesktop: isDesktop,
               isDark: isDark,
@@ -2693,10 +2701,10 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
         SizedBox(height: actionSpacing),
 
-        // Share Action (Ultra-compact: icon only)
+        // Share Action (with share count)
         _buildRightActionButton(
           hugeIcon: HugeIcons.strokeRoundedShare01,
-          label: '',
+          label: '${(post['shares'] as num?)?.toInt() ?? 0}',
           isCompact: isShortPhone,
           isDesktop: isDesktop,
           isDark: isDark,
