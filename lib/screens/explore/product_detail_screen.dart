@@ -1970,11 +1970,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 ),
               ),
             ),
-          HugeIcon(
-            icon: icon,
-            size: 19,
-            color: effectiveColor,
-          ),
+          icon is IconData
+              ? Icon(
+                  icon,
+                  size: 21,
+                  color: effectiveColor,
+                )
+              : HugeIcon(
+                  icon: icon,
+                  size: 19,
+                  color: effectiveColor,
+                ),
         ],
       ),
     );
@@ -2048,8 +2054,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     _buildNavbarGlassIconTap(
                       useWhiteIcon: useWhiteIcons,
                       width: 36.0,
-                      icon: HugeIcons.strokeRoundedFavourite,
-                      iconColor: _isSaved ? const Color(0xFFEF4444) : null,
+                      icon: _isSaved ? Icons.favorite : HugeIcons.strokeRoundedFavourite,
+                      iconColor: _isSaved ? const Color(0xFFFE2C55) : null,
                       onTap: _toggleSave,
                     ),
                     _buildNavbarGlassIconTap(

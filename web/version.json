@@ -1,8 +1,8 @@
 {
-  "version": "1.0.157",
-  "build_number": 130,
-  "released_at": "2026-12-01T13:31:46Z",
+  "version": "1.0.158",
+  "build_number": 131,
+  "released_at": "2026-12-01T13:33:35Z",
   "changelog": [
-    "Papar bilangan Simpan (saves) & Kongsi (shares) di bawah ikon bar kanan Feed gaya TikTok."
+    "Ikon hati pada halaman produk kini bertukar merah penuh (#FE2C55) bila disukai/disimpan, selaras dengan Feed."
   ]
 }
