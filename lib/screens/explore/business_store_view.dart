@@ -2354,7 +2354,91 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     );
   }
 
+  Widget _buildNavbarGlassShell({
+    required bool isDark,
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+  }) {
+    return GlassContainer(
+      useOwnLayer: true,
+      quality: GlassQuality.standard,
+      shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+      settings: LiquidGlassSettings(
+        thickness: 0.1,
+        blur: 2.0,
+        refractiveIndex: 1.0,
+        glassColor: Colors.transparent,
+        lightAngle: 45.0,
+        lightIntensity: isDark ? 0.1 : 0.2,
+        ambientStrength: 1.0,
+        saturation: 1.0,
+        chromaticAberration: 0.0,
+      ),
+      child: Container(
+        height: 42.0,
+        padding: padding,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(50),
+          border: Border.all(
+            color: Colors.white.withValues(
+              alpha: isDark ? 0.15 : 0.4,
+            ),
+            width: 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(
+                alpha: isDark ? 0.2 : 0.05,
+              ),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildNavbarGlassIconTap({
+    required bool isDark,
+    required Widget iconWidget,
+    required VoidCallback onTap,
+    double width = 36.0,
+    Widget? badge,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(50),
+        splashColor: isDark ? Colors.white12 : Colors.black12,
+        highlightColor: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+        child: SizedBox(
+          width: width,
+          height: 42.0,
+          child: Center(
+            child: Stack(
+              clipBehavior: Clip.none,
+              alignment: Alignment.center,
+              children: [
+                iconWidget,
+                if (badge != null)
+                  Positioned(
+                    top: -6,
+                    right: -6,
+                    child: badge,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFloatingTopBar(bool isDark) {
+    final Color iconColor = isDark ? Colors.white : const Color(0xFF0F172A);
     return ValueListenableBuilder<List<CartItem>>(
       valueListenable: StoreCartService.notifierForShop(_shopId),
       builder: (context, cartItems, _) {
@@ -2364,128 +2448,175 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           valueListenable: SavedService.savedShopsNotifier,
           builder: (context, _, __) {
             final bool isSaved = SavedService.isShopSaved(_shopId);
-            return FloatingTopBar(
-              isDark: isDark,
-              top: 12.0,
-              horizontal: 16.0,
-              fallbackRoute: '/customer-home',
-              actionItems: [
-                GlassNavPillItem(
-                  icon: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 300),
-                    transitionBuilder: (child, anim) =>
-                        ScaleTransition(scale: anim, child: child),
-                    child: isSaved
-                        ? const Icon(
-                            Icons.bookmark_rounded,
-                            key: ValueKey(true),
-                            color: Color(0xFFFBBF24),
-                            size: 20,
-                          )
-                        : HugeIcon(
-                            icon: HugeIcons.strokeRoundedBookmark02,
-                            key: const ValueKey(false),
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.90)
-                                : const Color(0xFF1E293B),
+            return Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Compact Circular Back Button (1:1 Product Details)
+                      _buildNavbarGlassShell(
+                        isDark: isDark,
+                        child: _buildNavbarGlassIconTap(
+                          isDark: isDark,
+                          width: 42.0,
+                          iconWidget: HugeIcon(
+                            icon: HugeIcons.strokeRoundedArrowLeft01,
+                            color: iconColor,
                             size: 20,
                           ),
-                  ),
-                  onTap: () async {
-                    final shopData = {
-                      'id': _shopId,
-                      'shopId': _shopId,
-                      'name': _shopName,
-                      'category': _shopCategory,
-                      'image': _logoUrl.isNotEmpty ? _logoUrl : _coverUrl,
-                      'rating': widget.shop['rating'] ?? 5.0,
-                      'location':
-                          widget.shop['address'] ?? widget.shop['location'] ?? '',
-                      ...widget.shop,
-                    };
-                    final nowSaved =
-                        await SavedService.toggleSaveShop(shopData);
-                    if (context.mounted) {
-                      showGlassToast(
-                        context,
-                        nowSaved
-                            ? 'Kedai disimpan ke koleksi anda'
-                            : 'Kedai dikeluarkan dari simpanan',
-                        icon: HugeIcons.strokeRoundedBookmark02,
-                      );
-                    }
-                  },
-                ),
-                GlassNavPillItem(
-                  icon: HugeIcons.strokeRoundedChatting01,
-                  tooltip: 'store.chat_shop'.tr(),
-                  onTap: _openShopChat,
-                ),
-                GlassNavPillItem(
-                  icon: HugeIcons.strokeRoundedShoppingCart02,
-                  badge: cartCount > 0
-                      ? Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: const BoxDecoration(
-                            color: Colors.blue,
-                            shape: BoxShape.circle,
+                          onTap: () => GlassNavButton.safeNavBack(
+                            context,
+                            fallbackRoute: '/customer-home',
                           ),
-                          constraints: const BoxConstraints(
-                            minWidth: 16,
-                            minHeight: 16,
-                          ),
-                          child: Text(
-                            '$cartCount',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 9,
-                              fontWeight: FontWeight.bold,
-                            ),
-                            textAlign: TextAlign.center,
-                          ),
-                        )
-                      : null,
-                  onTap: () {
-                    final user = Supabase.instance.client.auth.currentUser;
-                    if (user == null) {
-                      showGlassToast(
-                        context,
-                        'Sila log masuk untuk melihat troli & membuat pesanan.',
-                        isError: true,
-                      );
-                      Navigator.pushNamed(context, '/login');
-                      return;
-                    }
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => StoreCartView(
-                          shop: {
-                            ...widget.shop,
-                            'name': _shopName,
-                            'business_name': _shopName,
-                            if (_syncedIndustry != null) 'business_industry': _syncedIndustry,
-                            if (_syncedOperatingHours != null)
-                              'operating_hours': _syncedOperatingHours,
-                          },
-                          cartItems: cartItems,
-                          tableNumber: widget.tableNumber,
-                          promoCode: widget.promoCode,
-                          isStoreOpen: _status == _StoreStatus.open ||
-                              _status == _StoreStatus.closingSoon,
-                          storeStatusText: _statusText,
-                          isHoliday: _status == _StoreStatus.holiday,
-                          onUpdateQuantity: (product, delta) =>
-                              StoreCartService.updateQuantity(
-                                  _shopId, product, delta),
-                          onClearCart: () =>
-                              StoreCartService.clearShop(_shopId),
                         ),
                       ),
-                    );
-                  },
+                      // Compact Bookmark + Chat + Cart Pill (1:1 Product Details)
+                      _buildNavbarGlassShell(
+                        isDark: isDark,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _buildNavbarGlassIconTap(
+                              isDark: isDark,
+                              width: 36.0,
+                              iconWidget: AnimatedSwitcher(
+                                duration: const Duration(milliseconds: 300),
+                                transitionBuilder: (child, anim) =>
+                                    ScaleTransition(scale: anim, child: child),
+                                child: isSaved
+                                    ? const Icon(
+                                        Icons.bookmark_rounded,
+                                        key: ValueKey(true),
+                                        color: Color(0xFFFBBF24),
+                                        size: 20,
+                                      )
+                                    : HugeIcon(
+                                        icon: HugeIcons.strokeRoundedBookmark02,
+                                        key: const ValueKey(false),
+                                        color: iconColor,
+                                        size: 20,
+                                      ),
+                              ),
+                              onTap: () async {
+                                final shopData = {
+                                  'id': _shopId,
+                                  'shopId': _shopId,
+                                  'name': _shopName,
+                                  'category': _shopCategory,
+                                  'image': _logoUrl.isNotEmpty ? _logoUrl : _coverUrl,
+                                  'rating': widget.shop['rating'] ?? 5.0,
+                                  'location':
+                                      widget.shop['address'] ?? widget.shop['location'] ?? '',
+                                  ...widget.shop,
+                                };
+                                final nowSaved =
+                                    await SavedService.toggleSaveShop(shopData);
+                                if (context.mounted) {
+                                  showGlassToast(
+                                    context,
+                                    nowSaved
+                                        ? 'Kedai disimpan ke koleksi anda'
+                                        : 'Kedai dikeluarkan dari simpanan',
+                                    icon: HugeIcons.strokeRoundedBookmark02,
+                                  );
+                                }
+                              },
+                            ),
+                            _buildNavbarGlassIconTap(
+                              isDark: isDark,
+                              width: 36.0,
+                              iconWidget: HugeIcon(
+                                icon: HugeIcons.strokeRoundedChatting01,
+                                color: iconColor,
+                                size: 20,
+                              ),
+                              onTap: _openShopChat,
+                            ),
+                            _buildNavbarGlassIconTap(
+                              isDark: isDark,
+                              width: 36.0,
+                              iconWidget: HugeIcon(
+                                icon: HugeIcons.strokeRoundedShoppingCart02,
+                                color: iconColor,
+                                size: 20,
+                              ),
+                              badge: cartCount > 0
+                                  ? Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: const BoxDecoration(
+                                        color: Colors.blue,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      constraints: const BoxConstraints(
+                                        minWidth: 16,
+                                        minHeight: 16,
+                                      ),
+                                      child: Text(
+                                        '$cartCount',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                        textAlign: TextAlign.center,
+                                      ),
+                                    )
+                                  : null,
+                              onTap: () {
+                                final user = Supabase.instance.client.auth.currentUser;
+                                if (user == null) {
+                                  showGlassToast(
+                                    context,
+                                    'Sila log masuk untuk melihat troli & membuat pesanan.',
+                                    isError: true,
+                                  );
+                                  Navigator.pushNamed(context, '/login');
+                                  return;
+                                }
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => StoreCartView(
+                                      shop: {
+                                        ...widget.shop,
+                                        'name': _shopName,
+                                        'business_name': _shopName,
+                                        if (_syncedIndustry != null)
+                                          'business_industry': _syncedIndustry,
+                                        if (_syncedOperatingHours != null)
+                                          'operating_hours': _syncedOperatingHours,
+                                      },
+                                      cartItems: cartItems,
+                                      tableNumber: widget.tableNumber,
+                                      promoCode: widget.promoCode,
+                                      isStoreOpen: _status == _StoreStatus.open ||
+                                          _status == _StoreStatus.closingSoon,
+                                      storeStatusText: _statusText,
+                                      isHoliday: _status == _StoreStatus.holiday,
+                                      onUpdateQuantity: (product, delta) =>
+                                          StoreCartService.updateQuantity(
+                                              _shopId, product, delta),
+                                      onClearCart: () =>
+                                          StoreCartService.clearShop(_shopId),
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
+              ),
             );
           },
         );

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.175",
-  "build_number": 148,
-  "released_at": "2026-12-02T04:43:59Z",
+  "version": "1.0.176",
+  "build_number": 149,
+  "released_at": "2026-12-02T04:48:57Z",
   "changelog": [
-    "Baiki penjajaran teks, ruang sisi & terjemahan penuh (BM/EN) pada paparan Troli Kosong dalam Troli Kedai."
+    "Selaraskan butang kembali & pil aksi atas halaman Profil Kedai (BusinessStoreView) 1:1 mengikut gaya padat halaman Butiran Produk (tinggi 42px, lebar ikon 36px, kaca jernih tulen)."
   ]
 }
