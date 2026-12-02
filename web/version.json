@@ -1,8 +1,6 @@
 {
-  "version": "1.0.183",
-  "build_number": 156,
-  "released_at": "2026-12-02T08:12:59Z",
-  "changelog": [
-    "Baiki menyeluruh Feed & Kongsi: pautan video pendek gaya TikTok (/v/kod), semua butang kongsi berfungsi (WhatsApp/Telegram/Threads/X/FB/IG/QR/Lapor ke DB), gelung tepat klip muzik & bisu audio asal video."
-  ]
+  "version": "1.0.184",
+  "build_number": "157",
+  "released_at": "2026-12-02T09:51:31Z",
+  "changelog": "Baiki lagu Feed yang tidak berhenti (henti automatik bila pause video, tukar tab/halaman, atau keluar skrin) & baiki overlay badge Asal pada grid video muzik."
 }

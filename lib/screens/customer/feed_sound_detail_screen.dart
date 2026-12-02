@@ -51,6 +51,7 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
   bool _isPlaying = false;
   bool _isPreviewLoading = false;
   VideoPlayerController? _previewController;
+  int _previewToken = 0;
 
   @override
   void initState() {
@@ -80,6 +81,7 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
   }
 
   Future<void> _stopPreview() async {
+    _previewToken++;
     final ctrl = _previewController;
     _previewController = null;
     if (ctrl != null) {
@@ -102,15 +104,26 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
       return;
     }
 
+    await _stopPreview();
+    if (!mounted) return;
+    final token = ++_previewToken;
     setState(() {
       _isPlaying = true;
       _isPreviewLoading = true;
     });
 
+    VideoPlayerController? ctrl;
     try {
-      final ctrl = VideoPlayerController.networkUrl(Uri.parse(_track.audioUrl));
+      ctrl = VideoPlayerController.networkUrl(Uri.parse(_track.audioUrl));
       _previewController = ctrl;
       await ctrl.initialize();
+      if (!mounted || token != _previewToken || _previewController != ctrl) {
+        try {
+          await ctrl.pause();
+          await ctrl.dispose();
+        } catch (_) {}
+        return;
+      }
       final totalSec = ctrl.value.duration.inSeconds;
       final startSec = (_track.startSeconds > 0 && (totalSec <= 0 || _track.startSeconds < totalSec))
           ? _track.startSeconds
@@ -121,19 +134,30 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
       if (startSec > 0) {
         await ctrl.seekTo(Duration(seconds: startSec));
       }
+      final activeCtrl = ctrl;
       if (endSec != null) {
-        ctrl.addListener(() {
-          if (_previewController != ctrl || !ctrl.value.isInitialized) return;
-          if (ctrl.value.position.inSeconds >= endSec) {
-            ctrl.seekTo(Duration(seconds: startSec));
+        activeCtrl.addListener(() {
+          if (_previewController != activeCtrl || !activeCtrl.value.isInitialized) return;
+          if (activeCtrl.value.position.inSeconds >= endSec) {
+            activeCtrl.seekTo(Duration(seconds: startSec));
           }
         });
       }
       await ctrl.setLooping(true);
       await ctrl.setVolume(1.0);
+      if (!mounted || token != _previewToken || _previewController != ctrl) {
+        await _stopPreview();
+        return;
+      }
       await ctrl.play();
       if (mounted) setState(() => _isPreviewLoading = false);
     } catch (_) {
+      if (ctrl != null && _previewController != ctrl) {
+        try {
+          await ctrl.pause();
+          await ctrl.dispose();
+        } catch (_) {}
+      }
       await _stopPreview();
       if (mounted) {
         setState(() {
@@ -380,7 +404,8 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
                         ),
                       )
                     : GridView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                        physics: const ClampingScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
                         gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 3,
                           crossAxisSpacing: 6,
@@ -413,9 +438,11 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
                                     fit: BoxFit.cover,
                                   )
                                 else if (mediaUrl.isNotEmpty && isVideo)
-                                  _VideoFirstFrameThumb(
-                                    videoUrl: mediaUrl,
-                                    isDark: isDark,
+                                  IgnorePointer(
+                                    child: _VideoFirstFrameThumb(
+                                      videoUrl: mediaUrl,
+                                      isDark: isDark,
+                                    ),
                                   )
                                 else
                                   Container(
@@ -455,10 +482,10 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
                                 ),
                                 if (isOriginalPost)
                                   Positioned(
-                                    top: 6,
-                                    left: 6,
+                                    top: 8,
+                                    left: 8,
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                                       decoration: BoxDecoration(
                                         color: accent,
                                         borderRadius: BorderRadius.circular(6),

@@ -48,6 +48,7 @@ class _FeedMusicPickerScreenState extends State<FeedMusicPickerScreen> {
   String? _playingTrackId;
   bool _isPreviewLoading = false;
   VideoPlayerController? _previewController;
+  int _previewToken = 0;
 
   @override
   void initState() {
@@ -78,6 +79,7 @@ class _FeedMusicPickerScreenState extends State<FeedMusicPickerScreen> {
   }
 
   Future<void> _stopPreview() async {
+    _previewToken++;
     final ctrl = _previewController;
     _previewController = null;
     if (ctrl != null) {
@@ -99,23 +101,42 @@ class _FeedMusicPickerScreenState extends State<FeedMusicPickerScreen> {
 
     await _stopPreview();
     if (!mounted) return;
+    final token = ++_previewToken;
     setState(() {
       _playingTrackId = track.id;
       _isPreviewLoading = true;
     });
 
+    VideoPlayerController? ctrl;
     try {
-      final ctrl = VideoPlayerController.networkUrl(Uri.parse(track.audioUrl));
+      ctrl = VideoPlayerController.networkUrl(Uri.parse(track.audioUrl));
       _previewController = ctrl;
       await ctrl.initialize();
+      if (!mounted || token != _previewToken || _previewController != ctrl) {
+        try {
+          await ctrl.pause();
+          await ctrl.dispose();
+        } catch (_) {}
+        return;
+      }
       if (track.startSeconds > 0 && track.startSeconds < ctrl.value.duration.inSeconds) {
         await ctrl.seekTo(Duration(seconds: track.startSeconds));
       }
       await ctrl.setLooping(true);
       await ctrl.setVolume(1.0);
+      if (!mounted || token != _previewToken || _previewController != ctrl) {
+        await _stopPreview();
+        return;
+      }
       await ctrl.play();
       if (mounted) setState(() => _isPreviewLoading = false);
     } catch (_) {
+      if (ctrl != null && _previewController != ctrl) {
+        try {
+          await ctrl.pause();
+          await ctrl.dispose();
+        } catch (_) {}
+      }
       await _stopPreview();
       if (mounted) {
         setState(() {

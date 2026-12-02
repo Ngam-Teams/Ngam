@@ -228,6 +228,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   bool _isVideoPlaying = true;
   VideoPlayerController? _bgMusicController;
   String? _bgMusicUrl;
+  int _bgMusicToken = 0;
 
   Future<void> _syncBackgroundMusic() async {
     if (!mounted || _posts.isEmpty || _currentPage < 0 || _currentPage >= _posts.length) {
@@ -237,12 +238,16 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     final post = _posts[_currentPage];
     final musicUrl = (post['music_audio_url'] ?? '').toString().trim();
     final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
-    final shouldPlay = musicUrl.isNotEmpty && widget.isTabActive && !_isModalOrRouteOpen && isCurrentRoute;
+    final shouldPlay = musicUrl.isNotEmpty &&
+        widget.isTabActive &&
+        !_isModalOrRouteOpen &&
+        isCurrentRoute &&
+        _isVideoPlaying;
     if (!shouldPlay) {
       await _stopBackgroundMusic();
       return;
     }
-    if (_bgMusicUrl == musicUrl && _bgMusicController != null) {
+    if (_bgMusicUrl == musicUrl && _bgMusicController != null && _bgMusicController!.value.isInitialized) {
       try {
         await _bgMusicController!.setVolume(_isMuted ? 0.0 : 1.0);
         if (!_bgMusicController!.value.isPlaying) {
@@ -252,11 +257,31 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       return;
     }
     await _stopBackgroundMusic();
+    final token = ++_bgMusicToken;
     _bgMusicUrl = musicUrl;
+    VideoPlayerController? ctrl;
     try {
-      final ctrl = VideoPlayerController.networkUrl(Uri.parse(musicUrl));
+      ctrl = VideoPlayerController.networkUrl(Uri.parse(musicUrl));
       _bgMusicController = ctrl;
       await ctrl.initialize();
+      final stillValid = mounted &&
+          token == _bgMusicToken &&
+          _bgMusicController == ctrl &&
+          widget.isTabActive &&
+          !_isModalOrRouteOpen &&
+          _isVideoPlaying &&
+          (ModalRoute.of(context)?.isCurrent ?? true);
+      if (!stillValid) {
+        if (_bgMusicController == ctrl) {
+          _bgMusicController = null;
+          _bgMusicUrl = null;
+        }
+        try {
+          await ctrl.pause();
+          await ctrl.dispose();
+        } catch (_) {}
+        return;
+      }
       final startSec = (post['music_start_seconds'] as num?)?.toInt() ?? 0;
       final clipDurSec = (post['music_duration_seconds'] as num?)?.toInt() ?? 0;
       final totalSec = ctrl.value.duration.inSeconds;
@@ -267,26 +292,49 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       if (safeStart > 0) {
         await ctrl.seekTo(Duration(seconds: safeStart));
       }
-      if (endSec != null || safeStart > 0) {
-        ctrl.addListener(() {
-          if (_bgMusicController != ctrl || !ctrl.value.isInitialized) return;
-          final posSec = ctrl.value.position.inSeconds;
-          if (endSec != null && posSec >= endSec) {
-            ctrl.seekTo(Duration(seconds: safeStart));
-          }
-        });
-      }
+      final activeCtrl = ctrl;
+      activeCtrl.addListener(() {
+        if (_bgMusicController != activeCtrl || !activeCtrl.value.isInitialized) return;
+        final stillAllowed = mounted &&
+            token == _bgMusicToken &&
+            widget.isTabActive &&
+            !_isModalOrRouteOpen &&
+            _isVideoPlaying &&
+            (ModalRoute.of(context)?.isCurrent ?? true);
+        if (!stillAllowed) {
+          _stopBackgroundMusic();
+          return;
+        }
+        if (endSec != null && activeCtrl.value.position.inSeconds >= endSec) {
+          activeCtrl.seekTo(Duration(seconds: safeStart));
+        }
+      });
       await ctrl.setLooping(true);
       await ctrl.setVolume(_isMuted ? 0.0 : 1.0);
-      if (mounted && _bgMusicUrl == musicUrl && widget.isTabActive && !_isModalOrRouteOpen) {
+      if (mounted &&
+          token == _bgMusicToken &&
+          _bgMusicController == ctrl &&
+          widget.isTabActive &&
+          !_isModalOrRouteOpen &&
+          _isVideoPlaying &&
+          (ModalRoute.of(context)?.isCurrent ?? true)) {
         await ctrl.play();
+      } else {
+        await _stopBackgroundMusic();
       }
     } catch (_) {
+      if (ctrl != null && _bgMusicController != ctrl) {
+        try {
+          await ctrl.pause();
+          await ctrl.dispose();
+        } catch (_) {}
+      }
       await _stopBackgroundMusic();
     }
   }
 
   Future<void> _stopBackgroundMusic() async {
+    _bgMusicToken++;
     final c = _bgMusicController;
     _bgMusicController = null;
     _bgMusicUrl = null;
@@ -2403,6 +2451,11 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
         onPlayStateChanged: (playing) {
           if (mounted && index == _currentPage && _isVideoPlaying != playing) {
             setState(() => _isVideoPlaying = playing);
+            if (!playing) {
+              _bgMusicController?.pause();
+            } else {
+              _syncBackgroundMusic();
+            }
           }
         },
       );
@@ -2445,6 +2498,11 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
         onPlayStateChanged: (playing) {
           if (mounted && index == _currentPage && _isVideoPlaying != playing) {
             setState(() => _isVideoPlaying = playing);
+            if (!playing) {
+              _bgMusicController?.pause();
+            } else {
+              _syncBackgroundMusic();
+            }
           }
         },
       );
