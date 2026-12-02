@@ -381,7 +381,8 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
                           final views = (post['views_count'] as num?)?.toInt() ??
                               (post['likes_count'] as num?)?.toInt() ??
                               0;
-                          final isOriginalPost = post['id']?.toString() == _track.sourcePostId;
+                          final isOriginalPost = _track.isOriginalSound &&
+                              post['id']?.toString() == _track.sourcePostId;
                           return ClipRRect(
                             borderRadius: BorderRadius.circular(12),
                             child: Stack(

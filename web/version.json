@@ -1,8 +1,8 @@
 {
-  "version": "1.0.165",
-  "build_number": 138,
-  "released_at": "2026-12-02T03:55:40Z",
+  "version": "1.0.166",
+  "build_number": 139,
+  "released_at": "2026-12-02T03:58:18Z",
   "changelog": [
-    "Lajukan pemuatan kad Statistik Profil (Orders, Bookings, Ngam Pts) dengan cache segera & kueri count ringan serta jadikan ketiga-tiga kad boleh ditekan terus ke halaman Pesanan, Tempahan dan Dompet."
+    "Baiki lencana 'Original' pada halaman Muzik supaya hanya dipaparkan untuk audio asal video sahaja (bukan untuk lagu daripada pustaka muzik Ngam Audio)."
   ]
 }

@@ -84,7 +84,7 @@ class FeedMusicTrack {
         audioUrl: musicAudioUrl.isNotEmpty ? musicAudioUrl : _extractPostMediaUrl(post),
         coverUrl: shopAvatar,
         isOriginalSound: musicTrackId.isEmpty,
-        sourcePostId: postId,
+        sourcePostId: musicTrackId.isEmpty ? postId : null,
       );
     }
 
