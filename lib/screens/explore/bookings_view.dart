@@ -1316,7 +1316,7 @@ class _BookingsViewState extends State<BookingsView> {
     }
 
     if (isSpecificStaff) {
-      final String bStaffId = (b['staff_id'] ?? metaMap['staff_id'] ?? '').toString().trim();
+      final String bStaffId = (b['staff_id'] ?? metaMap['court_id'] ?? metaMap['staff_id'] ?? '').toString().trim();
       final String bProviderName = (metaMap['provider_name'] ?? '').toString().trim();
       final String lowerProvider = bProviderName.toLowerCase();
       final String lowerSelected = selectedStaffName.toLowerCase().trim();
@@ -2965,6 +2965,28 @@ class _BookingsViewState extends State<BookingsView> {
     } catch (_) {}
   }
 
+  static final RegExp _uuidRegex = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  /// Only real `team_members.id` UUIDs may be written to the SQL `bookings.staff_id`
+  /// column (UUID type + FK to `public.team_members`). Sports/facility court IDs
+  /// (e.g. `court_1764...`) are stored inside `booking_metadata` instead.
+  String? _resolveDbStaffUuid(Map<String, String> staff) {
+    if (_isFacilityBooking) return null;
+    final raw = (staff['id'] ?? '').trim();
+    if (raw.isEmpty || raw == 'any') return null;
+    return _uuidRegex.hasMatch(raw) ? raw : null;
+  }
+
+  /// Identifier for the chosen staff member or court stored in `booking_metadata`
+  /// and used for slot-level conflict checks.
+  String? _resolveSelectionId(Map<String, String> staff) {
+    final raw = (staff['id'] ?? '').trim();
+    if (raw.isEmpty || raw == 'any') return null;
+    return raw;
+  }
+
   Future<Map<String, dynamic>> _insertBooking(Map<String, dynamic> payload) async {
     final db = Supabase.instance.client;
     Future<Map<String, dynamic>> run(Map<String, dynamic> p) async =>
@@ -2973,7 +2995,12 @@ class _BookingsViewState extends State<BookingsView> {
       return await run(payload);
     } on PostgrestException catch (e) {
       if (payload.containsKey('total_price') && (e.message.contains('total_price') || e.code == 'PGRST204' || e.code == '42703')) {
-        return await run({...payload}..remove('total_price'));
+        return await _insertBooking({...payload}..remove('total_price'));
+      }
+      if (payload.containsKey('staff_id') &&
+          (e.code == '22P02' ||
+              (e.code == '23503' && e.message.toLowerCase().contains('staff_id')))) {
+        return await _insertBooking({...payload}..remove('staff_id'));
       }
       rethrow;
     }
@@ -2987,7 +3014,12 @@ class _BookingsViewState extends State<BookingsView> {
       return await run(payload);
     } on PostgrestException catch (e) {
       if (payload.containsKey('total_price') && (e.message.contains('total_price') || e.code == 'PGRST204' || e.code == '42703')) {
-        return await run({...payload}..remove('total_price'));
+        return await _updateBooking(id, {...payload}..remove('total_price'));
+      }
+      if (payload.containsKey('staff_id') &&
+          (e.code == '22P02' ||
+              (e.code == '23503' && e.message.toLowerCase().contains('staff_id')))) {
+        return await _updateBooking(id, {...payload}..remove('staff_id'));
       }
       rethrow;
     }
@@ -3033,7 +3065,7 @@ class _BookingsViewState extends State<BookingsView> {
       await _refreshBookedSlots();
       if (!mounted) return;
       if (!_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
-        showGlassToast(context, "Slot masa ini baru sahaja diambil. Sila pilih masa lain.", isError: true);
+        showGlassToast(context, 'booking.slot_taken_choose_another'.tr(), isError: true);
         setState(() => _selectedTimeIndex = -1);
         return;
       }
@@ -3044,7 +3076,8 @@ class _BookingsViewState extends State<BookingsView> {
           ? _customerNameCtrl.text.trim()
           : (UserData.userName.value.isNotEmpty ? UserData.userName.value : 'Pelanggan Ngam');
 
-      final String? staffUuid = (staff["id"] != null && staff["id"] != "any" && staff["id"]!.length > 10) ? staff["id"] : null;
+      final String? staffUuid = _resolveDbStaffUuid(staff);
+      final String? selectionId = _resolveSelectionId(staff);
 
       Map<String, dynamic> basePayload(bool withCustomerId) => {
             'business_id': widget.shopId,
@@ -3059,6 +3092,10 @@ class _BookingsViewState extends State<BookingsView> {
             'booking_metadata': {
               'customer_auth_id': user.id,
               'provider_name': staff["name"],
+              if (_isFacilityBooking) 'court_name': staff["name"],
+              if (_isFacilityBooking && selectionId != null) 'court_id': selectionId,
+              if (selectionId != null) 'staff_id': selectionId,
+              if (_isFacilityBooking) 'estimated_duration_mins': _totalTime,
               'phone': _customerPhoneCtrl.text.trim(),
             }
           };
@@ -3078,8 +3115,8 @@ class _BookingsViewState extends State<BookingsView> {
         showGlassToast(
           context,
           e.code == '23505'
-              ? "Slot masa ini baru sahaja diambil. Sila pilih masa lain."
-              : "Tidak dapat menempah slot ini. Semak sambungan internet & cuba lagi.",
+              ? 'booking.slot_taken_choose_another'.tr()
+              : 'booking.slot_reserve_failed'.tr(),
           isError: true,
         );
         if (e.code == '23505') setState(() => _selectedTimeIndex = -1);
@@ -3087,7 +3124,7 @@ class _BookingsViewState extends State<BookingsView> {
       } catch (e) {
         debugPrint('[BookingsView] hold error: $e');
         if (!mounted) return;
-        showGlassToast(context, "Tidak dapat menempah slot ini. Semak sambungan internet & cuba lagi.", isError: true);
+        showGlassToast(context, 'booking.slot_reserve_network_error'.tr(), isError: true);
         return;
       }
 
@@ -3096,12 +3133,12 @@ class _BookingsViewState extends State<BookingsView> {
       // Two customers may hold the same slot at the same moment: the earliest hold wins.
       await _refreshBookedSlots();
       final myCreated = DateTime.tryParse('${hold['created_at']}');
-      final bool isSpecific = staffUuid != null;
+      final bool isSpecific = staffUuid != null || (_isFacilityBooking && selectionId != null);
       final bool lostRace;
       if (isSpecific) {
         lostRace = _slotRows.any((b) {
           if (b['id']?.toString() == _holdingRecordId) return false;
-          if (!_rowTakesSlot(b, targetDate, targetTime, true, staffUuid, staff["name"] ?? '')) return false;
+          if (!_rowTakesSlot(b, targetDate, targetTime, true, selectionId ?? '', staff["name"] ?? '')) return false;
           final theirs = DateTime.tryParse('${b['created_at']}');
           if (theirs == null || myCreated == null) return false;
           return theirs.isBefore(myCreated);
@@ -3124,7 +3161,7 @@ class _BookingsViewState extends State<BookingsView> {
       if (lostRace) {
         await _releaseHold();
         if (!mounted) return;
-        showGlassToast(context, "Slot masa ini baru sahaja diambil. Sila pilih masa lain.", isError: true);
+        showGlassToast(context, 'booking.slot_taken_choose_another'.tr(), isError: true);
         setState(() => _selectedTimeIndex = -1);
         return;
       }
@@ -3172,7 +3209,8 @@ class _BookingsViewState extends State<BookingsView> {
         .map((i) => _addonsList[i]['name']!)
         .toList();
 
-    final String? staffId = (staff["id"] != null && staff["id"] != "any" && staff["id"]!.length > 10) ? staff["id"] : null;
+    final String? staffId = _resolveDbStaffUuid(staff);
+    final String? selectionId = _resolveSelectionId(staff);
     final String? serviceId = (_selectedServices.isNotEmpty && _selectedServices.first < _servicesList.length)
         ? _servicesList[_selectedServices.first]["id"]
         : null;
@@ -3224,7 +3262,8 @@ class _BookingsViewState extends State<BookingsView> {
       'phone': finalCustomerPhone,
       'provider_name': staff["name"],
       if (_isFacilityBooking) 'court_name': staff["name"],
-      if (staffId != null) 'staff_id': staffId,
+      if (_isFacilityBooking && selectionId != null) 'court_id': selectionId,
+      if (selectionId != null) 'staff_id': selectionId,
       if (serviceId != null && serviceId.isNotEmpty) 'service_id': serviceId,
       'addons_list': selectedAddonNames,
       'estimated_duration_mins': _totalTime,

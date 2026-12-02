@@ -1119,6 +1119,8 @@
     "status_pay_at_counter": "BAYAR DI KAUNTER",
     "hold_kept_5_mins": "Slot anda dipegang selama 5 minit sementara menunggu bayaran.",
     "slot_taken_choose_another": "Slot masa ini telah ditempah. Sila pilih masa lain.",
+    "slot_reserve_failed": "Tidak dapat menempah slot ini buat masa ini. Sila cuba lagi.",
+    "slot_reserve_network_error": "Tidak dapat menempah slot ini. Semak sambungan internet & cuba lagi.",
     "match_window_label": "Waktu Main",
     "court_rental_line": "Sewa Gelanggang ({} Jam)",
     "courts_not_configured_title": "Gelanggang Belum Ditetapkan",

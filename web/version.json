@@ -1,8 +1,8 @@
 {
-  "version": "1.0.176",
-  "build_number": 149,
-  "released_at": "2026-12-02T04:48:57Z",
+  "version": "1.0.177",
+  "build_number": 150,
+  "released_at": "2026-12-02T04:56:31Z",
   "changelog": [
-    "Selaraskan butang kembali & pil aksi atas halaman Profil Kedai (BusinessStoreView) 1:1 mengikut gaya padat halaman Butiran Produk (tinggi 42px, lebar ikon 36px, kaca jernih tulen)."
+    "Baiki ralat tempahan gelanggang/sukan yang gagal semasa klik Teruskan kerana ID gelanggang (court_...) dihantar ke ruangan UUID staff_id — kini disimpan dalam booking_metadata dengan sokongan fallback automatik."
   ]
 }
