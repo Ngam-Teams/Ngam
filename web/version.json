@@ -1,8 +1,8 @@
 {
-  "version": "1.0.170",
-  "build_number": 143,
-  "released_at": "2026-12-02T04:10:32Z",
+  "version": "1.0.171",
+  "build_number": 144,
+  "released_at": "2026-12-02T04:11:29Z",
   "changelog": [
-    "Buang warna latar legap pada bar carian & pil atas Ngam Home supaya 100% sebijik 1:1 kaca jernih seperti _buildNavbarGlassShell di halaman Butiran Produk."
+    "Buang butang 'Search' di dalam bar carian Ngam Home supaya paparan bar carian lebih bersih dan minimal."
   ]
 }

@@ -1254,7 +1254,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               ),
               child: Container(
                 height: 42.0,
-                padding: const EdgeInsets.only(left: 14, right: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 decoration: navbarGlassDecoration,
                 child: Row(
                   children: [
@@ -1273,34 +1273,6 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                           color: isDark ? Colors.white60 : const Color(0xFF64748B),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    // Search CTA Pill
-                    Container(
-                      height: 30,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.white.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(50),
-                        border: Border.all(
-                          color: Colors.white.withValues(
-                            alpha: isDark ? 0.2 : 0.8,
-                          ),
-                          width: 1.0,
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          'customer.search_btn'.tr(),
-                          style: TextStyle(
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                          ),
                         ),
                       ),
                     ),
