@@ -1,8 +1,8 @@
 {
-  "version": "1.0.179",
-  "build_number": 152,
-  "released_at": "2026-12-02T05:02:00Z",
+  "version": "1.0.180",
+  "build_number": 153,
+  "released_at": "2026-12-02T05:37:55Z",
   "changelog": [
-    "Naik taraf kotak mesej Chat (chat_screen.dart) supaya mengembang automatik sehingga 5 baris seperti WhatsApp dan membolehkan tatalan menegak (scrolling) apabila teks melebihi had."
+    "Aliran baharu tempahan sukan: tekan kad gelanggang di Home kini buka Halaman Butiran Gelanggang dahulu (gambar penuh, kadar siang/malam, spesifikasi & kemudahan) sebelum ke aliran tempahan."
   ]
 }

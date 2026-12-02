@@ -2073,5 +2073,33 @@
     "clear_shop_desc": "Remove all items from {}?",
     "remove_btn": "Remove",
     "default_shop_name": "Ngam Store"
+  },
+  "court_detail": {
+    "indoor": "Indoor",
+    "outdoor": "Outdoor",
+    "led_lighting": "LED Floodlights",
+    "standard_lighting": "Standard Lighting",
+    "day_rate": "Day Rate",
+    "night_rate_from": "Night Rate ({}+)",
+    "per_hour": "hr",
+    "specs_title": "Court Specifications",
+    "spec_surface": "Surface",
+    "standard_surface": "Standard Court",
+    "spec_capacity": "Capacity",
+    "max_players": "Max {} players",
+    "spec_venue": "Venue Type",
+    "spec_lighting": "Lighting",
+    "features_title": "Features & Amenities",
+    "notes_title": "Court Notes & Rules",
+    "store_btn": "Store",
+    "book_now_btn": "Book This Court",
+    "feat_aircond": "Aircond / Fan",
+    "feat_parking": "Free Parking",
+    "feat_surau": "Surau",
+    "feat_shower": "Shower & Toilet",
+    "feat_rental": "Equipment Rental",
+    "feat_cafe": "Drinks & Cafe",
+    "feat_wifi": "Wi-Fi",
+    "feat_locker": "Lockers"
   }
 }

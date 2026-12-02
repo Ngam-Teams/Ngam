@@ -26,6 +26,7 @@ import '../../services/voucher_service.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/natural_aspect_image.dart';
 import '../explore/bookings_view.dart';
+import '../explore/court_detail_screen.dart';
 import '../explore/business_store_view.dart';
 import '../explore/global_cart_screen.dart';
 import '../explore/my_bookings_view.dart';
@@ -57,6 +58,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   String _userName = 'Pelanggan';
   List<Map<String, dynamic>> _nearbyShops = [];
   List<ProductModel> _discoveryProducts = [];
+  final Map<String, Map<String, dynamic>> _courtMetaById = {};
   List<Map<String, dynamic>> _liveVouchers = [];
   bool _isLoadingShops = true;
   bool _isLoadingDiscovery = true;
@@ -716,19 +718,21 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     );
     if (product.id.startsWith('court::')) {
       final courtId = product.id.substring('court::'.length);
-      final shopId = (shop['id'] ?? product.shopId).toString();
-      final shopName = (shop['name'] ?? shop['business_name'] ?? product.name).toString();
-      final category = (shop['business_type'] ?? shop['business_industry'] ?? shop['category'] ?? product.category).toString();
-      final shopImage = (shop['business_cover_url'] ?? shop['image'] ?? shop['business_logo_url'] ?? product.imageUrl).toString();
+      final courtMeta = _courtMetaById[product.id] ?? {
+        'id': courtId,
+        'name': product.name,
+        'surface': product.description,
+        'hourly_rate': product.price,
+        'image_url': product.imageUrl,
+      };
       Navigator.push(
         context,
         MaterialPageRoute(
-          builder: (_) => BookingsView(
-            shopId: shopId,
-            shopName: shopName,
-            category: category,
-            shopImage: shopImage,
-            initialCourtId: courtId,
+          builder: (_) => CourtDetailScreen(
+            courtId: courtId,
+            courtData: courtMeta,
+            shop: shop,
+            categoryLabel: product.category,
           ),
         ),
       );
@@ -799,7 +803,21 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         final bizType = (op['business_type'] ?? shop?['business_type'] ?? '').toString().toLowerCase();
         final categoryLabel = bizType.contains('futsal')
             ? 'Futsal'
-            : (bizType.contains('badminton') ? 'Badminton' : 'Sports');
+            : bizType.contains('badminton')
+                ? 'Badminton'
+                : bizType.contains('pickleball')
+                    ? 'Pickleball'
+                    : bizType.contains('tennis')
+                        ? 'Tennis'
+                        : bizType.contains('gym') || bizType.contains('fitness')
+                            ? 'Fitness & Gym'
+                            : bizType.contains('yoga') || bizType.contains('pilates')
+                                ? 'Yoga & Pilates'
+                                : bizType.contains('swim')
+                                    ? 'Swimming'
+                                    : bizType.contains('sports_complex')
+                                        ? 'Sports Complex'
+                                        : 'Sports';
 
         for (final c in rawCourts.whereType<Map>()) {
           if (c['is_active'] == false) continue;
@@ -809,6 +827,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           final dayRate = (c['hourly_rate'] as num?)?.toDouble() ?? 0.0;
           final surface = (c['surface'] ?? '').toString().trim();
           final cImg = (c['image_url'] ?? '').toString().trim();
+          _courtMetaById['court::$cId'] = Map<String, dynamic>.from(c);
           courtDiscoveryItems.add(
             ProductModel(
               id: 'court::$cId',

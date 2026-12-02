@@ -2073,5 +2073,33 @@
     "clear_shop_desc": "Buang semua barang daripada {}?",
     "remove_btn": "Buang",
     "default_shop_name": "Kedai Ngam"
+  },
+  "court_detail": {
+    "indoor": "Tertutup (Indoor)",
+    "outdoor": "Terbuka (Outdoor)",
+    "led_lighting": "Lampu LED",
+    "standard_lighting": "Lampu Biasa",
+    "day_rate": "Kadar Siang",
+    "night_rate_from": "Kadar Malam ({}+)",
+    "per_hour": "jam",
+    "specs_title": "Spesifikasi Gelanggang",
+    "spec_surface": "Permukaan",
+    "standard_surface": "Gelanggang Standard",
+    "spec_capacity": "Kapasiti",
+    "max_players": "Maks {} pemain",
+    "spec_venue": "Jenis Ruang",
+    "spec_lighting": "Pencahayaan",
+    "features_title": "Kemudahan & Ciri Gelanggang",
+    "notes_title": "Penerangan & Peraturan",
+    "store_btn": "Kedai",
+    "book_now_btn": "Tempah Gelanggang Ini",
+    "feat_aircond": "Penghawa Dingin / Kipas",
+    "feat_parking": "Parkir Percuma",
+    "feat_surau": "Surau",
+    "feat_shower": "Bilik Mandi & Tandas",
+    "feat_rental": "Sewa Peralatan",
+    "feat_cafe": "Minuman & Kafe",
+    "feat_wifi": "Wi-Fi",
+    "feat_locker": "Loker"
   }
 }
