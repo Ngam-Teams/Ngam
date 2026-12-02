@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -8,7 +9,7 @@ import 'custom_bottom_nav.dart';
 // Home, Discover, Feed, Inbox, Profile
 // ============================================================
 
-class BottomNavCustomer extends StatelessWidget {
+class BottomNavCustomer extends StatefulWidget {
   static final ValueNotifier<bool> isVisible = ValueNotifier<bool>(true);
 
   final int currentIndex;
@@ -21,13 +22,51 @@ class BottomNavCustomer extends StatelessWidget {
   });
 
   @override
+  State<BottomNavCustomer> createState() => _BottomNavCustomerState();
+}
+
+class _BottomNavCustomerState extends State<BottomNavCustomer> {
+  int? _reloadingTab;
+  Timer? _reloadIconTimer;
+
+  @override
+  void didUpdateWidget(covariant BottomNavCustomer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentIndex != widget.currentIndex && _reloadingTab != null) {
+      _reloadIconTimer?.cancel();
+      _reloadingTab = null;
+    }
+  }
+
+  @override
+  void dispose() {
+    _reloadIconTimer?.cancel();
+    super.dispose();
+  }
+
+  void _handleTap(int index) {
+    if (index == widget.currentIndex && (index == 0 || index == 2)) {
+      _reloadIconTimer?.cancel();
+      setState(() => _reloadingTab = index);
+      _reloadIconTimer = Timer(const Duration(milliseconds: 700), () {
+        if (!mounted) return;
+        setState(() => _reloadingTab = null);
+      });
+    } else if (_reloadingTab != null) {
+      _reloadIconTimer?.cancel();
+      setState(() => _reloadingTab = null);
+    }
+    widget.onTap(index);
+  }
+
+  @override
   Widget build(BuildContext context) {
     return CustomBottomNav(
-      currentIndex: currentIndex,
-      onTap: onTap,
+      currentIndex: widget.currentIndex,
+      onTap: _handleTap,
       items: [
         NavItem(
-          icon: currentIndex == 0
+          icon: _reloadingTab == 0
               ? HugeIcons.strokeRoundedRefresh
               : HugeIcons.strokeRoundedHome11,
           title: 'nav.home'.tr(),
@@ -37,7 +76,7 @@ class BottomNavCustomer extends StatelessWidget {
           title: 'nav.discover'.tr(),
         ),
         NavItem(
-          icon: currentIndex == 2
+          icon: _reloadingTab == 2
               ? HugeIcons.strokeRoundedRefresh
               : HugeIcons.strokeRoundedPlayCircle02,
           title: 'nav.feed'.tr(),
