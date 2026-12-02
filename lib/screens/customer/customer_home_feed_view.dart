@@ -1208,14 +1208,27 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     NgamQrRouteHelper.handleScannedQr(context, rawData);
   }
 
-  // --- WIDGET 1: FLOATING SEARCH BAR + RIGHT PILL (100% 1:1 NAVBAR GLASSMORPHISM) ---
+  // --- WIDGET 1: FLOATING SEARCH BAR + RIGHT PILL (1:1 PRODUCT DETAILS GLASS PILL) ---
   Widget _buildTopSearchHeader(bool isDark) {
     final bool isLoggedIn = Supabase.instance.client.auth.currentUser != null;
+    final Color shellBg = isDark
+        ? Colors.black.withValues(alpha: 0.36)
+        : Colors.white.withValues(alpha: 0.78);
+    final Color shellBorder = isDark
+        ? Colors.white.withValues(alpha: 0.22)
+        : Colors.black.withValues(alpha: 0.12);
+    final List<BoxShadow> shellShadow = [
+      BoxShadow(
+        color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.06),
+        blurRadius: 12,
+        offset: const Offset(0, 4),
+      ),
+    ];
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Search Bar (100% 1:1 clone of CustomBottomNav glassmorphism; Search button = 1:1 Active Pill)
+        // Search Bar (1:1 clone of Product Details top glass pill)
         Expanded(
           child: GestureDetector(
             onTap: () => _openSearchPage(),
@@ -1235,31 +1248,19 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                 chromaticAberration: 0.0,
               ),
               child: Container(
-                height: 44,
-                padding: const EdgeInsets.only(left: 14, right: 6),
+                height: 42.0,
+                padding: const EdgeInsets.only(left: 14, right: 5),
                 decoration: BoxDecoration(
+                  color: shellBg,
                   borderRadius: BorderRadius.circular(50),
-                  border: Border.all(
-                    color: Colors.white.withValues(
-                      alpha: isDark ? 0.15 : 0.4,
-                    ),
-                    width: 1.0,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(
-                        alpha: isDark ? 0.2 : 0.05,
-                      ),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+                  border: Border.all(color: shellBorder, width: 1.0),
+                  boxShadow: shellShadow,
                 ),
                 child: Row(
                   children: [
                     HugeIcon(
                       icon: HugeIcons.strokeRoundedSearch01,
-                      color: isDark ? Colors.white70 : Colors.grey.shade700,
+                      color: isDark ? Colors.white.withValues(alpha: 0.85) : const Color(0xFF1E293B),
                       size: 17,
                     ),
                     const SizedBox(width: 8),
@@ -1269,43 +1270,34 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: isDark ? Colors.white60 : Colors.grey.shade600,
+                          color: isDark ? Colors.white60 : const Color(0xFF64748B),
                           fontSize: 12.5,
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
                     const SizedBox(width: 6),
-                    // Search CTA Button — 100% 1:1 clone of CustomBottomNav Active Pill
+                    // Search CTA Pill
                     Container(
-                      height: 32,
+                      height: 30,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.white.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(32),
+                            ? Colors.white.withValues(alpha: 0.10)
+                            : Colors.white.withValues(alpha: 0.90),
+                        borderRadius: BorderRadius.circular(50),
                         border: Border.all(
-                          color: Colors.white.withValues(
-                            alpha: isDark ? 0.2 : 0.8,
-                          ),
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.22)
+                              : Colors.black.withValues(alpha: 0.10),
                           width: 1.0,
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(
-                              alpha: isDark ? 0.2 : 0.05,
-                            ),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
                       ),
                       child: Center(
                         child: Text(
                           'customer.search_btn'.tr(),
                           style: TextStyle(
-                            color: isDark ? Colors.white : Colors.grey.shade900,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
                           ),
@@ -1321,7 +1313,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
 
         const SizedBox(width: 8),
 
-        // Right Action Pill (100% 1:1 Navbar Glassmorphism): [ QR Scanner | Bell ] with NO divider
+        // Right Action Pill (1:1 clone of Product Details [Share | Like | Cart] pill)
         GlassContainer(
           useOwnLayer: true,
           quality: GlassQuality.standard,
@@ -1338,25 +1330,13 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             chromaticAberration: 0.0,
           ),
           child: Container(
-            height: 44,
+            height: 42.0,
             padding: const EdgeInsets.symmetric(horizontal: 4),
             decoration: BoxDecoration(
+              color: shellBg,
               borderRadius: BorderRadius.circular(50),
-              border: Border.all(
-                color: Colors.white.withValues(
-                  alpha: isDark ? 0.15 : 0.4,
-                ),
-                width: 1.0,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(
-                    alpha: isDark ? 0.2 : 0.05,
-                  ),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              border: Border.all(color: shellBorder, width: 1.0),
+              boxShadow: shellShadow,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1372,8 +1352,8 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                   },
                   behavior: HitTestBehavior.opaque,
                   child: SizedBox(
-                    width: 38,
-                    height: 42,
+                    width: 36.0,
+                    height: 42.0,
                     child: Center(
                       child: Stack(
                         clipBehavior: Clip.none,
@@ -1381,7 +1361,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                         children: [
                           HugeIcon(
                             icon: HugeIcons.strokeRoundedShoppingCart02,
-                            color: isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF1E293B),
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
                             size: 19,
                           ),
                           ValueListenableBuilder<int>(
@@ -1427,25 +1407,25 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                   onTap: _openQrScanner,
                   behavior: HitTestBehavior.opaque,
                   child: SizedBox(
-                    width: 38,
-                    height: 42,
+                    width: 36.0,
+                    height: 42.0,
                     child: Center(
                       child: HugeIcon(
                         icon: HugeIcons.strokeRoundedQrCode01,
-                        color: isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF1E293B),
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
                         size: 19,
                       ),
                     ),
                   ),
                 ),
-                // 2. Notifications Bell (or Login for guest) — NO divider
+                // 3. Notifications Bell (or Login for guest)
                 if (!isLoggedIn)
                   GestureDetector(
                     onTap: () => Navigator.of(context).pushNamed('/login'),
                     behavior: HitTestBehavior.opaque,
                     child: SizedBox(
-                      width: 38,
-                      height: 42,
+                      width: 36.0,
+                      height: 42.0,
                       child: Center(
                         child: Tooltip(
                           message: 'customer.login_tooltip'.tr(),
@@ -1463,8 +1443,8 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                     onTap: () => CustomerNotificationCenterSheet.show(context),
                     behavior: HitTestBehavior.opaque,
                     child: SizedBox(
-                      width: 38,
-                      height: 42,
+                      width: 36.0,
+                      height: 42.0,
                       child: Center(
                         child: Stack(
                           clipBehavior: Clip.none,
