@@ -1,8 +1,8 @@
 {
-  "version": "1.0.194",
-  "build_number": 167,
-  "released_at": "2026-12-02T10:55:55Z",
+  "version": "1.0.195",
+  "build_number": 168,
+  "released_at": "2026-12-02T10:59:26Z",
   "changelog": [
-    "Tolak stok produk secara automatik & segera sebaik sahaja pelanggan tekan checkout dengan tempoh tahanan stok 1 jam (60 minit) — jika bayaran gagal, dibatalkan, atau tamat tempoh 1 jam, stok dipulangkan semula secara automatik."
+    "Kemas kini mesej tempoh bayaran 1 jam (tolak stok segera semasa checkout; pulangkan stok serta-merta bila dibatalkan atau automatik selepas 1 jam jika tiada pembayaran)."
   ]
 }

@@ -339,7 +339,7 @@
     "pay_now_btn": "Bayar Sekarang ({})",
     "change_payment_method_btn": "Tukar Kaedah Bayaran",
     "payment_method_updated_cash": "Ditukar ke Bayar di Kaunter (Tunai)! Pesanan telah dihantar ke kedai.",
-    "order_saved_awaiting_payment": "Pesanan disimpan sebagai Menunggu Pembayaran. Stok dikhaskan selama 1 jam — selesaikan bayaran sebelum tamat tempoh.",
+    "order_saved_awaiting_payment": "Pesanan disimpan sebagai Menunggu Pembayaran. Sila selesaikan bayaran dalam masa 1 jam.",
     "order_auto_expired_toast": "Tempoh pembayaran telah tamat. Pesanan dibatalkan secara automatik.",
     "cancel_reason_title": "Pilih Sebab Pembatalan",
     "cancel_reason_subtitle_unpaid": "Sila pilih sebab untuk membatalkan pesanan ini (wajib):",
