@@ -54,7 +54,7 @@ class GlassNavPill extends StatelessWidget {
             borderRadius: BorderRadius.circular(100),
             color: effectiveDark
                 ? Colors.white.withValues(alpha: 0.08)
-                : Colors.white.withValues(alpha: 0.70),
+                : Colors.white.withValues(alpha: 0.75),
             border: Border.all(
               color: effectiveDark
                   ? Colors.white.withValues(alpha: 0.15)
@@ -678,38 +678,6 @@ class GlassScaffold extends StatelessWidget {
           children: [
             Positioned.fill(
               child: body,
-            ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: bottomTabBar != null ? 120.0 : 76.0,
-              child: IgnorePointer(
-                child: ClipRect(
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            (backgroundColor ??
-                                (effectiveDark ? const Color(0xFF0A0A14) : const Color(0xFFF8FAFC))),
-                            (backgroundColor ??
-                                    (effectiveDark ? const Color(0xFF0A0A14) : const Color(0xFFF8FAFC)))
-                                .withValues(alpha: 0.85),
-                            (backgroundColor ??
-                                    (effectiveDark ? const Color(0xFF0A0A14) : const Color(0xFFF8FAFC)))
-                                .withValues(alpha: 0.0),
-                          ],
-                          stops: const [0.0, 0.65, 1.0],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             ),
             FloatingTopBar(
               title: title,

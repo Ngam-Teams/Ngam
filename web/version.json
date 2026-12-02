@@ -1,8 +1,9 @@
 {
-  "version": "1.0.200",
-  "build_number": 173,
-  "released_at": "2026-12-02T11:56:22Z",
+  "version": "1.0.201",
+  "build_number": 174,
+  "released_at": "2026-12-02T16:15:04Z",
   "changelog": [
+    "Selaraskan semua top header Ngam 1:1 (buang jalur blur bleed pada GlassScaffold & samakan glassmorphism GlassNavPill)",
     "Tempahan & Pesanan: buang banner biru Giliran Walk-In & tambah animasi slider pill lancar pada tab Aktif/Sejarah",
     "Selaraskan gaya glassmorphism pill timer countdown DuitNow QR 1:1 ikut GlassTitlePill di sebelahnya",
     "Selaraskan top nav & header halaman pembayaran DuitNow 1:1 ikut FloatingTopBar halaman lain (buang blur bleed & rapikan jarak atas)",
