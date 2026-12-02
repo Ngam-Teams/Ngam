@@ -2057,6 +2057,7 @@
     "subtitle_empty": "Semua kedai dalam satu troli",
     "empty_title": "Troli Anda Kosong",
     "empty_desc": "Teroka kedai tempatan di Ngam dan tambah produk ke troli — barang daripada semua kedai akan terkumpul di sini.",
+    "empty_shop_desc": "Tambah item daripada {} untuk mula membuat pesanan.",
     "explore_btn": "Teroka Kedai",
     "items_count": "{} item",
     "subtotal_label": "Jumlah",

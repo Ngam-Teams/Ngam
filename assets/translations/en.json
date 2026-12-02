@@ -2057,6 +2057,7 @@
     "subtitle_empty": "All your shops in one cart",
     "empty_title": "Your Cart is Empty",
     "empty_desc": "Browse local shops on Ngam and add products to your cart — items from every store will appear right here.",
+    "empty_shop_desc": "Add items from {} to get started.",
     "explore_btn": "Explore Stores",
     "items_count": "{} items",
     "subtotal_label": "Subtotal",

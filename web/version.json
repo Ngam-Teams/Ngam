@@ -1,8 +1,8 @@
 {
-  "version": "1.0.174",
-  "build_number": 147,
-  "released_at": "2026-12-02T04:30:37Z",
+  "version": "1.0.175",
+  "build_number": 148,
+  "released_at": "2026-12-02T04:43:59Z",
   "changelog": [
-    "Kembalikan bar carian & pil atas Ngam Home kepada gaya kaca jernih tulen (pure liquid glass) yang bersih."
+    "Baiki penjajaran teks, ruang sisi & terjemahan penuh (BM/EN) pada paparan Troli Kosong dalam Troli Kedai."
   ]
 }

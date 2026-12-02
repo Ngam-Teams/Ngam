@@ -2036,37 +2036,42 @@ class _StoreCartViewState extends State<StoreCartView> {
                 Expanded(
                   child: _items.isEmpty
                       ? Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _liquidGlassBox(
-                            isDark: isDark,
-                            radius: 100,
-                            padding: const EdgeInsets.all(24),
-                            child: HugeIcon(
-                              icon: HugeIcons.strokeRoundedShoppingCart02,
-                              color: isDark ? Colors.white30 : Colors.black26,
-                              size: 48,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          Text(
-                            'Your cart is empty',
-                            style: TextStyle(
-                              color: textPrimary,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Add items from $_shopName to get started.',
-                            style: TextStyle(
-                              color: textSecondary,
-                              fontSize: 14,
-                            ),
-                          ),
-                          const SizedBox(height: 24),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _liquidGlassBox(
+                                  isDark: isDark,
+                                  radius: 100,
+                                  padding: const EdgeInsets.all(24),
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedShoppingCart02,
+                                    color: isDark ? Colors.white30 : Colors.black26,
+                                    size: 48,
+                                  ),
+                                ),
+                                const SizedBox(height: 20),
+                                Text(
+                                  'global_cart.empty_title'.tr(),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: textPrimary,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'global_cart.empty_shop_desc'.tr(args: [_shopName]),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: textSecondary,
+                                    fontSize: 14,
+                                    height: 1.4,
+                                  ),
+                                ),
+                                const SizedBox(height: 24),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.blue,
@@ -2080,7 +2085,8 @@ class _StoreCartViewState extends State<StoreCartView> {
                           ),
                         ],
                       ),
-                    )
+                    ),
+                  )
                   : ListView(
                       physics: const BouncingScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(20, 68, 20, 12),
