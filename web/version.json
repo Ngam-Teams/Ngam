@@ -1,8 +1,8 @@
 {
-  "version": "1.0.168",
-  "build_number": 141,
-  "released_at": "2026-12-02T04:04:50Z",
+  "version": "1.0.169",
+  "build_number": 142,
+  "released_at": "2026-12-02T04:08:48Z",
   "changelog": [
-    "Baiki warna bar status / notifikasi Android Chrome PWA dalam Mod Cerah supaya bertukar putih (#FFFFFF) sepadan dengan latar belakang aplikasi walaupun telefon menggunakan mod gelap sistem."
+    "Baiki warna ikon butang atas di halaman Butiran Produk supaya mengikut tepat warna kawasan di belakang butang (kekal putih selagi gambar hero gelap berada di belakang butang, dan hanya bertukar gelap apabila latar putih masuk di bawah butang)."
   ]
 }

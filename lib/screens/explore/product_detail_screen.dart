@@ -99,6 +99,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   List<ProductModel> _moreProducts = [];
   Map<String, dynamic>? _shopDetails;
 
+  final GlobalKey _heroKey = GlobalKey();
   bool _isScrolledPastHero = false;
 
   @override
@@ -115,9 +116,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   void _onMainScroll() {
-    if (!_scrollCtrl.hasClients) return;
-    final passed = _scrollCtrl.offset > 220;
-    if (passed != _isScrolledPastHero && mounted) {
+    if (!_scrollCtrl.hasClients || !mounted) return;
+    bool passed;
+    final box = _heroKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box != null && box.hasSize) {
+      final double heroBottomY = box.localToGlobal(Offset(0, box.size.height)).dy;
+      final double buttonCenterY = MediaQuery.of(context).padding.top + 10.0 + 21.0;
+      passed = heroBottomY <= buttonCenterY;
+    } else {
+      final double fallbackHeroH = MediaQuery.of(context).size.width;
+      final double buttonCenterY = MediaQuery.of(context).padding.top + 10.0 + 21.0;
+      passed = _scrollCtrl.offset >= (fallbackHeroH - buttonCenterY);
+    }
+    if (passed != _isScrolledPastHero) {
       setState(() => _isScrolledPastHero = passed);
     }
   }
@@ -1224,7 +1235,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               slivers: [
                 // 1. Hero Image Gallery Slider
                 SliverToBoxAdapter(
-                  child: _buildHeroImageSlider(isDark),
+                  child: KeyedSubtree(
+                    key: _heroKey,
+                    child: _buildHeroImageSlider(isDark),
+                  ),
                 ),
 
                 // 2. Main Content Card: Price, Name, Badges, Rating & Sold Count
