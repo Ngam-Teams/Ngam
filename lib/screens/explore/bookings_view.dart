@@ -1276,7 +1276,8 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   bool _rowTakesSlot(Map<String, dynamic> b, String targetDate, String timeStr,
-      bool isSpecificStaff, String selectedStaffId, String selectedStaffName) {
+      bool isSpecificStaff, String selectedStaffId, String selectedStaffName,
+      {int? checkDurationMins}) {
     final status = (b['status'] ?? '').toString().toLowerCase().trim();
     if (const ['cancelled', 'rejected', 'declined', 'no_show'].contains(status)) return false;
     if (_isStaleHold(b)) return false;
@@ -1321,7 +1322,7 @@ class _BookingsViewState extends State<BookingsView> {
       } else {
         final int bookedDur = (metaMap['estimated_duration_mins'] as num?)?.toInt() ?? 60;
         final int effectiveBookedDur = bookedDur > 60 ? bookedDur : 60;
-        final int myDur = _totalTime > 60 ? _totalTime : 60;
+        final int myDur = checkDurationMins ?? (_totalTime > 60 ? _totalTime : 60);
         final int bookedEndMins = bookedStartMins + effectiveBookedDur;
         final int slotEndMins = slotMins + myDur;
         final bool overlaps = slotMins < bookedEndMins && slotEndMins > bookedStartMins;
@@ -1409,13 +1410,22 @@ class _BookingsViewState extends State<BookingsView> {
         !selectedStaffName.toLowerCase().contains('mana-mana');
 
     // Semak jika slot masa pada tarikh (dan staf) tersebut telah ditempah orang lain
+    final int? singleSlotDur = _isFacilityBooking ? 60 : null;
     final bool isSlotTaken;
     if (isSpecificStaff) {
       isSlotTaken = _slotRows.any((b) {
         if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
           return false; // Jangan kunci slot yang sedang dipegang oleh pengguna ini sendiri
         }
-        return _rowTakesSlot(b, targetDate, timeStr, true, selectedStaffId, selectedStaffName);
+        return _rowTakesSlot(
+          b,
+          targetDate,
+          timeStr,
+          true,
+          selectedStaffId,
+          selectedStaffName,
+          checkDurationMins: singleSlotDur,
+        );
       });
     } else {
       final int specificStaffCount = _staffs
@@ -1427,7 +1437,15 @@ class _BookingsViewState extends State<BookingsView> {
         if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
           return false;
         }
-        return _rowTakesSlot(b, targetDate, timeStr, false, selectedStaffId, selectedStaffName);
+        return _rowTakesSlot(
+          b,
+          targetDate,
+          timeStr,
+          false,
+          selectedStaffId,
+          selectedStaffName,
+          checkDurationMins: singleSlotDur,
+        );
       }).length;
       isSlotTaken = overlappingCount >= (specificStaffCount > 0 ? specificStaffCount : 1);
     }

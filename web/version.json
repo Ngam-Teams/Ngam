@@ -1,8 +1,8 @@
 {
-  "version": "1.0.209",
-  "build_number": 182,
-  "released_at": "2026-12-02T17:26:33Z",
+  "version": "1.0.210",
+  "build_number": 183,
+  "released_at": "2026-12-02T17:35:23Z",
   "changelog": [
-    "Lepaskan slot tempahan serta-merta dari cache tempatan selepas pembatalan/tamat tempoh dan semak payment_expires_at dalam _isStaleHold supaya slot boleh ditempah semula terus tanpa tunggu."
+    "Baiki pengiraan tempoh berganda (double-counting) dalam _isSingleSlotAvailable/_rowTakesSlot supaya tempahan gelanggang 4 jam (cth. 09:00–13:00 apabila 15:00 ditempah) tidak disekat secara salah."
   ]
 }
