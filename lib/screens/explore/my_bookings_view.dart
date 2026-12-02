@@ -12,7 +12,6 @@ import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
 import 'booking_ticket_screen.dart';
 import 'order_status_tracker_screen.dart';
-import '../shared/my_queue_ticket_screen.dart';
 
 class MyBookingsView extends StatefulWidget {
   final int initialCategoryFilter; // 0 = Semua, 1 = Tempahan, 2 = Pesanan
@@ -413,71 +412,6 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                 children: [
                   const SizedBox(height: 8),
 
-                  // --- WALK-IN QUEUE TICKET QUICK ACCESS ---
-                  GestureDetector(
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MyQueueTicketScreen()),
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF2196F3), Color(0xFF1976D2)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF2196F3).withValues(alpha: 0.35),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(9),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const HugeIcon(icon: HugeIcons.strokeRoundedUserGroup, color: Colors.white, size: 20),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'my_bookings.walkin_queue_title'.tr(),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13.5,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'my_bookings.walkin_queue_desc'.tr(),
-                                  style: const TextStyle(
-                                    color: Colors.white70,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, color: Colors.white70, size: 14),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
                   // --- CATEGORY FILTER PILLS (Semua / Tempahan / Pesanan) ---
                   Row(
                     children: [
@@ -490,7 +424,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                   ),
                   const SizedBox(height: 12),
 
-                  // --- TAB BAR (Upcoming vs History) ---
+                  // --- TAB BAR (Upcoming vs History) — Smooth Sliding Pill ---
                   Container(
                     height: 46,
                     padding: const EdgeInsets.all(4),
@@ -501,19 +435,45 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                         color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
                       ),
                     ),
-                    child: Row(
+                    child: Stack(
                       children: [
-                        _buildTabButton(
-                          'my_bookings.tab_active'.tr(),
-                          0,
-                          isDark,
-                          icon: HugeIcons.strokeRoundedFlash,
+                        AnimatedAlign(
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          alignment: _selectedTab == 0 ? Alignment.centerLeft : Alignment.centerRight,
+                          child: FractionallySizedBox(
+                            widthFactor: 0.5,
+                            heightFactor: 1.0,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: isDark ? Colors.white.withValues(alpha: 0.15) : Colors.white,
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
-                        _buildTabButton(
-                          'my_bookings.tab_history'.tr(),
-                          1,
-                          isDark,
-                          icon: HugeIcons.strokeRoundedTime02,
+                        Row(
+                          children: [
+                            _buildTabButton(
+                              'my_bookings.tab_active'.tr(),
+                              0,
+                              isDark,
+                              icon: HugeIcons.strokeRoundedFlash,
+                            ),
+                            _buildTabButton(
+                              'my_bookings.tab_history'.tr(),
+                              1,
+                              isDark,
+                              icon: HugeIcons.strokeRoundedTime02,
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -876,44 +836,28 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
       child: GestureDetector(
         onTap: () => setState(() => _selectedTab = index),
         behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? (isDark ? Colors.white.withValues(alpha: 0.15) : Colors.white)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: isSelected
-                ? [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
-                      blurRadius: 6,
-                      offset: const Offset(0, 2),
-                    ),
-                  ]
-                : [],
-          ),
-          child: Center(
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (icon != null) ...[
-                  icon is IconData
-                      ? Icon(icon, size: 16, color: textColor)
-                      : HugeIcon(icon: icon, size: 16, color: textColor),
-                  const SizedBox(width: 7),
-                ],
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                    color: textColor,
-                  ),
-                ),
+        child: Center(
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (icon != null) ...[
+                icon is IconData
+                    ? Icon(icon, size: 16, color: textColor)
+                    : HugeIcon(icon: icon, size: 16, color: textColor),
+                const SizedBox(width: 7),
               ],
-            ),
+              AnimatedDefaultTextStyle(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: textColor,
+                ),
+                child: Text(title),
+              ),
+            ],
           ),
         ),
       ),
