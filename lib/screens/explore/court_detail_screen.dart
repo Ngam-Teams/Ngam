@@ -657,29 +657,20 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(50),
           border: Border.all(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.4),
+            color: Colors.white.withValues(
+              alpha: isDark ? 0.15 : 0.4,
+            ),
             width: 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
-              blurRadius: 16,
+              color: Colors.black.withValues(
+                alpha: isDark ? 0.2 : 0.05,
+              ),
+              blurRadius: 12,
               offset: const Offset(0, 4),
             ),
           ],
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? [
-                    const Color(0xFF1A1E2E).withValues(alpha: 0.52),
-                    const Color(0xFF10131C).withValues(alpha: 0.64),
-                  ]
-                : [
-                    Colors.white.withValues(alpha: 0.58),
-                    Colors.white.withValues(alpha: 0.36),
-                  ],
-          ),
         ),
         child: child,
       ),
