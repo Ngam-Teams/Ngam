@@ -108,6 +108,9 @@ class _FeedMusicPickerScreenState extends State<FeedMusicPickerScreen> {
       final ctrl = VideoPlayerController.networkUrl(Uri.parse(track.audioUrl));
       _previewController = ctrl;
       await ctrl.initialize();
+      if (track.startSeconds > 0 && track.startSeconds < ctrl.value.duration.inSeconds) {
+        await ctrl.seekTo(Duration(seconds: track.startSeconds));
+      }
       await ctrl.setLooping(true);
       await ctrl.setVolume(1.0);
       await ctrl.play();

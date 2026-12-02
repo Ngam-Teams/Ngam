@@ -111,6 +111,24 @@ class _FeedSoundDetailScreenState extends State<FeedSoundDetailScreen> {
       final ctrl = VideoPlayerController.networkUrl(Uri.parse(_track.audioUrl));
       _previewController = ctrl;
       await ctrl.initialize();
+      final totalSec = ctrl.value.duration.inSeconds;
+      final startSec = (_track.startSeconds > 0 && (totalSec <= 0 || _track.startSeconds < totalSec))
+          ? _track.startSeconds
+          : 0;
+      final endSec = (_track.durationSeconds > 0 && totalSec > 0 && (startSec + _track.durationSeconds) < totalSec)
+          ? (startSec + _track.durationSeconds)
+          : null;
+      if (startSec > 0) {
+        await ctrl.seekTo(Duration(seconds: startSec));
+      }
+      if (endSec != null) {
+        ctrl.addListener(() {
+          if (_previewController != ctrl || !ctrl.value.isInitialized) return;
+          if (ctrl.value.position.inSeconds >= endSec) {
+            ctrl.seekTo(Duration(seconds: startSec));
+          }
+        });
+      }
       await ctrl.setLooping(true);
       await ctrl.setVolume(1.0);
       await ctrl.play();

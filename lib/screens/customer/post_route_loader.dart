@@ -105,12 +105,16 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
       return;
     }
 
-    // 2. Tarik pos dari Supabase
+    // 2. Tarik pos dari Supabase (sokong short_code gaya TikTok & UUID lama)
     try {
+      final isUuid = RegExp(
+        r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+      ).hasMatch(targetId);
       final res = await Supabase.instance.client
           .from('feed_posts')
           .select('''
             id,
+            short_code,
             business_id,
             title,
             caption,
@@ -135,7 +139,7 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
               state
             )
           ''')
-          .eq('id', targetId)
+          .eq(isUuid ? 'id' : 'short_code', targetId)
           .maybeSingle();
 
       if (res != null) {
@@ -168,6 +172,7 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
 
         _loadPostMap({
           'id': res['id']?.toString() ?? targetId,
+          'shortCode': res['short_code']?.toString() ?? '',
           'businessId': res['business_id']?.toString(),
           'shopName': shopName,
           'shopHandle': shopHandle,

@@ -258,8 +258,23 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       _bgMusicController = ctrl;
       await ctrl.initialize();
       final startSec = (post['music_start_seconds'] as num?)?.toInt() ?? 0;
-      if (startSec > 0) {
-        await ctrl.seekTo(Duration(seconds: startSec));
+      final clipDurSec = (post['music_duration_seconds'] as num?)?.toInt() ?? 0;
+      final totalSec = ctrl.value.duration.inSeconds;
+      final safeStart = (totalSec > 1 && startSec >= totalSec) ? 0 : startSec;
+      final int? endSec = (clipDurSec > 0 && totalSec > 0 && (safeStart + clipDurSec) < totalSec)
+          ? (safeStart + clipDurSec)
+          : null;
+      if (safeStart > 0) {
+        await ctrl.seekTo(Duration(seconds: safeStart));
+      }
+      if (endSec != null || safeStart > 0) {
+        ctrl.addListener(() {
+          if (_bgMusicController != ctrl || !ctrl.value.isInitialized) return;
+          final posSec = ctrl.value.position.inSeconds;
+          if (endSec != null && posSec >= endSec) {
+            ctrl.seekTo(Duration(seconds: safeStart));
+          }
+        });
       }
       await ctrl.setLooping(true);
       await ctrl.setVolume(_isMuted ? 0.0 : 1.0);
@@ -604,6 +619,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
           .from('feed_posts')
           .select('''
             id,
+            short_code,
             business_id,
             title,
             caption,
@@ -626,6 +642,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             music_audio_url,
             music_start_seconds,
             music_duration_seconds,
+            music_mute_original,
             created_at,
             businesses (
               id,
@@ -723,6 +740,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
           loaded.add({
             'id': postIdStr,
+            'shortCode': row['short_code']?.toString() ?? '',
             'businessId': row['business_id']?.toString(),
             'ownerUserId': ownerUserId,
             'shopName': shopName,
@@ -753,6 +771,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             'music_audio_url': row['music_audio_url']?.toString() ?? '',
             'music_start_seconds': (row['music_start_seconds'] as num?)?.toInt() ?? 0,
             'music_duration_seconds': (row['music_duration_seconds'] as num?)?.toInt() ?? 30,
+            'music_mute_original': row['music_mute_original'] == true,
             'likes': hasServerLikes ? dbLikes : (isPostLiked && dbLikes == 0 ? 1 : dbLikes),
             'isLiked': isPostLiked,
             'isSaved': hasServerSaves
@@ -1331,24 +1350,43 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
   void _sharePost(Map<String, dynamic> post) {
     HapticFeedback.lightImpact();
-    setState(() {
-      post['shares'] = ((post['shares'] as num?)?.toInt() ?? 0) + 1;
-    });
     final postId = (post['id'] ?? '').toString();
-    if (postId.length > 20) {
-      Supabase.instance.client.rpc('increment_feed_post_shares', params: {
-        'p_post_id': postId,
-      }).then((res) {
-        if (mounted && res is num) {
-          setState(() => post['shares'] = res.toInt());
-        }
-      }).catchError((e) {
-        debugPrint('[CustomerFeedScreen] Share RPC failed: $e');
-      });
-    }
+    bool shareCounted = false;
     showGlassShareSheet(
       context,
       post: post,
+      onShared: () {
+        if (shareCounted) return;
+        shareCounted = true;
+        if (mounted) {
+          setState(() {
+            post['shares'] = ((post['shares'] as num?)?.toInt() ?? 0) + 1;
+          });
+        }
+        if (postId.length > 20) {
+          Supabase.instance.client.rpc('increment_feed_post_shares', params: {
+            'p_post_id': postId,
+          }).then((res) {
+            if (mounted && res is num) {
+              setState(() => post['shares'] = res.toInt());
+            }
+          }).catchError((e) {
+            debugPrint('[CustomerFeedScreen] Share RPC failed: $e');
+          });
+        }
+      },
+      onSaveToggled: (isSaved, serverCount) {
+        if (!mounted) return;
+        setState(() {
+          post['isSaved'] = isSaved;
+          if (serverCount != null) {
+            post['saves'] = serverCount;
+          } else {
+            final cur = (post['saves'] as num?)?.toInt() ?? 0;
+            post['saves'] = isSaved ? cur + 1 : math.max(0, cur - 1);
+          }
+        });
+      },
       onPostHidden: () {
         setState(() {
           _posts.removeWhere((p) => p['id']?.toString() == post['id']?.toString());
@@ -2385,7 +2423,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
         videoUrl: mediaUrl,
         isCurrentPage: index == _currentPage,
         isPausedExternally: !widget.isTabActive || _isModalOrRouteOpen,
-        isMuted: _isMuted,
+        isMuted: _isMuted || (post['music_mute_original'] == true && (post['music_audio_url'] ?? '').toString().isNotEmpty),
         bottomOffset: bottomOffset,
         isDesktop: isDesktop,
         isCaptionExpanded: _expandedCaptionPosts.contains((post['id'] ?? '').toString()),

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.182",
-  "build_number": 155,
-  "released_at": "2026-12-02T07:34:48Z",
+  "version": "1.0.183",
+  "build_number": 156,
+  "released_at": "2026-12-02T08:12:59Z",
   "changelog": [
-    "Sokong saat mula (trim) & paparan tempoh tepat klip muzik pada Ngam Feed & Halaman Muzik seperti TikTok."
+    "Baiki menyeluruh Feed & Kongsi: pautan video pendek gaya TikTok (/v/kod), semua butang kongsi berfungsi (WhatsApp/Telegram/Threads/X/FB/IG/QR/Lapor ke DB), gelung tepat klip muzik & bisu audio asal video."
   ]
 }

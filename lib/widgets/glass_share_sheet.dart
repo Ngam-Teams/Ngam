@@ -1,20 +1,37 @@
 import 'dart:ui' as ui;
+import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 
 import '../services/saved_service.dart';
 import 'glass_toast.dart';
+import 'ngam_network_image.dart';
 
-/// Membuka TikTok-style Liquid Glass Share Sheet serba moden & estetik
+/// Builds a clean TikTok-style short link (`https://ngam.dev/v/<shortCode>`)
+/// when `shortCode` is available, falling back gracefully to `/p/<id>`.
+String buildNgamPostShareUrl(Map<String, dynamic> post) {
+  final shortCode =
+      (post['shortCode'] ?? post['short_code'] ?? '').toString().trim();
+  if (shortCode.isNotEmpty) {
+    return 'https://ngam.dev/v/$shortCode';
+  }
+  final postId = (post['id'] ?? '').toString().trim();
+  return 'https://ngam.dev/p/$postId';
+}
+
+/// Membuka TikTok-style Liquid Glass Share Sheet serba moden & berfungsi penuh
 void showGlassShareSheet(
   BuildContext context, {
   required Map<String, dynamic> post,
   VoidCallback? onPostHidden,
+  VoidCallback? onShared,
+  void Function(bool isSaved, int? serverCount)? onSaveToggled,
 }) {
   showModalBottomSheet(
     context: context,
@@ -25,6 +42,8 @@ void showGlassShareSheet(
     builder: (ctx) => _GlassShareSheetContent(
       post: post,
       onPostHidden: onPostHidden,
+      onShared: onShared,
+      onSaveToggled: onSaveToggled,
     ),
   );
 }
@@ -32,10 +51,14 @@ void showGlassShareSheet(
 class _GlassShareSheetContent extends StatefulWidget {
   final Map<String, dynamic> post;
   final VoidCallback? onPostHidden;
+  final VoidCallback? onShared;
+  final void Function(bool isSaved, int? serverCount)? onSaveToggled;
 
   const _GlassShareSheetContent({
     required this.post,
     this.onPostHidden,
+    this.onShared,
+    this.onSaveToggled,
   });
 
   @override
@@ -44,82 +67,108 @@ class _GlassShareSheetContent extends StatefulWidget {
 
 class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
   bool _copied = false;
+  late bool _isSaved;
+
+  @override
+  void initState() {
+    super.initState();
+    _isSaved = widget.post['isSaved'] == true || SavedService.isPostSaved(_postId);
+  }
 
   String get _postId => (widget.post['id'] ?? '').toString();
-  String get _shopName => (widget.post['shopName'] ?? 'Kedai di Ngam').toString();
-  String get _title => (widget.post['title'] ?? widget.post['caption'] ?? 'Hantaran menarik di Ngam').toString();
-  String get _shareUrl => 'https://ngam.dev/p/$_postId';
-  String get _shareText => 'Tengok video menarik dari $_shopName di Ngam!\n"$_title"\n\n$_shareUrl';
+  String get _shopName =>
+      (widget.post['shopName'] ?? 'share_sheet.default_shop'.tr()).toString();
+  String get _title =>
+      (widget.post['title'] ?? widget.post['caption'] ?? 'share_sheet.default_title'.tr())
+          .toString()
+          .trim();
+  String get _shareUrl => buildNgamPostShareUrl(widget.post);
+  String get _displayShortUrl => _shareUrl.replaceFirst('https://', '');
+  String get _shareText =>
+      'share_sheet.share_message'.tr(args: [_shopName, _title.isNotEmpty ? _title : _shopName, _shareUrl]);
 
-  Future<void> _launchExternalUrl(String urlString) async {
+  Future<bool> _openExternalUrl(String urlString) async {
     final uri = Uri.parse(urlString);
     try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        // Fallback to in-app or browser
-        await launchUrl(uri, mode: LaunchMode.platformDefault);
-      }
+      final launched = await launchUrl(
+        uri,
+        mode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+        webOnlyWindowName: '_blank',
+      );
+      return launched;
     } catch (_) {
+      return false;
+    }
+  }
+
+  Future<void> _launchChannel(String urlString) async {
+    HapticFeedback.lightImpact();
+    widget.onShared?.call();
+    final ok = await _openExternalUrl(urlString);
+    if (!ok) {
+      await Clipboard.setData(ClipboardData(text: _shareUrl));
       if (mounted) {
         showGlassToast(
           context,
-          'Tidak dapat membuka aplikasi tersebut.',
-          icon: HugeIcons.strokeRoundedAlert02,
+          'share_sheet.fallback_copied'.tr(),
+          icon: HugeIcons.strokeRoundedCopy01,
         );
       }
+    } else if (mounted) {
+      Navigator.pop(context);
     }
   }
 
   void _shareToWhatsApp() {
-    Navigator.pop(context);
     final encoded = Uri.encodeComponent(_shareText);
-    _launchExternalUrl('whatsapp://send?text=$encoded').catchError((_) {
-      return _launchExternalUrl('https://wa.me/?text=$encoded');
-    });
+    _launchChannel('https://wa.me/?text=$encoded');
   }
 
   void _shareToTelegram() {
-    Navigator.pop(context);
-    final encodedText = Uri.encodeComponent(_shareText);
+    final encodedText = Uri.encodeComponent('$_shopName — $_title');
     final encodedUrl = Uri.encodeComponent(_shareUrl);
-    _launchExternalUrl('tg://msg_url?url=$encodedUrl&text=$encodedText').catchError((_) {
-      return _launchExternalUrl('https://t.me/share/url?url=$encodedUrl&text=$encodedText');
-    });
+    _launchChannel('https://t.me/share/url?url=$encodedUrl&text=$encodedText');
   }
 
   void _shareToThreads() {
-    Navigator.pop(context);
     final encodedText = Uri.encodeComponent(_shareText);
-    _launchExternalUrl('https://www.threads.net/intent/post?text=$encodedText');
+    _launchChannel('https://www.threads.net/intent/post?text=$encodedText');
   }
 
   void _shareToX() {
-    Navigator.pop(context);
-    final tweet = Uri.encodeComponent('$_title via @ngam_app');
+    final tweet = Uri.encodeComponent('$_title · $_shopName');
     final encodedUrl = Uri.encodeComponent(_shareUrl);
-    _launchExternalUrl('https://twitter.com/intent/tweet?text=$tweet&url=$encodedUrl');
+    _launchChannel('https://twitter.com/intent/tweet?text=$tweet&url=$encodedUrl');
   }
 
   void _shareToFacebook() {
-    Navigator.pop(context);
     final encodedUrl = Uri.encodeComponent(_shareUrl);
-    _launchExternalUrl('https://www.facebook.com/sharer/sharer.php?u=$encodedUrl');
+    _launchChannel('https://www.facebook.com/sharer/sharer.php?u=$encodedUrl');
   }
 
-  void _shareToInstagram() {
-    Navigator.pop(context);
-    _shareSystemNative();
+  Future<void> _shareToInstagram() async {
+    HapticFeedback.lightImpact();
+    widget.onShared?.call();
+    await Clipboard.setData(ClipboardData(text: _shareUrl));
+    if (mounted) {
+      showGlassToast(
+        context,
+        'share_sheet.instagram_copied'.tr(),
+        icon: HugeIcons.strokeRoundedInstagram,
+      );
+      Navigator.pop(context);
+    }
+    await _openExternalUrl('https://www.instagram.com/');
   }
 
   void _shareToSms() {
-    Navigator.pop(context);
     final encoded = Uri.encodeComponent(_shareText);
-    _launchExternalUrl('sms:?body=$encoded');
+    _launchChannel('sms:?body=$encoded');
   }
 
-  void _shareSystemNative() async {
-    Navigator.pop(context);
+  Future<void> _shareSystemNative() async {
+    HapticFeedback.lightImpact();
+    widget.onShared?.call();
     try {
       await SharePlus.instance.share(
         ShareParams(
@@ -127,47 +176,75 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
           subject: '$_title | Ngam',
         ),
       );
-    } catch (e) {
-      debugPrint('[GlassShareSheet] Native share error: $e');
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      await Clipboard.setData(ClipboardData(text: _shareUrl));
+      if (mounted) {
+        showGlassToast(
+          context,
+          'share_sheet.link_copied'.tr(),
+          icon: HugeIcons.strokeRoundedCopy01,
+        );
+      }
     }
   }
 
-  void _copyLink() {
-    Clipboard.setData(ClipboardData(text: _shareUrl));
+  Future<void> _copyLink() async {
+    await Clipboard.setData(ClipboardData(text: _shareUrl));
     HapticFeedback.lightImpact();
+    widget.onShared?.call();
+    if (!mounted) return;
     setState(() => _copied = true);
     showGlassToast(
       context,
-      'Pautan disalin ke papan klip!',
+      'share_sheet.link_copied'.tr(),
       icon: HugeIcons.strokeRoundedCopy01,
     );
     Future.delayed(const Duration(milliseconds: 1400), () {
-      if (mounted) {
-        setState(() => _copied = false);
-      }
+      if (mounted) setState(() => _copied = false);
     });
   }
 
-  void _toggleSave() async {
+  Future<void> _toggleSave() async {
     HapticFeedback.lightImpact();
-    final nowSaved = await SavedService.toggleSavePost(widget.post);
+    final willSave = !_isSaved;
+    setState(() => _isSaved = willSave);
+    widget.post['isSaved'] = willSave;
+
+    if (SavedService.isPostSaved(_postId) != willSave) {
+      await SavedService.toggleSavePost(widget.post);
+    }
+
+    int? serverCount;
+    if (_postId.length > 20) {
+      try {
+        final res = await Supabase.instance.client.rpc('toggle_feed_post_save', params: {
+          'p_post_id': _postId,
+          'p_save': willSave,
+        });
+        if (res is Map && res['saves_count'] is num) {
+          serverCount = (res['saves_count'] as num).toInt();
+        }
+      } catch (_) {}
+    }
+
+    widget.onSaveToggled?.call(willSave, serverCount);
+
     if (mounted) {
-      setState(() {});
       showGlassToast(
         context,
-        nowSaved
-            ? 'Hantaran disimpan ke koleksi anda'
-            : 'Hantaran dikeluarkan dari simpanan',
+        willSave ? 'share_sheet.saved_toast'.tr() : 'share_sheet.unsaved_toast'.tr(),
         icon: HugeIcons.strokeRoundedBookmark02,
       );
     }
   }
 
   void _showQrDialog() {
+    final parentCtx = context;
     Navigator.pop(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = Theme.of(parentCtx).brightness == Brightness.dark;
     showDialog(
-      context: context,
+      context: parentCtx,
       barrierColor: Colors.black.withValues(alpha: 0.70),
       builder: (dlgCtx) => Dialog(
         backgroundColor: Colors.transparent,
@@ -184,12 +261,12 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                   end: Alignment.bottomRight,
                   colors: isDark
                       ? [
-                          const Color(0xFF161F30).withValues(alpha: 0.92),
-                          const Color(0xFF0D131F).withValues(alpha: 0.95),
+                          const Color(0xFF161F30).withValues(alpha: 0.94),
+                          const Color(0xFF0D131F).withValues(alpha: 0.96),
                         ]
                       : [
-                          Colors.white.withValues(alpha: 0.95),
-                          const Color(0xFFF1F5F9).withValues(alpha: 0.92),
+                          Colors.white.withValues(alpha: 0.96),
+                          const Color(0xFFF1F5F9).withValues(alpha: 0.94),
                         ],
                 ),
                 borderRadius: BorderRadius.circular(28),
@@ -199,13 +276,6 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                       : Colors.white.withValues(alpha: 0.8),
                   width: 1.2,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    blurRadius: 36,
-                    offset: const Offset(0, 12),
-                  ),
-                ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -213,9 +283,9 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Imbas Kod QR',
-                        style: TextStyle(
+                      Text(
+                        'share_sheet.qr_title'.tr(),
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.3,
@@ -226,7 +296,9 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                         child: Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+                            color: isDark
+                                ? Colors.white10
+                                : Colors.black.withValues(alpha: 0.05),
                             shape: BoxShape.circle,
                           ),
                           child: HugeIcon(
@@ -244,13 +316,6 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(22),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
-                          blurRadius: 20,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
                     ),
                     child: QrImageView(
                       data: _shareUrl,
@@ -258,18 +323,24 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                       size: 200.0,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
+                  Text(
+                    _displayShortUrl,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF2563EB),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   Text(
                     _title,
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   Text(
                     _shopName,
                     style: TextStyle(
@@ -277,20 +348,31 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                       color: isDark ? Colors.white60 : Colors.black54,
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 18),
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(dlgCtx);
-                        _copyLink();
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: _shareUrl));
+                        widget.onShared?.call();
+                        if (dlgCtx.mounted) Navigator.pop(dlgCtx);
+                        if (parentCtx.mounted) {
+                          showGlassToast(
+                            parentCtx,
+                            'share_sheet.link_copied'.tr(),
+                            icon: HugeIcons.strokeRoundedCopy01,
+                          );
+                        }
                       },
                       icon: const HugeIcon(
                         icon: HugeIcons.strokeRoundedCopy01,
                         color: Colors.white,
                         size: 18,
                       ),
-                      label: const Text('Salin Pautan', style: TextStyle(fontWeight: FontWeight.w700)),
+                      label: Text(
+                        'share_sheet.copy_link'.tr(),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF2563EB),
                         foregroundColor: Colors.white,
@@ -298,7 +380,7 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
-                        elevation: 4,
+                        elevation: 0,
                       ),
                     ),
                   ),
@@ -312,10 +394,18 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
   }
 
   void _showReportSheet() {
+    final parentCtx = context;
     Navigator.pop(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = Theme.of(parentCtx).brightness == Brightness.dark;
+    final reasons = [
+      'share_sheet.report_spam'.tr(),
+      'share_sheet.report_inappropriate'.tr(),
+      'share_sheet.report_misleading'.tr(),
+      'share_sheet.report_copyright'.tr(),
+    ];
+
     showModalBottomSheet(
-      context: context,
+      context: parentCtx,
       backgroundColor: Colors.transparent,
       elevation: 0,
       builder: (sheetCtx) => ClipRRect(
@@ -329,10 +419,7 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: isDark
-                    ? [
-                        const Color(0xEB131B2B),
-                        const Color(0xF50B0F17),
-                      ]
+                    ? const [Color(0xEB131B2B), Color(0xF50B0F17)]
                     : [
                         Colors.white.withValues(alpha: 0.94),
                         const Color(0xFFF1F5F9).withValues(alpha: 0.96),
@@ -340,7 +427,9 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
               ),
               border: Border(
                 top: BorderSide(
-                  color: isDark ? Colors.white.withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.08),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.16)
+                      : Colors.black.withValues(alpha: 0.08),
                   width: 1.2,
                 ),
               ),
@@ -375,34 +464,33 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Text(
-                      'Laporkan Kandungan',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    Text(
+                      'share_sheet.report_title'.tr(),
+                      style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                     ),
                   ],
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Pilih sebab laporan untuk video atau hantaran ini:',
+                  'share_sheet.report_subtitle'.tr(),
                   style: TextStyle(
                     fontSize: 13,
                     color: isDark ? Colors.white60 : Colors.black54,
                   ),
                 ),
                 const SizedBox(height: 16),
-                ...[
-                  'Spam, penipuan atau iklan palsu',
-                  'Kandungan tidak sesuai / sensitif',
-                  'Maklumat kedai mengelirukan',
-                  'Hak cipta atau pelanggaran privasi',
-                ].map(
+                ...reasons.map(
                   (reason) => Container(
                     margin: const EdgeInsets.only(bottom: 8),
                     decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.04)
+                          : Colors.black.withValues(alpha: 0.03),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04),
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.black.withValues(alpha: 0.04),
                       ),
                     ),
                     child: ListTile(
@@ -413,19 +501,33 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                         size: 18,
                         color: Color(0xFFEF4444),
                       ),
-                      title: Text(reason, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      title: Text(
+                        reason,
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
                       trailing: HugeIcon(
                         icon: HugeIcons.strokeRoundedArrowRight01,
                         size: 16,
                         color: isDark ? Colors.white38 : Colors.black38,
                       ),
-                      onTap: () {
+                      onTap: () async {
                         Navigator.pop(sheetCtx);
-                        showGlassToast(
-                          context,
-                          'Terima kasih. Laporan anda sedang disemak oleh pasukan Ngam.',
-                          icon: HugeIcons.strokeRoundedTick01,
-                        );
+                        if (_postId.length > 20) {
+                          try {
+                            await Supabase.instance.client.from('feed_post_reports').insert({
+                              'post_id': _postId,
+                              'reporter_id': Supabase.instance.client.auth.currentUser?.id,
+                              'reason': reason,
+                            });
+                          } catch (_) {}
+                        }
+                        if (parentCtx.mounted) {
+                          showGlassToast(
+                            parentCtx,
+                            'share_sheet.report_submitted'.tr(),
+                            icon: HugeIcons.strokeRoundedTick01,
+                          );
+                        }
                       },
                     ),
                   ),
@@ -443,7 +545,7 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
     widget.onPostHidden?.call();
     showGlassToast(
       context,
-      'Kami akan kurangkan cadangan seperti ini.',
+      'share_sheet.not_interested_toast'.tr(),
       icon: HugeIcons.strokeRoundedThumbsDown,
     );
   }
@@ -451,13 +553,14 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isSaved = SavedService.isPostSaved(_postId);
-
     final String mediaUrl = (widget.post['image'] ?? '').toString();
-    final String coverUrl = (widget.post['thumbnail'] ?? widget.post['cover'] ?? '').toString();
-    final String previewImg = coverUrl.isNotEmpty ? coverUrl : mediaUrl;
-    final bool isVideo = (widget.post['mediaType'] == 'video') ||
-        mediaUrl.toLowerCase().endsWith('.mp4');
+    final String coverUrl =
+        (widget.post['thumbnail'] ?? widget.post['cover'] ?? '').toString();
+    final String previewImg = coverUrl.isNotEmpty
+        ? coverUrl
+        : (mediaUrl.toLowerCase().contains('.mp4') ? '' : mediaUrl);
+    final bool isVideo =
+        (widget.post['mediaType'] == 'video') || mediaUrl.toLowerCase().endsWith('.mp4');
 
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
@@ -470,13 +573,10 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: isDark
-                  ? [
-                      const Color(0xCC0D1424), // 80% opacity dark frosted glass
-                      const Color(0xE8080C14), // 91% opacity deep acrylic refraction
-                    ]
+                  ? const [Color(0xD80D1424), Color(0xF0080C14)]
                   : [
-                      Colors.white.withValues(alpha: 0.88),
-                      const Color(0xFFF1F5F9).withValues(alpha: 0.92),
+                      Colors.white.withValues(alpha: 0.90),
+                      const Color(0xFFF1F5F9).withValues(alpha: 0.94),
                     ],
             ),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
@@ -485,22 +585,7 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                 color: isDark ? Colors.white.withValues(alpha: 0.22) : Colors.white,
                 width: 1.4,
               ),
-              left: BorderSide(
-                color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-                width: 1.0,
-              ),
-              right: BorderSide(
-                color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
-                width: 1.0,
-              ),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.55),
-                blurRadius: 40,
-                offset: const Offset(0, -10),
-              ),
-            ],
           ),
           child: SafeArea(
             top: false,
@@ -508,7 +593,6 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Top drag pill handle
                 Center(
                   child: Container(
                     width: 42,
@@ -523,15 +607,14 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                 ),
                 const SizedBox(height: 14),
 
-                // Header Title
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Kongsi ke',
-                        style: TextStyle(
+                      Text(
+                        'share_sheet.title'.tr(),
+                        style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.3,
@@ -542,7 +625,9 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                         child: Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
+                            color: isDark
+                                ? Colors.white10
+                                : Colors.black.withValues(alpha: 0.06),
                             shape: BoxShape.circle,
                           ),
                           child: HugeIcon(
@@ -558,83 +643,111 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
 
                 const SizedBox(height: 12),
 
-                // Mini Glass Card of the content
+                // Mini Glass Preview Card with Short Link Pill
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.06),
+                  child: GestureDetector(
+                    onTap: _copyLink,
+                    child: Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.05)
+                            : Colors.black.withValues(alpha: 0.04),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.10)
+                              : Colors.black.withValues(alpha: 0.06),
+                        ),
                       ),
-                    ),
-                    child: Row(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            width: 48,
-                            height: 48,
-                            color: isDark ? Colors.white12 : Colors.black12,
-                            child: previewImg.isNotEmpty
-                                ? CachedNetworkImage(
-                                    imageUrl: previewImg,
-                                    fit: BoxFit.cover,
-                                    errorWidget: (_, __, ___) => Center(
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              width: 48,
+                              height: 48,
+                              color: isDark ? Colors.white12 : Colors.black12,
+                              child: previewImg.isNotEmpty
+                                  ? NgamNetworkImage(
+                                      imageUrl: previewImg,
+                                      cacheWidth: 160,
+                                      fit: BoxFit.cover,
+                                    )
+                                  : Center(
                                       child: HugeIcon(
-                                        icon: isVideo ? HugeIcons.strokeRoundedVideo01 : HugeIcons.strokeRoundedImage01,
+                                        icon: isVideo
+                                            ? HugeIcons.strokeRoundedVideo01
+                                            : HugeIcons.strokeRoundedImage01,
                                         color: isDark ? Colors.white38 : Colors.black38,
                                         size: 22,
                                       ),
                                     ),
-                                  )
-                                : Center(
-                                    child: HugeIcon(
-                                      icon: isVideo ? HugeIcons.strokeRoundedVideo01 : HugeIcons.strokeRoundedImage01,
-                                      color: isDark ? Colors.white38 : Colors.black38,
-                                      size: 22,
-                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _title.isNotEmpty ? _title : _shopName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
                                   ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
                                 ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                _shopName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark ? Colors.white60 : Colors.black54,
+                                const SizedBox(height: 3),
+                                Text(
+                                  _displayShortUrl,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? const Color(0xFF38BDF8)
+                                        : const Color(0xFF2563EB),
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: _copied
+                                  ? const Color(0xFF10B981).withValues(alpha: 0.18)
+                                  : (isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.black.withValues(alpha: 0.06)),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              _copied ? 'share_sheet.copied'.tr() : 'share_sheet.copy_short'.tr(),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: _copied
+                                    ? const Color(0xFF10B981)
+                                    : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
 
                 const SizedBox(height: 16),
 
-                // ─── ROW 1: SOCIAL & MESSAGING APPS (ORIGINAL BRAND LOGOS DENGAN HUGE ICONS) ───
+                // ROW 1: Social Apps
                 SizedBox(
                   height: 94,
                   child: ListView(
@@ -683,20 +796,24 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                       ),
                       _buildSocialAppItem(
                         title: 'Instagram',
-                        gradientColors: const [Color(0xFF833AB4), Color(0xFFFD1D1D), Color(0xFFFCB045)],
+                        gradientColors: const [
+                          Color(0xFF833AB4),
+                          Color(0xFFFD1D1D),
+                          Color(0xFFFCB045),
+                        ],
                         hugeIcon: HugeIcons.strokeRoundedInstagram,
                         onTap: _shareToInstagram,
                         isDark: isDark,
                       ),
                       _buildSocialAppItem(
-                        title: 'Mesej',
+                        title: 'share_sheet.sms'.tr(),
                         gradientColors: const [Color(0xFF10B981), Color(0xFF059669)],
                         hugeIcon: HugeIcons.strokeRoundedMessage01,
                         onTap: _shareToSms,
                         isDark: isDark,
                       ),
                       _buildSocialAppItem(
-                        title: 'Lain-lain',
+                        title: 'share_sheet.more'.tr(),
                         gradientColors: const [Color(0xFF6366F1), Color(0xFF4F46E5)],
                         hugeIcon: HugeIcons.strokeRoundedShare01,
                         onTap: _shareSystemNative,
@@ -716,7 +833,7 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
 
                 const SizedBox(height: 8),
 
-                // ─── ROW 2: ACTION BUTTONS (HUGE ICONS + LIQUID GLASS CAPSULES) ───
+                // ROW 2: Action Buttons
                 SizedBox(
                   height: 94,
                   child: ListView(
@@ -725,35 +842,51 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     children: [
                       _buildActionItem(
-                        title: _copied ? 'Disalin!' : 'Salin Pautan',
-                        hugeIcon: _copied ? HugeIcons.strokeRoundedTick01 : HugeIcons.strokeRoundedCopy01,
-                        iconColor: _copied ? const Color(0xFF10B981) : (isDark ? Colors.white : Colors.black87),
+                        title: _copied
+                            ? 'share_sheet.copied'.tr()
+                            : 'share_sheet.copy_link'.tr(),
+                        hugeIcon: _copied
+                            ? HugeIcons.strokeRoundedTick01
+                            : HugeIcons.strokeRoundedCopy01,
+                        iconColor: _copied
+                            ? const Color(0xFF10B981)
+                            : (isDark ? Colors.white : Colors.black87),
                         bgColor: _copied
                             ? const Color(0xFF10B981).withValues(alpha: 0.2)
-                            : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05)),
+                            : (isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.black.withValues(alpha: 0.05)),
                         onTap: _copyLink,
                         isDark: isDark,
                       ),
                       _buildActionItem(
-                        title: isSaved ? 'Disimpan' : 'Simpan',
+                        title: _isSaved
+                            ? 'share_sheet.saved'.tr()
+                            : 'share_sheet.save'.tr(),
                         hugeIcon: HugeIcons.strokeRoundedBookmark02,
-                        iconColor: isSaved ? const Color(0xFFFBBF24) : (isDark ? Colors.white : Colors.black87),
-                        bgColor: isSaved
+                        iconColor: _isSaved
+                            ? const Color(0xFFFBBF24)
+                            : (isDark ? Colors.white : Colors.black87),
+                        bgColor: _isSaved
                             ? const Color(0xFFFBBF24).withValues(alpha: 0.2)
-                            : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05)),
+                            : (isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.black.withValues(alpha: 0.05)),
                         onTap: _toggleSave,
                         isDark: isDark,
                       ),
                       _buildActionItem(
-                        title: 'Kod QR',
+                        title: 'share_sheet.qr_code'.tr(),
                         hugeIcon: HugeIcons.strokeRoundedQrCode,
                         iconColor: isDark ? Colors.white : Colors.black87,
-                        bgColor: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+                        bgColor: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.05),
                         onTap: _showQrDialog,
                         isDark: isDark,
                       ),
                       _buildActionItem(
-                        title: 'Laporkan',
+                        title: 'share_sheet.report'.tr(),
                         hugeIcon: HugeIcons.strokeRoundedAlert02,
                         iconColor: const Color(0xFFEF4444),
                         bgColor: const Color(0xFFEF4444).withValues(alpha: 0.12),
@@ -761,10 +894,12 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                         isDark: isDark,
                       ),
                       _buildActionItem(
-                        title: 'Tak Minat',
+                        title: 'share_sheet.not_interested'.tr(),
                         hugeIcon: HugeIcons.strokeRoundedThumbsDown,
                         iconColor: isDark ? Colors.white70 : Colors.black54,
-                        bgColor: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.05),
+                        bgColor: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.black.withValues(alpha: 0.05),
                         onTap: _handleNotInterested,
                         isDark: isDark,
                       ),
@@ -818,11 +953,7 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                 ],
               ),
               child: Center(
-                child: HugeIcon(
-                  icon: hugeIcon,
-                  color: Colors.white,
-                  size: 26,
-                ),
+                child: HugeIcon(icon: hugeIcon, color: Colors.white, size: 26),
               ),
             ),
             const SizedBox(height: 7),
@@ -867,16 +998,14 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                 shape: BoxShape.circle,
                 color: bgColor,
                 border: Border.all(
-                  color: isDark ? Colors.white.withValues(alpha: 0.12) : Colors.black.withValues(alpha: 0.08),
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : Colors.black.withValues(alpha: 0.08),
                   width: 1,
                 ),
               ),
               child: Center(
-                child: HugeIcon(
-                  icon: hugeIcon,
-                  color: iconColor,
-                  size: 22,
-                ),
+                child: HugeIcon(icon: hugeIcon, color: iconColor, size: 22),
               ),
             ),
             const SizedBox(height: 7),

@@ -396,7 +396,7 @@ Route<dynamic>? _generateRoute(RouteSettings settings) {
               }
 
               // 4. /p/:id or /post/:id (e.g. /p/1 or /post/uuid)
-              if (segments.isNotEmpty && (segments.first == 'p' || segments.first == 'post')) {
+              if (segments.isNotEmpty && (segments.first == 'v' || segments.first == 'p' || segments.first == 'post')) {
                 final postId = segments.length > 1 ? segments[1] : '';
                 return MaterialPageRoute(
                   settings: settings,
@@ -422,7 +422,7 @@ Route<dynamic>? _generateRoute(RouteSettings settings) {
 
               // 6. Clean handle fallback (e.g. /pisangkrispy?table=1) where first segment is NOT reserved
               const reservedRoutes = {
-                'tab', 'q', 'queue', 'login', 'register', 'forgot-password', 'reset-password',
+                'tab', 'q', 'queue', 'v', 'login', 'register', 'forgot-password', 'reset-password',
                 'customer-home', 'review', 'profile', 'explore', 'bookings',
                 'cart', 'chat', 'wallet', 'orders', 'notifications', 'search',
                 'privacy', 'terms', 'support', 'about', 'feed', 'api', 'assets',

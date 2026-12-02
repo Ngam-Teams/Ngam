@@ -234,7 +234,7 @@ class NgamQrRouteHelper {
       }
 
       // 5. Post link: /p/:id or /post/:id
-      if (first == 'p' || first == 'post') {
+      if (first == 'v' || first == 'p' || first == 'post') {
         final postId = segments.length > 1 ? segments[1] : '';
         Navigator.push(
           context,
