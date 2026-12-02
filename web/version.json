@@ -1,8 +1,8 @@
 {
-  "version": "1.0.208",
-  "build_number": 181,
-  "released_at": "2026-12-02T17:21:08Z",
+  "version": "1.0.209",
+  "build_number": 182,
+  "released_at": "2026-12-02T17:26:33Z",
   "changelog": [
-    "Baiki laluan selepas bayaran tempahan (PaymentResultScreen) supaya terus membuka Tiket Tempahan (BookingTicketScreen) dan bukan Penjejakan Pesanan, kekalkan tempahan menunggu bayaran apabila kembali dari FPX, serta formatkan slug kategori seperti futsal_court kepada Gelanggang Futsal."
+    "Lepaskan slot tempahan serta-merta dari cache tempatan selepas pembatalan/tamat tempoh dan semak payment_expires_at dalam _isStaleHold supaya slot boleh ditempah semula terus tanpa tunggu."
   ]
 }

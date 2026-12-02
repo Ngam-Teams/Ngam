@@ -1259,9 +1259,17 @@ class _BookingsViewState extends State<BookingsView> {
     }
   }
 
-  /// A 'holding' row older than 10 minutes is abandoned (app killed / user left).
+  /// A 'holding' row past `payment_expires_at` or older than 10 minutes is abandoned/expired.
   bool _isStaleHold(Map<String, dynamic> b) {
     if (b['status'] != 'holding') return false;
+    final meta = b['booking_metadata'];
+    if (meta is Map) {
+      final expStr = meta['payment_expires_at']?.toString().trim() ?? '';
+      final expDt = expStr.isNotEmpty ? DateTime.tryParse(expStr) : null;
+      if (expDt != null && DateTime.now().toUtc().isAfter(expDt.toUtc())) {
+        return true;
+      }
+    }
     final created = DateTime.tryParse('${b['created_at']}');
     if (created == null) return false;
     return DateTime.now().toUtc().difference(created.toUtc()) > const Duration(minutes: 10);
@@ -2962,11 +2970,21 @@ class _BookingsViewState extends State<BookingsView> {
       // Prefer deleting (keeps merchant list clean). Without a delete policy this
       // returns no rows, so fall back to cancelling (always allowed for own holds).
       final deleted = await db.from('bookings').delete().eq('id', id).select('id');
-      if ((deleted as List).isNotEmpty) return;
-    } catch (_) {}
-    try {
-      await db.from('bookings').update({'status': 'cancelled'}).eq('id', id);
-    } catch (_) {}
+      if ((deleted as List).isEmpty) {
+        await db.from('bookings').update({'status': 'cancelled'}).eq('id', id);
+      }
+    } catch (_) {
+      try {
+        await db.from('bookings').update({'status': 'cancelled'}).eq('id', id);
+      } catch (_) {}
+    } finally {
+      _activeBookings.removeWhere((b) => b['id']?.toString() == id);
+      _rpcSlots.removeWhere((b) => b['id']?.toString() == id);
+      if (mounted) {
+        setState(() {});
+        _refreshBookedSlots();
+      }
+    }
   }
 
   static final RegExp _uuidRegex = RegExp(
