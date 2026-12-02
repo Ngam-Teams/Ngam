@@ -1208,27 +1208,32 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     NgamQrRouteHelper.handleScannedQr(context, rawData);
   }
 
-  // --- WIDGET 1: FLOATING SEARCH BAR + RIGHT PILL (1:1 PRODUCT DETAILS GLASS PILL) ---
+  // --- WIDGET 1: FLOATING SEARCH BAR + RIGHT PILL (1:1 VERBATIM COPY OF PRODUCT DETAILS _buildNavbarGlassShell) ---
   Widget _buildTopSearchHeader(bool isDark) {
     final bool isLoggedIn = Supabase.instance.client.auth.currentUser != null;
-    final Color shellBg = isDark
-        ? Colors.black.withValues(alpha: 0.36)
-        : Colors.white.withValues(alpha: 0.78);
-    final Color shellBorder = isDark
-        ? Colors.white.withValues(alpha: 0.22)
-        : Colors.black.withValues(alpha: 0.12);
-    final List<BoxShadow> shellShadow = [
-      BoxShadow(
-        color: Colors.black.withValues(alpha: isDark ? 0.24 : 0.06),
-        blurRadius: 12,
-        offset: const Offset(0, 4),
+    final BoxDecoration navbarGlassDecoration = BoxDecoration(
+      borderRadius: BorderRadius.circular(50),
+      border: Border.all(
+        color: Colors.white.withValues(
+          alpha: isDark ? 0.15 : 0.4,
+        ),
+        width: 1.0,
       ),
-    ];
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(
+            alpha: isDark ? 0.2 : 0.05,
+          ),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Search Bar (1:1 clone of Product Details top glass pill)
+        // Search Bar (1:1 verbatim copy of Product Details _buildNavbarGlassShell)
         Expanded(
           child: GestureDetector(
             onTap: () => _openSearchPage(),
@@ -1250,12 +1255,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               child: Container(
                 height: 42.0,
                 padding: const EdgeInsets.only(left: 14, right: 5),
-                decoration: BoxDecoration(
-                  color: shellBg,
-                  borderRadius: BorderRadius.circular(50),
-                  border: Border.all(color: shellBorder, width: 1.0),
-                  boxShadow: shellShadow,
-                ),
+                decoration: navbarGlassDecoration,
                 child: Row(
                   children: [
                     HugeIcon(
@@ -1283,13 +1283,13 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? Colors.white.withValues(alpha: 0.10)
-                            : Colors.white.withValues(alpha: 0.90),
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.white.withValues(alpha: 0.6),
                         borderRadius: BorderRadius.circular(50),
                         border: Border.all(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.22)
-                              : Colors.black.withValues(alpha: 0.10),
+                          color: Colors.white.withValues(
+                            alpha: isDark ? 0.2 : 0.8,
+                          ),
                           width: 1.0,
                         ),
                       ),
@@ -1313,7 +1313,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
 
         const SizedBox(width: 8),
 
-        // Right Action Pill (1:1 clone of Product Details [Share | Like | Cart] pill)
+        // Right Action Pill (1:1 verbatim copy of Product Details _buildNavbarGlassShell)
         GlassContainer(
           useOwnLayer: true,
           quality: GlassQuality.standard,
@@ -1332,12 +1332,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           child: Container(
             height: 42.0,
             padding: const EdgeInsets.symmetric(horizontal: 4),
-            decoration: BoxDecoration(
-              color: shellBg,
-              borderRadius: BorderRadius.circular(50),
-              border: Border.all(color: shellBorder, width: 1.0),
-              boxShadow: shellShadow,
-            ),
+            decoration: navbarGlassDecoration,
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

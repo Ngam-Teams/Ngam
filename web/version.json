@@ -1,8 +1,8 @@
 {
-  "version": "1.0.169",
-  "build_number": 142,
-  "released_at": "2026-12-02T04:08:48Z",
+  "version": "1.0.170",
+  "build_number": 143,
+  "released_at": "2026-12-02T04:10:32Z",
   "changelog": [
-    "Baiki warna ikon butang atas di halaman Butiran Produk supaya mengikut tepat warna kawasan di belakang butang (kekal putih selagi gambar hero gelap berada di belakang butang, dan hanya bertukar gelap apabila latar putih masuk di bawah butang)."
+    "Buang warna latar legap pada bar carian & pil atas Ngam Home supaya 100% sebijik 1:1 kaca jernih seperti _buildNavbarGlassShell di halaman Butiran Produk."
   ]
 }
