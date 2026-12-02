@@ -1,8 +1,8 @@
 {
-  "version": "1.0.167",
-  "build_number": 140,
-  "released_at": "2026-12-02T04:02:13Z",
+  "version": "1.0.168",
+  "build_number": 141,
+  "released_at": "2026-12-02T04:04:50Z",
   "changelog": [
-    "Selaraskan gaya bar carian & pil butang atas Ngam Home 1:1 mengikut gaya pil kaca halaman Butiran Produk (tinggi 42px, sempadan jelas mod gelap/cerah & saiz ikon padat 36px)."
+    "Baiki warna bar status / notifikasi Android Chrome PWA dalam Mod Cerah supaya bertukar putih (#FFFFFF) sepadan dengan latar belakang aplikasi walaupun telefon menggunakan mod gelap sistem."
   ]
 }
