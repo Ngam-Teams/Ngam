@@ -995,8 +995,14 @@ class _BookingsViewState extends State<BookingsView> {
     {
       "nameKey": "booking.pay_fpx_title",
       "subtitleKey": "booking.pay_fpx_sub",
+      "icon": HugeIcons.strokeRoundedBank,
+      "type": "fpx",
+    },
+    {
+      "nameKey": "booking.pay_card_title",
+      "subtitleKey": "booking.pay_card_sub",
       "icon": HugeIcons.strokeRoundedCreditCard,
-      "type": "fpx_card",
+      "type": "card",
     },
     {
       "nameKey": "booking.pay_counter_title",
@@ -3229,7 +3235,7 @@ class _BookingsViewState extends State<BookingsView> {
     final String chosenPaymentType = _paymentMethods[_selectedPaymentIndex]["type"] as String;
     final String chosenPaymentName = (_paymentMethods[_selectedPaymentIndex]["nameKey"] as String).tr();
 
-    if (chosenPaymentType == "fpx_card" && _totalPrice < 10.0) {
+    if ((chosenPaymentType == "fpx" || chosenPaymentType == "card") && _totalPrice < 10.0) {
       showGlassToast(context, 'booking.fpx_min_spend_error'.tr(), isError: true);
       return;
     }
@@ -5374,11 +5380,11 @@ class _BookingsViewState extends State<BookingsView> {
               ...List.generate(_paymentMethods.length, (i) {
                 if (_totalPrice < 10.0 &&
                     _selectedPaymentIndex < _paymentMethods.length &&
-                    _paymentMethods[_selectedPaymentIndex]["type"] == "fpx_card") {
+                    (_paymentMethods[_selectedPaymentIndex]["type"] == "fpx" || _paymentMethods[_selectedPaymentIndex]["type"] == "card")) {
                   _selectedPaymentIndex = 0;
                 }
                 final String pType = (_paymentMethods[i]["type"] ?? '').toString();
-                final bool isFpx = pType == "fpx_card";
+                final bool isFpx = pType == "fpx" || pType == "card";
                 final bool isFpxDisabled = isFpx && _totalPrice < 10.0;
                 final bool isSel = _selectedPaymentIndex == i && !isFpxDisabled;
 

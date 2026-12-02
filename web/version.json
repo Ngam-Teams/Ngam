@@ -1,8 +1,9 @@
 {
-  "version": "1.0.205",
-  "build_number": 178,
-  "released_at": "2026-12-02T16:57:54Z",
+  "version": "1.0.206",
+  "build_number": 179,
+  "released_at": "2026-12-02T17:05:55Z",
   "changelog": [
+    "Asingkan pilihan bayaran CHIP In Asia pada halaman Tempahan: DuitNow QR, Perbankan Dalam Talian (FPX), dan Kad Kredit/Debit",
     "Stepper tempahan: ringkaskan 'Slot & Staf' kepada 'Slot' & kekalkan HugeIcon tersendiri untuk Slot, Servis dan Sahkan",
     "Baiki punca sebenar ralat tempahan gelanggang (tidak lagi menulis ID bukan-UUID court_... ke booking_metadata.staff_id yang menyebabkan trigger DB prevent_booking_overlap gagal ::uuid cast) + migrasi hotfix SQL untuk semakan pertindihan per-gelanggang."
   ]
