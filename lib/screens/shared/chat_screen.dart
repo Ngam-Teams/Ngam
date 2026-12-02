@@ -1952,7 +1952,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                   child: GlassContainer(
                     useOwnLayer: true,
                     quality: GlassQuality.standard,
-                    shape: LiquidRoundedSuperellipse(borderRadius: 32.0),
+                    shape: LiquidRoundedSuperellipse(borderRadius: 24.0),
                     settings: LiquidGlassSettings(
                       thickness: 0.1,
                       blur: 2.0,
@@ -1970,7 +1970,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                         color: isDark
                             ? Colors.white.withValues(alpha: 0.05)
                             : Colors.white.withValues(alpha: 0.6),
-                        borderRadius: BorderRadius.circular(32),
+                        borderRadius: BorderRadius.circular(24),
                         border: Border.all(
                           color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.4),
                           width: 1.0,
@@ -1984,12 +1984,13 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                         ],
                       ),
                       child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: _showAttachmentOptions,
                             child: Padding(
-                              padding: const EdgeInsets.all(4.0),
+                              padding: const EdgeInsets.only(left: 4, right: 4, top: 6, bottom: 8),
                               child: HugeIcon(
                                 icon: HugeIcons.strokeRoundedAttachment01,
                                 color: Colors.grey.shade500,
@@ -2002,13 +2003,14 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                             child: TextField(
                               controller: _controller,
                               onChanged: _onTextChanged,
-                              onSubmitted: (_) {
-                                _typingTimer?.cancel();
-                                _subscription?.sendBroadcastMessage(event: 'typing', payload: {'user_id': currentUserId, 'is_typing': false});
-                                _sendMessage();
-                              },
+                              keyboardType: TextInputType.multiline,
+                              textInputAction: TextInputAction.newline,
+                              minLines: 1,
+                              maxLines: 5,
+                              scrollPhysics: const BouncingScrollPhysics(),
                               style: TextStyle(
                                 fontSize: 14,
+                                height: 1.35,
                                 color: isDark ? Colors.white : Colors.black87,
                               ),
                               decoration: InputDecoration(
@@ -2018,7 +2020,7 @@ class _ChatThreadScreenState extends State<ChatThreadScreen> {
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
-                                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                                contentPadding: const EdgeInsets.symmetric(vertical: 10),
                                 isDense: true,
                               ),
                             ),

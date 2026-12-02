@@ -1,8 +1,8 @@
 {
-  "version": "1.0.178",
-  "build_number": 151,
-  "released_at": "2026-12-02T04:59:08Z",
+  "version": "1.0.179",
+  "build_number": 152,
+  "released_at": "2026-12-02T05:02:00Z",
   "changelog": [
-    "Tambah imbuhan /jam (BM) dan /hour (EN) selepas harga pada kad gelanggang di halaman Utama Ngam."
+    "Naik taraf kotak mesej Chat (chat_screen.dart) supaya mengembang automatik sehingga 5 baris seperti WhatsApp dan membolehkan tatalan menegak (scrolling) apabila teks melebihi had."
   ]
 }
