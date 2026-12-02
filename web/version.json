@@ -1,8 +1,9 @@
 {
-  "version": "1.0.198",
-  "build_number": 171,
-  "released_at": "2026-12-02T11:29:17Z",
+  "version": "1.0.199",
+  "build_number": 172,
+  "released_at": "2026-12-02T11:41:11Z",
   "changelog": [
+    "Selaraskan gaya glassmorphism pill timer countdown DuitNow QR 1:1 ikut GlassTitlePill di sebelahnya",
     "Selaraskan top nav & header halaman pembayaran DuitNow 1:1 ikut FloatingTopBar halaman lain (buang blur bleed & rapikan jarak atas)",
     "Nav bar Utama/Suapan kekal ikon asal; ikon reload hanya muncul sekejap (0.7s) bila ditekan semula untuk muat semula",
     "Reka bentuk semula kad DuitNow QR mengikut format rasmi Malaysia National QR (bingkai merah jambu DuitNow #E61A5F sekata, logo rasmi DuitNow QR, kod QR merah jambu penuh, nama vendor Ngam Digital, tanpa harga & teks arahan di dalam bingkai)."
