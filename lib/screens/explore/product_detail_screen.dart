@@ -3619,35 +3619,41 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Row(
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            color: _isStoreOpen
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFFEF4444),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          _isStoreOpen
-                              ? 'product_detail.store_open_now'.tr()
-                              : 'product_detail.store_closed'.tr(),
-                          style: TextStyle(
-                            color: _isStoreOpen
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFFEF4444),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: _isStoreOpen
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFFEF4444),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              _isStoreOpen
+                                  ? 'product_detail.store_open_now'.tr()
+                                  : 'product_detail.store_closed'.tr(),
+                              style: TextStyle(
+                                color: _isStoreOpen
+                                    ? const Color(0xFF10B981)
+                                    : const Color(0xFFEF4444),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
                         ),
                         if (_moreProducts.isNotEmpty) ...[
-                          const SizedBox(width: 8),
-                          Text('•', style: TextStyle(color: textSecondary)),
-                          const SizedBox(width: 8),
+                          Text('•', style: TextStyle(color: textSecondary, fontSize: 12)),
                           Text(
                             'product_detail.store_products_count'.tr(args: [(_moreProducts.length + 1).toString()]),
                             style: TextStyle(color: textSecondary, fontSize: 12),
@@ -3658,6 +3664,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ],
                 ),
               ),
+              const SizedBox(width: 10),
 
               // Visit Shop Outlined Button
               OutlinedButton(
@@ -3668,6 +3675,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: _openStorefront,
                 child: Text(

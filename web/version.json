@@ -1,6 +1,6 @@
 {
-  "version": "1.0.188",
-  "build_number": "161",
-  "released_at": "2026-12-02T10:14:58Z",
-  "changelog": "Permudahkan tarik-untuk-muat-semula (pull-to-refresh) di Home & Feed serta tambah ikon reload pada tab Home & Feed apabila aktif untuk muat semula satu sentuhan."
+  "version": "1.0.189",
+  "build_number": "162",
+  "released_at": "2026-12-02T10:16:16Z",
+  "changelog": "Baiki overflow teks status kedai & jumlah item pada kad kedai di skrin butiran produk."
 }
