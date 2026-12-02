@@ -277,6 +277,8 @@
     "payment_time_unpaid": "Pending Payment",
     "fulfillment_option": "Fulfillment Option",
     "fulfillment_default": "Self-Pickup",
+    "courier_label": "Courier",
+    "delivery_address_label": "Delivery Address",
     "pickup_time_label": "Pickup / Appointment Time",
     "service_booked": "Service Booked",
     "staff_assigned": "Assigned Staff",

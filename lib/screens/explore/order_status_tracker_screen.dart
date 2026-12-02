@@ -2708,15 +2708,62 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                               _detailRow('order_status.store_address'.tr(), _shopAddress!, isDark),
                             ],
 
-                            // 7. Pilihan Ambil / Pemenuhan
-                            _divider(isDark),
-                            _detailRow(
-                              'order_status.fulfillment_option'.tr(),
-                              (_fulfillmentLabel != null && _fulfillmentLabel!.trim().isNotEmpty)
-                                  ? _fulfillmentLabel!
-                                  : 'order_status.fulfillment_default'.tr(),
-                              isDark,
-                            ),
+                            // 7. Pilihan Ambil / Pemenuhan (Pecahkan Kurier & Alamat Penghantaran jika ada)
+                            ...(() {
+                              final raw = (_fulfillmentLabel ?? '').trim();
+                              if (raw.isEmpty) {
+                                return <Widget>[
+                                  _divider(isDark),
+                                  _detailRow(
+                                    'order_status.fulfillment_option'.tr(),
+                                    'order_status.fulfillment_default'.tr(),
+                                    isDark,
+                                  ),
+                                ];
+                              }
+                              final addrMatch = RegExp(
+                                r'\(\s*(?:Alamat|Address)\s*:\s*(.+)\)\s*$',
+                                caseSensitive: false,
+                                dotAll: true,
+                              ).firstMatch(raw);
+                              if (addrMatch != null) {
+                                final beforeAddr = raw.substring(0, addrMatch.start).trim();
+                                final addressText = (addrMatch.group(1) ?? '').trim();
+                                final isCourier = RegExp(r'^(?:Courier|Kurier)\s*:', caseSensitive: false)
+                                    .hasMatch(beforeAddr);
+                                final cleanMethod = beforeAddr
+                                    .replaceFirst(RegExp(r'^(?:Courier|Kurier)\s*:\s*', caseSensitive: false), '')
+                                    .trim();
+                                return <Widget>[
+                                  if (cleanMethod.isNotEmpty) ...[
+                                    _divider(isDark),
+                                    _detailRow(
+                                      isCourier
+                                          ? 'order_status.courier_label'.tr()
+                                          : 'order_status.fulfillment_option'.tr(),
+                                      cleanMethod,
+                                      isDark,
+                                    ),
+                                  ],
+                                  if (addressText.isNotEmpty) ...[
+                                    _divider(isDark),
+                                    _detailRow(
+                                      'order_status.delivery_address_label'.tr(),
+                                      addressText,
+                                      isDark,
+                                    ),
+                                  ],
+                                ];
+                              }
+                              return <Widget>[
+                                _divider(isDark),
+                                _detailRow(
+                                  'order_status.fulfillment_option'.tr(),
+                                  raw,
+                                  isDark,
+                                ),
+                              ];
+                            })(),
 
                             // 8. Waktu Ambil / Slot Temujanji
                             if ((widget.pickupTime != null && widget.pickupTime!.isNotEmpty) ||

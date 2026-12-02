@@ -277,6 +277,8 @@
     "payment_time_unpaid": "Menunggu Bayaran",
     "fulfillment_option": "Pilihan Ambil / Pemenuhan",
     "fulfillment_default": "Ambil Sendiri",
+    "courier_label": "Kurier",
+    "delivery_address_label": "Alamat Penghantaran",
     "pickup_time_label": "Waktu Ambil / Temujanji",
     "service_booked": "Perkhidmatan Ditempah",
     "staff_assigned": "Staf Bertugas",

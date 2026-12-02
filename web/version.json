@@ -1,6 +1,6 @@
 {
-  "version": "1.0.185",
-  "build_number": "158",
-  "released_at": "2026-12-02T09:52:43Z",
-  "changelog": "Buang ikon bulat merah pada piring muzik berputar di Feed."
+  "version": "1.0.186",
+  "build_number": "159",
+  "released_at": "2026-12-02T09:56:19Z",
+  "changelog": "Pecahkan paparan Kurier dan Alamat Penghantaran kepada baris berasingan pada butiran pesanan."
 }
