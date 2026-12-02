@@ -1,10 +1,8 @@
 {
-  "version": "1.0.206",
-  "build_number": 179,
-  "released_at": "2026-12-02T17:05:55Z",
+  "version": "1.0.207",
+  "build_number": 180,
+  "released_at": "2026-12-02T17:15:46Z",
   "changelog": [
-    "Asingkan pilihan bayaran CHIP In Asia pada halaman Tempahan: DuitNow QR, Perbankan Dalam Talian (FPX), dan Kad Kredit/Debit",
-    "Stepper tempahan: ringkaskan 'Slot & Staf' kepada 'Slot' & kekalkan HugeIcon tersendiri untuk Slot, Servis dan Sahkan",
-    "Baiki punca sebenar ralat tempahan gelanggang (tidak lagi menulis ID bukan-UUID court_... ke booking_metadata.staff_id yang menyebabkan trigger DB prevent_booking_overlap gagal ::uuid cast) + migrasi hotfix SQL untuk semakan pertindihan per-gelanggang."
+    "Baiki sepenuhnya aliran tempahan prabayar (Menunggu Pembayaran) merentas semua jenis perniagaan: tidak lagi hilang apabila keluar dari skrin bayaran, terus muncul dalam Tempahan & Pesanan dengan status Menunggu Pembayaran, pemasa 10 minit, butang Bayar Sekarang & Batal, serta tamat tempoh automatik."
   ]
 }

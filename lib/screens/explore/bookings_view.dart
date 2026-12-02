@@ -3258,12 +3258,13 @@ class _BookingsViewState extends State<BookingsView> {
     final String? facilityTimeRange =
         facilityEndTime != null ? '$targetTime – $facilityEndTime' : null;
 
-    Map<String, dynamic> buildMetadataPayload(String currentPayStatus, String currentRef) => {
+    Map<String, dynamic> buildMetadataPayload(String currentPayStatus, String currentRef, {String? overrideMethodName, String? overrideMethodType}) => {
       'short_ref': shortBookingId,
       'booking_id': shortBookingId,
       'customer_auth_id': currentUser.id,
       'customer_name': finalCustomerName,
       'phone': finalCustomerPhone,
+      'service_name': combinedServiceTitle,
       'provider_name': staff["name"],
       if (_isFacilityBooking) 'court_name': staff["name"],
       if (_isFacilityBooking && selectionId != null) 'court_id': selectionId,
@@ -3274,7 +3275,8 @@ class _BookingsViewState extends State<BookingsView> {
       if (_isFacilityBooking) 'duration_hours': _facilityDurationHours,
       if (facilityEndTime != null) 'end_time': facilityEndTime,
       if (facilityTimeRange != null) 'time_range': facilityTimeRange,
-      'payment_method': chosenPaymentName,
+      'payment_method': overrideMethodName ?? chosenPaymentName,
+      'payment_type': overrideMethodType ?? chosenPaymentType,
       'payment_status': currentPayStatus,
       if (currentRef.isNotEmpty) 'transaction_ref': currentRef,
       'total_price': "RM$_totalPriceLabel",
@@ -3313,17 +3315,29 @@ class _BookingsViewState extends State<BookingsView> {
           : 'Tempahan melalui Aplikasi Ngam',
     };
 
+    String resolvedPayMethodName = chosenPaymentName;
+    String resolvedPayMethodType = chosenPaymentType;
+
     // Jika pembayaran dalam talian (DuitNow QR atau FPX / Kad), kemas kini rekod 'holding' dahulu
-    // dengan harga sebenar & short_ref supaya pelayan CHIP boleh mengesahkan harga tanpa menghantar
-    // notifikasi awal ke Ngam Business sebelum bayaran selesai!
+    // dengan harga sebenar, short_ref & payment_expires_at (10 minit) supaya pelayan CHIP boleh
+    // mengesahkan harga tanpa menghantar notifikasi awal ke Ngam Business sebelum bayaran selesai,
+    // serta muncul dalam Tempahan & Pesanan pelanggan sebagai "Menunggu Pembayaran"!
     if (chosenPaymentType != "cash" && _totalPrice > 0) {
-      final pendingMeta = buildMetadataPayload('pending', '');
+      final nowUtc = DateTime.now().toUtc();
+      final pendingMeta = {
+        ...buildMetadataPayload('pending', ''),
+        'payment_window_started_at': nowUtc.toIso8601String(),
+        'payment_expires_at': nowUtc.add(const Duration(minutes: 10)).toIso8601String(),
+      };
       final String? holdId = _holdingRecordId;
       if (holdId != null && !holdId.startsWith('local_')) {
         try {
           await _updateBooking(holdId, {
             'customer_name': finalCustomerName,
             'service_name': combinedServiceTitle,
+            'booking_date': targetDate,
+            'booking_time': targetTime,
+            'pax': _paxCount,
             'status': 'holding',
             'total_price': _totalPrice,
             if (staffId != null) 'staff_id': staffId,
@@ -3333,7 +3347,7 @@ class _BookingsViewState extends State<BookingsView> {
           debugPrint('[BookingsView] pre-payment hold update warning: ${e.code} ${e.message}');
           if (e.code == '23505') {
             if (!mounted) return;
-            showGlassToast(context, "Slot masa ini baru sahaja diambil. Sila pilih masa lain.", isError: true);
+            showGlassToast(context, 'booking.slot_taken_choose_another'.tr(), isError: true);
             setState(() {
               _currentStep = 0;
               _selectedTimeIndex = -1;
@@ -3363,7 +3377,7 @@ class _BookingsViewState extends State<BookingsView> {
           debugPrint('[BookingsView] pre-payment hold insert warning: ${e.code} ${e.message}');
           if (e.code == '23505') {
             if (!mounted) return;
-            showGlassToast(context, "Slot masa ini baru sahaja diambil. Sila pilih masa lain.", isError: true);
+            showGlassToast(context, 'booking.slot_taken_choose_another'.tr(), isError: true);
             setState(() {
               _currentStep = 0;
               _selectedTimeIndex = -1;
@@ -3386,10 +3400,21 @@ class _BookingsViewState extends State<BookingsView> {
         customerEmail: Supabase.instance.client.auth.currentUser?.email,
         customerPhone: finalCustomerPhone,
         initialMethod: chosenPaymentType,
+        holdDurationSeconds: 600,
         voucherCode: _selectedVoucher != null ? _selectedVoucher!['code']?.toString() : null,
         discountAmount: _voucherDiscount > 0 ? _voucherDiscount : null,
         onPaymentSuccess: (method, ref) async {
-          paymentStatus = 'paid';
+          final lowerM = method.trim().toLowerCase();
+          if (lowerM.contains('cash') || lowerM.contains('tunai')) {
+            paymentStatus = 'unpaid';
+            resolvedPayMethodType = 'cash';
+            resolvedPayMethodName = 'booking.pay_counter_title'.tr();
+          } else {
+            paymentStatus = 'paid';
+            if (method.trim().isNotEmpty) {
+              resolvedPayMethodType = method.trim();
+            }
+          }
           transactionRef = ref;
         },
       );
@@ -3424,9 +3449,37 @@ class _BookingsViewState extends State<BookingsView> {
 
         if (!alreadyPaid) {
           if (CustomerPaymentModal.lastExitWasPending) {
-            // Keep the booking hold alive for the 5-minute payment window (do NOT cancel immediately)
+            // Kekalkan tempahan dalam DB (status 'holding', payment_status 'pending') dan terus
+            // bawa pelanggan ke skrin Tiket Tempahan (serta muncul dalam Tempahan & Pesanan)
+            // supaya dispose() TIDAK memadamkan tempahan yang sedang menunggu pembayaran!
+            final String? persistedHoldId = _holdingRecordId;
+            _isSubmitted = true;
+            _holdingRecordId = null;
             if (!mounted) return;
-            showGlassToast(context, 'booking.hold_kept_5_mins'.tr());
+            showGlassToast(context, 'booking.saved_awaiting_payment'.tr());
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) => BookingTicketScreen(
+                  shopId: widget.shopId,
+                  shopName: _resolvedShopName,
+                  category: combinedServiceTitle,
+                  shopImage: widget.shopImage,
+                  providerName: staff["name"] ?? '',
+                  date:
+                      "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}",
+                  time: targetTime,
+                  totalPrice: "RM$_totalPriceLabel",
+                  bookingId: shortBookingId,
+                  status: 'holding',
+                  paymentMethod: resolvedPayMethodName,
+                  paymentStatus: 'pending',
+                  bookingDbId: (persistedHoldId != null && !persistedHoldId.startsWith('local_'))
+                      ? persistedHoldId
+                      : null,
+                ),
+              ),
+            );
             return;
           }
           await _releaseHold();
@@ -3434,19 +3487,26 @@ class _BookingsViewState extends State<BookingsView> {
           showGlassToast(context, 'booking.payment_cancelled'.tr(), isError: true);
           return;
         }
+        paymentStatus = 'paid';
         if (mounted) {
           showGlassToast(context, 'payment_modal.already_paid_detected'.tr());
         }
+      } else if (paymentStatus != 'unpaid') {
+        paymentStatus = 'paid';
       }
-      paymentStatus = 'paid';
     } else {
       paymentStatus = 'unpaid';
     }
 
     _lastPaymentStatus = paymentStatus;
-    _lastPaymentMethod = chosenPaymentName;
+    _lastPaymentMethod = resolvedPayMethodName;
 
-    final Map<String, dynamic> metadataPayload = buildMetadataPayload(paymentStatus, transactionRef);
+    final Map<String, dynamic> metadataPayload = buildMetadataPayload(
+      paymentStatus,
+      transactionRef,
+      overrideMethodName: resolvedPayMethodName,
+      overrideMethodType: resolvedPayMethodType,
+    );
 
     String? savedId;
     final String? oldHold = _holdingRecordId;

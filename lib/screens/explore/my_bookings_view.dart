@@ -42,6 +42,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
   Timer? _periodicRefreshTimer;
   Timer? _debounceRefreshTimer;
   final Set<String> _autoExpiredOrderIds = {};
+  final Set<String> _autoExpiredBookingIds = {};
 
   final Map<String, Map<String, dynamic>> _businessCache = {};
   final Map<String, List<Map<String, dynamic>>> _orderItemsCache = {};
@@ -492,13 +493,46 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
 
                             final myUid = Supabase.instance.client.auth.currentUser?.id;
 
-                            // 1. Format Bookings
+                            // 1. Format Bookings (including prepaid bookings awaiting online payment!)
                             final rawBookings = _bookings;
                             final myBookings = rawBookings.where((b) {
                               final meta = b['booking_metadata'] as Map<String, dynamic>?;
                               final belongsToUser =
                                   b['customer_id'] == myUid || meta?['customer_auth_id'] == myUid;
-                              return belongsToUser && b['status'] != 'holding';
+                              if (!belongsToUser) return false;
+
+                              final st = (b['status']?.toString() ?? '').toLowerCase();
+                              if (st != 'holding') return true;
+
+                              // Only include 'holding' rows that have entered payment (prepaid awaiting payment)
+                              final paySt = (meta?['payment_status']?.toString() ?? '').toLowerCase();
+                              final hasRef = ((meta?['short_ref'] ?? meta?['booking_id'])?.toString().trim().isNotEmpty ?? false);
+                              final isAwaitingPayHold = paySt == 'pending' && hasRef;
+                              if (!isAwaitingPayHold) return false;
+
+                              // Auto-expire unpaid prepaid booking holds after 10 minutes (or payment_expires_at)
+                              final expStr = meta?['payment_expires_at']?.toString().trim() ?? '';
+                              final parsedExp = expStr.isNotEmpty ? DateTime.tryParse(expStr)?.toLocal() : null;
+                              final createdDt = DateTime.tryParse(b['created_at']?.toString() ?? '')?.toLocal();
+                              final expiresAt = parsedExp ?? createdDt?.add(const Duration(minutes: 10));
+                              if (expiresAt != null && DateTime.now().isAfter(expiresAt)) {
+                                final bid = b['id']?.toString() ?? '';
+                                if (bid.isNotEmpty && !_autoExpiredBookingIds.contains(bid)) {
+                                  _autoExpiredBookingIds.add(bid);
+                                  final cancelMeta = {
+                                    ...?meta,
+                                    'cancellation_reason': 'order_status.cancel_reason_auto_expired'.tr(),
+                                    'cancelled_at': DateTime.now().toUtc().toIso8601String(),
+                                  };
+                                  Supabase.instance.client
+                                      .from('bookings')
+                                      .update({'status': 'cancelled', 'booking_metadata': cancelMeta})
+                                      .eq('id', bid)
+                                      .eq('status', 'holding')
+                                      .then((_) => _scheduleSilentRefresh(), onError: (_) {});
+                                }
+                              }
+                              return true;
                             }).toList();
 
                             final formattedBookings = myBookings.map<Map<String, dynamic>>((dbItem) {
@@ -538,8 +572,18 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                                   ? meta['shop_name']
                                   : (biz?['business_name'] ?? meta['shop_name'] ?? 'my_bookings.default_store'.tr());
 
-                              final serviceName = meta['service_name'] ?? meta['service'] ?? meta['title'] ?? 'my_bookings.default_service'.tr();
-                              final providerName = meta['provider_name'] ?? meta['staff_name'] ?? 'my_bookings.default_staff'.tr();
+                              final dbServiceName = dbItem['service_name']?.toString().trim();
+                              final validDbService = (dbServiceName != null &&
+                                      dbServiceName.isNotEmpty &&
+                                      dbServiceName.toLowerCase() != 'holding...')
+                                  ? dbServiceName
+                                  : null;
+                              final serviceName = meta['service_name'] ??
+                                  validDbService ??
+                                  meta['service'] ??
+                                  meta['title'] ??
+                                  'my_bookings.default_service'.tr();
+                              final providerName = meta['provider_name'] ?? meta['court_name'] ?? meta['staff_name'] ?? 'my_bookings.default_staff'.tr();
                               final specialRequest = meta['special_request'] ?? meta['notes'] ?? dbItem['notes']?.toString();
 
                               final rawBookingMetaRef = (meta['booking_id'] ?? meta['short_ref'])?.toString().trim();
@@ -547,6 +591,10 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                               final bookingDisplayRef = (rawBookingMetaRef != null && NgamRef.isValid(rawBookingMetaRef))
                                   ? rawBookingMetaRef.toUpperCase()
                                   : NgamRef.booking(dbItem['id']?.toString(), bookingCreatedDt);
+
+                              final normStatus = (dbItem['status']?.toString() ?? 'pending').toLowerCase();
+                              final normPayStatus = (meta['payment_status']?.toString() ?? 'unpaid').toLowerCase();
+                              final isAwaitingPayment = normStatus == 'holding' && normPayStatus == 'pending';
 
                               return {
                                 'record_type': 'booking',
@@ -564,9 +612,12 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                                 'rawDate': dbItem['booking_date']?.toString() ?? '',
                                 'time': dbItem['booking_time'] ?? '',
                                 'totalPrice': displayPrice,
-                                'status': (dbItem['status']?.toString() ?? 'pending').toLowerCase(),
+                                'status': normStatus,
                                 'paymentMethod': meta['payment_method']?.toString(),
-                                'paymentStatus': (meta['payment_status']?.toString() ?? 'unpaid').toLowerCase(),
+                                'paymentStatus': normPayStatus,
+                                'isAwaitingPayment': isAwaitingPayment,
+                                'paymentExpiresAt': meta['payment_expires_at']?.toString(),
+                                'rawMeta': meta,
                                 'pax': dbItem['pax'] ?? meta['pax'],
                                 'checkOutDate': meta['check_out_date'],
                               };
@@ -748,7 +799,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                             final upcomingList = combined
                                 .where((item) =>
                                     !terminalStatuses.contains(item['status']) &&
-                                    item['status'] != 'holding')
+                                    (item['status'] != 'holding' || item['isAwaitingPayment'] == true))
                                 .toList();
                             final historyList = combined
                                 .where((item) => terminalStatuses.contains(item['status']))
@@ -2345,8 +2396,38 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
     }
   }
 
+  Future<void> _cancelAwaitingBooking(Map<String, dynamic> item) async {
+    final dbId = item['db_id']?.toString() ?? '';
+    if (dbId.isEmpty) return;
+    try {
+      final rawMeta = item['rawMeta'] is Map
+          ? Map<String, dynamic>.from(item['rawMeta'] as Map)
+          : <String, dynamic>{};
+      final cancelMeta = {
+        ...rawMeta,
+        'cancellation_reason': 'booking.payment_cancelled'.tr(),
+        'cancelled_at': DateTime.now().toUtc().toIso8601String(),
+      };
+      await Supabase.instance.client
+          .from('bookings')
+          .update({'status': 'cancelled', 'booking_metadata': cancelMeta})
+          .eq('id', dbId)
+          .eq('status', 'holding');
+      if (mounted) {
+        showGlassToast(context, 'my_bookings.cancel_order_success'.tr());
+        _scheduleSilentRefresh();
+      }
+    } catch (_) {
+      if (mounted) {
+        showGlassToast(context, 'my_bookings.cancel_order_error'.tr(), isError: true);
+      }
+    }
+  }
+
   Widget _buildUpcomingTicket(BuildContext context, Map<String, dynamic> item, bool isDark) {
     final String status = (item['status'] as String? ?? 'pending').toLowerCase();
+    final bool isAwaitingPayment = item['isAwaitingPayment'] == true ||
+        (status == 'holding' && (item['paymentStatus']?.toString().toLowerCase() == 'pending'));
     final String serviceName = item['serviceName']?.toString() ?? 'my_bookings.default_service'.tr();
     final String providerName = item['providerName']?.toString() ?? 'my_bookings.default_staff'.tr();
     final String? specialRequest = item['specialRequest']?.toString();
@@ -2355,7 +2436,11 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
       decoration: BoxDecoration(
         color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05)),
+        border: Border.all(
+          color: isAwaitingPayment
+              ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
+              : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05)),
+        ),
         boxShadow: isDark ? [] : [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10, offset: const Offset(0, 4))],
       ),
       child: Column(
@@ -2390,7 +2475,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                             ),
                           ),
                           const Spacer(),
-                          _buildStatusBadge(status, isDark),
+                          _buildStatusBadge(isAwaitingPayment ? 'awaiting_payment' : status, isDark),
                         ],
                       ),
                       const SizedBox(height: 5),
@@ -2529,11 +2614,44 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
             ),
           ],
 
-          // Reactive Step Progress Tracker
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16.0),
-            child: _buildMiniProgressTracker(status, isDark),
-          ),
+          // Reactive Step Progress Tracker (or Awaiting Payment banner)
+          if (isAwaitingPayment)
+            Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16.0),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.14 : 0.10),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const HugeIcon(
+                    icon: HugeIcons.strokeRoundedClock01,
+                    color: Color(0xFFF59E0B),
+                    size: 15,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'booking.awaiting_payment_desc'.tr(),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.amber.shade200 : const Color(0xFF92400E),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16.0),
+              child: _buildMiniProgressTracker(status, isDark),
+            ),
           const SizedBox(height: 12),
           Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey[200]),
           Padding(
@@ -2557,7 +2675,33 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                       ),
                     ),
                   )
-                else ...[
+                else if (isAwaitingPayment) ...[
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () => _cancelAwaitingBooking(item),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        decoration: BoxDecoration(
+                          color: Colors.redAccent.withValues(alpha: isDark ? 0.14 : 0.10),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3)),
+                        ),
+                        child: Center(
+                          child: Text(
+                            'my_bookings.action_cancel'.tr(),
+                            style: const TextStyle(
+                              color: Colors.redAccent,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ] else ...[
                   Expanded(
                     child: GestureDetector(
                       onTap: () => _showRescheduleDialog(context, item, isDark),
@@ -2586,8 +2730,8 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                 Expanded(
                   flex: 2,
                   child: GestureDetector(
-                    onTap: () {
-                      Navigator.of(context, rootNavigator: true).push(
+                    onTap: () async {
+                      await Navigator.of(context, rootNavigator: true).push(
                         MaterialPageRoute(
                           builder: (_) => BookingTicketScreen(
                             shopId: item['shopId'],
@@ -2606,21 +2750,46 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                           ),
                         ),
                       );
+                      if (mounted) _scheduleSilentRefresh();
                     },
                     behavior: HitTestBehavior.opaque,
                     child: Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(
-                        color: Colors.blue,
+                        color: isAwaitingPayment ? const Color(0xFFF59E0B) : Colors.blue,
                         borderRadius: BorderRadius.circular(16),
                         boxShadow: [
-                          BoxShadow(color: Colors.blue.withValues(alpha: 0.3), blurRadius: 8, offset: const Offset(0, 4)),
+                          BoxShadow(
+                            color: (isAwaitingPayment ? const Color(0xFFF59E0B) : Colors.blue).withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 4),
+                          ),
                         ],
                       ),
                       child: Center(
-                        child: Text(
-                          'my_bookings.action_view_ticket'.tr(),
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13.5),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (isAwaitingPayment) ...[
+                              const HugeIcon(
+                                icon: HugeIcons.strokeRoundedWallet02,
+                                color: Colors.white,
+                                size: 15,
+                              ),
+                              const SizedBox(width: 6),
+                            ],
+                            Flexible(
+                              child: Text(
+                                isAwaitingPayment
+                                    ? 'my_bookings.action_pay_now'.tr()
+                                    : 'my_bookings.action_view_ticket'.tr(),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -2640,6 +2809,11 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
     dynamic icon;
 
     switch (status) {
+      case 'awaiting_payment':
+        color = const Color(0xFFF59E0B);
+        label = 'order_status.status_awaiting_payment_title'.tr();
+        icon = HugeIcons.strokeRoundedWallet02;
+        break;
       case 'pending':
         color = const Color(0xFFF59E0B);
         label = 'my_bookings.status_pending'.tr();

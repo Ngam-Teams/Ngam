@@ -15,6 +15,7 @@ import '../../utils/glass_toast.dart';
 import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import '../shared/chat_screen.dart';
+import '../../widgets/customer_payment_modal.dart';
 import 'bookings_view.dart';
 import 'dispute_center_screen.dart';
 
@@ -58,6 +59,7 @@ class BookingTicketScreen extends StatefulWidget {
 
 class _BookingTicketScreenState extends State<BookingTicketScreen> {
   Timer? _timer;
+  Timer? _paymentExpiryTimer;
   Duration _timeLeft = Duration.zero;
   bool _isPast = false;
   late DateTime _targetDateTime;
@@ -69,8 +71,23 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   late String _displayCategory;
   String? _displayPaymentMethod;
   String? _displayPaymentStatus;
+  DateTime? _paymentExpiresAt;
+  int _paymentRemainingSeconds = 600;
+  double _totalPriceNum = 0.0;
+  Map<String, dynamic> _rawBookingMeta = {};
+  bool _isExpiringPayment = false;
+  bool _isPayingNow = false;
   StreamSubscription<List<Map<String, dynamic>>>? _statusSubscription;
   String? _shopPhoneNumber;
+
+  bool get _isAwaitingPayment =>
+      _currentStatus.toLowerCase() == 'holding' &&
+      (_displayPaymentStatus ?? '').toLowerCase() == 'pending';
+
+  double _parsePriceDouble(String raw) {
+    final cleaned = raw.replaceAll(RegExp(r'[^0-9.]'), '');
+    return double.tryParse(cleaned) ?? 0.0;
+  }
 
   @override
   void initState() {
@@ -81,6 +98,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     _displayTime = widget.time;
     _displayProvider = widget.providerName;
     _displayTotalPrice = widget.totalPrice;
+    _totalPriceNum = _parsePriceDouble(widget.totalPrice);
     _displayCategory = widget.category;
     _displayPaymentMethod = widget.paymentMethod;
     _displayPaymentStatus = widget.paymentStatus;
@@ -98,6 +116,216 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
         _updateTimeLeft();
       });
     }
+
+    if (_isAwaitingPayment) {
+      _paymentExpiresAt = DateTime.now().add(const Duration(minutes: 10));
+      _syncPaymentExpiryTimer();
+    }
+  }
+
+  void _syncPaymentExpiryTimer() {
+    _paymentExpiryTimer?.cancel();
+    if (!_isAwaitingPayment) return;
+    final expiresAt = _paymentExpiresAt ?? DateTime.now().add(const Duration(minutes: 10));
+    final rem = expiresAt.difference(DateTime.now()).inSeconds;
+    if (rem <= 0) {
+      _paymentRemainingSeconds = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _autoExpireAwaitingBooking();
+      });
+      return;
+    }
+    _paymentRemainingSeconds = rem;
+    _paymentExpiryTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted || !_isAwaitingPayment) {
+        timer.cancel();
+        return;
+      }
+      final left = expiresAt.difference(DateTime.now()).inSeconds;
+      if (left <= 0) {
+        timer.cancel();
+        setState(() => _paymentRemainingSeconds = 0);
+        _autoExpireAwaitingBooking();
+      } else {
+        setState(() => _paymentRemainingSeconds = left);
+      }
+    });
+  }
+
+  Future<void> _autoExpireAwaitingBooking() async {
+    if (!_isAwaitingPayment || _isExpiringPayment) return;
+    _isExpiringPayment = true;
+    try {
+      final db = Supabase.instance.client;
+      final targetId = _resolvedBookingDbId ?? widget.bookingDbId;
+      Map<String, dynamic>? row;
+      if (targetId != null && targetId.isNotEmpty) {
+        row = await db
+            .from('bookings')
+            .select('id, status, booking_metadata')
+            .eq('id', targetId)
+            .maybeSingle();
+      } else if (widget.bookingId.isNotEmpty) {
+        row = await db
+            .from('bookings')
+            .select('id, status, booking_metadata')
+            .eq('booking_metadata->>short_ref', widget.bookingId)
+            .maybeSingle();
+      }
+      final meta = row?['booking_metadata'] is Map
+          ? Map<String, dynamic>.from(row!['booking_metadata'] as Map)
+          : Map<String, dynamic>.from(_rawBookingMeta);
+      final dbPayStatus = (meta['payment_status'] ?? '').toString().toLowerCase();
+      if (dbPayStatus == 'paid') {
+        // Payment came through via webhook right before timeout! Promote to pending.
+        final promoId = row?['id']?.toString() ?? targetId;
+        if (promoId != null && promoId.isNotEmpty) {
+          await db.from('bookings').update({'status': 'pending'}).eq('id', promoId);
+        }
+        if (mounted) {
+          setState(() {
+            _currentStatus = 'pending';
+            _displayPaymentStatus = 'paid';
+            _isExpiringPayment = false;
+          });
+        }
+        return;
+      }
+
+      final cancelMeta = {
+        ...meta,
+        'cancellation_reason': 'order_status.cancel_reason_auto_expired'.tr(),
+        'cancelled_at': DateTime.now().toUtc().toIso8601String(),
+      };
+      final updateId = row?['id']?.toString() ?? targetId;
+      if (updateId != null && updateId.isNotEmpty) {
+        await db
+            .from('bookings')
+            .update({'status': 'cancelled', 'booking_metadata': cancelMeta})
+            .eq('id', updateId)
+            .eq('status', 'holding');
+      }
+      if (mounted) {
+        setState(() {
+          _currentStatus = 'cancelled';
+          _isExpiringPayment = false;
+        });
+        showGlassToast(context, 'booking.payment_expired_toast'.tr(), isError: true);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isExpiringPayment = false);
+    }
+  }
+
+  Future<void> _resumeBookingPayment() async {
+    if (!_isAwaitingPayment || _isPayingNow) return;
+    _isPayingNow = true;
+    try {
+      final db = Supabase.instance.client;
+      final user = db.auth.currentUser;
+      final targetId = _resolvedBookingDbId ?? widget.bookingDbId;
+      final displayRef = NgamRef.isValid(widget.bookingId)
+          ? widget.bookingId.replaceAll('#', '').toUpperCase()
+          : (_rawBookingMeta['short_ref']?.toString().trim().isNotEmpty == true
+              ? _rawBookingMeta['short_ref'].toString().trim().toUpperCase()
+              : NgamRef.booking(targetId ?? widget.bookingId));
+
+      final double amount = _totalPriceNum > 0
+          ? _totalPriceNum
+          : _parsePriceDouble(_displayTotalPrice);
+      final String initMethod = (_rawBookingMeta['payment_type'] ??
+              _displayPaymentMethod ??
+              'duitnow')
+          .toString();
+      final int remSecs = _paymentRemainingSeconds > 30
+          ? _paymentRemainingSeconds.clamp(60, 600)
+          : 300;
+
+      String nextPayStatus = 'paid';
+      String nextMethodName = _displayPaymentMethod ?? 'DuitNow QR';
+      String nextMethodType = initMethod;
+      String txRef = '';
+
+      final bool paid = await CustomerPaymentModal.show(
+        context: context,
+        amount: amount,
+        orderTitle: 'Tempahan $_displayCategory - ${widget.shopName}',
+        shopName: widget.shopName,
+        orderId: displayRef,
+        customerName: _rawBookingMeta['customer_name']?.toString(),
+        customerEmail: user?.email,
+        customerPhone: _rawBookingMeta['phone']?.toString(),
+        initialMethod: initMethod,
+        holdDurationSeconds: remSecs,
+        onPaymentSuccess: (method, ref) async {
+          txRef = ref;
+          final lowerM = method.trim().toLowerCase();
+          if (lowerM.contains('cash') || lowerM.contains('tunai')) {
+            nextPayStatus = 'unpaid';
+            nextMethodType = 'cash';
+            nextMethodName = 'booking.pay_counter_title'.tr();
+          } else {
+            nextPayStatus = 'paid';
+            if (method.trim().isNotEmpty) nextMethodType = method.trim();
+          }
+        },
+      );
+
+      bool confirmedPaid = paid;
+      if (!confirmedPaid) {
+        try {
+          Map<String, dynamic>? row;
+          if (targetId != null && targetId.isNotEmpty) {
+            row = await db
+                .from('bookings')
+                .select('status, booking_metadata')
+                .eq('id', targetId)
+                .maybeSingle();
+          }
+          final meta = row?['booking_metadata'];
+          if (meta is Map && meta['payment_status']?.toString().toLowerCase() == 'paid') {
+            confirmedPaid = true;
+            nextPayStatus = 'paid';
+            final dbRef = (meta['transaction_ref'] ?? meta['chip_purchase_id'])?.toString() ?? '';
+            if (dbRef.isNotEmpty) txRef = dbRef;
+          }
+        } catch (_) {}
+      }
+
+      if (confirmedPaid) {
+        final updatedMeta = {
+          ..._rawBookingMeta,
+          'short_ref': displayRef,
+          'booking_id': displayRef,
+          'payment_status': nextPayStatus,
+          'payment_method': nextMethodName,
+          'payment_type': nextMethodType,
+          if (txRef.isNotEmpty) 'transaction_ref': txRef,
+        };
+        if (targetId != null && targetId.isNotEmpty) {
+          await db.from('bookings').update({
+            'status': 'pending',
+            'booking_metadata': updatedMeta,
+          }).eq('id', targetId);
+        }
+        _paymentExpiryTimer?.cancel();
+        if (mounted) {
+          setState(() {
+            _currentStatus = 'pending';
+            _displayPaymentStatus = nextPayStatus;
+            _displayPaymentMethod = nextMethodName;
+            _rawBookingMeta = updatedMeta;
+          });
+          showGlassToast(
+            context,
+            'booking.payment_confirmed_toast'.tr(),
+            type: GlassToastType.success,
+          );
+        }
+      }
+    } finally {
+      _isPayingNow = false;
+    }
   }
 
   void _applyBookingRow(Map<String, dynamic> row) {
@@ -109,6 +337,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     final meta = row['booking_metadata'] is Map
         ? Map<String, dynamic>.from(row['booking_metadata'] as Map)
         : <String, dynamic>{};
+    if (meta.isNotEmpty) _rawBookingMeta = meta;
 
     bool dateOrTimeChanged = false;
     if (dbStatus != null && dbStatus.isNotEmpty) {
@@ -131,14 +360,28 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     }
     final metaProvider = meta['provider_name']?.toString().trim() ?? '';
     if (metaProvider.isNotEmpty) _displayProvider = metaProvider;
-    if (dbService.isNotEmpty) _displayCategory = dbService;
+    if (dbService.isNotEmpty && dbService.toLowerCase() != 'holding...') {
+      _displayCategory = dbService;
+    }
     if (dbTotal != null && dbTotal > 0) {
+      _totalPriceNum = dbTotal;
       _displayTotalPrice = 'RM${dbTotal == dbTotal.roundToDouble() ? dbTotal.toInt() : dbTotal.toStringAsFixed(2)}';
     }
     final metaPayMethod = meta['payment_method']?.toString().trim() ?? '';
     if (metaPayMethod.isNotEmpty) _displayPaymentMethod = metaPayMethod;
     final metaPayStatus = meta['payment_status']?.toString().trim() ?? '';
     if (metaPayStatus.isNotEmpty) _displayPaymentStatus = metaPayStatus;
+
+    // Resolve payment hold expiry timestamp for awaiting-payment bookings
+    if (_isAwaitingPayment) {
+      final expStr = meta['payment_expires_at']?.toString().trim() ?? '';
+      final parsedExp = expStr.isNotEmpty ? DateTime.tryParse(expStr)?.toLocal() : null;
+      final createdDt = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
+      _paymentExpiresAt = parsedExp ?? (createdDt?.add(const Duration(minutes: 10))) ?? DateTime.now().add(const Duration(minutes: 10));
+      _syncPaymentExpiryTimer();
+    } else {
+      _paymentExpiryTimer?.cancel();
+    }
 
     if (dateOrTimeChanged && _currentStatus != 'cancelled') {
       _targetDateTime = _parseBookingDateTime(
@@ -159,13 +402,13 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
       if (_resolvedBookingDbId != null && _resolvedBookingDbId!.isNotEmpty) {
         found = await Supabase.instance.client
             .from('bookings')
-            .select('id, status, booking_date, booking_time, service_name, total_price, booking_metadata')
+            .select('id, status, booking_date, booking_time, service_name, total_price, booking_metadata, created_at')
             .eq('id', _resolvedBookingDbId!)
             .maybeSingle();
       } else if (widget.bookingId.isNotEmpty) {
         found = await Supabase.instance.client
             .from('bookings')
-            .select('id, status, booking_date, booking_time, service_name, total_price, booking_metadata')
+            .select('id, status, booking_date, booking_time, service_name, total_price, booking_metadata, created_at')
             .eq('booking_metadata->>booking_id', widget.bookingId)
             .maybeSingle();
       }
@@ -225,6 +468,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   void dispose() {
     _statusSubscription?.cancel();
     _timer?.cancel();
+    _paymentExpiryTimer?.cancel();
     super.dispose();
   }
 
@@ -936,6 +1180,100 @@ Disahkan melalui aplikasi *Ngam*.
                         ],
                       ),
                     )
+                  else if (_isAwaitingPayment) ...[
+                    Container(
+                      width: double.infinity,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.14 : 0.10),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.40),
+                        ),
+                      ),
+                      child: Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF59E0B).withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const HugeIcon(
+                                  icon: HugeIcons.strokeRoundedClock01,
+                                  color: Color(0xFFF59E0B),
+                                  size: 14,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  'order_status.awaiting_payment_countdown'.tr(args: [
+                                    '${(_paymentRemainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_paymentRemainingSeconds % 60).toString().padLeft(2, '0')}',
+                                  ]),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFF59E0B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            'order_status.status_awaiting_payment_title'.tr(),
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'booking.awaiting_payment_desc'.tr(),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: isDark ? Colors.white70 : const Color(0xFF475569),
+                              height: 1.4,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: _resumeBookingPayment,
+                              icon: const HugeIcon(
+                                icon: HugeIcons.strokeRoundedWallet02,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                              label: Text(
+                                'order_status.pay_now_btn'.tr(args: [_displayTotalPrice]),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFF59E0B),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ]
                   else ...[
                     //  LIVE STATUS STEP TRACKER CARD
                     _buildLiveStatusTrackerCard(context, isDark),
@@ -1148,7 +1486,9 @@ Disahkan melalui aplikasi *Ngam*.
                                 'booking.payment_status_label'.tr(),
                                 _displayPaymentStatus == 'paid'
                                     ? 'booking.status_paid'.tr()
-                                    : 'booking.status_pay_at_counter'.tr(),
+                                    : (_isAwaitingPayment
+                                        ? 'booking.status_awaiting_payment'.tr()
+                                        : 'booking.status_pay_at_counter'.tr()),
                                 isDark,
                                 isBold: true,
                               ),
@@ -1159,8 +1499,8 @@ Disahkan melalui aplikasi *Ngam*.
                         // Dashed Divider 2
                         _buildDashedDivider(isDark),
 
-                        //  Only show QR if NOT cancelled!
-                        if (!isCancelledNow)
+                        //  Only show check-in QR once NOT cancelled AND NOT awaiting online payment!
+                        if (!isCancelledNow && !_isAwaitingPayment)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 24),
                             child: Container(
@@ -1180,7 +1520,7 @@ Disahkan melalui aplikasi *Ngam*.
                             ),
                           )
                         else
-                          const SizedBox(height: 24), // Gives the card some breathing room at the bottom if cancelled!
+                          const SizedBox(height: 24), // Breathing room if cancelled or awaiting payment
                       ],
                     ),
                   ),
