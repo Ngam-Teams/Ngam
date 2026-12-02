@@ -42,44 +42,62 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  static String? _cachedUid;
+  static int _cachedOrdersCount = 0;
+  static int _cachedBookingsCount = 0;
+
   int _ordersCount = 0;
   int _bookingsCount = 0;
+  String? _loadedForUid;
   bool _isCheckingUpdate = false;
 
   @override
   void initState() {
     super.initState();
     EreceiptService.init();
-    _loadStats();
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid != null && uid == _cachedUid) {
+      _ordersCount = _cachedOrdersCount;
+      _bookingsCount = _cachedBookingsCount;
+    }
+    if (uid != null) {
+      _loadedForUid = uid;
+      _loadStats(uid);
+    }
   }
 
-  Future<void> _loadStats() async {
-    final user = context.read<AuthProvider>().user;
-    if (user == null) return;
+  Future<void> _loadStats([String? overrideUid]) async {
+    final uid = overrideUid ??
+        context.read<AuthProvider>().user?.id ??
+        Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null || uid.isEmpty) return;
 
     try {
       final client = Supabase.instance.client;
-      final results = await Future.wait([
+      final results = await Future.wait<int>([
         client
             .from('orders')
-            .select('id')
-            .eq('owner_user_id', user.id)
-            .catchError((_) => <dynamic>[]),
+            .count(CountOption.exact)
+            .eq('owner_user_id', uid)
+            .catchError((_) => _ordersCount),
         client
             .from('bookings')
-            .select('id')
-            .eq('customer_id', user.id)
+            .count(CountOption.exact)
+            .eq('customer_id', uid)
             .neq('status', 'holding')
-            .catchError((_) => <dynamic>[]),
+            .catchError((_) => _bookingsCount),
       ]);
 
-      final ordersList = results[0] as List;
-      final bookingsList = results[1] as List;
+      final ordersCount = results[0];
+      final bookingsCount = results[1];
+      _cachedUid = uid;
+      _cachedOrdersCount = ordersCount;
+      _cachedBookingsCount = bookingsCount;
 
       if (mounted) {
         setState(() {
-          _ordersCount = ordersList.length;
-          _bookingsCount = bookingsList.length;
+          _ordersCount = ordersCount;
+          _bookingsCount = bookingsCount;
         });
       }
     } catch (_) {}
@@ -143,6 +161,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final isDark = themeProvider.isDarkMode;
     final bool isProfileLoading = user == null && authProvider.isInitializing;
 
+
+    if (user != null && _loadedForUid != user.id) {
+      _loadedForUid = user.id;
+      if (_cachedUid == user.id) {
+        _ordersCount = _cachedOrdersCount;
+        _bookingsCount = _cachedBookingsCount;
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _loadStats(user.id);
+      });
+    }
 
     return Scaffold(
       backgroundColor: Colors.transparent,
@@ -293,6 +322,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     label: 'profile.stat_orders'.tr(),
                                     value: '$_ordersCount',
                                     icon: HugeIcons.strokeRoundedInvoice01,
+                                    onTap: () async {
+                                      await Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => const MyBookingsView(
+                                            initialCategoryFilter: 2,
+                                          ),
+                                        ),
+                                      );
+                                      if (mounted) _loadStats();
+                                    },
                                   ),
                                   const SizedBox(width: 10),
                                   _StatCardGlass(
@@ -300,6 +340,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     label: 'profile.stat_bookings'.tr(),
                                     value: '$_bookingsCount',
                                     icon: HugeIcons.strokeRoundedCalendar03,
+                                    onTap: () async {
+                                      await Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => const MyBookingsView(
+                                            initialCategoryFilter: 1,
+                                          ),
+                                        ),
+                                      );
+                                      if (mounted) _loadStats();
+                                    },
                                   ),
                                   const SizedBox(width: 10),
                                   _StatCardGlass(
@@ -307,6 +358,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     label: 'profile.stat_points'.tr(),
                                     value: '$pts',
                                     icon: HugeIcons.strokeRoundedStar,
+                                    onTap: () async {
+                                      await Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => const WalletScreen(),
+                                        ),
+                                      );
+                                      if (mounted) _loadStats();
+                                    },
                                   ),
                                 ],
                               );
@@ -1176,12 +1236,14 @@ class _StatCardGlass extends StatelessWidget {
   final String value;
   final dynamic icon;
   final bool isDark;
+  final VoidCallback? onTap;
 
   const _StatCardGlass({
     required this.label,
     required this.value,
     required this.icon,
     required this.isDark,
+    this.onTap,
   });
 
   @override
@@ -1202,8 +1264,13 @@ class _StatCardGlass extends StatelessWidget {
           saturation: 1.0,
           chromaticAberration: 0.0,
         ),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(24.0),
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 16),
           decoration: BoxDecoration(
             color: isDark
                 ? Colors.white.withValues(alpha: 0.05)
@@ -1242,6 +1309,8 @@ class _StatCardGlass extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+            ),
           ),
         ),
       ),
