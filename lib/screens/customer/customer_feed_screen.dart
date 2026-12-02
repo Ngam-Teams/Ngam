@@ -5992,8 +5992,8 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                                     minWidth: 32,
                                     minHeight: 36,
                                   ),
-                                  icon: Icon(
-                                    Icons.image_outlined,
+                                  icon: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedImage01,
                                     size: 20,
                                     color: _pendingImageBytes != null
                                         ? const Color(0xFF00E5FF)
@@ -6014,10 +6014,10 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                                     minWidth: 32,
                                     minHeight: 36,
                                   ),
-                                  icon: Icon(
-                                    _showEmojiStrip
-                                        ? Icons.keyboard_alt_outlined
-                                        : Icons.sentiment_satisfied_alt_outlined,
+                                  icon: HugeIcon(
+                                    icon: _showEmojiStrip
+                                        ? HugeIcons.strokeRoundedKeyboard
+                                        : HugeIcons.strokeRoundedSmile,
                                     size: 20,
                                     color: _showEmojiStrip
                                         ? const Color(0xFF00E5FF)
@@ -6035,8 +6035,8 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                                     minWidth: 30,
                                     minHeight: 36,
                                   ),
-                                  icon: Icon(
-                                    Icons.alternate_email_rounded,
+                                  icon: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedAt,
                                     size: 19.5,
                                     color: isDark
                                         ? Colors.white70
