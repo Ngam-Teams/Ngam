@@ -1,8 +1,8 @@
 {
-  "version": "1.0.207",
-  "build_number": 180,
-  "released_at": "2026-12-02T17:15:46Z",
+  "version": "1.0.208",
+  "build_number": 181,
+  "released_at": "2026-12-02T17:21:08Z",
   "changelog": [
-    "Baiki sepenuhnya aliran tempahan prabayar (Menunggu Pembayaran) merentas semua jenis perniagaan: tidak lagi hilang apabila keluar dari skrin bayaran, terus muncul dalam Tempahan & Pesanan dengan status Menunggu Pembayaran, pemasa 10 minit, butang Bayar Sekarang & Batal, serta tamat tempoh automatik."
+    "Baiki laluan selepas bayaran tempahan (PaymentResultScreen) supaya terus membuka Tiket Tempahan (BookingTicketScreen) dan bukan Penjejakan Pesanan, kekalkan tempahan menunggu bayaran apabila kembali dari FPX, serta formatkan slug kategori seperti futsal_court kepada Gelanggang Futsal."
   ]
 }

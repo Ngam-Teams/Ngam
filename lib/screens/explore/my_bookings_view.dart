@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../utils/business_industry_helper.dart';
+import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import '../../utils/payment_method_formatter.dart';
 import '../../widgets/glass_nav_button.dart';
@@ -606,7 +607,11 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                                 'serviceName': serviceName,
                                 'providerName': providerName,
                                 'specialRequest': specialRequest,
-                                'category': meta['category'] ?? biz?['business_industry'] ?? 'my_bookings.default_service'.tr(),
+                                'category': (() {
+                                  final rawCat = (meta['category'] ?? biz?['business_industry'] ?? '').toString().trim();
+                                  if (rawCat.isEmpty) return 'my_bookings.default_service'.tr();
+                                  return NgamCategoryCatalog.formatShopLabel({'business_type': rawCat});
+                                })(),
                                 'img': shopImg,
                                 'date': displayDate,
                                 'rawDate': dbItem['booking_date']?.toString() ?? '',

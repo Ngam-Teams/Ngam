@@ -4,11 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:easy_localization/easy_localization.dart';
+import '../explore/booking_ticket_screen.dart';
 import '../explore/business_store_view.dart';
 import '../explore/order_status_tracker_screen.dart';
 import '../../services/chip_payment_service.dart';
 import '../../services/store_cart_service.dart';
 import '../../utils/glass_toast.dart';
+import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import '../../utils/payment_method_formatter.dart';
 import 'ereceipt_screen.dart';
@@ -190,31 +192,36 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
                 .eq('id', orderRow['id'].toString());
             orderRow['payment_status'] = 'paid';
           } catch (_) {}
+        } else if (isBookingRecord) {
+          final existingMeta = orderRow['booking_metadata'] is Map
+              ? Map<String, dynamic>.from(orderRow['booking_metadata'] as Map)
+              : <String, dynamic>{};
+          final curStatus = (orderRow['status'] ?? '').toString().toLowerCase();
+          final curPayStatus = (existingMeta['payment_status'] ?? '').toString().toLowerCase();
+          if (curStatus == 'holding' || curPayStatus != 'paid') {
+            final updatedMeta = {
+              ...existingMeta,
+              'payment_status': 'paid',
+            };
+            try {
+              await db.from('bookings').update({
+                if (curStatus == 'holding') 'status': 'pending',
+                'booking_metadata': updatedMeta,
+              }).eq('id', orderRow['id'].toString());
+              if (curStatus == 'holding') orderRow['status'] = 'pending';
+              orderRow['booking_metadata'] = updatedMeta;
+            } catch (_) {}
+          }
         }
         if (bizId.isNotEmpty) {
           StoreCartService.clearShop(bizId);
         }
       } else {
         // Gaya Shopee & TikTok Shop:
-        // Jangan batalkan pesanan produk/makanan secara automatik apabila pembayaran belum selesai!
-        // Kekalkan pesanan sebagai 'pending' (Menunggu Pembayaran) dan kosongkan troli supaya pelanggan
-        // boleh membayar semula, menukar kaedah bayaran, atau membatalkan (dengan memilih sebab) dalam tempoh 15 minit.
-        if (!isBookingRecord) {
-          if (bizId.isNotEmpty) {
-            StoreCartService.clearShop(bizId);
-          }
-        } else if (orderRow['status']?.toString().toLowerCase() == 'holding') {
-          final meta = orderRow['booking_metadata'];
-          final metaPaid = meta is Map && meta['payment_status']?.toString().toLowerCase() == 'paid';
-          if (!metaPaid) {
-            try {
-              await db.from('bookings').delete().eq('id', orderRow['id'].toString());
-            } catch (_) {
-              try {
-                await db.from('bookings').update({'status': 'cancelled'}).eq('id', orderRow['id'].toString());
-              } catch (_) {}
-            }
-          }
+        // Kekalkan pesanan produk & tempahan prabayar sebagai Menunggu Pembayaran (JANGAN padam)
+        // supaya pelanggan boleh sambung bayar semula atau batalkan di Tempahan & Pesanan.
+        if (!isBookingRecord && bizId.isNotEmpty) {
+          StoreCartService.clearShop(bizId);
         }
       }
     }
@@ -520,50 +527,113 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
 
                 // Action Buttons
                 if ((isSuccess || isAwaitingPayment) && widget.orderId != null && widget.orderId!.isNotEmpty) ...[
-                  SizedBox(
-                    width: double.infinity,
-                    height: 52,
-                    child: ElevatedButton.icon(
-                      onPressed: () {
-                        Navigator.of(context).pushReplacement(
-                          MaterialPageRoute(
-                            builder: (_) => OrderStatusTrackerScreen(
-                              orderId: _orderData?['id']?.toString() ?? widget.orderId!,
-                              shopId: _orderData?['business_id']?.toString(),
-                              shopName: shopName,
-                              totalAmount: totalAmount ?? 0.0,
-                              paymentMethod: _orderData?['payment_method']?.toString(),
-                              fulfillmentType: _fulfillmentLabel,
-                              items: _orderItems,
+                  Builder(
+                    builder: (context) {
+                      final bool isBooking = _isBookingRecord || NgamRef.isBookingReference(widget.orderId);
+                      return SizedBox(
+                        width: double.infinity,
+                        height: 52,
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            if (isBooking) {
+                              final meta = _orderData?['booking_metadata'] is Map
+                                  ? Map<String, dynamic>.from(_orderData!['booking_metadata'] as Map)
+                                  : <String, dynamic>{};
+                              final rawDate = _orderData?['booking_date']?.toString() ?? '';
+                              String formattedDate = rawDate;
+                              if (rawDate.isNotEmpty) {
+                                final parsed = DateTime.tryParse(rawDate);
+                                if (parsed != null) {
+                                  formattedDate = DateFormat('EEE, d MMM').format(parsed);
+                                }
+                              }
+                              final rawCat = (meta['service_name'] ??
+                                      _orderData?['service_name'] ??
+                                      meta['category'] ??
+                                      _businessData?['business_type'] ??
+                                      '')
+                                  .toString()
+                                  .trim();
+                              final cleanCat = rawCat.isNotEmpty && rawCat.toLowerCase() != 'holding...'
+                                  ? NgamCategoryCatalog.formatShopLabel({'business_type': rawCat})
+                                  : 'my_bookings.default_service'.tr();
+                              final bizLogo = _businessData?['business_logo_url']?.toString().trim() ?? '';
+                              final bizCover = _businessData?['business_cover_url']?.toString().trim() ?? '';
+                              final shopImg = bizLogo.isNotEmpty
+                                  ? bizLogo
+                                  : (bizCover.isNotEmpty ? bizCover : (meta['shop_image']?.toString() ?? ''));
+                              final totalStr = totalAmount != null
+                                  ? 'RM${totalAmount == totalAmount.roundToDouble() ? totalAmount.toInt() : totalAmount.toStringAsFixed(2)}'
+                                  : (meta['total_price']?.toString() ?? 'RM0');
+
+                              Navigator.of(context).pushReplacement(
+                                MaterialPageRoute(
+                                  builder: (_) => BookingTicketScreen(
+                                    shopId: _orderData?['business_id']?.toString() ?? '',
+                                    shopName: shopName,
+                                    category: cleanCat,
+                                    shopImage: shopImg,
+                                    providerName: (meta['provider_name'] ?? meta['court_name'] ?? 'my_bookings.default_staff'.tr()).toString(),
+                                    date: formattedDate,
+                                    time: _orderData?['booking_time']?.toString() ?? '',
+                                    totalPrice: totalStr,
+                                    bookingId: displayOrderId,
+                                    status: (_orderData?['status']?.toString() ?? (isSuccess ? 'pending' : 'holding')).toLowerCase(),
+                                    bookingDbId: _orderData?['id']?.toString(),
+                                    paymentMethod: meta['payment_method']?.toString(),
+                                    paymentStatus: isSuccess
+                                        ? 'paid'
+                                        : (meta['payment_status']?.toString() ?? 'pending'),
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            Navigator.of(context).pushReplacement(
+                              MaterialPageRoute(
+                                builder: (_) => OrderStatusTrackerScreen(
+                                  orderId: _orderData?['id']?.toString() ?? widget.orderId!,
+                                  shopId: _orderData?['business_id']?.toString(),
+                                  shopName: shopName,
+                                  totalAmount: totalAmount ?? 0.0,
+                                  paymentMethod: _orderData?['payment_method']?.toString(),
+                                  fulfillmentType: _fulfillmentLabel,
+                                  items: _orderItems,
+                                ),
+                              ),
+                            );
+                          },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isAwaitingPayment ? const Color(0xFFF59E0B) : const Color(0xFF2196F3),
+                            foregroundColor: Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
                             ),
                           ),
-                        );
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isAwaitingPayment ? const Color(0xFFF59E0B) : const Color(0xFF2196F3),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
+                          icon: HugeIcon(
+                            icon: isAwaitingPayment
+                                ? HugeIcons.strokeRoundedWallet02
+                                : (isBooking
+                                    ? HugeIcons.strokeRoundedTicket02
+                                    : HugeIcons.strokeRoundedDeliveryTruck01),
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                          label: Text(
+                            isAwaitingPayment
+                                ? 'payment_result.pay_now_btn'.tr()
+                                : (isBooking
+                                    ? 'my_bookings.action_view_ticket'.tr()
+                                    : 'payment_result.track_order_btn'.tr()),
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
-                      ),
-                      icon: HugeIcon(
-                        icon: isAwaitingPayment
-                            ? HugeIcons.strokeRoundedWallet02
-                            : HugeIcons.strokeRoundedDeliveryTruck01,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                      label: Text(
-                        isAwaitingPayment
-                            ? 'payment_result.pay_now_btn'.tr()
-                            : 'payment_result.track_order_btn'.tr(),
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 10),
                   if (isSuccess) ...[
