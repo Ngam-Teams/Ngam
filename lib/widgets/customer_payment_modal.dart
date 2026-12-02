@@ -723,59 +723,21 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
         if (didPop) return;
         handleBackAction();
       },
-      child: GlassScaffold(
+      child: Scaffold(
         backgroundColor: pageBg,
-        isDark: isDark,
-        title: _pageTitle,
-        subtitle: widget.shopName,
-        onBack: handleBackAction,
-        actions: [
-          if (showCountdown)
-            Container(
-              height: 44,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(100),
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.85),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.14)
-                      : Colors.black.withValues(alpha: 0.08),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const HugeIcon(
-                    icon: HugeIcons.strokeRoundedTime02,
-                    color: Color(0xFFED0058),
-                    size: 14,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    '${(_secondsRemaining ~/ 60).toString().padLeft(2, '0')}:${(_secondsRemaining % 60).toString().padLeft(2, '0')}',
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-        body: SingleChildScrollView(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 76, 16, 32),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 460),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(16, 82, 16, 32),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
                     // =========================================================
                     // STEP 1: PILIH KAEDAH BAYARAN
                     // =========================================================
@@ -1577,12 +1539,67 @@ $thanksStr
                       ),
                     ],
                   ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              FloatingTopBar(
+                isDark: isDark,
+                leading: GlassNavButton.back(
+                  context: context,
+                  isDark: isDark,
+                  onBack: handleBackAction,
+                  size: 44,
+                  iconSize: 20,
+                ),
+                title: _pageTitle,
+                subtitle: widget.shopName,
+                actions: showCountdown
+                    ? [
+                        Container(
+                          height: 44,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(100),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.white.withValues(alpha: 0.85),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.14)
+                                  : Colors.black.withValues(alpha: 0.08),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const HugeIcon(
+                                icon: HugeIcons.strokeRoundedTime02,
+                                color: Color(0xFFED0058),
+                                size: 14,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                '${(_secondsRemaining ~/ 60).toString().padLeft(2, '0')}:${(_secondsRemaining % 60).toString().padLeft(2, '0')}',
+                                style: TextStyle(
+                                  color: textPrimary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  fontFeatures: const [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ]
+                    : null,
+              ),
+            ],
           ),
         ),
-      );
+      ),
+    );
   }
 
   Widget _buildStepLine(String numText, String text, Color textColor) {
