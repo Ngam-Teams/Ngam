@@ -2149,18 +2149,34 @@ class _BookingsViewState extends State<BookingsView> {
     final uid = Supabase.instance.client.auth.currentUser?.id;
     if (uid == null || uid.isEmpty) return;
     if (_customerPhoneCtrl.text.trim().isNotEmpty &&
-        _customerNameCtrl.text.trim().isNotEmpty) {
+        _customerNameCtrl.text.trim().isNotEmpty &&
+        _customerNameCtrl.text.trim() != 'Guest') {
       return;
     }
     try {
       final row = await Supabase.instance.client
           .from('users')
           .select('user_phone, user_name')
-          .eq('user_id', uid)
+          .eq('id', uid)
           .maybeSingle();
-      if (!mounted || row == null) return;
-      final dbPhone = (row['user_phone'] ?? '').toString().trim();
-      final dbName = (row['user_name'] ?? '').toString().trim();
+      if (!mounted) return;
+      String dbPhone = (row?['user_phone'] ?? '').toString().trim();
+      final dbName = (row?['user_name'] ?? '').toString().trim();
+
+      if (dbPhone.isEmpty) {
+        try {
+          final addr = await Supabase.instance.client
+              .from('user_addresses')
+              .select('phone')
+              .eq('user_id', uid)
+              .order('is_default', ascending: false)
+              .limit(1)
+              .maybeSingle();
+          dbPhone = (addr?['phone'] ?? '').toString().trim();
+        } catch (_) {}
+      }
+
+      if (!mounted) return;
       if (_customerPhoneCtrl.text.trim().isEmpty && dbPhone.isNotEmpty) {
         _customerPhoneCtrl.text = dbPhone;
         UserData.userPhone.value = dbPhone;

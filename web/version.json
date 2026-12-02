@@ -1,8 +1,8 @@
 {
-  "version": "1.0.210",
-  "build_number": 183,
-  "released_at": "2026-12-02T17:35:23Z",
+  "version": "1.0.211",
+  "build_number": 184,
+  "released_at": "2026-12-02T17:38:07Z",
   "changelog": [
-    "Baiki pengiraan tempoh berganda (double-counting) dalam _isSingleSlotAvailable/_rowTakesSlot supaya tempahan gelanggang 4 jam (cth. 09:00–13:00 apabila 15:00 ditempah) tidak disekat secara salah."
+    "Baiki auto-isi nombor telefon pelanggan di skrin Tempahan (bookings_view.dart) yang sebelum ini menyemak ruangan eq('user_id') — kini menyemak eq('id') dari public.users dengan fallback ke user_addresses."
   ]
 }
