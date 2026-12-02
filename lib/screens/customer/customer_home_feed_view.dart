@@ -2568,7 +2568,9 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                'RM${product.minPrice.toStringAsFixed(2)}',
+                                product.id.startsWith('court::')
+                                    ? 'RM${product.minPrice.toStringAsFixed(2)}${'store.court_per_hour_compact'.tr()}'
+                                    : 'RM${product.minPrice.toStringAsFixed(2)}',
                                 maxLines: 1,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
@@ -2998,7 +3000,9 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            product.formattedMinPrice,
+                            product.id.startsWith('court::')
+                                ? '${product.formattedMinPrice}${'store.court_per_hour_compact'.tr()}'
+                                : product.formattedMinPrice,
                             maxLines: 1,
                             style: const TextStyle(
                               color: Color(0xFF3B82F6),

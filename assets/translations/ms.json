@@ -1363,6 +1363,7 @@
     "booking_pill_night_led": "Lampu LED Malam",
     "courts_section_title": "Senarai Gelanggang",
     "court_per_hour": "/ jam",
+    "court_per_hour_compact": "/jam",
     "court_book_btn": "Tempah"
   },
   "feed": {

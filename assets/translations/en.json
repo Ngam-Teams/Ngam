@@ -1363,6 +1363,7 @@
     "booking_pill_night_led": "Night LED",
     "courts_section_title": "Available Courts",
     "court_per_hour": "/ hr",
+    "court_per_hour_compact": "/hour",
     "court_book_btn": "Book Court"
   },
   "feed": {

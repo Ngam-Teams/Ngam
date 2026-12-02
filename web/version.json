@@ -1,8 +1,8 @@
 {
-  "version": "1.0.177",
-  "build_number": 150,
-  "released_at": "2026-12-02T04:56:31Z",
+  "version": "1.0.178",
+  "build_number": 151,
+  "released_at": "2026-12-02T04:59:08Z",
   "changelog": [
-    "Baiki ralat tempahan gelanggang/sukan yang gagal semasa klik Teruskan kerana ID gelanggang (court_...) dihantar ke ruangan UUID staff_id — kini disimpan dalam booking_metadata dengan sokongan fallback automatik."
+    "Tambah imbuhan /jam (BM) dan /hour (EN) selepas harga pada kad gelanggang di halaman Utama Ngam."
   ]
 }
