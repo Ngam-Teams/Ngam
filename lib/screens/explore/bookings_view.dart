@@ -2444,9 +2444,7 @@ class _BookingsViewState extends State<BookingsView> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     HugeIcon(
-                      icon: isDone
-                          ? HugeIcons.strokeRoundedCheckmarkCircle02
-                          : steps[i].icon,
+                      icon: steps[i].icon,
                       size: 14,
                       color: isActive
                           ? _accentPrimary

@@ -1,8 +1,9 @@
 {
-  "version": "1.0.204",
-  "build_number": 177,
-  "released_at": "2026-12-02T16:35:25Z",
+  "version": "1.0.205",
+  "build_number": 178,
+  "released_at": "2026-12-02T16:57:54Z",
   "changelog": [
+    "Stepper tempahan: ringkaskan 'Slot & Staf' kepada 'Slot' & kekalkan HugeIcon tersendiri untuk Slot, Servis dan Sahkan",
     "Baiki punca sebenar ralat tempahan gelanggang (tidak lagi menulis ID bukan-UUID court_... ke booking_metadata.staff_id yang menyebabkan trigger DB prevent_booking_overlap gagal ::uuid cast) + migrasi hotfix SQL untuk semakan pertindihan per-gelanggang."
   ]
 }
