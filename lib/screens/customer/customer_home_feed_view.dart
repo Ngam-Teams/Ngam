@@ -152,7 +152,6 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     });
   }
 
-<<<<<<< Updated upstream
   void _onExternalRefresh() {
     if (!mounted) return;
     if (_scrollController.hasClients && _scrollController.offset > 0) {
@@ -163,14 +162,14 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       );
     }
     _refreshIndicatorKey.currentState?.show();
-=======
+  }
+
   Future<void> _syncPersonalizationFromCloud({bool force = false}) async {
     final bool updated = await HomePersonalizationService.instance.syncFromSupabase(force: force);
     if (!mounted || !updated || _discoveryProducts.isEmpty) return;
     setState(() {
       _discoveryProducts = _rankDiscoveryProducts(_discoveryProducts);
     });
->>>>>>> Stashed changes
   }
 
   @override

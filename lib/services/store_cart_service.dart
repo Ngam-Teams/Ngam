@@ -119,11 +119,8 @@ class StoreCartService {
       ));
     }
     notifier.value = updated;
-<<<<<<< Updated upstream
     _notifyGlobal();
-=======
     unawaited(HomePersonalizationService.instance.recordAddToCart(product));
->>>>>>> Stashed changes
   }
 
   static void updateQuantity(

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.191",
-  "build_number": 164,
-  "released_at": "2026-12-02T10:23:53Z",
+  "version": "1.0.192",
+  "build_number": 165,
+  "released_at": "2026-12-02T10:25:02Z",
   "changelog": "Baiki bug harga DuitNow QR tidak menolak diskaun baucar (cth: NGAMBARU) bagi pesanan penghantaran kurier."
 }
