@@ -1,6 +1,6 @@
 {
-  "version": "1.0.189",
-  "build_number": "162",
-  "released_at": "2026-12-02T10:16:16Z",
-  "changelog": "Baiki overflow teks status kedai & jumlah item pada kad kedai di skrin butiran produk."
+  "version": "1.0.190",
+  "build_number": "163",
+  "released_at": "2026-12-02T10:23:42Z",
+  "changelog": "Baiki bug harga DuitNow QR tidak menolak diskaun baucar (cth: NGAMBARU) bagi pesanan penghantaran kurier."
 }

@@ -1646,35 +1646,49 @@ class _StoreCartViewState extends State<StoreCartView> {
               .select('id')
               .single();
         } catch (insertErr) {
-          debugPrint('[StoreCartView] Insert failed ($insertErr), attempting fallback...');
+          debugPrint('[StoreCartView] Insert failed ($insertErr), retrying with source=online while preserving discount & shipping...');
           try {
-            // If check constraint on source or new shipping/discount columns fail, fallback gracefully
-            final fallbackData = Map<String, dynamic>.from(baseOrderData)
-              ..remove('discount_cents')
-              ..remove('shipping_fee')
-              ..remove('shipping_service_id')
-              ..remove('shipping_courier_id')
+            // Fallback 1: Kekalkan discount_cents & semua kolum kurier, cuma tukar source -> 'online'
+            // (elak orders_source_check gugurkan diskaun baucar!)
+            final sourceFallback = Map<String, dynamic>.from(baseOrderData)
               ..['source'] = 'online';
             orderRes = await Supabase.instance.client
                 .from('orders')
-                .insert(fallbackData)
+                .insert(sourceFallback)
                 .select('id')
                 .single();
-          } catch (sourceErr) {
-            debugPrint('[StoreCartView] Fallback without payment_status: $sourceErr');
-            orderRes = await Supabase.instance.client
-                .from('orders')
-                .insert({
-                  'business_id': widget.shop['id'],
-                  'owner_user_id': user.id,
-                  'customer_name': customerName,
-                  'total': _total,
-                  'status': 'pending',
-                  'source': 'online',
-                  'notes': finalNotes,
-                })
-                .select('id')
-                .single();
+          } catch (shippingColErr) {
+            debugPrint('[StoreCartView] Fallback 1 failed ($shippingColErr), retrying without optional shipping columns (keeping discount_cents)...');
+            try {
+              // Fallback 2: Buang kolum kurier baharu sahaja, TETAP kekalkan discount_cents
+              final noShippingFallback = Map<String, dynamic>.from(baseOrderData)
+                ..remove('shipping_fee')
+                ..remove('courier_name')
+                ..remove('shipping_service_id')
+                ..remove('shipping_courier_id')
+                ..['source'] = 'online';
+              orderRes = await Supabase.instance.client
+                  .from('orders')
+                  .insert(noShippingFallback)
+                  .select('id')
+                  .single();
+            } catch (sourceErr) {
+              debugPrint('[StoreCartView] Fallback 2 failed ($sourceErr), minimal insert with discount_cents...');
+              orderRes = await Supabase.instance.client
+                  .from('orders')
+                  .insert({
+                    'business_id': widget.shop['id'],
+                    'owner_user_id': user.id,
+                    'customer_name': customerName,
+                    'total': _total,
+                    if (discountCents > 0) 'discount_cents': discountCents,
+                    'status': 'pending',
+                    'source': 'online',
+                    'notes': finalNotes,
+                  })
+                  .select('id')
+                  .single();
+            }
           }
         }
 
