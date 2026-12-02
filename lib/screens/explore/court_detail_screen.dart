@@ -4,7 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
+import '../../widgets/liquid_glass_compat.dart';
 
 import '../../widgets/glass_toast.dart';
 import '../../widgets/ngam_network_image.dart';
