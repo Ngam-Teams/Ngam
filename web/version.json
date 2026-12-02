@@ -1,8 +1,8 @@
 {
-  "version": "1.0.181",
-  "build_number": 154,
-  "released_at": "2026-12-02T05:47:19Z",
+  "version": "1.0.182",
+  "build_number": 155,
+  "released_at": "2026-12-02T07:34:48Z",
   "changelog": [
-    "Selaraskan butang bar atas Halaman Butiran Gelanggang 1:1 sama seperti Product Detail Screen (LiquidGlass Back + pil Kongsi & Hati merah penuh)."
+    "Sokong saat mula (trim) & paparan tempoh tepat klip muzik pada Ngam Feed & Halaman Muzik seperti TikTok."
   ]
 }

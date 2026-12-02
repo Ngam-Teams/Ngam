@@ -257,6 +257,10 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       final ctrl = VideoPlayerController.networkUrl(Uri.parse(musicUrl));
       _bgMusicController = ctrl;
       await ctrl.initialize();
+      final startSec = (post['music_start_seconds'] as num?)?.toInt() ?? 0;
+      if (startSec > 0) {
+        await ctrl.seekTo(Duration(seconds: startSec));
+      }
       await ctrl.setLooping(true);
       await ctrl.setVolume(_isMuted ? 0.0 : 1.0);
       if (mounted && _bgMusicUrl == musicUrl && widget.isTabActive && !_isModalOrRouteOpen) {
@@ -620,6 +624,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             music_title,
             music_artist,
             music_audio_url,
+            music_start_seconds,
+            music_duration_seconds,
             created_at,
             businesses (
               id,
@@ -745,6 +751,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             'music_title': row['music_title']?.toString() ?? '',
             'music_artist': row['music_artist']?.toString() ?? '',
             'music_audio_url': row['music_audio_url']?.toString() ?? '',
+            'music_start_seconds': (row['music_start_seconds'] as num?)?.toInt() ?? 0,
+            'music_duration_seconds': (row['music_duration_seconds'] as num?)?.toInt() ?? 30,
             'likes': hasServerLikes ? dbLikes : (isPostLiked && dbLikes == 0 ? 1 : dbLikes),
             'isLiked': isPostLiked,
             'isSaved': hasServerSaves

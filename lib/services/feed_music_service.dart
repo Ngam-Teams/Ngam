@@ -9,6 +9,7 @@ class FeedMusicTrack {
   final String artist;
   final String audioUrl;
   final String coverUrl;
+  final int startSeconds;
   final int durationSeconds;
   final String mood;
   final int useCount;
@@ -21,6 +22,7 @@ class FeedMusicTrack {
     required this.artist,
     required this.audioUrl,
     this.coverUrl = '',
+    this.startSeconds = 0,
     this.durationSeconds = 30,
     this.mood = 'trending',
     this.useCount = 1,
@@ -41,6 +43,7 @@ class FeedMusicTrack {
       artist: (row['artist'] ?? 'Ngam Audio').toString(),
       audioUrl: (row['audio_url'] ?? '').toString(),
       coverUrl: (row['cover_url'] ?? '').toString(),
+      startSeconds: (row['clip_start_seconds'] as num?)?.toInt() ?? 0,
       durationSeconds: (row['duration_seconds'] as num?)?.toInt() ?? 30,
       mood: (row['mood'] ?? 'trending').toString(),
       useCount: (row['use_count'] as num?)?.toInt() ?? 0,
@@ -75,6 +78,8 @@ class FeedMusicTrack {
     final String musicTitle = (post['music_title'] ?? post['musicTitle'] ?? '').toString();
     final String musicArtist = (post['music_artist'] ?? post['musicArtist'] ?? '').toString();
     final String musicAudioUrl = (post['music_audio_url'] ?? post['musicAudioUrl'] ?? '').toString();
+    final int musicStartSec = (post['music_start_seconds'] as num?)?.toInt() ?? 0;
+    final int musicDurSec = (post['music_duration_seconds'] as num?)?.toInt() ?? 30;
 
     if (musicTrackId.isNotEmpty || musicTitle.isNotEmpty) {
       return FeedMusicTrack(
@@ -83,6 +88,8 @@ class FeedMusicTrack {
         artist: musicArtist.isNotEmpty ? musicArtist : shopHandle,
         audioUrl: musicAudioUrl.isNotEmpty ? musicAudioUrl : _extractPostMediaUrl(post),
         coverUrl: shopAvatar,
+        startSeconds: musicStartSec,
+        durationSeconds: musicDurSec > 0 ? musicDurSec : 30,
         isOriginalSound: musicTrackId.isEmpty,
         sourcePostId: musicTrackId.isEmpty ? postId : null,
       );
