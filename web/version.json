@@ -1,8 +1,8 @@
 {
-  "version": "1.0.171",
-  "build_number": 144,
-  "released_at": "2026-12-02T04:11:29Z",
+  "version": "1.0.172",
+  "build_number": 145,
+  "released_at": "2026-12-02T04:23:59Z",
   "changelog": [
-    "Buang butang 'Search' di dalam bar carian Ngam Home supaya paparan bar carian lebih bersih dan minimal."
+    "Naik taraf bar carian & pil butang atas Ngam Home dengan lapisan kaca frosted (blur 14) supaya ikon & teks kekal jelas dibaca walaupun menatal di atas gambar produk yang gelap atau cerah."
   ]
 }

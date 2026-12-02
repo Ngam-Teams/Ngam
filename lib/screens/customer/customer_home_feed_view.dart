@@ -1208,23 +1208,26 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     NgamQrRouteHelper.handleScannedQr(context, rawData);
   }
 
-  // --- WIDGET 1: FLOATING SEARCH BAR + RIGHT PILL (1:1 VERBATIM COPY OF PRODUCT DETAILS _buildNavbarGlassShell) ---
+  // --- WIDGET 1: FLOATING SEARCH BAR + RIGHT PILL (ADAPTIVE FROSTED LIQUID GLASS) ---
   Widget _buildTopSearchHeader(bool isDark) {
     final bool isLoggedIn = Supabase.instance.client.auth.currentUser != null;
     final BoxDecoration navbarGlassDecoration = BoxDecoration(
+      color: isDark
+          ? const Color(0xFF0E111B).withValues(alpha: 0.42)
+          : Colors.white.withValues(alpha: 0.72),
       borderRadius: BorderRadius.circular(50),
       border: Border.all(
-        color: Colors.white.withValues(
-          alpha: isDark ? 0.15 : 0.4,
-        ),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.18)
+            : Colors.white.withValues(alpha: 0.88),
         width: 1.0,
       ),
       boxShadow: [
         BoxShadow(
           color: Colors.black.withValues(
-            alpha: isDark ? 0.2 : 0.05,
+            alpha: isDark ? 0.25 : 0.08,
           ),
-          blurRadius: 12,
+          blurRadius: 14,
           offset: const Offset(0, 4),
         ),
       ],
@@ -1233,7 +1236,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Search Bar (1:1 verbatim copy of Product Details _buildNavbarGlassShell)
+        // Search Bar (Adaptive Frosted Liquid Glass — readable over dark & light cards)
         Expanded(
           child: GestureDetector(
             onTap: () => _openSearchPage(),
@@ -1243,7 +1246,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
               settings: LiquidGlassSettings(
                 thickness: 0.1,
-                blur: 2.0,
+                blur: 14.0,
                 refractiveIndex: 1.0,
                 glassColor: Colors.transparent,
                 lightAngle: 45.0,
@@ -1260,7 +1263,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                   children: [
                     HugeIcon(
                       icon: HugeIcons.strokeRoundedSearch01,
-                      color: isDark ? Colors.white.withValues(alpha: 0.85) : const Color(0xFF1E293B),
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
                       size: 17,
                     ),
                     const SizedBox(width: 8),
@@ -1270,9 +1273,9 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                          color: isDark ? Colors.white70 : const Color(0xFF334155),
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -1285,14 +1288,14 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
 
         const SizedBox(width: 8),
 
-        // Right Action Pill (1:1 verbatim copy of Product Details _buildNavbarGlassShell)
+        // Right Action Pill (Adaptive Frosted Liquid Glass)
         GlassContainer(
           useOwnLayer: true,
           quality: GlassQuality.standard,
           shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
           settings: LiquidGlassSettings(
             thickness: 0.1,
-            blur: 2.0,
+            blur: 14.0,
             refractiveIndex: 1.0,
             glassColor: Colors.transparent,
             lightAngle: 45.0,
