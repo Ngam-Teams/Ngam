@@ -1,6 +1,6 @@
 {
-  "version": "1.0.186",
-  "build_number": "159",
-  "released_at": "2026-12-02T09:56:19Z",
-  "changelog": "Pecahkan paparan Kurier dan Alamat Penghantaran kepada baris berasingan pada butiran pesanan."
+  "version": "1.0.187",
+  "build_number": "160",
+  "released_at": "2026-12-02T10:07:26Z",
+  "changelog": "Jadikan piring muzik di Feed statik (tidak berpusing)."
 }

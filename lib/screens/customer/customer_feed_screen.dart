@@ -7650,7 +7650,7 @@ class _FeedCarouselMediaViewState extends State<_FeedCarouselMediaView> {
 }
 
 
-class _SpinningMusicDisc extends StatefulWidget {
+class _SpinningMusicDisc extends StatelessWidget {
   final String coverUrl;
   final bool isSpinning;
   final double size;
@@ -7658,101 +7658,59 @@ class _SpinningMusicDisc extends StatefulWidget {
 
   const _SpinningMusicDisc({
     required this.coverUrl,
-    required this.isSpinning,
+    this.isSpinning = false,
     required this.size,
     required this.onTap,
   });
 
   @override
-  State<_SpinningMusicDisc> createState() => _SpinningMusicDiscState();
-}
-
-class _SpinningMusicDiscState extends State<_SpinningMusicDisc>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _ctrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 6),
-    );
-    if (widget.isSpinning) _ctrl.repeat();
-  }
-
-  @override
-  void didUpdateWidget(covariant _SpinningMusicDisc oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.isSpinning && !_ctrl.isAnimating) {
-      _ctrl.repeat();
-    } else if (!widget.isSpinning && _ctrl.isAnimating) {
-      _ctrl.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: widget.onTap,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          RotationTransition(
-            turns: _ctrl,
-            child: Container(
-              width: widget.size,
-              height: widget.size,
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF18181B), Color(0xFF3F3F46), Color(0xFF09090B)],
-                ),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.25),
-                  width: 1.5,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.45),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
-                  ),
-                ],
-              ),
-              child: ClipOval(
-                child: widget.coverUrl.trim().isNotEmpty
-                    ? NgamNetworkImage(
-                        imageUrl: widget.coverUrl,
-                        cacheWidth: 120,
-                        fit: BoxFit.cover,
-                      )
-                    : Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [Color(0xFFED0058), Color(0xFF7C3AED)],
-                          ),
-                        ),
-                        alignment: Alignment.center,
-                        child: const HugeIcon(
-                          icon: HugeIcons.strokeRoundedMusicNote03,
-                          color: Colors.white,
-                          size: 14,
-                        ),
-                      ),
-              ),
-            ),
+      onTap: onTap,
+      child: Container(
+        width: size,
+        height: size,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF18181B), Color(0xFF3F3F46), Color(0xFF09090B)],
           ),
-        ],
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.25),
+            width: 1.5,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.45),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: ClipOval(
+          child: coverUrl.trim().isNotEmpty
+              ? NgamNetworkImage(
+                  imageUrl: coverUrl,
+                  cacheWidth: 120,
+                  fit: BoxFit.cover,
+                )
+              : Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFED0058), Color(0xFF7C3AED)],
+                    ),
+                  ),
+                  alignment: Alignment.center,
+                  child: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedMusicNote03,
+                    color: Colors.white,
+                    size: 14,
+                  ),
+                ),
+        ),
       ),
     );
   }
