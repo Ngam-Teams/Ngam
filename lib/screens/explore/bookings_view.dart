@@ -3094,7 +3094,7 @@ class _BookingsViewState extends State<BookingsView> {
               'provider_name': staff["name"],
               if (_isFacilityBooking) 'court_name': staff["name"],
               if (_isFacilityBooking && selectionId != null) 'court_id': selectionId,
-              if (selectionId != null) 'staff_id': selectionId,
+              if (staffUuid != null) 'staff_id': staffUuid,
               if (_isFacilityBooking) 'estimated_duration_mins': _totalTime,
               'phone': _customerPhoneCtrl.text.trim(),
             }
@@ -3263,7 +3263,7 @@ class _BookingsViewState extends State<BookingsView> {
       'provider_name': staff["name"],
       if (_isFacilityBooking) 'court_name': staff["name"],
       if (_isFacilityBooking && selectionId != null) 'court_id': selectionId,
-      if (selectionId != null) 'staff_id': selectionId,
+      if (staffId != null) 'staff_id': staffId,
       if (serviceId != null && serviceId.isNotEmpty) 'service_id': serviceId,
       'addons_list': selectedAddonNames,
       'estimated_duration_mins': _totalTime,
