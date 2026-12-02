@@ -2,7 +2,7 @@ name: ngam
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.0.195+168
+version: 1.0.196+169
 
 environment:
   sdk: ^3.8.1
@@ -73,6 +73,7 @@ flutter:
     - assets/splash.png
     - assets/admin_hero_bg.png
     - assets/google_logo.png
+    - assets/duitnow_qr_logo.png
 
 flutter_launcher_icons:
   android: true
