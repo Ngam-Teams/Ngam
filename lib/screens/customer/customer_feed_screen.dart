@@ -7752,24 +7752,6 @@ class _SpinningMusicDiscState extends State<_SpinningMusicDisc>
               ),
             ),
           ),
-          Positioned(
-            top: -3,
-            right: -3,
-            child: Container(
-              width: 16,
-              height: 16,
-              decoration: const BoxDecoration(
-                color: Color(0xFFED0058),
-                shape: BoxShape.circle,
-              ),
-              alignment: Alignment.center,
-              child: const HugeIcon(
-                icon: HugeIcons.strokeRoundedMusicNote03,
-                color: Colors.white,
-                size: 9,
-              ),
-            ),
-          ),
         ],
       ),
     );

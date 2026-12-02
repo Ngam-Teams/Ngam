@@ -1,6 +1,6 @@
 {
-  "version": "1.0.184",
-  "build_number": "157",
-  "released_at": "2026-12-02T09:51:31Z",
-  "changelog": "Baiki lagu Feed yang tidak berhenti (henti automatik bila pause video, tukar tab/halaman, atau keluar skrin) & baiki overlay badge Asal pada grid video muzik."
+  "version": "1.0.185",
+  "build_number": "158",
+  "released_at": "2026-12-02T09:52:43Z",
+  "changelog": "Buang ikon bulat merah pada piring muzik berputar di Feed."
 }
