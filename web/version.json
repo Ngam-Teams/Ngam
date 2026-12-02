@@ -1,6 +1,8 @@
 {
-  "version": "1.0.192",
-  "build_number": 165,
-  "released_at": "2026-12-02T10:25:02Z",
-  "changelog": "Baiki bug harga DuitNow QR tidak menolak diskaun baucar (cth: NGAMBARU) bagi pesanan penghantaran kurier."
+  "version": "1.0.193",
+  "build_number": 166,
+  "released_at": "2026-12-02T10:45:04Z",
+  "changelog": [
+    "Reka bentuk semula Resit PDF Ngam kepada gaya Minimalist Fintech / Apple-Style (putih bersih, aksen Biru Ngam #2563EB, kad & lencana status berbucu lembut, dan susunan angka selaras kanan)."
+  ]
 }
