@@ -1,15 +1,17 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/product_model.dart';
 
-/// Enjin pemperibadian susunan Home Ngam (Fasa 1 — tempatan melalui SharedPreferences).
+/// Enjin pemperibadian susunan Home Ngam (Fasa 1 tempatan + Fasa 2 sync Supabase merentas peranti).
 ///
 /// Menggabungkan:
-/// 1. Minat pengguna (kategori, kedai, jenis item produk/servis) dengan pereputan masa.
+/// 1. Minat pengguna (kategori, kedai, jenis item produk/servis) dengan pereputan masa + sync awan.
 /// 2. Konteks hiper-lokal & masa (kedai sedang buka, jarak, kesesuaian waktu pagi/tengahari/petang/malam).
 /// 3. Kualiti & bukti sosial (featured, diskaun, video, jualan, rating).
 /// 4. Kepelbagaian kedai (anti-bosan: elak produk kedai sama berturutan) + kesegaran setiap sesi/refresh.
@@ -17,27 +19,54 @@ class HomePersonalizationService {
   HomePersonalizationService._();
   static final HomePersonalizationService instance = HomePersonalizationService._();
 
-  static const String _storageKey = 'ngam_home_personalization_v1';
+  static const String _storageKeyPrefix = 'ngam_home_personalization_v1';
+  static const String _supabaseTable = 'user_personalization_profiles';
   static const int _maxTrackedEntries = 40;
   static const int _maxRecentProductIds = 24;
 
   bool _loaded = false;
+  String? _activeUserId;
+  String? _lastSyncedUserId;
+  bool _isSyncingFromCloud = false;
+  Timer? _cloudPushDebounce;
+
   Map<String, double> _categoryScores = {};
   Map<String, double> _shopScores = {};
   Map<String, double> _itemTypeScores = {};
   Map<String, int> _recentProductMs = {};
   int _lastDecayMs = 0;
 
+  String? _currentAuthUserId() {
+    try {
+      return Supabase.instance.client.auth.currentUser?.id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  String _storageKeyFor(String? uid) {
+    if (uid == null || uid.isEmpty) return _storageKeyPrefix;
+    return '${_storageKeyPrefix}_$uid';
+  }
+
   Future<void> ensureLoaded() async {
-    if (_loaded) return;
+    final String? uid = _currentAuthUserId();
+    if (_loaded && _activeUserId == uid) return;
+
     _loaded = true;
+    _activeUserId = uid;
+    _categoryScores = {};
+    _shopScores = {};
+    _itemTypeScores = {};
+    _recentProductMs = {};
+    _lastDecayMs = DateTime.now().millisecondsSinceEpoch;
+
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_storageKey);
-      if (raw == null || raw.isEmpty) {
-        _lastDecayMs = DateTime.now().millisecondsSinceEpoch;
-        return;
-      }
+      final String? raw =
+          prefs.getString(_storageKeyFor(uid)) ?? prefs.getString(_storageKeyPrefix);
+      if (raw == null || raw.isEmpty) return;
+
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return;
 
@@ -51,6 +80,158 @@ class HomePersonalizationService {
       _applyTimeDecayIfNeeded();
     } catch (e) {
       debugPrint('[HomePersonalization] Load failed: $e');
+    }
+  }
+
+  /// Tarik profil minat dari Supabase & gabungkan dengan data tempatan (Fasa 2).
+  /// Mengembalikan `true` jika profil tempatan dikemas kini daripada awan.
+  Future<bool> syncFromSupabase({bool force = false}) async {
+    await ensureLoaded();
+    final String? uid = _currentAuthUserId();
+    if (uid == null || uid.isEmpty) {
+      _lastSyncedUserId = null;
+      return false;
+    }
+    if (_isSyncingFromCloud) return false;
+    if (!force && _lastSyncedUserId == uid) return false;
+
+    _isSyncingFromCloud = true;
+    try {
+      final row = await Supabase.instance.client
+          .from(_supabaseTable)
+          .select(
+            'category_scores, shop_scores, item_type_scores, recent_products, last_decay_ms',
+          )
+          .eq('user_id', uid)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 6));
+
+      _lastSyncedUserId = uid;
+
+      if (row == null) {
+        // Belum ada profil di awan — muat naik minat tempatan sedia ada jika ada
+        if (_hasAnySignals()) {
+          _scheduleCloudPush(immediate: true);
+        }
+        return false;
+      }
+
+      final remoteCats = _parseDoubleMap(row['category_scores']);
+      final remoteShops = _parseDoubleMap(row['shop_scores']);
+      final remoteTypes = _parseDoubleMap(row['item_type_scores']);
+      final remoteRecent = _parseIntMap(row['recent_products']);
+      final int remoteDecayMs = (row['last_decay_ms'] as num?)?.toInt() ?? 0;
+
+      final bool changedFromRemote =
+          _mergeDoubleMap(_categoryScores, remoteCats) |
+          _mergeDoubleMap(_shopScores, remoteShops) |
+          _mergeDoubleMap(_itemTypeScores, remoteTypes) |
+          _mergeIntMap(_recentProductMs, remoteRecent);
+
+      if (remoteDecayMs > _lastDecayMs) {
+        _lastDecayMs = remoteDecayMs;
+      }
+      _applyTimeDecayIfNeeded();
+
+      final bool localHasExtra =
+          _hasLocalNewerThanRemote(_categoryScores, remoteCats) ||
+          _hasLocalNewerThanRemote(_shopScores, remoteShops) ||
+          _hasLocalNewerThanRemote(_itemTypeScores, remoteTypes);
+
+      if (changedFromRemote) {
+        await _saveLocalOnly();
+      }
+      if (localHasExtra) {
+        _scheduleCloudPush();
+      }
+      return changedFromRemote;
+    } catch (e) {
+      // Selamat gagal senyap (cth. jadual belum dipasang atau offline) — Fasa 1 kekal berjalan
+      debugPrint('[HomePersonalization] Cloud sync skipped: $e');
+      return false;
+    } finally {
+      _isSyncingFromCloud = false;
+    }
+  }
+
+  bool _hasAnySignals() =>
+      _categoryScores.isNotEmpty ||
+      _shopScores.isNotEmpty ||
+      _itemTypeScores.isNotEmpty ||
+      _recentProductMs.isNotEmpty;
+
+  bool _mergeDoubleMap(Map<String, double> target, Map<String, double> incoming) {
+    bool changed = false;
+    incoming.forEach((k, v) {
+      final double existing = target[k] ?? 0.0;
+      if (v > existing + 0.05) {
+        target[k] = v.clamp(0.0, 100.0);
+        changed = true;
+      }
+    });
+    return changed;
+  }
+
+  bool _mergeIntMap(Map<String, int> target, Map<String, int> incoming) {
+    bool changed = false;
+    incoming.forEach((k, v) {
+      final int existing = target[k] ?? 0;
+      if (v > existing) {
+        target[k] = v;
+        changed = true;
+      }
+    });
+    return changed;
+  }
+
+  bool _hasLocalNewerThanRemote(
+    Map<String, double> local,
+    Map<String, double> remote,
+  ) {
+    for (final entry in local.entries) {
+      if (entry.value > (remote[entry.key] ?? 0.0) + 0.05) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _scheduleCloudPush({bool immediate = false}) {
+    final String? uid = _currentAuthUserId();
+    if (uid == null || uid.isEmpty) return;
+
+    _cloudPushDebounce?.cancel();
+    _cloudPushDebounce = Timer(
+      immediate ? const Duration(milliseconds: 250) : const Duration(seconds: 2),
+      () => unawaited(_pushToSupabase(uid)),
+    );
+  }
+
+  Future<void> _pushToSupabase(String uid) async {
+    try {
+      if (_currentAuthUserId() != uid) return;
+      _trimTopEntries(_categoryScores);
+      _trimTopEntries(_shopScores);
+      _trimRecentProducts();
+
+      await Supabase.instance.client
+          .from(_supabaseTable)
+          .upsert(
+            {
+              'user_id': uid,
+              'category_scores': _categoryScores,
+              'shop_scores': _shopScores,
+              'item_type_scores': _itemTypeScores,
+              'recent_products': _recentProductMs,
+              'last_decay_ms': _lastDecayMs,
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            },
+            onConflict: 'user_id',
+          )
+          .timeout(const Duration(seconds: 6));
+      _lastSyncedUserId = uid;
+    } catch (e) {
+      debugPrint('[HomePersonalization] Cloud push skipped: $e');
     }
   }
 
@@ -134,25 +315,28 @@ class HomePersonalizationService {
       ..addEntries(sorted.take(_maxRecentProductIds));
   }
 
-  Future<void> _save() async {
+  Future<void> _saveLocalOnly() async {
     try {
       _trimTopEntries(_categoryScores);
       _trimTopEntries(_shopScores);
       _trimRecentProducts();
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _storageKey,
-        jsonEncode({
-          'categories': _categoryScores,
-          'shops': _shopScores,
-          'itemTypes': _itemTypeScores,
-          'recent': _recentProductMs,
-          'lastDecayMs': _lastDecayMs,
-        }),
-      );
+      final String payload = jsonEncode({
+        'categories': _categoryScores,
+        'shops': _shopScores,
+        'itemTypes': _itemTypeScores,
+        'recent': _recentProductMs,
+        'lastDecayMs': _lastDecayMs,
+      });
+      await prefs.setString(_storageKeyFor(_activeUserId), payload);
     } catch (e) {
       debugPrint('[HomePersonalization] Save failed: $e');
     }
+  }
+
+  Future<void> _save() async {
+    await _saveLocalOnly();
+    _scheduleCloudPush();
   }
 
   String _norm(String raw) => raw.trim().toLowerCase();
@@ -186,6 +370,14 @@ class HomePersonalizationService {
     _recentProductMs[product.id] = DateTime.now().millisecondsSinceEpoch;
 
     await _save();
+  }
+
+  /// Rekod isyarat minat kuat apabila pengguna menambah produk ke troli.
+  Future<void> recordAddToCart(
+    ProductModel product, {
+    Map<String, dynamic>? shop,
+  }) async {
+    await recordProductTap(product, shop: shop, weight: 4.5);
   }
 
   /// Rekod apabila pengguna menekan ikon kategori di Home.
@@ -305,8 +497,6 @@ class HomePersonalizationService {
       if ((p.rating ?? 0.0) >= 4.5) quality += 3.5;
 
       // 4. Kesegaran Sesi & Anti-Ulang (sehingga ~14 mata)
-      // Guna hash deterministik berasaskan sessionSeed supaya stabil semasa scroll,
-      // tetapi segar setiap kali buka app atau pull-to-refresh.
       final double jitter = _deterministicUnit(sessionSeed, p.id) * 12.0;
       double novelty = jitter;
       final int? lastTappedMs = _recentProductMs[p.id];
@@ -331,8 +521,6 @@ class HomePersonalizationService {
     scored.sort((a, b) => b.score.compareTo(a.score));
 
     // 5. Susun Semula Kepelbagaian (Anti-Bosan):
-    // Elak 2 kad berturutan daripada kedai yang sama apabila kedai lain tersedia,
-    // dan selitkan ~20% slot penerokaan (setiap kad ke-5) supaya pengguna jumpa kedai baru.
     final List<ProductModel> result = [];
     final List<_ScoredItem> pool = List<_ScoredItem>.from(scored);
     String? lastShopId;
@@ -344,7 +532,6 @@ class HomePersonalizationService {
 
       int chosenIdx = 0;
       if (isDiscoverySlot) {
-        // Pilih item paling segar daripada kedai berbeza dalam separuh atas pool
         final int searchLimit = math.min(pool.length, math.max(6, pool.length ~/ 2));
         double bestNov = -9999.0;
         int bestIdx = -1;
@@ -359,7 +546,6 @@ class HomePersonalizationService {
         }
         chosenIdx = bestIdx != -1 ? bestIdx : 0;
       } else {
-        // Cari calon skor tertinggi yang bukan dari kedai sama dengan 2 kad terakhir
         int fallbackIdx = -1;
         bool foundDistinct = false;
         final int lookahead = math.min(pool.length, 10);
@@ -390,22 +576,18 @@ class HomePersonalizationService {
 
   double _timeOfDayBoost(int hour, String blob) {
     if (hour >= 6 && hour < 11) {
-      // Pagi: sarapan, kopi, roti, kafe
       if (_matchesAny(blob, const ['kopi', 'coffee', 'cafe', 'bakery', 'roti', 'breakfast', 'sarapan', 'nasi lemak', 'tea', 'teh'])) {
         return 6.0;
       }
     } else if (hour >= 11 && hour < 15) {
-      // Tengahari: makanan berat, restoran, f&b
       if (_matchesAny(blob, const ['food', 'makan', 'restaurant', 'restoran', 'nasi', 'rice', 'mee', 'noodle', 'ayam', 'lauk', 'f&b', 'lunch'])) {
         return 6.0;
       }
     } else if (hour >= 15 && hour < 20) {
-      // Petang: sukan, salon, barber, grooming, pet, kafe, pencuci mulut
       if (_matchesAny(blob, const ['futsal', 'badminton', 'sport', 'gym', 'salon', 'barber', 'spa', 'pet', 'cat', 'groom', 'dessert', 'tea', 'boba', 'cafe'])) {
         return 6.0;
       }
     } else {
-      // Malam: supper, burger, dessert, kopi, sukan malam
       if (_matchesAny(blob, const ['burger', 'supper', 'dessert', 'cake', 'boba', 'coffee', 'kopi', 'futsal', 'badminton', 'makan', 'food'])) {
         return 5.5;
       }

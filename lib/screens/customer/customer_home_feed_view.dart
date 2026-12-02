@@ -139,6 +139,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     _categoryScrollController.addListener(_onCategoryScroll);
     _loadUserInfoAndLocation();
     _loadCachedHomeData();
+    _syncPersonalizationFromCloud();
     _fetchShops();
     _fetchHomeDiscoveryData();
     _authSubscription = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
@@ -146,10 +147,12 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         setState(() {
           _loadUserInfoAndLocation();
         });
+        _syncPersonalizationFromCloud(force: true);
       }
     });
   }
 
+<<<<<<< Updated upstream
   void _onExternalRefresh() {
     if (!mounted) return;
     if (_scrollController.hasClients && _scrollController.offset > 0) {
@@ -160,6 +163,14 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       );
     }
     _refreshIndicatorKey.currentState?.show();
+=======
+  Future<void> _syncPersonalizationFromCloud({bool force = false}) async {
+    final bool updated = await HomePersonalizationService.instance.syncFromSupabase(force: force);
+    if (!mounted || !updated || _discoveryProducts.isEmpty) return;
+    setState(() {
+      _discoveryProducts = _rankDiscoveryProducts(_discoveryProducts);
+    });
+>>>>>>> Stashed changes
   }
 
   @override
@@ -917,6 +928,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       _hasFetchError = false;
     });
     await Future.wait([
+      HomePersonalizationService.instance.syncFromSupabase(force: true),
       _fetchShops(),
       _fetchHomeDiscoveryData(),
     ]);

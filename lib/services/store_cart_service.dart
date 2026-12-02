@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/product_model.dart';
 import '../screens/explore/store_cart_view.dart';
+import 'home_personalization_service.dart';
 
 /// Shared reactive multi-shop cart store keyed by shop ID so BusinessStoreView,
 /// ProductDetailScreen, GlobalCartScreen, and StoreCartView stay in real-time sync.
@@ -117,7 +119,11 @@ class StoreCartService {
       ));
     }
     notifier.value = updated;
+<<<<<<< Updated upstream
     _notifyGlobal();
+=======
+    unawaited(HomePersonalizationService.instance.recordAddToCart(product));
+>>>>>>> Stashed changes
   }
 
   static void updateQuantity(
