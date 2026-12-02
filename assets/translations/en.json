@@ -339,7 +339,7 @@
     "pay_now_btn": "Pay Now ({})",
     "change_payment_method_btn": "Change Payment Method",
     "payment_method_updated_cash": "Switched to Pay at Counter (Cash)! Order has been sent to the store.",
-    "order_saved_awaiting_payment": "Order saved as Awaiting Payment. Complete payment within 15 minutes.",
+    "order_saved_awaiting_payment": "Order saved as Awaiting Payment. Stock is reserved for 1 hour — complete payment before it expires.",
     "order_auto_expired_toast": "Payment window expired. Order has been automatically cancelled.",
     "cancel_reason_title": "Select Cancellation Reason",
     "cancel_reason_subtitle_unpaid": "Please select a reason to cancel this order (required):",

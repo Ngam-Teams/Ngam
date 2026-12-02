@@ -1,8 +1,8 @@
 {
-  "version": "1.0.193",
-  "build_number": 166,
-  "released_at": "2026-12-02T10:45:04Z",
+  "version": "1.0.194",
+  "build_number": 167,
+  "released_at": "2026-12-02T10:55:55Z",
   "changelog": [
-    "Reka bentuk semula Resit PDF Ngam kepada gaya Minimalist Fintech / Apple-Style (putih bersih, aksen Biru Ngam #2563EB, kad & lencana status berbucu lembut, dan susunan angka selaras kanan)."
+    "Tolak stok produk secara automatik & segera sebaik sahaja pelanggan tekan checkout dengan tempoh tahanan stok 1 jam (60 minit) — jika bayaran gagal, dibatalkan, atau tamat tempoh 1 jam, stok dipulangkan semula secara automatik."
   ]
 }

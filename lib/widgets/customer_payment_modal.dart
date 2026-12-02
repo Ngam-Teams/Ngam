@@ -42,6 +42,7 @@ class CustomerPaymentModal extends StatefulWidget {
   final double? discountAmount;
   final String? initialMethod;
   final bool startAtMethodSelect;
+  final int holdDurationSeconds;
   final Future<void> Function(String method, String transactionRef)? onPaymentSuccess;
 
   const CustomerPaymentModal({
@@ -58,6 +59,7 @@ class CustomerPaymentModal extends StatefulWidget {
     this.discountAmount,
     this.initialMethod,
     this.startAtMethodSelect = false,
+    this.holdDurationSeconds = 300,
     this.onPaymentSuccess,
   });
 
@@ -79,6 +81,7 @@ class CustomerPaymentModal extends StatefulWidget {
     double? discountAmount,
     String? initialMethod,
     bool startAtMethodSelect = false,
+    int holdDurationSeconds = 300,
     Future<void> Function(String method, String transactionRef)? onPaymentSuccess,
   }) async {
     if (_isModalOpen) return false;
@@ -100,6 +103,7 @@ class CustomerPaymentModal extends StatefulWidget {
             discountAmount: discountAmount,
             initialMethod: initialMethod,
             startAtMethodSelect: startAtMethodSelect,
+            holdDurationSeconds: holdDurationSeconds,
             onPaymentSuccess: onPaymentSuccess,
           ),
         ),
@@ -135,7 +139,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
   Timer? _statusTimer;
   Timer? _countdownTimer;
   StreamSubscription<List<Map<String, dynamic>>>? _orderStreamSub;
-  int _secondsRemaining = 300; // 5 minit
+  int _secondsRemaining = 300;
   String _transactionRef = '';
 
   static final RegExp _uuidPattern = RegExp(
@@ -268,7 +272,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
 
   void _startCountdown() {
     _countdownTimer?.cancel();
-    _secondsRemaining = 300;
+    _secondsRemaining = widget.holdDurationSeconds > 0 ? widget.holdDurationSeconds : 300;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (mounted) {
         if (_secondsRemaining > 0) {

@@ -50,7 +50,7 @@ class OrderStatusTrackerScreen extends StatefulWidget {
 }
 
 class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
-  static const int _paymentWindowSeconds = 15 * 60; // 15 minit tempoh bayaran (gaya Shopee / TikTok Shop)
+  static const int _paymentWindowSeconds = 60 * 60; // 1 jam tempoh tahanan stok & bayaran
 
   String _status = 'pending'; // 'pending', 'preparing', 'ready', 'completed', 'cancelled'
   String _paymentStatus = 'paid';
@@ -685,6 +685,9 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
       discountAmount: _discount > 0 ? _discount : null,
       initialMethod: resolvedMethod,
       startAtMethodSelect: startAtMethodSelect,
+      holdDurationSeconds: _expiryRemainingSeconds > 0
+          ? _expiryRemainingSeconds.clamp(60, _paymentWindowSeconds)
+          : _paymentWindowSeconds,
       onPaymentSuccess: (method, txRef) async {
         if (method.trim().isNotEmpty) {
           resolvedMethod = method.trim();

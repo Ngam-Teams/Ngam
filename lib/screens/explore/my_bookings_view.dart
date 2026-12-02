@@ -623,14 +623,14 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                               final status = (o['status'] ?? '').toString().toLowerCase();
                               final rawNotes = (o['notes'] ?? '').toString();
 
-                              // Auto-expire unpaid online orders after 15 minutes (Shopee / TikTok Shop style)
+                              // Auto-expire unpaid online orders after 1 hour (60 minutes) and restore stock
                               if (src != 'pos' &&
                                   payMethod != 'cash' &&
                                   payStatus == 'pending' &&
                                   status == 'pending') {
                                 final createdDt = DateTime.tryParse(o['created_at']?.toString() ?? '')?.toLocal();
                                 if (createdDt != null &&
-                                    DateTime.now().difference(createdDt).inMinutes >= 15) {
+                                    DateTime.now().difference(createdDt).inMinutes >= 60) {
                                   final oid = o['id']?.toString() ?? '';
                                   if (oid.isNotEmpty && !_autoExpiredOrderIds.contains(oid)) {
                                     _autoExpiredOrderIds.add(oid);
@@ -644,7 +644,15 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                                         .update({'status': 'cancelled', 'notes': newNotes})
                                         .eq('id', oid)
                                         .neq('payment_status', 'paid')
-                                        .then((_) => _scheduleSilentRefresh(), onError: (_) {});
+                                        .then((_) async {
+                                          try {
+                                            await Supabase.instance.client.rpc(
+                                              'restore_order_stock',
+                                              params: {'p_order_id': oid},
+                                            );
+                                          } catch (_) {}
+                                          _scheduleSilentRefresh();
+                                        }, onError: (_) {});
                                   }
                                 }
                               }

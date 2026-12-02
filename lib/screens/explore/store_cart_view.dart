@@ -1730,6 +1730,17 @@ class _StoreCartViewState extends State<StoreCartView> {
           await _cancelOrder(orderId);
           throw Exception('Item pesanan gagal disimpan. Sila cuba lagi.');
         }
+
+        // Tolak stok inventori SEGERA sebaik sahaja pesanan dicipta (tempoh tahanan 1 jam).
+        // Jika pembayaran gagal / dibatalkan / tamat tempoh 1 jam, stok dipulangkan semula secara automatik.
+        try {
+          await Supabase.instance.client.rpc(
+            'deduct_order_stock',
+            params: {'p_order_id': orderId},
+          );
+        } catch (e) {
+          debugPrint('[StoreCartView] immediate deduct_order_stock RPC warning: $e');
+        }
       }
 
       if (!mounted) return;
@@ -1759,6 +1770,7 @@ class _StoreCartViewState extends State<StoreCartView> {
           voucherCode: (_voucherApplied && _voucher != null) ? _voucher!['code']?.toString() : null,
           discountAmount: (_voucherApplied && _discountAmount > 0) ? _discountAmount : null,
           initialMethod: _selectedPaymentMethod,
+          holdDurationSeconds: 3600,
           onPaymentSuccess: (method, txRef) async {
             if (method.trim().isNotEmpty) {
               resolvedPaymentMethod = method.trim();
