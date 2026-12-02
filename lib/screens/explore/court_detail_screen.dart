@@ -2,8 +2,11 @@ import 'dart:ui';
 
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:liquid_glass_renderer/liquid_glass_renderer.dart';
 
+import '../../widgets/glass_toast.dart';
 import '../../widgets/ngam_network_image.dart';
 import 'bookings_view.dart';
 import 'business_store_view.dart';
@@ -12,7 +15,7 @@ import 'business_store_view.dart';
 /// [BookingsView] when tapping any sports court card from Home or Store.
 /// Displays court hero photo, day/night hourly rates, specs (surface, capacity,
 /// indoor/outdoor, LED lighting), amenities/features, and Book Court CTA.
-class CourtDetailScreen extends StatelessWidget {
+class CourtDetailScreen extends StatefulWidget {
   final String courtId;
   final Map<String, dynamic> courtData;
   final Map<String, dynamic> shop;
@@ -27,7 +30,40 @@ class CourtDetailScreen extends StatelessWidget {
   });
 
   @override
+  State<CourtDetailScreen> createState() => _CourtDetailScreenState();
+}
+
+class _CourtDetailScreenState extends State<CourtDetailScreen> {
+  final ScrollController _scrollController = ScrollController();
+  bool _isScrolledPastHero = false;
+  bool _isLiked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+  }
+
+  void _onScroll() {
+    final scrolled = _scrollController.hasClients && _scrollController.offset > 220;
+    if (scrolled != _isScrolledPastHero && mounted) {
+      setState(() => _isScrolledPastHero = scrolled);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final courtId = widget.courtId;
+    final courtData = widget.courtData;
+    final shop = widget.shop;
+    final categoryLabel = widget.categoryLabel;
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final Color bg = isDark ? const Color(0xFF0A0C12) : const Color(0xFFF6F7FB);
     final Color cardBg = isDark ? const Color(0xFF131722) : Colors.white;
@@ -88,6 +124,7 @@ class CourtDetailScreen extends StatelessWidget {
       body: Stack(
         children: [
           CustomScrollView(
+            controller: _scrollController,
             slivers: [
               // 1. Full-Bleed Court Hero Photo
               SliverAppBar(
@@ -96,13 +133,6 @@ class CourtDetailScreen extends StatelessWidget {
                 backgroundColor: isDark ? const Color(0xFF0A0C12) : Colors.white,
                 surfaceTintColor: Colors.transparent,
                 automaticallyImplyLeading: false,
-                leading: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: _glassCircleBtn(
-                    icon: HugeIcons.strokeRoundedArrowLeft01,
-                    onTap: () => Navigator.pop(context),
-                  ),
-                ),
                 flexibleSpace: FlexibleSpaceBar(
                   background: Stack(
                     fit: StackFit.expand,
@@ -467,6 +497,14 @@ class CourtDetailScreen extends StatelessWidget {
             ],
           ),
 
+          // 2.5 Floating Top Bar (1:1 ProductDetailScreen LiquidGlass Design)
+          _buildFloatingTopBar(
+            isDark: isDark,
+            courtName: courtName,
+            shopName: shopName,
+            shop: shop,
+          ),
+
           // 3. Sleek Sticky Bottom Action Bar (Store + Book Court Now pill)
           Positioned(
             left: 0,
@@ -593,24 +631,163 @@ class CourtDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _glassCircleBtn({required dynamic icon, required VoidCallback onTap}) {
-    return GestureDetector(
-      onTap: onTap,
-      child: ClipOval(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Container(
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.45),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+  Widget _buildNavbarGlassShell({
+    required bool isDark,
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+  }) {
+    return GlassContainer(
+      useOwnLayer: true,
+      quality: GlassQuality.standard,
+      shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+      settings: LiquidGlassSettings(
+        thickness: 0.1,
+        blur: 2.0,
+        refractiveIndex: 1.0,
+        glassColor: Colors.transparent,
+        lightAngle: 45.0,
+        lightIntensity: isDark ? 0.1 : 0.2,
+        ambientStrength: 1.0,
+        saturation: 1.0,
+        chromaticAberration: 0.0,
+      ),
+      child: Container(
+        height: 42.0,
+        padding: padding,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(50),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.4),
+            width: 1.0,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
             ),
-            alignment: Alignment.center,
-            child: HugeIcon(icon: icon, color: Colors.white, size: 19),
+          ],
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? [
+                    const Color(0xFF1A1E2E).withValues(alpha: 0.52),
+                    const Color(0xFF10131C).withValues(alpha: 0.64),
+                  ]
+                : [
+                    Colors.white.withValues(alpha: 0.58),
+                    Colors.white.withValues(alpha: 0.36),
+                  ],
           ),
         ),
+        child: child,
+      ),
+    );
+  }
+
+  Widget _buildNavbarGlassIconTap({
+    required bool useWhiteIcon,
+    required dynamic icon,
+    required VoidCallback onTap,
+    double width = 36.0,
+    Color? iconColor,
+  }) {
+    final Color effectiveColor = iconColor ??
+        (useWhiteIcon ? Colors.white.withValues(alpha: 0.96) : const Color(0xFF1E293B));
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(50),
+        splashColor: useWhiteIcon ? Colors.white12 : Colors.black12,
+        highlightColor: useWhiteIcon ? Colors.white10 : Colors.black.withValues(alpha: 0.05),
+        child: SizedBox(
+          width: width,
+          height: 42.0,
+          child: Center(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (useWhiteIcon && iconColor == null && icon is! IconData)
+                  Transform.translate(
+                    offset: const Offset(0, 1),
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
+                      child: HugeIcon(
+                        icon: icon,
+                        size: 19,
+                        color: Colors.black.withValues(alpha: 0.45),
+                      ),
+                    ),
+                  ),
+                icon is IconData
+                    ? Icon(icon, size: 21, color: effectiveColor)
+                    : HugeIcon(icon: icon, size: 19, color: effectiveColor),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFloatingTopBar({
+    required bool isDark,
+    required String courtName,
+    required String shopName,
+    required Map<String, dynamic> shop,
+  }) {
+    final topPadding = MediaQuery.of(context).padding.top;
+    final bool useWhiteIcons = !_isScrolledPastHero || isDark;
+
+    return Positioned(
+      top: topPadding + 12.0,
+      left: 16.0,
+      right: 16.0,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          // Back Button (1:1 ProductDetailScreen)
+          _buildNavbarGlassShell(
+            isDark: isDark,
+            child: _buildNavbarGlassIconTap(
+              useWhiteIcon: useWhiteIcons,
+              width: 42.0,
+              icon: HugeIcons.strokeRoundedArrowLeft01,
+              onTap: () => Navigator.pop(context),
+            ),
+          ),
+          // Compact Share + Like Pill (1:1 ProductDetailScreen)
+          _buildNavbarGlassShell(
+            isDark: isDark,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildNavbarGlassIconTap(
+                  useWhiteIcon: useWhiteIcons,
+                  width: 36.0,
+                  icon: HugeIcons.strokeRoundedShare01,
+                  onTap: () {
+                    Clipboard.setData(ClipboardData(text: '$courtName · $shopName'));
+                    showGlassToast(context, 'feed.link_copied'.tr());
+                  },
+                ),
+                _buildNavbarGlassIconTap(
+                  useWhiteIcon: useWhiteIcons,
+                  width: 36.0,
+                  icon: _isLiked ? Icons.favorite : HugeIcons.strokeRoundedFavourite,
+                  iconColor: _isLiked ? const Color(0xFFFE2C55) : null,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    setState(() => _isLiked = !_isLiked);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
