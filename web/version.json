@@ -1,8 +1,8 @@
 {
-  "version": "1.0.172",
-  "build_number": 145,
-  "released_at": "2026-12-02T04:23:59Z",
+  "version": "1.0.173",
+  "build_number": 146,
+  "released_at": "2026-12-02T04:29:16Z",
   "changelog": [
-    "Naik taraf bar carian & pil butang atas Ngam Home dengan lapisan kaca frosted (blur 14) supaya ikon & teks kekal jelas dibaca walaupun menatal di atas gambar produk yang gelap atau cerah."
+    "Segerak Like, Simpan & Kongsi Feed merentas peranti (telefon & laptop) mengikut akaun — elak kiraan berganda untuk akaun sama."
   ]
 }

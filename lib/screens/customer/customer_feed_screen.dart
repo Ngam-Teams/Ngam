@@ -569,6 +569,32 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       final prefs = await SharedPreferences.getInstance();
       final Set<String> likedPostIds =
           (prefs.getStringList('ngam_liked_feed_posts') ?? const <String>[]).toSet();
+      final Set<String> serverSavedPostIds = <String>{};
+      bool hasServerLikes = false;
+      bool hasServerSaves = false;
+      final currentUid = Supabase.instance.client.auth.currentUser?.id;
+      if (currentUid != null) {
+        try {
+          final likeRows = await Supabase.instance.client
+              .from('feed_post_likes')
+              .select('post_id')
+              .eq('user_id', currentUid);
+          likedPostIds
+            ..clear()
+            ..addAll((likeRows as List).map((r) => (r['post_id'] ?? '').toString()));
+          hasServerLikes = true;
+        } catch (_) {}
+        try {
+          final saveRows = await Supabase.instance.client
+              .from('feed_post_saves')
+              .select('post_id')
+              .eq('user_id', currentUid);
+          serverSavedPostIds.addAll(
+            (saveRows as List).map((r) => (r['post_id'] ?? '').toString()),
+          );
+          hasServerSaves = true;
+        } catch (_) {}
+      }
 
       final res = await Supabase.instance.client
           .from('feed_posts')
@@ -587,6 +613,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             is_pinned,
             likes_count,
             comments_count,
+            saves_count,
             shares_count,
             views_count,
             music_track_id,
@@ -718,10 +745,12 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             'music_title': row['music_title']?.toString() ?? '',
             'music_artist': row['music_artist']?.toString() ?? '',
             'music_audio_url': row['music_audio_url']?.toString() ?? '',
-            'likes': isPostLiked && dbLikes == 0 ? 1 : dbLikes,
+            'likes': hasServerLikes ? dbLikes : (isPostLiked && dbLikes == 0 ? 1 : dbLikes),
             'isLiked': isPostLiked,
-            'isSaved': SavedService.isPostSaved(postIdStr),
-            'saves': (row['saves_count'] as num?)?.toInt() ?? (SavedService.isPostSaved(postIdStr) ? 1 : 0),
+            'isSaved': hasServerSaves
+                ? serverSavedPostIds.contains(postIdStr)
+                : SavedService.isPostSaved(postIdStr),
+            'saves': (row['saves_count'] as num?)?.toInt() ?? 0,
             'shares': (row['shares_count'] as num?)?.toInt() ?? 0,
             'isFollowed': false,
             'comments': (row['comments_count'] as num?)?.toInt() ?? 0,
@@ -1141,6 +1170,13 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
         Supabase.instance.client.rpc('toggle_feed_post_like', params: {
           'p_post_id': postId,
           'p_increment': nowLiked,
+        }).then((res) {
+          if (mounted && res is Map && res['likes_count'] is num) {
+            setState(() {
+              post['likes'] = (res['likes_count'] as num).toInt();
+              if (res['liked'] is bool) post['isLiked'] = res['liked'];
+            });
+          }
         }).catchError((e) {
           debugPrint('[CustomerFeedScreen] Like RPC failed: $e');
         });
@@ -1246,7 +1282,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
   void _toggleSave(Map<String, dynamic> post) {
     final String postId = (post['id'] ?? '').toString();
-    final bool willBeSaved = !SavedService.isPostSaved(postId);
+    final bool wasSaved = post['isSaved'] == true;
+    final bool willBeSaved = !wasSaved;
 
     HapticFeedback.lightImpact();
     setState(() {
@@ -1263,7 +1300,25 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       icon: HugeIcons.strokeRoundedBookmark02,
     );
 
-    SavedService.toggleSavePost(post);
+    if (SavedService.isPostSaved(postId) != willBeSaved) {
+      SavedService.toggleSavePost(post);
+    }
+
+    if (postId.length > 20) {
+      Supabase.instance.client.rpc('toggle_feed_post_save', params: {
+        'p_post_id': postId,
+        'p_save': willBeSaved,
+      }).then((res) {
+        if (mounted && res is Map && res['saves_count'] is num) {
+          setState(() {
+            post['saves'] = (res['saves_count'] as num).toInt();
+            if (res['saved'] is bool) post['isSaved'] = res['saved'];
+          });
+        }
+      }).catchError((e) {
+        debugPrint('[CustomerFeedScreen] Save RPC failed: $e');
+      });
+    }
   }
 
   void _sharePost(Map<String, dynamic> post) {
@@ -1271,6 +1326,18 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     setState(() {
       post['shares'] = ((post['shares'] as num?)?.toInt() ?? 0) + 1;
     });
+    final postId = (post['id'] ?? '').toString();
+    if (postId.length > 20) {
+      Supabase.instance.client.rpc('increment_feed_post_shares', params: {
+        'p_post_id': postId,
+      }).then((res) {
+        if (mounted && res is num) {
+          setState(() => post['shares'] = res.toInt());
+        }
+      }).catchError((e) {
+        debugPrint('[CustomerFeedScreen] Share RPC failed: $e');
+      });
+    }
     showGlassShareSheet(
       context,
       post: post,
@@ -2775,9 +2842,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
         ValueListenableBuilder<List<Map<String, dynamic>>>(
           valueListenable: SavedService.savedPostsNotifier,
           builder: (context, _, __) {
-            final String postId = (post['id'] ?? '').toString();
-            final bool isItemSaved = SavedService.isPostSaved(postId);
-            final int savesCount = (post['saves'] as num?)?.toInt() ?? (isItemSaved ? 1 : 0);
+            final bool isItemSaved = post['isSaved'] == true;
+            final int savesCount = (post['saves'] as num?)?.toInt() ?? 0;
             return _buildRightActionButton(
               hugeIcon: isItemSaved ? Icons.bookmark_rounded : HugeIcons.strokeRoundedBookmark02,
               iconColor: isItemSaved ? const Color(0xFFFBBF24) : Colors.white,
