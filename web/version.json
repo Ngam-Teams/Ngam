@@ -1,6 +1,6 @@
 {
-  "version": "1.0.187",
-  "build_number": "160",
-  "released_at": "2026-12-02T10:07:26Z",
-  "changelog": "Jadikan piring muzik di Feed statik (tidak berpusing)."
+  "version": "1.0.188",
+  "build_number": "161",
+  "released_at": "2026-12-02T10:14:58Z",
+  "changelog": "Permudahkan tarik-untuk-muat-semula (pull-to-refresh) di Home & Feed serta tambah ikon reload pada tab Home & Feed apabila aktif untuk muat semula satu sentuhan."
 }

@@ -65,9 +65,19 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
 
   DateTime? _lastBackPressTime;
   final List<int> _tabHistory = [];
+  final ValueNotifier<int> _homeRefreshTrigger = ValueNotifier<int>(0);
+  final ValueNotifier<int> _feedRefreshTrigger = ValueNotifier<int>(0);
 
   void _onTabTapped(int index, {bool recordHistory = true}) {
     if (index < 0 || index >= _tabPaths.length) return;
+    if (index == _currentIndex) {
+      if (index == 0) {
+        _homeRefreshTrigger.value++;
+      } else if (index == 2) {
+        _feedRefreshTrigger.value++;
+      }
+      return;
+    }
     BottomNavCustomer.isVisible.value = !(index == 1 && ExploreView.isMobileProfileSheetOpen);
     if (recordHistory && _currentIndex != index) {
       _tabHistory.add(_currentIndex);
@@ -111,9 +121,17 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
   @override
   Widget build(BuildContext context) {
     final List<Widget> pages = [
-      _initializedPages[0] ? CustomerHomeFeedView(onSwitchTab: _onTabTapped) : const SizedBox.shrink(),
+      _initializedPages[0]
+          ? CustomerHomeFeedView(onSwitchTab: _onTabTapped, refreshTrigger: _homeRefreshTrigger)
+          : const SizedBox.shrink(),
       _initializedPages[1] ? const ExploreView() : const SizedBox.shrink(),
-      _initializedPages[2] ? CustomerFeedScreen(onSwitchTab: _onTabTapped, isTabActive: _currentIndex == 2) : const SizedBox.shrink(),
+      _initializedPages[2]
+          ? CustomerFeedScreen(
+              onSwitchTab: _onTabTapped,
+              isTabActive: _currentIndex == 2,
+              refreshTrigger: _feedRefreshTrigger,
+            )
+          : const SizedBox.shrink(),
       _initializedPages[3] ? const ChatScreen() : const SizedBox.shrink(),
       _initializedPages[4] ? const ProfileScreen() : const SizedBox.shrink(),
     ];

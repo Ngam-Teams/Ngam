@@ -200,11 +200,13 @@ Widget _buildFeedAlphabetCircle(String initial, double size, [double? fontSize])
 class CustomerFeedScreen extends StatefulWidget {
   final void Function(int index)? onSwitchTab;
   final bool isTabActive;
+  final ValueNotifier<int>? refreshTrigger;
 
   const CustomerFeedScreen({
     super.key,
     this.onSwitchTab,
     this.isTabActive = true,
+    this.refreshTrigger,
   });
 
   @override
@@ -213,6 +215,8 @@ class CustomerFeedScreen extends StatefulWidget {
 
 class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     with TickerProviderStateMixin, WidgetsBindingObserver {
+  final GlobalKey<RefreshIndicatorState> _refreshIndicatorKey =
+      GlobalKey<RefreshIndicatorState>();
   static int _persistedPageIndex = 0;
   static bool _persistedIsMuted = false;
 
@@ -551,6 +555,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.refreshTrigger?.addListener(_onExternalRefresh);
     _posts = [];
     _isLoading = true;
     _currentPage = _persistedPageIndex;
@@ -572,6 +577,14 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     _fetchLivePosts();
   }
 
+  void _onExternalRefresh() {
+    if (!mounted) return;
+    if (_pageController.hasClients && _currentPage != 0) {
+      _pageController.jumpToPage(0);
+    }
+    _refreshIndicatorKey.currentState?.show();
+  }
+
   void _openMobileComments(Map<String, dynamic> post) {
     BottomNavCustomer.isVisible.value = false;
     setState(() => _mobileCommentsPost = post);
@@ -589,6 +602,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
   @override
   void dispose() {
+    widget.refreshTrigger?.removeListener(_onExternalRefresh);
     if (_mobileCommentsPost != null) {
       BottomNavCustomer.isVisible.value = true;
     }
@@ -1599,8 +1613,12 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                             fit: StackFit.expand,
                             children: [
                               RefreshIndicator(
+                                key: _refreshIndicatorKey,
                                 color: const Color(0xFF00E5FF),
                                 backgroundColor: isDark ? const Color(0xFF141920) : Colors.white,
+                                displacement: 20,
+                                edgeOffset: 44,
+                                triggerMode: RefreshIndicatorTriggerMode.anywhere,
                                 onRefresh: _fetchLivePosts,
                                 child: MediaQuery.removePadding(
                                   context: context,

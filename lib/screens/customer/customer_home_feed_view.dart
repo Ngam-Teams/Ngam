@@ -45,14 +45,17 @@ import '../../utils/qr_route_helper.dart';
 
 class CustomerHomeFeedView extends StatefulWidget {
   final void Function(int index)? onSwitchTab;
+  final ValueNotifier<int>? refreshTrigger;
 
-  const CustomerHomeFeedView({super.key, this.onSwitchTab});
+  const CustomerHomeFeedView({super.key, this.onSwitchTab, this.refreshTrigger});
 
   @override
   State<CustomerHomeFeedView> createState() => _CustomerHomeFeedViewState();
 }
 
 class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
+  final GlobalKey<RefreshIndicatorState> _refreshIndicatorKey =
+      GlobalKey<RefreshIndicatorState>();
   String _locationName = 'Bangi Sentral, Selangor';
   // ignore: unused_field
   String _userName = 'Pelanggan';
@@ -130,6 +133,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   @override
   void initState() {
     super.initState();
+    widget.refreshTrigger?.addListener(_onExternalRefresh);
     VoucherService.init();
     _scrollController.addListener(_onHomeScroll);
     _categoryScrollController.addListener(_onCategoryScroll);
@@ -146,8 +150,21 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     });
   }
 
+  void _onExternalRefresh() {
+    if (!mounted) return;
+    if (_scrollController.hasClients && _scrollController.offset > 0) {
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    _refreshIndicatorKey.currentState?.show();
+  }
+
   @override
   void dispose() {
+    widget.refreshTrigger?.removeListener(_onExternalRefresh);
     _shopsRetryTimer?.cancel();
     _discoveryBatchTimer?.cancel();
     _shopsSubscription?.cancel();
@@ -1128,14 +1145,17 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                   child: Stack(
                     children: [
                       RefreshIndicator(
+                        key: _refreshIndicatorKey,
                         onRefresh: _handleRefresh,
                         color: const Color(0xFF3B82F6),
+                        displacement: 20,
                         edgeOffset: 58,
+                        triggerMode: RefreshIndicatorTriggerMode.anywhere,
                         child: CustomScrollView(
                           controller: _scrollController,
                           cacheExtent: 300,
-                          physics: const BouncingScrollPhysics(
-                            parent: AlwaysScrollableScrollPhysics(),
+                          physics: const AlwaysScrollableScrollPhysics(
+                            parent: ClampingScrollPhysics(),
                           ),
                           slivers: [
                             // Top spacing for compact floating glass search bar

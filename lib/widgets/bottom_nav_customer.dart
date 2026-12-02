@@ -27,7 +27,9 @@ class BottomNavCustomer extends StatelessWidget {
       onTap: onTap,
       items: [
         NavItem(
-          icon: HugeIcons.strokeRoundedHome11,
+          icon: currentIndex == 0
+              ? HugeIcons.strokeRoundedRefresh
+              : HugeIcons.strokeRoundedHome11,
           title: 'nav.home'.tr(),
         ),
         NavItem(
@@ -35,7 +37,9 @@ class BottomNavCustomer extends StatelessWidget {
           title: 'nav.discover'.tr(),
         ),
         NavItem(
-          icon: HugeIcons.strokeRoundedPlayCircle02,
+          icon: currentIndex == 2
+              ? HugeIcons.strokeRoundedRefresh
+              : HugeIcons.strokeRoundedPlayCircle02,
           title: 'nav.feed'.tr(),
         ),
         NavItem(
