@@ -232,6 +232,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   bool _isVideoPlaying = true;
   VideoPlayerController? _bgMusicController;
   String? _bgMusicUrl;
+  String? _bgMusicPostId;
   int _bgMusicToken = 0;
 
   Future<void> _syncBackgroundMusic() async {
@@ -240,32 +241,47 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       return;
     }
     final post = _posts[_currentPage];
+    final postId = (post['id'] ?? '').toString();
     final musicUrl = (post['music_audio_url'] ?? '').toString().trim();
     final isCurrentRoute = ModalRoute.of(context)?.isCurrent ?? true;
-    final shouldPlay = musicUrl.isNotEmpty &&
+    final canStayLoaded = musicUrl.isNotEmpty &&
         widget.isTabActive &&
         !_isModalOrRouteOpen &&
-        isCurrentRoute &&
-        _isVideoPlaying;
-    if (!shouldPlay) {
+        isCurrentRoute;
+    if (!canStayLoaded) {
       await _stopBackgroundMusic();
       return;
     }
-    if (_bgMusicUrl == musicUrl && _bgMusicController != null && _bgMusicController!.value.isInitialized) {
+    // Jika pos sama & muzik sudah dimuatkan: JANGAN restart dari awal — cuma pause/resume!
+    if (_bgMusicPostId == postId &&
+        _bgMusicUrl == musicUrl &&
+        _bgMusicController != null &&
+        _bgMusicController!.value.isInitialized) {
       try {
         await _bgMusicController!.setVolume(_isMuted ? 0.0 : 1.0);
-        if (!_bgMusicController!.value.isPlaying) {
+        if (!_isVideoPlaying) {
+          if (_bgMusicController!.value.isPlaying) {
+            await _bgMusicController!.pause();
+          }
+        } else if (!_bgMusicController!.value.isPlaying) {
           await _bgMusicController!.play();
         }
       } catch (_) {}
       return;
     }
+    if (!_isVideoPlaying) {
+      return;
+    }
     await _stopBackgroundMusic();
     final token = ++_bgMusicToken;
     _bgMusicUrl = musicUrl;
+    _bgMusicPostId = postId;
     VideoPlayerController? ctrl;
     try {
-      ctrl = VideoPlayerController.networkUrl(Uri.parse(musicUrl));
+      ctrl = VideoPlayerController.networkUrl(
+        Uri.parse(musicUrl),
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+      );
       _bgMusicController = ctrl;
       await ctrl.initialize();
       final stillValid = mounted &&
@@ -273,12 +289,12 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
           _bgMusicController == ctrl &&
           widget.isTabActive &&
           !_isModalOrRouteOpen &&
-          _isVideoPlaying &&
           (ModalRoute.of(context)?.isCurrent ?? true);
       if (!stillValid) {
         if (_bgMusicController == ctrl) {
           _bgMusicController = null;
           _bgMusicUrl = null;
+          _bgMusicPostId = null;
         }
         try {
           await ctrl.pause();
@@ -299,14 +315,19 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       final activeCtrl = ctrl;
       activeCtrl.addListener(() {
         if (_bgMusicController != activeCtrl || !activeCtrl.value.isInitialized) return;
-        final stillAllowed = mounted &&
-            token == _bgMusicToken &&
-            widget.isTabActive &&
-            !_isModalOrRouteOpen &&
-            _isVideoPlaying &&
-            (ModalRoute.of(context)?.isCurrent ?? true);
-        if (!stillAllowed) {
+        final routeOrTabLost = !mounted ||
+            token != _bgMusicToken ||
+            !widget.isTabActive ||
+            _isModalOrRouteOpen ||
+            !(ModalRoute.of(context)?.isCurrent ?? true);
+        if (routeOrTabLost) {
           _stopBackgroundMusic();
+          return;
+        }
+        if (!_isVideoPlaying) {
+          if (activeCtrl.value.isPlaying) {
+            activeCtrl.pause();
+          }
           return;
         }
         if (endSec != null && activeCtrl.value.position.inSeconds >= endSec) {
@@ -323,7 +344,11 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
           _isVideoPlaying &&
           (ModalRoute.of(context)?.isCurrent ?? true)) {
         await ctrl.play();
-      } else {
+      } else if (!mounted ||
+          token != _bgMusicToken ||
+          !widget.isTabActive ||
+          _isModalOrRouteOpen ||
+          !(ModalRoute.of(context)?.isCurrent ?? true)) {
         await _stopBackgroundMusic();
       }
     } catch (_) {
@@ -342,6 +367,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     final c = _bgMusicController;
     _bgMusicController = null;
     _bgMusicUrl = null;
+    _bgMusicPostId = null;
     if (c != null) {
       try {
         await c.pause();
@@ -2479,6 +2505,9 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       }
     }
 
+    final bool hasBgMusic = (post['music_audio_url'] ?? '').toString().trim().isNotEmpty;
+    final bool muteCarouselVideo = _isMuted || hasBgMusic;
+
     if (mediaItems.length > 1) {
       return _FeedCarouselMediaView(
         key: ValueKey('feed_carousel_${post['id']}'),
@@ -2486,21 +2515,18 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
         items: mediaItems,
         isCurrentPage: index == _currentPage,
         isPausedExternally: !widget.isTabActive || _isModalOrRouteOpen,
-        isMuted: _isMuted,
+        isMuted: muteCarouselVideo,
         bottomOffset: bottomOffset,
         isDesktop: isDesktop,
         onToggleMute: _toggleMute,
         onDoubleTap: (pos) => _handleDoubleTap(pos, post),
-        onPlayStateChanged: (playing) {
-          if (mounted && index == _currentPage && _isVideoPlaying != playing) {
-            setState(() => _isVideoPlaying = playing);
-            if (!playing) {
-              _bgMusicController?.pause();
-            } else {
-              _syncBackgroundMusic();
-            }
-          }
-        },
+        onPlayStateChanged: hasBgMusic
+            ? null
+            : (playing) {
+                if (mounted && index == _currentPage && _isVideoPlaying != playing) {
+                  setState(() => _isVideoPlaying = playing);
+                }
+              },
       );
     }
 
@@ -6321,6 +6347,30 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
   double _dragStartRatio = 0.0;
   bool _showPlayIndicator = false;
   Timer? _playIndicatorTimer;
+  Timer? _playWatchdogTimer;
+  Timer? _playWatchdogTimer2;
+  bool _isApplyingPlay = false;
+
+  void _cancelWatchdogs() {
+    _playWatchdogTimer?.cancel();
+    _playWatchdogTimer = null;
+    _playWatchdogTimer2?.cancel();
+    _playWatchdogTimer2 = null;
+  }
+
+  void _armPlayWatchdog() {
+    _cancelWatchdogs();
+    void checkAndRecover() {
+      if (!mounted || !_isInitialized) return;
+      final shouldPlay = widget.isCurrentPage && !widget.isPausedExternally && !_isUserPaused;
+      if (shouldPlay && !_controller.value.isPlaying) {
+        _applyPlayState();
+      }
+    }
+
+    _playWatchdogTimer = Timer(const Duration(milliseconds: 240), checkAndRecover);
+    _playWatchdogTimer2 = Timer(const Duration(milliseconds: 700), checkAndRecover);
+  }
 
   void _onRegionScrubStart(double globalX, double currentRatio) {
     HapticFeedback.selectionClick();
@@ -6367,28 +6417,73 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
     final cached = FeedVideoPreloadManager.getController(cleanUrl);
     if (cached != null) {
       _controller = cached;
+      _controller.removeListener(_videoListener);
       _controller.addListener(_videoListener);
       if (_controller.value.isInitialized) {
         _isInitialized = true;
         _hasError = false;
         final double aspect = _controller.value.aspectRatio;
         if (aspect > 0) {
-          widget.onAspectRatioDetermined?.call(aspect);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) widget.onAspectRatioDetermined?.call(aspect);
+          });
         }
-        _applyPlayState();
+        // Tunggu rangka pertama selesai supaya elemen <video> DOM benar-benar terpasang sebelum play()
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _applyPlayState();
+          _armPlayWatchdog();
+        });
         return;
       }
-    } else {
-      _controller = VideoPlayerController.networkUrl(
-        Uri.parse(cleanUrl),
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-      );
-      FeedVideoPreloadManager._cache[cleanUrl] = _controller;
+
+      // PENTING: Jika preload masih sedang berjalan, JANGAN panggil initialize() kali kedua!
+      // Tunggu future preload sedia ada supaya <video> tidak kaku/tersekat di Chrome Web.
+      final inflight = FeedVideoPreloadManager.getInitFuture(cleanUrl);
+      if (inflight != null) {
+        inflight.then((_) {
+          if (!mounted) return;
+          if (_controller.value.isInitialized) {
+            final double aspect = _controller.value.aspectRatio;
+            if (aspect > 0) {
+              widget.onAspectRatioDetermined?.call(aspect);
+            }
+            setState(() {
+              _isInitialized = true;
+              _hasError = false;
+            });
+            _controller.setLooping(true);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!mounted) return;
+              _applyPlayState();
+              _armPlayWatchdog();
+            });
+          } else {
+            _retryFreshInitialize(cleanUrl);
+          }
+        }).catchError((_) {
+          if (mounted) _retryFreshInitialize(cleanUrl);
+        });
+        return;
+      }
     }
 
-    _controller.initialize().then((_) {
-      if (!mounted) return;
-      final double aspect = _controller.value.aspectRatio;
+    _retryFreshInitialize(cleanUrl);
+  }
+
+  void _retryFreshInitialize(String cleanUrl) {
+    final ctrl = VideoPlayerController.networkUrl(
+      Uri.parse(cleanUrl),
+      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+    );
+    _controller = ctrl;
+    FeedVideoPreloadManager._cache[cleanUrl] = ctrl;
+    final initFuture = ctrl.initialize();
+    FeedVideoPreloadManager._initFutures[cleanUrl] = initFuture;
+
+    initFuture.then((_) {
+      if (!mounted || _controller != ctrl) return;
+      final double aspect = ctrl.value.aspectRatio;
       if (aspect > 0) {
         widget.onAspectRatioDetermined?.call(aspect);
       }
@@ -6396,12 +6491,19 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
         _isInitialized = true;
         _hasError = false;
       });
-      _controller.addListener(_videoListener);
-      _controller.setLooping(true);
+      ctrl.removeListener(_videoListener);
+      ctrl.addListener(_videoListener);
+      ctrl.setLooping(true);
 
-      _applyPlayState();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _controller != ctrl) return;
+        _applyPlayState();
+        _armPlayWatchdog();
+      });
     }).catchError((e) {
       debugPrint('[FeedVideoPlayer] Error loading video: $e (attempt $_retryCount)');
+      FeedVideoPreloadManager._cache.remove(cleanUrl);
+      FeedVideoPreloadManager._initFutures.remove(cleanUrl);
       if (_retryCount < 2 && mounted) {
         _retryCount++;
         Future.delayed(const Duration(milliseconds: 300), () {
@@ -6417,26 +6519,40 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
     });
   }
 
-  void _applyPlayState() {
-    final double initialVolume = widget.isMuted ? 0.0 : 1.0;
-    _controller.setVolume(initialVolume).catchError((_) {});
+  Future<void> _applyPlayState() async {
+    if (!mounted || !_isInitialized || _isApplyingPlay) return;
+    _isApplyingPlay = true;
+    try {
+      final double initialVolume = widget.isMuted ? 0.0 : 1.0;
+      await _controller.setVolume(initialVolume).catchError((_) {});
 
-    if (widget.isCurrentPage && !widget.isPausedExternally && !_isUserPaused) {
-      _controller.play().then((_) {
-        if (mounted) {
-          widget.onPlayStateChanged?.call(true);
-        }
-      }).catchError((playErr) {
-        debugPrint('[FeedVideoPlayer] Unmuted autoplay blocked by browser policy, falling back to muted: $playErr');
-        _controller.setVolume(0.0).then((_) {
-          return _controller.play().then((_) {
+      if (!mounted || !_isInitialized) return;
+      final shouldPlay = widget.isCurrentPage && !widget.isPausedExternally && !_isUserPaused;
+      if (shouldPlay) {
+        try {
+          await _controller.play();
+          if (mounted) {
+            widget.onPlayStateChanged?.call(true);
+          }
+        } catch (playErr) {
+          debugPrint('[FeedVideoPlayer] Unmuted autoplay blocked, falling back to muted: $playErr');
+          try {
+            await _controller.setVolume(0.0);
+            await _controller.play();
             if (mounted) widget.onPlayStateChanged?.call(true);
-          });
-        }).catchError((_) {});
-      });
-    } else {
-      _controller.pause();
-      widget.onPlayStateChanged?.call(false);
+          } catch (_) {}
+        }
+      } else {
+        _cancelWatchdogs();
+        if (_controller.value.isPlaying) {
+          await _controller.pause().catchError((_) {});
+        }
+        if (mounted) {
+          widget.onPlayStateChanged?.call(false);
+        }
+      }
+    } finally {
+      _isApplyingPlay = false;
     }
   }
 
@@ -6450,6 +6566,7 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
   void didUpdateWidget(covariant _FeedVideoPlayerItem oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.videoUrl != oldWidget.videoUrl) {
+      _cancelWatchdogs();
       _controller.removeListener(_videoListener);
       if (FeedVideoPreloadManager.getController(oldWidget.videoUrl) == null) {
         _controller.pause();
@@ -6460,37 +6577,49 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
       _isInitialized = false;
       _hasError = false;
       _retryCount = 0;
+      _isUserPaused = false;
       _initializeController();
       return;
     }
 
-    if (oldWidget.isCurrentPage != widget.isCurrentPage && !widget.isCurrentPage) {
-      _playIndicatorTimer?.cancel();
-      _showPlayIndicator = false;
-      _isUserPaused = false;
-      if (_isInitialized) {
-        _controller.pause();
-        _controller.seekTo(Duration.zero);
+    if (oldWidget.isCurrentPage != widget.isCurrentPage) {
+      if (!widget.isCurrentPage) {
+        _cancelWatchdogs();
+        _playIndicatorTimer?.cancel();
+        _showPlayIndicator = false;
+        _isUserPaused = false;
+        if (_isInitialized) {
+          _controller.pause();
+          _controller.seekTo(Duration.zero);
+        }
+      } else {
+        // Baru tiba di skrin: pastikan auto-play hidup lancar walaupun video preloaded!
+        _isUserPaused = false;
+        if (_isInitialized) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _applyPlayState();
+            _armPlayWatchdog();
+          });
+        }
       }
     }
+
     if (_isInitialized) {
       final shouldPlay = widget.isCurrentPage && !widget.isPausedExternally && !_isUserPaused;
 
       if (!shouldPlay) {
+        _cancelWatchdogs();
         if (_controller.value.isPlaying) {
           _controller.pause();
           widget.onPlayStateChanged?.call(false);
         }
-      } else {
-        if (!_controller.value.isPlaying) {
-          if (!widget.isMuted && _controller.value.volume == 0.0) {
-            _controller.setVolume(1.0).catchError((_) {});
-          }
-          _controller.play().catchError((playErr) {
-            _controller.setVolume(0.0).then((_) => _controller.play()).catchError((_) {});
-          });
-          widget.onPlayStateChanged?.call(true);
-        }
+      } else if (oldWidget.isPausedExternally != widget.isPausedExternally || !_controller.value.isPlaying) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _applyPlayState();
+          _armPlayWatchdog();
+        });
       }
 
       if (widget.isMuted != oldWidget.isMuted) {
@@ -6501,6 +6630,7 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
 
   @override
   void dispose() {
+    _cancelWatchdogs();
     _playIndicatorTimer?.cancel();
     _controller.removeListener(_videoListener);
     if (FeedVideoPreloadManager.getController(widget.videoUrl) == null) {
@@ -6508,7 +6638,6 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
       _controller.dispose();
     } else {
       _controller.pause();
-      _controller.seekTo(Duration.zero);
     }
     super.dispose();
   }
