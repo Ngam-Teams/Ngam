@@ -183,10 +183,11 @@ async function resolveCanonicalReferenceId(
 }
 
 /**
- * Normalizes raw CHIP-IN Asia / Razer Merchant Services payment_method tokens
- * (such as `razer`, `razer_tng`, `fpx_b2b1`, `chip_online`) into clean canonical
- * values (`duitnow_qr`, `duitnow_obw`, `visa`, `mastercard`, `card`, `tng`,
- * `grabpay`, `shopeepay`, `boost`, `atome`, `online`) — never leaking `razer`.
+ * Normalizes raw CHIP-IN Asia / Razer Merchant Services / MPGS payment_method tokens
+ * (such as `mpgs_google_pay`, `mpgs_apple_pay`, `razer_tng`, `razer_maybankqr`,
+ * `fpx`, `fpx_b2b1`, `duitnow_obw`, `duitnow_qr`, `spaylater`, `chip_online`)
+ * into clean canonical values matching `PaymentMethodFormatter` 1:1 — never leaking
+ * `razer` or falsely overwriting digital wallets like Google Pay with `duitnow_obw`.
  */
 async function normalizeChipPaymentMethod(
   chipData: Record<string, unknown> | null | undefined,
@@ -196,47 +197,145 @@ async function normalizeChipPaymentMethod(
   const extra = (tx?.extra ?? {}) as Record<string, unknown>;
   const payment = (chipData?.payment ?? {}) as Record<string, unknown>;
 
+  // Priority: CHIP's exact `tx.payment_method` FIRST (so `mpgs_google_pay` / `mpgs_apple_pay`
+  // isn't shadowed by underlying `extra.card_brand` like `visa`/`mastercard`).
   const rawCandidates = [
-    extra.channel,
-    extra.payment_method,
-    extra.card_brand,
     tx.payment_method,
+    extra.payment_method,
+    extra.channel,
     payment.payment_type,
     chipData?.payment_method,
+    extra.card_brand,
   ]
     .map((v) => String(v || "").trim().toLowerCase())
     .filter((v) => v.length > 0);
 
+  const genericWrappers = new Set([
+    "razer",
+    "razerpay",
+    "rms",
+    "molpay",
+    "chip",
+    "chip_online",
+    "chip_asia",
+    "online",
+    "purchase",
+    "payment",
+    "mpgs",
+  ]);
+
   for (const cand of rawCandidates) {
+    // 1. Digital Wallets (check BEFORE card brands)
+    if (
+      cand === "mpgs_google_pay" ||
+      cand === "google_pay" ||
+      cand === "googlepay" ||
+      cand === "gpay" ||
+      cand.includes("google_pay") ||
+      cand.includes("google pay") ||
+      cand.includes("googlepay")
+    ) {
+      return "google_pay";
+    }
+    if (
+      cand === "mpgs_apple_pay" ||
+      cand === "apple_pay" ||
+      cand === "applepay" ||
+      cand.includes("apple_pay") ||
+      cand.includes("apple pay") ||
+      cand.includes("applepay")
+    ) {
+      return "apple_pay";
+    }
+    if (
+      cand === "samsung_pay" ||
+      cand === "samsungpay" ||
+      cand.includes("samsung_pay") ||
+      cand.includes("samsung pay")
+    ) {
+      return "samsung_pay";
+    }
+
+    // 2. BNPL / Pay Later (check BEFORE Shopee/Grab)
+    if (
+      cand === "spaylater" ||
+      cand === "razer_spaylater" ||
+      cand === "shopee_paylater" ||
+      cand.includes("spaylater")
+    ) {
+      return "spaylater";
+    }
+    if (
+      cand === "grab_paylater" ||
+      cand === "grabpaylater" ||
+      cand === "paylater_grab" ||
+      (cand.includes("grab") && cand.includes("later"))
+    ) {
+      return "grab_paylater";
+    }
+    if (cand === "razer_atome" || cand === "atome" || cand.includes("atome")) {
+      return "atome";
+    }
+    if (
+      cand === "pay_later" ||
+      cand === "paylater" ||
+      cand === "bnpl" ||
+      cand.includes("pay_later") ||
+      cand.includes("pay later")
+    ) {
+      return "pay_later";
+    }
+
+    // 3. Maybank QRPay (MAE) — distinct from generic DuitNow QR
+    if (
+      cand === "razer_maybankqr" ||
+      cand === "maybankqr" ||
+      cand === "maybank_qr" ||
+      cand === "maybank_qrpay" ||
+      cand === "mae" ||
+      cand.includes("maybankqr") ||
+      cand.includes("maybank_qr")
+    ) {
+      return "maybankqr";
+    }
+
+    // 4. DuitNow QR
     if (
       cand === "duitnow_qr" ||
       cand === "duitnowqr" ||
       cand === "duitnow" ||
       cand === "dnqr" ||
       cand === "dn_qr" ||
-      cand === "razer_maybankqr" ||
-      cand === "maybankqr" ||
       cand.includes("dnqr") ||
       cand.includes("duitnow_qr") ||
       cand.includes("duitnow qr")
     ) {
       return "duitnow_qr";
     }
+
+    // 5. FPX B2B (check BEFORE generic FPX)
+    if (cand === "fpx_b2b1" || cand === "fpx_b2b" || (cand.includes("fpx") && cand.includes("b2b"))) {
+      return "fpx_b2b1";
+    }
+
+    // 6. FPX Online Banking (B2C) — keep distinct from DuitNow OBW
+    if (cand === "fpx" || cand === "fpx_b2c" || cand.includes("fpx")) {
+      return "fpx";
+    }
+
+    // 7. DuitNow Online Banking (OBW)
     if (
-      cand === "fpx" ||
-      cand === "fpx_b2b1" ||
       cand === "duitnow_obw" ||
       cand === "dnobw" ||
       cand === "obw" ||
       cand === "online_banking" ||
-      cand.includes("fpx") ||
-      cand.includes("duitnow_obw")
+      cand.includes("duitnow_obw") ||
+      cand.includes("online_banking")
     ) {
       return "duitnow_obw";
     }
-    if (cand === "visa" || cand.includes("visa")) return "visa";
-    if (cand === "mastercard" || cand.includes("master")) return "mastercard";
-    if (cand === "card" || cand === "maestro" || cand.includes("card")) return "card";
+
+    // 8. Specific e-Wallets
     if (cand === "razer_tng" || cand === "tng" || cand.includes("touch") || cand.includes("tng")) {
       return "tng";
     }
@@ -245,11 +344,44 @@ async function normalizeChipPaymentMethod(
       return "shopeepay";
     }
     if (cand === "razer_boost" || cand === "boost" || cand.includes("boost")) return "boost";
-    if (cand === "razer_atome" || cand === "atome" || cand.includes("atome")) return "atome";
+    if (cand === "razer_mcash" || cand === "mcash" || cand.includes("mcash")) return "mcash";
+    if (cand === "razer_setel" || cand === "setel" || cand.includes("setel")) return "setel";
+    if (cand === "wechat_pay" || cand === "wechatpay" || cand.includes("wechat")) {
+      return "wechat_pay";
+    }
+    if (cand === "alipay" || cand === "alipay_plus" || cand.includes("alipay")) return "alipay";
+
+    // 9. Cards
+    if (cand === "visa" || cand.includes("visa")) return "visa";
+    if (cand === "mastercard" || cand.includes("master")) return "mastercard";
+    if (cand === "amex" || cand === "american_express" || cand.includes("amex")) return "amex";
+    if (cand === "mydebit" || cand.includes("mydebit")) return "mydebit";
+    if (cand === "maestro" || cand.includes("maestro")) return "maestro";
+    if (cand === "card" || cand === "credit_card" || cand === "debit_card" || cand.includes("card")) {
+      return "card";
+    }
+
+    // 10. Crypto / Bank Transfer
+    if (cand === "crypto" || cand.includes("crypto") || cand.includes("usdt") || cand.includes("btc")) {
+      return "crypto";
+    }
+    if (cand === "bank_transfer" || cand === "ibft" || cand.includes("transfer")) {
+      return "bank_transfer";
+    }
   }
 
-  // If CHIP returned generic `razer` / `chip_online`, preserve what the customer
-  // originally picked on the order (`duitnow` -> `duitnow_qr`, `fpx_card` -> `duitnow_obw`).
+  // 11. Preserve any unknown non-generic CHIP connector token (strip internal gateway prefixes)
+  // so future/sandbox methods display accurately via PaymentMethodFormatter instead of being overwritten.
+  for (const cand of rawCandidates) {
+    if (!genericWrappers.has(cand)) {
+      const cleaned = cand.replace(/^(mpgs_|razer_|rms_|chip_|molpay_)/, "").trim();
+      if (cleaned.length > 0 && !genericWrappers.has(cleaned)) {
+        return cleaned;
+      }
+    }
+  }
+
+  // 12. Last-resort fallback ONLY when CHIP returned generic/empty wrapper
   if (canonicalRefId && UUID_REGEX.test(canonicalRefId)) {
     try {
       const { data: ord } = await supabase
@@ -259,9 +391,8 @@ async function normalizeChipPaymentMethod(
         .maybeSingle();
       const existing = String(ord?.payment_method || "").trim().toLowerCase();
       if (existing === "duitnow" || existing === "duitnow_qr") return "duitnow_qr";
-      if (existing === "fpx_card" || existing === "fpx" || existing === "duitnow_obw") {
-        return "duitnow_obw";
-      }
+      if (existing === "fpx") return "fpx";
+      if (existing === "duitnow_obw") return "duitnow_obw";
     } catch (_) {}
   }
 
