@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import '../../widgets/glass_nav_button.dart';
 import 'dart:async'; //  Needed for Timer
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -1766,93 +1767,11 @@ Disahkan melalui aplikasi *Ngam*.
               subtitle: widget.shopName,
               actions: [
                 GlassNavButton(
-                  icon: HugeIcons.strokeRoundedShare01,
-                  tooltip: 'booking.share_slip'.tr(),
+                  icon: HugeIcons.strokeRoundedMoreHorizontal,
                   isDark: isDark,
                   size: 44,
                   iconSize: 20,
-                  onTap: _shareTicketToWhatsApp,
-                ),
-                const SizedBox(width: 8),
-                PopupMenuButton<String>(
-                  color: isDark ? const Color(0xFF161622) : Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  onSelected: (value) {
-                    if (value == 'cancel') {
-                      _showCancellationModal();
-                    } else if (value == 'dispute') {
-                      _showDisputeModal();
-                    } else if (value == 'share') {
-                      _shareTicketToWhatsApp();
-                    }
-                  },
-                  child: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : Colors.white.withValues(alpha: 0.85),
-                      border: Border.all(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.14)
-                            : Colors.black.withValues(alpha: 0.08),
-                      ),
-                    ),
-                    child: Center(
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedMoreHorizontal,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        size: 20.0,
-                      ),
-                    ),
-                  ),
-                  itemBuilder: (context) => [
-                    if (_currentStatus != 'cancelled' && _currentStatus != 'completed' && _currentStatus != 'disputed')
-                      PopupMenuItem(
-                        value: 'cancel',
-                        child: Row(
-                          children: [
-                            HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: Colors.redAccent, size: 18),
-                            SizedBox(width: 10),
-                            Text('booking.cancel_booking'.tr(), style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w600)),
-                          ],
-                        ),
-                      ),
-                    if (_currentStatus != 'cancelled')
-                      PopupMenuItem(
-                        value: 'dispute',
-                        child: Row(
-                          children: [
-                            HugeIcon(
-                              icon: (_currentStatus == 'disputed' || _activeDispute != null)
-                                  ? HugeIcons.strokeRoundedShield01
-                                  : HugeIcons.strokeRoundedAlert02,
-                              color: Colors.orangeAccent,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              (_currentStatus == 'disputed' || _activeDispute != null)
-                                  ? 'dispute.open_mediation_room'.tr()
-                                  : 'booking.report_dispute'.tr(),
-                              style: const TextStyle(fontWeight: FontWeight.w600),
-                            ),
-                          ],
-                        ),
-                      ),
-                    PopupMenuItem(
-                      value: 'share',
-                      child: Row(
-                        children: [
-                          HugeIcon(icon: HugeIcons.strokeRoundedShare01, color: Colors.blueAccent, size: 18),
-                          SizedBox(width: 10),
-                          Text('booking.share_slip'.tr(), style: TextStyle(fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  ],
+                  onTap: () => _showGlassMoreMenu(isDark),
                 ),
               ],
             ),
@@ -1860,6 +1779,142 @@ Disahkan melalui aplikasi *Ngam*.
         ),
       ),
     ),
+    );
+  }
+
+  void _showGlassMoreMenu(bool isDark) {
+    final double topOffset = MediaQuery.paddingOf(context).top + 64.0;
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'common.close'.tr(),
+      barrierColor: Colors.black.withValues(alpha: 0.22),
+      transitionDuration: const Duration(milliseconds: 180),
+      pageBuilder: (dialogCtx, _, __) {
+        Widget buildItem({
+          required dynamic icon,
+          required Color iconColor,
+          required String label,
+          Color? textColor,
+          required VoidCallback onTap,
+        }) {
+          return Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () {
+                Navigator.of(dialogCtx).pop();
+                onTap();
+              },
+              borderRadius: BorderRadius.circular(14),
+              splashColor: isDark ? Colors.white12 : Colors.black12,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    HugeIcon(icon: icon, color: iconColor, size: 18),
+                    const SizedBox(width: 11),
+                    Expanded(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: textColor ?? (isDark ? Colors.white : const Color(0xFF0F172A)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }
+
+        final bool canCancel =
+            _currentStatus != 'cancelled' && _currentStatus != 'completed' && _currentStatus != 'disputed';
+        final bool canDispute = _currentStatus != 'cancelled';
+
+        return Stack(
+          children: [
+            Positioned(
+              top: topOffset,
+              right: 16,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(20),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                  child: Container(
+                    width: 230,
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(20),
+                      color: isDark
+                          ? const Color(0xFF141824).withValues(alpha: 0.72)
+                          : Colors.white.withValues(alpha: 0.82),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.15)
+                            : Colors.black.withValues(alpha: 0.08),
+                        width: 1.0,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
+                          blurRadius: 18,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        buildItem(
+                          icon: HugeIcons.strokeRoundedShare01,
+                          iconColor: Colors.blueAccent,
+                          label: 'booking.share_slip'.tr(),
+                          onTap: _shareTicketToWhatsApp,
+                        ),
+                        if (canDispute)
+                          buildItem(
+                            icon: (_currentStatus == 'disputed' || _activeDispute != null)
+                                ? HugeIcons.strokeRoundedShield01
+                                : HugeIcons.strokeRoundedAlert02,
+                            iconColor: Colors.orangeAccent,
+                            label: (_currentStatus == 'disputed' || _activeDispute != null)
+                                ? 'dispute.open_mediation_room'.tr()
+                                : 'booking.report_dispute'.tr(),
+                            onTap: _showDisputeModal,
+                          ),
+                        if (canCancel)
+                          buildItem(
+                            icon: HugeIcons.strokeRoundedCancel01,
+                            iconColor: Colors.redAccent,
+                            textColor: Colors.redAccent,
+                            label: 'booking.cancel_booking'.tr(),
+                            onTap: _showCancellationModal,
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+      transitionBuilder: (_, anim, __, child) {
+        final curved = CurvedAnimation(parent: anim, curve: Curves.easeOutCubic);
+        return FadeTransition(
+          opacity: curved,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1.0).animate(curved),
+            alignment: Alignment.topRight,
+            child: child,
+          ),
+        );
+      },
     );
   }
 

@@ -1,8 +1,9 @@
 {
-  "version": "1.0.232",
-  "build_number": 205,
-  "released_at": "2026-12-03T13:57:00Z",
+  "version": "1.0.233",
+  "build_number": 206,
+  "released_at": "2026-12-03T14:13:45Z",
   "changelog": [
+    "Tiket Tempahan: buang butang Share berasingan, guna GlassNavButton untuk butang tiga titik & popup menu glassmorphism ikut kad/navbar",
     "Tambah migrasi SQL trigger automatik (auto_promote_paid_holding_booking) untuk naiktaraf tempahan berbayar yang tersekat di status holding kepada pending & pastikan Realtime jadual bookings sentiasa aktif."
   ]
 }
