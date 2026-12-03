@@ -971,13 +971,37 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
                                     ),
                                     const SizedBox(height: 14),
                                     Center(
-                                      child: Text(
-                                        'ereceipt.footer_verified'.tr(),
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: textSecondary,
-                                          fontSize: 11,
-                                        ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          ClipRRect(
+                                            borderRadius: BorderRadius.circular(5),
+                                            child: Image.asset(
+                                              'assets/app.png',
+                                              width: 18,
+                                              height: 18,
+                                              fit: BoxFit.cover,
+                                              errorBuilder: (_, __, ___) => Image.asset(
+                                                'assets/splash.png',
+                                                width: 18,
+                                                height: 18,
+                                                fit: BoxFit.cover,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Flexible(
+                                            child: Text(
+                                              'ereceipt.footer_verified'.tr(),
+                                              textAlign: TextAlign.center,
+                                              style: TextStyle(
+                                                color: textSecondary,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.236",
-  "build_number": 209,
-  "released_at": "2026-12-03T17:52:43Z",
+  "version": "1.0.237",
+  "build_number": 210,
+  "released_at": "2026-12-03T18:15:05Z",
   "changelog": [
-    "Betulkan e-Resit Digital & Resit PDF untuk Tempahan (NB...) secara menyeluruh: EreceiptScreen, PaymentResultScreen, EreceiptService & ReceiptPdfService kini menarik data sebenar dari jadual bookings (nama kedai, servis, jumlah RM sebenar, slot masa, status dibayar & auto-kredit Poin Ngam) dan tidak lagi memaparkan RM 0.00 / Peniaga Ngam / Self-Pickup."
+    "Tukar semua logo janaan PDF resit (ReceiptPdfService), e-Resit Digital & pilihan muat turun kepada logo rasmi Ngam daripada aset aplikasi (assets/app.png) tanpa placeholder huruf 'N'."
   ]
 }

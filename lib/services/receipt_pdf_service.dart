@@ -1,5 +1,8 @@
 import 'dart:convert';
-import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/services.dart' show ByteData, Uint8List, rootBundle;
+import 'package:image/image.dart' as img;
 import 'package:intl/intl.dart';
 import '../utils/file_saver/file_saver.dart';
 import '../utils/ngam_ref.dart';
@@ -17,6 +20,89 @@ class ReceiptPdfService {
   static const double _margin = 44.0;
   static const double _contentW = _pageW - (_margin * 2); // 507.28
   static const double _rightX = _pageW - _margin; // 551.28
+
+  static Uint8List? _cachedLogoJpeg;
+  static int _cachedLogoWidth = 240;
+  static int _cachedLogoHeight = 240;
+
+  static Future<({Uint8List bytes, int width, int height})?> _loadNgamLogoJpeg() async {
+    if (_cachedLogoJpeg != null) {
+      return (
+        bytes: _cachedLogoJpeg!,
+        width: _cachedLogoWidth,
+        height: _cachedLogoHeight,
+      );
+    }
+
+    ByteData? bd;
+    try {
+      bd = await rootBundle.load('assets/app.png');
+    } catch (_) {
+      try {
+        bd = await rootBundle.load('assets/splash.png');
+      } catch (e) {
+        debugPrint('[ReceiptPdfService] Failed to load Ngam logo asset: $e');
+        return null;
+      }
+    }
+
+    final Uint8List pngBytes = bd.buffer.asUint8List(bd.offsetInBytes, bd.lengthInBytes);
+
+    try {
+      final ui.Codec codec = await ui.instantiateImageCodec(
+        pngBytes,
+        targetWidth: 240,
+        targetHeight: 240,
+      );
+      final ui.FrameInfo frame = await codec.getNextFrame();
+      codec.dispose();
+      final int w = frame.image.width;
+      final int h = frame.image.height;
+      final ByteData? rgba = await frame.image.toByteData(
+        format: ui.ImageByteFormat.rawRgba,
+      );
+      frame.image.dispose();
+
+      if (rgba != null) {
+        final decoded = img.Image.fromBytes(
+          width: w,
+          height: h,
+          bytes: rgba.buffer,
+          bytesOffset: rgba.offsetInBytes,
+          numChannels: 4,
+          order: img.ChannelOrder.rgba,
+        );
+        final jpgBytes = img.encodeJpg(decoded, quality: 95);
+        _cachedLogoJpeg = jpgBytes;
+        _cachedLogoWidth = w;
+        _cachedLogoHeight = h;
+        return (bytes: jpgBytes, width: w, height: h);
+      }
+    } catch (e) {
+      debugPrint('[ReceiptPdfService] ui codec logo decode fallback: $e');
+    }
+
+    try {
+      final src = img.decodePng(pngBytes);
+      if (src != null) {
+        final resized = img.copyResize(
+          src,
+          width: 240,
+          height: 240,
+          interpolation: img.Interpolation.average,
+        );
+        final jpgBytes = img.encodeJpg(resized, quality: 95);
+        _cachedLogoJpeg = jpgBytes;
+        _cachedLogoWidth = resized.width;
+        _cachedLogoHeight = resized.height;
+        return (bytes: jpgBytes, width: resized.width, height: resized.height);
+      }
+    } catch (e) {
+      debugPrint('[ReceiptPdfService] package:image fallback decode failed: $e');
+    }
+
+    return null;
+  }
 
   /// Escapes special PDF characters and sanitizes text to Windows-1252 / Latin-1.
   static String _escapePdf(String? text) {
@@ -188,6 +274,9 @@ class ReceiptPdfService {
     double tax = 0.0,
     double discount = 0.0,
     required double totalAmount,
+    Uint8List? logoJpegBytes,
+    int logoWidth = 240,
+    int logoHeight = 240,
   }) {
     final currency = NumberFormat.currency(locale: 'ms_MY', symbol: 'RM ');
     final dateFormat = DateFormat('dd MMM yyyy, hh:mm a');
@@ -202,6 +291,7 @@ class ReceiptPdfService {
         ? 'DuitNow QR / FPX'
         : PaymentMethodFormatter.format(paymentMethod);
     final paidTimeStr = paymentTime != null ? dateFormat.format(paymentTime) : (isPaid ? createdStr : '-');
+    final bool hasLogo = logoJpegBytes != null && logoJpegBytes.isNotEmpty;
 
     // Palette (Minimalist Fintech: Clean White + Ngam Blue #2563EB + Slate)
     const cBlue = '0.145 0.388 0.922';       // #2563EB Ngam Blue
@@ -226,16 +316,20 @@ class ReceiptPdfService {
     commands.add('$cBlue rg 0 ${_f(_pageH - 5)} ${_f(_pageW)} 5 re f');
 
     // ==========================================
-    // 2. MINIMALIST HEADER (Clean White)
+    // 2. MINIMALIST HEADER (Clean White + Authentic Ngam Asset Logo)
     // ==========================================
-    // Left: Ngam Blue rounded icon badge + Wordmark
-    _drawRoundedBox(commands, x: _margin, y: 766, w: 30, h: 30, r: 8, fillRgb: cBlue);
-    _drawTextCenter(commands, 'N', centerX: _margin + 15, y: 775.5, size: 15, bold: true, rgb: cWhite);
-    _drawText(commands, 'NGAM', x: _margin + 39, y: 781, size: 17, bold: true, rgb: cInk);
+    if (hasLogo) {
+      final logoClip = _roundedRectPath(_margin, 762, 36, 36, 8);
+      commands.add('q $logoClip W n 36.00 0 0 36.00 ${_f(_margin)} 762.00 cm /Im1 Do Q');
+    } else {
+      _drawRoundedBox(commands, x: _margin, y: 762, w: 36, h: 36, r: 8, fillRgb: cInk);
+      _drawTextCenter(commands, 'Ngam', centerX: _margin + 18, y: 776.5, size: 9.5, bold: true, rgb: cWhite);
+    }
+    _drawText(commands, 'NGAM', x: _margin + 45, y: 781.5, size: 17, bold: true, rgb: cInk);
     _drawText(
       commands,
       isBooking ? 'OFFICIAL BOOKING RECEIPT  |  RESIT TEMPAHAN' : 'OFFICIAL E-RECEIPT  |  RESIT RASMI',
-      x: _margin + 39,
+      x: _margin + 45,
       y: 768.5,
       size: 7.5,
       rgb: cMuted,
@@ -502,15 +596,28 @@ class ReceiptPdfService {
     final contentStream = utf8.encode(commands.join('\n'));
     final objs = <List<int>>[];
 
+    final resources = hasLogo
+        ? '<< /Font << /F1 4 0 R /F2 5 0 R >> /XObject << /Im1 7 0 R >> >>'
+        : '<< /Font << /F1 4 0 R /F2 5 0 R >> >>';
+
     objs.add(utf8.encode('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'));
     objs.add(utf8.encode('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n'));
-    objs.add(utf8.encode('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj\n'));
+    objs.add(utf8.encode('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources $resources /Contents 6 0 R >>\nendobj\n'));
     objs.add(utf8.encode('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n'));
     objs.add(utf8.encode('5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n'));
 
     final streamHeader = utf8.encode('6 0 obj\n<< /Length ${contentStream.length} >>\nstream\n');
     final streamFooter = utf8.encode('\nendstream\nendobj\n');
     objs.add([...streamHeader, ...contentStream, ...streamFooter]);
+
+    if (hasLogo) {
+      final imgHeader = utf8.encode(
+        '7 0 obj\n<< /Type /XObject /Subtype /Image /Width $logoWidth /Height $logoHeight '
+        '/ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logoJpegBytes.length} >>\nstream\n',
+      );
+      final imgFooter = utf8.encode('\nendstream\nendobj\n');
+      objs.add([...imgHeader, ...logoJpegBytes, ...imgFooter]);
+    }
 
     final header = utf8.encode('%PDF-1.4\n%\xe2\xe3\xcf\xd3\n');
     final out = <int>[...header];
@@ -559,6 +666,7 @@ class ReceiptPdfService {
     double discount = 0.0,
     required double totalAmount,
   }) async {
+    final logo = await _loadNgamLogoJpeg();
     final pdfBytes = generateReceiptPdfBytes(
       orderId: orderId,
       shopName: shopName,
@@ -580,6 +688,9 @@ class ReceiptPdfService {
       tax: tax,
       discount: discount,
       totalAmount: totalAmount,
+      logoJpegBytes: logo?.bytes,
+      logoWidth: logo?.width ?? 240,
+      logoHeight: logo?.height ?? 240,
     );
 
     final shortId = NgamRef.isBookingReference(orderId)

@@ -1502,7 +1502,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
          $receiptTitle          
 ========================================
 $storeStr   : ${widget.shopName}
-$receiptOrder : #$formattedRef
+$receiptOrder : $formattedRef
 $receiptAmount  : ${currencyFormat.format(widget.amount)}
 $receiptRef : ${_transactionRef.isNotEmpty ? _transactionRef : formattedRef}
 $receiptStatus  : $statusStr
