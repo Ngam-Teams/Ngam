@@ -264,7 +264,7 @@ class ReceiptPdfService {
       bold: true,
       rgb: isPaid ? cGreenText : cAmberText,
     );
-    _drawTextRight(commands, '#$displayRef', rightX: _rightX, y: 763, size: 9.0, bold: true, rgb: cInk);
+    _drawTextRight(commands, displayRef, rightX: _rightX, y: 763, size: 9.0, bold: true, rgb: cInk);
 
     // Subtle hairline separator under header
     commands.add('$cBorder RG 0.75 w ${_f(_margin)} 750 m ${_f(_rightX)} 750 l S');

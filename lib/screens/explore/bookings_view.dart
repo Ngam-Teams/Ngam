@@ -6111,7 +6111,7 @@ class _BookingsViewState extends State<BookingsView> {
                     ),
                   ),
                   child: Text(
-                    '#$_generatedBookingId',
+                    _generatedBookingId,
                     style: const TextStyle(
                       color: Color(0xFF3B82F6),
                       fontWeight: FontWeight.w800,

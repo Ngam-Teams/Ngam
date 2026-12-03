@@ -640,7 +640,7 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Text(
-                                                '#$refNo',
+                                                refNo,
                                                 style: TextStyle(
                                                   color: const Color(0xFF00E5FF),
                                                   fontSize: 12.5,

@@ -444,7 +444,7 @@ class _MyReceiptsScreenState extends State<MyReceiptsScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          '#$refNo • $dateStr',
+                          '$refNo • $dateStr',
                           style: TextStyle(color: textSecondary, fontSize: 11.5),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

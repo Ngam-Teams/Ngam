@@ -81,6 +81,8 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   bool _isPayingNow = false;
   StreamSubscription<List<Map<String, dynamic>>>? _statusSubscription;
   String? _shopPhoneNumber;
+  String? _shopAddress;
+  DateTime? _bookingCreatedAt;
 
   bool get _isAwaitingPayment =>
       _currentStatus.toLowerCase() == 'holding' &&
@@ -332,6 +334,10 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
 
   void _applyBookingRow(Map<String, dynamic> row) {
     final dbStatus = row['status']?.toString();
+    final createdStr = row['created_at']?.toString().trim() ?? '';
+    if (createdStr.isNotEmpty) {
+      _bookingCreatedAt = DateTime.tryParse(createdStr)?.toLocal() ?? _bookingCreatedAt;
+    }
     final dbDate = row['booking_date']?.toString().trim() ?? '';
     final dbTime = row['booking_time']?.toString().trim() ?? '';
     final dbService = row['service_name']?.toString().trim() ?? '';
@@ -571,24 +577,34 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
       if (widget.shopId.isNotEmpty) {
         final res = await Supabase.instance.client
             .from('businesses')
-            .select('business_phone')
+            .select('business_phone, address')
             .eq('id', widget.shopId)
             .maybeSingle();
-        if (res != null && res['business_phone'] != null && mounted) {
+        if (res != null && mounted) {
           setState(() {
-            _shopPhoneNumber = res['business_phone']?.toString();
+            if (res['business_phone'] != null) {
+              _shopPhoneNumber = res['business_phone']?.toString();
+            }
+            if (res['address'] != null && res['address'].toString().trim().isNotEmpty) {
+              _shopAddress = res['address']?.toString().trim();
+            }
           });
           return;
         }
       }
       final byName = await Supabase.instance.client
           .from('businesses')
-          .select('business_phone')
+          .select('business_phone, address')
           .ilike('business_name', widget.shopName)
           .maybeSingle();
-      if (byName != null && byName['business_phone'] != null && mounted) {
+      if (byName != null && mounted) {
         setState(() {
-          _shopPhoneNumber = byName['business_phone']?.toString();
+          if (byName['business_phone'] != null) {
+            _shopPhoneNumber = byName['business_phone']?.toString();
+          }
+          if (byName['address'] != null && byName['address'].toString().trim().isNotEmpty) {
+            _shopAddress = byName['address']?.toString().trim();
+          }
         });
       }
     } catch (e) {
@@ -1323,318 +1339,535 @@ Disahkan melalui aplikasi *Ngam*.
                     ),
                   ],
 
-                  //  REARRANGED CLEAN TICKET CARD
-                  Container(
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF161622) : Colors.white,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.05),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10),
-                        )
-                      ],
-                    ),
-                    child: Column(
-                      children: [
-                        // Top Section: Shop Info
-                        Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Row(
+                  // 1. CHECK-IN QR CODE CARD (only when active & paid/counter — hidden when cancelled or awaiting payment)
+                  if (!isCancelledNow && !_isAwaitingPayment) ...[
+                    Builder(
+                      builder: (context) {
+                        final displayRef = NgamRef.isValid(widget.bookingId)
+                            ? widget.bookingId.replaceAll('#', '').toUpperCase()
+                            : NgamRef.booking(_resolvedBookingDbId ?? widget.bookingDbId ?? widget.bookingId);
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF161622) : Colors.white,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : const Color(0xFFE2E8F0),
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Column(
                             children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(14),
-                                child: widget.shopImage.trim().isNotEmpty
-                                    ? Image.network(
-                                        widget.shopImage,
-                                        width: 56,
-                                        height: 56,
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => Container(
-                                          width: 56,
-                                          height: 56,
-                                          color: Colors.blueAccent.withValues(alpha: 0.15),
-                                          alignment: Alignment.center,
-                                          child: Text(
-                                            widget.shopName.isNotEmpty ? widget.shopName[0].toUpperCase() : 'N',
-                                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.blueAccent),
+                              Text(
+                                'booking.checkin_qr_title'.tr(),
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'booking.checkin_qr_desc'.tr(),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.08),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
+                                ),
+                                child: QrImageView(
+                                  data: qrData,
+                                  version: QrVersions.auto,
+                                  size: 160.0,
+                                  backgroundColor: Colors.white,
+                                  eyeStyle: const QrEyeStyle(
+                                    eyeShape: QrEyeShape.square,
+                                    color: Colors.black87,
+                                  ),
+                                  dataModuleStyle: const QrDataModuleStyle(
+                                    dataModuleShape: QrDataModuleShape.square,
+                                    color: Colors.black87,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              GestureDetector(
+                                onTap: () {
+                                  Clipboard.setData(ClipboardData(text: displayRef));
+                                  showGlassToast(
+                                    context,
+                                    'order_status.copy_ref_success'.tr(),
+                                    icon: HugeIcons.strokeRoundedCopy01,
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        displayRef,
+                                        style: const TextStyle(
+                                          color: Color(0xFF00E5FF),
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 12,
+                                          letterSpacing: 0.6,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      HugeIcon(
+                                        icon: HugeIcons.strokeRoundedCopy01,
+                                        size: 13,
+                                        color: isDark ? Colors.white60 : Colors.black45,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+
+                  // 2. UNIVERSAL BOOKING & PAYMENT DETAILS CARD (1:1 OrderStatusTrackerScreen Template)
+                  Builder(
+                    builder: (context) {
+                      final displayRef = NgamRef.isValid(widget.bookingId)
+                          ? widget.bookingId.replaceAll('#', '').toUpperCase()
+                          : NgamRef.booking(_resolvedBookingDbId ?? widget.bookingDbId ?? widget.bookingId);
+                      final formattedCategory = NgamCategoryCatalog.formatShopLabel({
+                        'category': _displayCategory,
+                        'business_type': _displayCategory,
+                      });
+                      final bool isPaid = (_displayPaymentStatus ?? '').toLowerCase() == 'paid';
+                      final String payStatusLabel = isPaid
+                          ? 'booking.status_paid'.tr()
+                          : (_isAwaitingPayment
+                              ? 'booking.status_awaiting_payment'.tr()
+                              : 'booking.status_pay_at_counter'.tr());
+                      final String payMethodLabel =
+                          (_displayPaymentMethod != null && _displayPaymentMethod!.trim().isNotEmpty)
+                              ? PaymentMethodFormatter.format(_displayPaymentMethod)
+                              : 'booking.pay_counter_title'.tr();
+                      final String rawNote = (_rawBookingMeta['notes'] ?? _rawBookingMeta['customer_notes'] ?? '')
+                          .toString()
+                          .replaceAll(RegExp(r'\[.*?\]'), '')
+                          .trim();
+
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF161622) : Colors.white,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : const Color(0xFFE2E8F0),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Header: Title + Equal-Height Quick Action Pills (1:1 Order Details)
+                            SizedBox(
+                              width: double.infinity,
+                              child: Wrap(
+                                alignment: WrapAlignment.spaceBetween,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                spacing: 8,
+                                runSpacing: 10,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(7),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: const HugeIcon(
+                                          icon: HugeIcons.strokeRoundedInvoice02,
+                                          color: Color(0xFF00E5FF),
+                                          size: 16,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        'booking.booking_details_title'.tr(),
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.bold,
+                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      if (widget.shopId.isNotEmpty)
+                                        GestureDetector(
+                                          onTap: _openShopChat,
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF42A5F5).withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(10),
+                                              border: Border.all(
+                                                color: const Color(0xFF42A5F5).withValues(alpha: 0.35),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                const HugeIcon(
+                                                  icon: HugeIcons.strokeRoundedChatting01,
+                                                  color: Color(0xFF42A5F5),
+                                                  size: 14,
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Text(
+                                                  'store.chat_shop'.tr(),
+                                                  style: const TextStyle(
+                                                    color: Color(0xFF42A5F5),
+                                                    fontSize: 11.5,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      )
-                                    : Container(
-                                        width: 56,
-                                        height: 56,
-                                        color: Colors.blueAccent.withValues(alpha: 0.15),
-                                        alignment: Alignment.center,
-                                        child: Text(
-                                          widget.shopName.isNotEmpty ? widget.shopName[0].toUpperCase() : 'N',
-                                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.blueAccent),
+                                      GestureDetector(
+                                        onTap: _contactOwner,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF25D366).withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: const Color(0xFF25D366).withValues(alpha: 0.35),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const HugeIcon(
+                                                icon: HugeIcons.strokeRoundedWhatsapp,
+                                                color: Color(0xFF25D366),
+                                                size: 14,
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                'order_status.contact_shop'.tr(),
+                                                style: const TextStyle(
+                                                  color: Color(0xFF25D366),
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
+                                      GestureDetector(
+                                        onTap: _openDirections,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF818CF8).withValues(alpha: 0.14),
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: const Color(0xFF818CF8).withValues(alpha: 0.35),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const HugeIcon(
+                                                icon: HugeIcons.strokeRoundedDirections01,
+                                                color: Color(0xFF818CF8),
+                                                size: 14,
+                                              ),
+                                              const SizedBox(width: 5),
+                                              Text(
+                                                'booking.directions_btn'.tr(),
+                                                style: const TextStyle(
+                                                  color: Color(0xFF818CF8),
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                               ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
+                            ),
+                            const SizedBox(height: 16),
+
+                            // 1. No. Rujukan Tempahan (NO # prefix!)
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  l10n.ticketBookingId,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                                  ),
+                                ),
+                                GestureDetector(
+                                  onTap: () {
+                                    Clipboard.setData(ClipboardData(text: displayRef));
+                                    showGlassToast(
+                                      context,
+                                      'order_status.copy_ref_success'.tr(),
+                                      icon: HugeIcons.strokeRoundedCopy01,
+                                    );
+                                  },
+                                  behavior: HitTestBehavior.opaque,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(8),
+                                        ),
+                                        child: Text(
+                                          displayRef,
+                                          style: const TextStyle(
+                                            color: Color(0xFF00E5FF),
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 12,
+                                            letterSpacing: 0.5,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      HugeIcon(
+                                        icon: HugeIcons.strokeRoundedCopy01,
+                                        size: 14,
+                                        color: isDark ? Colors.white54 : Colors.black45,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            if (_bookingCreatedAt != null) ...[
+                              _thinDivider(isDark),
+                              _buildDetailRow(
+                                'booking.booked_at_label'.tr(),
+                                DateFormat('dd MMM yyyy, hh:mm a').format(_bookingCreatedAt!),
+                                isDark,
+                              ),
+                            ],
+
+                            _thinDivider(isDark),
+                            _buildDetailRow(
+                              'booking.payment_status_label'.tr(),
+                              payStatusLabel,
+                              isDark,
+                              isSuccess: isPaid,
+                              isHighlight: !isPaid,
+                            ),
+
+                            _thinDivider(isDark),
+                            _buildDetailRow(
+                              'booking.payment_method_label'.tr(),
+                              payMethodLabel,
+                              isDark,
+                            ),
+
+                            _thinDivider(isDark),
+                            _buildDetailRow(
+                              'order_status.store_label'.tr(),
+                              widget.shopName,
+                              isDark,
+                            ),
+
+                            if (_shopAddress != null && _shopAddress!.isNotEmpty) ...[
+                              _thinDivider(isDark),
+                              _buildDetailRow(
+                                'order_status.store_address'.tr(),
+                                _shopAddress!,
+                                isDark,
+                              ),
+                            ],
+
+                            if (formattedCategory.isNotEmpty) ...[
+                              _thinDivider(isDark),
+                              _buildDetailRow(
+                                'booking.service_label'.tr(),
+                                formattedCategory,
+                                isDark,
+                              ),
+                            ],
+
+                            if (_displayProvider.trim().isNotEmpty) ...[
+                              _thinDivider(isDark),
+                              _buildDetailRow(
+                                _providerLabel,
+                                _displayProvider,
+                                isDark,
+                              ),
+                            ],
+
+                            _thinDivider(isDark),
+                            _buildDetailRow(
+                              l10n.ticketDate,
+                              _displayDate,
+                              isDark,
+                            ),
+
+                            _thinDivider(isDark),
+                            _buildDetailRow(
+                              l10n.ticketTime,
+                              _displayTime,
+                              isDark,
+                              isHighlight: true,
+                            ),
+
+                            if (rawNote.isNotEmpty) ...[
+                              _thinDivider(isDark),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                                decoration: BoxDecoration(
+                                  color: Colors.amber.withValues(alpha: isDark ? 0.08 : 0.06),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: Colors.amber.withValues(alpha: isDark ? 0.22 : 0.16),
+                                  ),
+                                ),
+                                child: Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      widget.shopName,
-                                      style: TextStyle(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.bold,
-                                        color: isDark ? Colors.white : Colors.black,
-                                      ),
+                                    HugeIcon(
+                                      icon: HugeIcons.strokeRoundedNote,
+                                      size: 14,
+                                      color: Colors.amber[700] ?? Colors.amber,
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      NgamCategoryCatalog.formatShopLabel({
-                                        'category': _displayCategory,
-                                        'business_type': _displayCategory,
-                                      }),
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: Colors.blueAccent,
-                                        fontWeight: FontWeight.w600,
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'order_status.customer_notes'.tr(),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.bold,
+                                              color: isDark ? Colors.amber.shade200 : Colors.amber.shade900,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            rawNote,
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: isDark ? Colors.white70 : const Color(0xFF334155),
+                                              height: 1.3,
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                             ],
-                          ),
-                        ),
 
-                        // Dashed Divider 1
-                        _buildDashedDivider(isDark),
-
-                        Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            children: [
-                              _buildDetailRow(_providerLabel, _displayProvider, isDark),
-                              const SizedBox(height: 12),
-                              _buildDetailRow(l10n.ticketDate, _displayDate, isDark),
-                              const SizedBox(height: 12),
-                              _buildDetailRow(l10n.ticketTime, _displayTime, isDark),
-                              const SizedBox(height: 12),
-                              Builder(
-                                builder: (context) {
-                                  final displayRef = NgamRef.isValid(widget.bookingId)
-                                      ? widget.bookingId.replaceAll('#', '').toUpperCase()
-                                      : NgamRef.booking(_resolvedBookingDbId ?? widget.bookingDbId ?? widget.bookingId);
-                                  return GestureDetector(
-                                    onTap: () {
-                                      Clipboard.setData(ClipboardData(text: displayRef));
-                                      showGlassToast(
-                                        context,
-                                        'order_status.copy_ref_success'.tr(),
-                                        icon: HugeIcons.strokeRoundedCopy01,
-                                      );
-                                    },
-                                    behavior: HitTestBehavior.opaque,
-                                    child: Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          l10n.ticketBookingId,
-                                          style: TextStyle(
-                                            color: isDark ? Colors.white54 : Colors.black54,
-                                            fontSize: 13,
-                                          ),
-                                        ),
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              '#$displayRef',
-                                              style: const TextStyle(
-                                                color: Color(0xFF00E5FF),
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: 0.4,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
-                                            HugeIcon(
-                                              icon: HugeIcons.strokeRoundedCopy01,
-                                              color: isDark ? Colors.white54 : Colors.black54,
-                                              size: 14,
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                              const SizedBox(height: 12),
-                              _buildDetailRow(
-                                _displayPaymentStatus == 'paid'
-                                    ? l10n.ticketTotalPaid
-                                    : 'booking.total_due'.tr(),
-                                _displayTotalPrice,
-                                isDark,
-                                isBold: true,
-                              ),
-                              const SizedBox(height: 12),
-                              _buildDetailRow(
-                                'booking.payment_method_label'.tr(),
-                                _displayPaymentMethod != null && _displayPaymentMethod!.trim().isNotEmpty
-                                    ? PaymentMethodFormatter.format(_displayPaymentMethod)
-                                    : 'booking.pay_counter_title'.tr(),
-                                isDark,
-                              ),
-                              const SizedBox(height: 12),
-                              _buildDetailRow(
-                                'booking.payment_status_label'.tr(),
-                                _displayPaymentStatus == 'paid'
-                                    ? 'booking.status_paid'.tr()
-                                    : (_isAwaitingPayment
-                                        ? 'booking.status_awaiting_payment'.tr()
-                                        : 'booking.status_pay_at_counter'.tr()),
-                                isDark,
-                                isBold: true,
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        // Dashed Divider 2
-                        _buildDashedDivider(isDark),
-
-                        //  Only show check-in QR once NOT cancelled AND NOT awaiting online payment!
-                        if (!isCancelledNow && !_isAwaitingPayment)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24),
-                            child: Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: QrImageView(
-                                data: qrData,
-                                version: QrVersions.auto,
-                                size: 160.0,
-                                backgroundColor: Colors.white,
-                                eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black87),
-                                dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black87),
-                              ),
+                            const SizedBox(height: 14),
+                            Divider(
+                              height: 1,
+                              color: isDark ? Colors.white12 : const Color(0xFFE2E8F0),
                             ),
-                          )
-                        else
-                          const SizedBox(height: 24), // Breathing room if cancelled or awaiting payment
-                      ],
-                    ),
-                  ),
-                  if (!isCancelledNow && _currentStatus != 'disputed') ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (_currentStatus != 'completed') ...[
-                          TextButton(
-                            onPressed: _showCancellationModal,
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: const Text(
-                              "Batal Tempahan",
-                              style: TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
-                            child: Text("•", style: TextStyle(color: isDark ? Colors.white30 : Colors.black26)),
-                          ),
-                        ],
-                        TextButton.icon(
-                          onPressed: _showDisputeModal,
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                            minimumSize: Size.zero,
-                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          ),
-                          icon: HugeIcon(
-                            icon: (_currentStatus == 'disputed' || _activeDispute != null)
-                                ? HugeIcons.strokeRoundedShield01
-                                : HugeIcons.strokeRoundedAlert02,
-                            color: Colors.orangeAccent,
-                            size: 14,
-                          ),
-                          label: Text(
-                            (_currentStatus == 'disputed' || _activeDispute != null)
-                                ? 'dispute.open_mediation_room'.tr()
-                                : 'booking.report_dispute'.tr(),
-                            style: const TextStyle(color: Colors.orangeAccent, fontSize: 12, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
+                            const SizedBox(height: 14),
 
-          // --- STICKY BOTTOM ACTIONS (1:1:2 Layout) ---
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-            decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF0A0A14) : const Color(0xFFE5ECF1),
-                boxShadow: [BoxShadow(color: isDark ? Colors.black26 : Colors.black12, blurRadius: 10, offset: const Offset(0, -4))]
-            ),
-            child: SafeArea(
-              top: false,
-              bottom: true, //  Helps prevent iOS swipe bar overlap
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: 1, //  Force 1 flex
-                    child: ElevatedButton(
-                      onPressed: _contactOwner,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.white,
-                        foregroundColor: isDark ? Colors.white : Colors.black87,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: isDark ? Colors.transparent : Colors.grey.shade300),
+                            // Grand Total Row (1:1 Order Details)
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  isPaid ? l10n.ticketTotalPaid : 'booking.grand_total'.tr(),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                Text(
+                                  _displayTotalPrice,
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
+                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                      ),
-                      child: const HugeIcon(icon: HugeIcons.strokeRoundedCall02, size: 22, color: Colors.blue),
-                    ),
+                      );
+                    },
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 1, //  Force 1 flex
-                    child: ElevatedButton(
-                      onPressed: _openDirections,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.white,
-                        foregroundColor: isDark ? Colors.white : Colors.black87,
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: isDark ? Colors.transparent : Colors.grey.shade300),
-                        ),
-                      ),
-                      child: const HugeIcon(icon: HugeIcons.strokeRoundedDirections01, size: 22, color: Colors.blue),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
 
-                  if (isCancelledNow) ...[
-                    Expanded(
-                      flex: 2,
+                  const SizedBox(height: 16),
+
+                  // 3. CLEAN FULL-WIDTH ACTION BUTTONS (1:1 OrderStatusTrackerScreen — Zero Overflow!)
+                  if (isCancelledNow)
+                    SizedBox(
+                      width: double.infinity,
                       child: ElevatedButton(
                         onPressed: () {
-                          // Push them right back into the checkout flow for this shop!
                           Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -1648,21 +1881,24 @@ Disahkan melalui aplikasi *Ngam*.
                           );
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.blue,
+                          backgroundColor: const Color(0xFF2196F3),
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
-                        child: Text("booking.book_again".tr(), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                        child: Text(
+                          'booking.book_again'.tr(),
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                        ),
                       ),
-                    ),
-                  ] else if (_currentStatus == 'completed') ...[
-                    Expanded(
-                      flex: 2,
-                      child: ElevatedButton(
+                    )
+                  else if (_currentStatus == 'completed')
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
                         onPressed: () {
                           Navigator.pushNamed(
                             context,
@@ -1675,82 +1911,89 @@ Disahkan melalui aplikasi *Ngam*.
                             },
                           );
                         },
+                        icon: const HugeIcon(icon: HugeIcons.strokeRoundedStar, size: 18, color: Colors.white),
+                        label: Text(
+                          'booking.give_review'.tr(),
+                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                        ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: Colors.amber.shade700,
                           foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            HugeIcon(icon: HugeIcons.strokeRoundedStar, size: 20, color: Colors.amber),
-                            SizedBox(width: 6),
-                            Text("booking.give_review".tr(), style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                          ],
+                      ),
+                    )
+                  else if (_currentStatus != 'disputed')
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: _showCancellationModal,
+                        icon: const HugeIcon(
+                          icon: HugeIcons.strokeRoundedCancel01,
+                          size: 16,
+                          color: Color(0xFFEF4444),
+                        ),
+                        label: Text(
+                          'booking.cancel_this_booking'.tr(),
+                          style: const TextStyle(
+                            color: Color(0xFFEF4444),
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: const Color(0xFFEF4444).withValues(alpha: isDark ? 0.08 : 0.05),
+                          side: BorderSide(
+                            color: const Color(0xFFEF4444).withValues(alpha: 0.45),
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
                         ),
                       ),
                     ),
-                  ] else ...[
-                    if (widget.shopId.isNotEmpty) ...[
-                      Expanded(
-                        flex: 2,
-                        child: ElevatedButton.icon(
-                          onPressed: _openShopChat,
-                          icon: const HugeIcon(
-                            icon: HugeIcons.strokeRoundedChatting01,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                          label: Text(
-                            'store.chat_shop'.tr(),
-                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF42A5F5),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
+
+                  if (!isCancelledNow) ...[
+                    const SizedBox(height: 10),
+                    Center(
+                      child: TextButton.icon(
+                        onPressed: _openDisputeMediationRoom,
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                    ],
-                    Expanded(
-                      flex: 2,
-                      child: ElevatedButton.icon(
-                        onPressed: _openWhatsAppToShop,
-                        icon: const HugeIcon(
-                          icon: HugeIcons.strokeRoundedWhatsapp,
-                          color: Colors.white,
-                          size: 20,
+                        icon: HugeIcon(
+                          icon: (_currentStatus == 'disputed' || _activeDispute != null)
+                              ? HugeIcons.strokeRoundedShield01
+                              : HugeIcons.strokeRoundedAlert02,
+                          color: Colors.orangeAccent,
+                          size: 14,
                         ),
-                        label: const Text(
-                          "WhatsApp Peniaga",
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF25D366),
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
+                        label: Text(
+                          (_currentStatus == 'disputed' || _activeDispute != null)
+                              ? 'dispute.open_mediation_room'.tr()
+                              : 'booking.report_dispute'.tr(),
+                          style: const TextStyle(
+                            color: Colors.orangeAccent,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ),
                   ],
+
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
-          )
+          ),
         ],
       ),
             FloatingTopBar(
@@ -1763,8 +2006,8 @@ Disahkan melalui aplikasi *Ngam*.
                 size: 44,
                 iconSize: 20,
               ),
-              title: 'booking.ticket_title'.tr(),
-              subtitle: widget.shopName,
+              title: widget.shopName,
+              subtitle: 'booking.ticket_subtitle'.tr(),
               actions: [
                 GlassNavButton(
                   icon: HugeIcons.strokeRoundedMoreHorizontal,
@@ -1918,69 +2161,55 @@ Disahkan melalui aplikasi *Ngam*.
     );
   }
 
-  Widget _buildDetailRow(String title, String value, bool isDark, {bool isBold = false}) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(title, style: TextStyle(fontSize: 13, color: isDark ? Colors.white60 : Colors.black54)),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: isBold ? FontWeight.w900 : FontWeight.w600,
-            color: isBold
-                ? (isDark ? Colors.greenAccent : Colors.blue)
-                : (isDark ? Colors.white : Colors.black87),
-          ),
-        ),
-      ],
+  Widget _thinDivider(bool isDark) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 11),
+      child: Divider(
+        height: 1,
+        color: isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF1F5F9),
+      ),
     );
   }
 
-  Widget _buildDashedDivider(bool isDark) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Container(
-            height: 20, width: 10,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0A0A14) : const Color(0xFFE5ECF1),
-              borderRadius: const BorderRadius.horizontal(right: Radius.circular(20)),
+  Widget _buildDetailRow(
+    String title,
+    String value,
+    bool isDark, {
+    bool isSuccess = false,
+    bool isHighlight = false,
+  }) {
+    final Color valueColor = isSuccess
+        ? const Color(0xFF10B981)
+        : (isHighlight
+            ? const Color(0xFF00E5FF)
+            : (isDark ? Colors.white : const Color(0xFF0F172A)));
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 4,
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: isDark ? Colors.white54 : const Color(0xFF64748B),
             ),
           ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  return Flex(
-                    direction: Axis.horizontal,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    mainAxisSize: MainAxisSize.max,
-                    children: List.generate(
-                      (constraints.constrainWidth() / 8).floor(),
-                          (index) => SizedBox(
-                        width: 4, height: 1.5,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(color: Colors.grey.withValues(alpha: 0.5)),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          flex: 5,
+          child: Text(
+            value,
+            textAlign: TextAlign.right,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: (isSuccess || isHighlight) ? FontWeight.w800 : FontWeight.w600,
+              color: valueColor,
             ),
           ),
-          Container(
-            height: 20, width: 10,
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0A0A14) : const Color(0xFFE5ECF1),
-              borderRadius: const BorderRadius.horizontal(left: Radius.circular(20)),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

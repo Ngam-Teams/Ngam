@@ -118,7 +118,7 @@ class ParcelTrackingScreen extends StatelessWidget {
 
       entries.add(_TimelineEntry(
         title: 'easyparcel.event_order_placed'.tr(),
-        subtitle: '#$orderRef',
+        subtitle: orderRef,
         timestamp: placedAt,
       ));
     }
@@ -152,7 +152,7 @@ class ParcelTrackingScreen extends StatelessWidget {
       title: 'easyparcel.timeline_page_title'.tr(),
       subtitle: (courierName != null && courierName!.trim().isNotEmpty)
           ? courierName!.trim()
-          : '#$orderRef',
+          : orderRef,
       body: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 76, 16, 32),

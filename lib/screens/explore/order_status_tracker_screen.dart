@@ -2251,7 +2251,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                         borderRadius: BorderRadius.circular(10),
                                       ),
                                       child: Text(
-                                        '#$displayOrderNum',
+                                        displayOrderNum,
                                         style: const TextStyle(
                                           color: Color(0xFF00E5FF),
                                           fontWeight: FontWeight.w900,
@@ -2634,7 +2634,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                           borderRadius: BorderRadius.circular(8),
                                         ),
                                         child: Text(
-                                          '#$displayOrderNum',
+                                          displayOrderNum,
                                           style: const TextStyle(
                                             color: Color(0xFF00E5FF),
                                             fontWeight: FontWeight.w900,

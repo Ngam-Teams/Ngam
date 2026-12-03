@@ -1432,7 +1432,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
                                 children: [
                                   _buildReceiptRow(
                                     'payment_modal.order_number'.tr(),
-                                    '#${NgamRef.isBookingReference(widget.orderId) ? NgamRef.booking(widget.orderId) : NgamRef.order(widget.orderId)}',
+                                    NgamRef.isBookingReference(widget.orderId) ? NgamRef.booking(widget.orderId) : NgamRef.order(widget.orderId),
                                     isDark,
                                   ),
                                   Divider(height: 20, thickness: 0.8, color: cardBorder),

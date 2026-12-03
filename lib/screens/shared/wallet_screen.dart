@@ -105,32 +105,32 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
           case 'topup':
             title = 'Top Up';
             refCode = NgamRef.topup(rowId, createdAt: date);
-            subtitle = '#$refCode • ${desc ?? 'Wallet Deposit'}';
+            subtitle = '$refCode • ${desc ?? 'Wallet Deposit'}';
             break;
           case 'withdrawal':
             title = 'Withdrawal';
             refCode = NgamRef.withdrawal(rowId, createdAt: date);
-            subtitle = '#$refCode • ${desc ?? 'Bank Transfer'}';
+            subtitle = '$refCode • ${desc ?? 'Bank Transfer'}';
             break;
           case 'payment':
             title = 'Payment';
             refCode = NgamRef.order(rowId, createdAt: date);
-            subtitle = '#$refCode • ${desc ?? 'Service charge'}';
+            subtitle = '$refCode • ${desc ?? 'Service charge'}';
             break;
           case 'refund':
             title = 'Refund';
             refCode = NgamRef.refund(rowId, createdAt: date);
-            subtitle = '#$refCode • ${desc ?? 'Payment Refund'}';
+            subtitle = '$refCode • ${desc ?? 'Payment Refund'}';
             break;
           case 'earning':
             title = 'Earning';
             refCode = NgamRef.order(rowId, createdAt: date);
-            subtitle = '#$refCode • ${desc ?? 'Income Received'}';
+            subtitle = '$refCode • ${desc ?? 'Income Received'}';
             break;
           default:
             title = 'Transaction';
             refCode = NgamRef.order(rowId, createdAt: date);
-            subtitle = '#$refCode • ${desc ?? 'Other'}';
+            subtitle = '$refCode • ${desc ?? 'Other'}';
         }
         
         return {

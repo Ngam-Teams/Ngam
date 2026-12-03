@@ -459,7 +459,7 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Text(
-                                      '#$displayOrderId',
+                                      displayOrderId,
                                       style: const TextStyle(
                                         color: Color(0xFF00E5FF),
                                         fontSize: 13,
