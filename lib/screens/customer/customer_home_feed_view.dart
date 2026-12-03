@@ -1228,7 +1228,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
 
                       // Compact Floating Liquid Glass Search + Actions Header
                       Positioned(
-                        top: 8,
+                        top: 5.5,
                         left: 12,
                         right: 12,
                         child: _buildTopSearchHeader(isDark),

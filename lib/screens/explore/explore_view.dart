@@ -2133,7 +2133,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                 AnimatedPositioned(
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeInOutCubic,
-                  top: isDesktop ? 16.0 : (MediaQuery.of(context).padding.top + 6),
+                  top: isDesktop ? 16.0 : (MediaQuery.of(context).padding.top + 5.5),
                   right: isDesktop ? 24.0 : 0.0,
                   left: isDesktop ? null : 0.0,
                   width: isDesktop ? searchWidth : null,
@@ -2218,7 +2218,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
 
   Widget _buildSearchRow(bool isDark, {bool isDesktop = false}) =>
       Padding(
-        padding: EdgeInsets.symmetric(horizontal: isDesktop ? 0 : 24),
+        padding: EdgeInsets.symmetric(horizontal: isDesktop ? 0 : 12),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
@@ -2226,16 +2226,26 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
               child: GlassContainer(
                 useOwnLayer: true,
                 quality: GlassQuality.standard,
-                shape: LiquidRoundedSuperellipse(borderRadius: 26.0),
-                settings: _getGlassSettings(isDark),
+                shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+                settings: LiquidGlassSettings(
+                  thickness: 0.1,
+                  blur: 2.0,
+                  refractiveIndex: 1.0,
+                  glassColor: Colors.transparent,
+                  lightAngle: 45.0,
+                  lightIntensity: isDark ? 0.1 : 0.2,
+                  ambientStrength: 1.0,
+                  saturation: 1.0,
+                  chromaticAberration: 0.0,
+                ),
                 child: Container(
-                  height: 48,
+                  height: 42.0,
                   alignment: Alignment.center,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(50),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.65),
+                      color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.4),
                       width: 1.0,
                     ),
                     boxShadow: [
@@ -2250,8 +2260,8 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
                       SizedBox(
-                        width: 19,
-                        height: 19,
+                        width: 17,
+                        height: 17,
                         child: Center(
                           child: _isSearching
                               ? CircularProgressIndicator(
@@ -2262,14 +2272,14 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                               : HugeIcon(
                                   icon: HugeIcons.strokeRoundedSearch01,
                                   color: isDark
-                                      ? Colors.white70
-                                      : _lightModeGray.withValues(alpha: 0.6),
-                                  size: 19,
+                                      ? Colors.white.withValues(alpha: 0.85)
+                                      : const Color(0xFF1E293B),
+                                  size: 17,
                                   strokeWidth: 2.0,
                                 ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Center(
                           child: Theme(
@@ -2285,19 +2295,19 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                               onChanged: _handleSearch,
                               onSubmitted: _executeSearch,
                               style: TextStyle(
-                                color: isDark ? Colors.white : _lightModeGray,
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
                                 fontWeight: FontWeight.w500,
-                                fontSize: 13.5,
+                                fontSize: 12.5,
                               ),
                               cursorColor: Colors.blue,
                               decoration: InputDecoration(
                                 hintText: 'explore.search_hint'.tr(),
                                 hintStyle: TextStyle(
                                   color: isDark
-                                      ? Colors.white38
-                                      : _lightModeGray.withValues(alpha: 0.4),
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w400,
+                                      ? Colors.white60
+                                      : const Color(0xFF64748B),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
                                 ),
                                 border: InputBorder.none,
                                 focusedBorder: InputBorder.none,
@@ -2323,10 +2333,10 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                             child: Center(
                               child: HugeIcon(
                                 icon: HugeIcons.strokeRoundedCancel01,
-                                size: 18,
+                                size: 17,
                                 color: isDark
                                     ? Colors.white70
-                                    : _lightModeGray.withValues(alpha: 0.6),
+                                    : const Color(0xFF64748B),
                               ),
                             ),
                           ),
@@ -2336,19 +2346,29 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                 ),
               ),
             ),
-            const SizedBox(width: 12),
+            const SizedBox(width: 8),
             _AnimatedPressable(
               onTap: _openQrScanner,
               child: GlassContainer(
                 useOwnLayer: true,
                 quality: GlassQuality.standard,
-                shape: LiquidRoundedSuperellipse(borderRadius: 100.0),
-                settings: _getGlassSettings(isDark),
+                shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+                settings: LiquidGlassSettings(
+                  thickness: 0.1,
+                  blur: 2.0,
+                  refractiveIndex: 1.0,
+                  glassColor: Colors.transparent,
+                  lightAngle: 45.0,
+                  lightIntensity: isDark ? 0.1 : 0.2,
+                  ambientStrength: 1.0,
+                  saturation: 1.0,
+                  chromaticAberration: 0.0,
+                ),
                 child: Container(
-                  height: 48,
-                  width: 48,
+                  height: 42.0,
+                  width: 42.0,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(100),
+                    borderRadius: BorderRadius.circular(50),
                     border: Border.all(
                       color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.4),
                       width: 1.0,

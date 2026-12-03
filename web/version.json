@@ -1,6 +1,6 @@
 {
-  "version": "1.0.217",
-  "build_number": 190,
-  "released_at": "2026-12-03T04:45:58Z",
-  "changelog": "Tab Mesej kini dinaik taraf menjadi hub Aktiviti (Activity) gaya super-app dengan header 1:1 Ngam, menyatukan Pesanan & Tempahan, Mesej Kedai, dan Notifikasi Langsung bersama lencana kiraan masa nyata."
+  "version": "1.0.218",
+  "build_number": 191,
+  "released_at": "2026-12-03T06:10:22Z",
+  "changelog": "Kurangkan gap bawah navbar 30% di semua halaman, gap atas Home 30%, & selaraskan bar carian Teroka 1:1 sebiji ikut Home"
 }
