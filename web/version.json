@@ -1,6 +1,6 @@
 {
-  "version": "1.0.222",
-  "build_number": 195,
-  "released_at": "2026-12-03T06:53:52Z",
-  "changelog": "Halaman Aktiviti: buang ikon pada tab Pesanan/Mesej/Notifikasi supaya lebih lapang & tetapkan lebar pill header Aktiviti supaya tak mengecil/membesar bila tukar tab"
+  "version": "1.0.223",
+  "build_number": 196,
+  "released_at": "2026-12-03T07:02:57Z",
+  "changelog": "Selaraskan bar carian & butang kembali halaman Carian (HomeSearchScreen) 1:1 sebiji ikut Liquid Glass Home (tinggi 42px, radius 50)"
 }

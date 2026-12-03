@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/stable_masonry.dart';
 import 'package:hugeicons/hugeicons.dart';
+import '../../widgets/liquid_glass_compat.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -1037,23 +1038,44 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Container(
-        width: 44,
-        height: 44,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.07)
-              : Colors.white.withValues(alpha: 0.85),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.65),
-          ),
+      child: GlassContainer(
+        useOwnLayer: true,
+        quality: GlassQuality.standard,
+        shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+        settings: LiquidGlassSettings(
+          thickness: 0.1,
+          blur: 2.0,
+          refractiveIndex: 1.0,
+          glassColor: Colors.transparent,
+          lightAngle: 45.0,
+          lightIntensity: isDark ? 0.1 : 0.2,
+          ambientStrength: 1.0,
+          saturation: 1.0,
+          chromaticAberration: 0.0,
         ),
-        child: Center(
-          child: HugeIcon(
-            icon: icon,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
-            size: 20,
+        child: Container(
+          width: 42.0,
+          height: 42.0,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(50),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.4),
+              width: 1.0,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Center(
+            child: HugeIcon(
+              icon: icon,
+              color: isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF1E293B),
+              size: 19,
+            ),
           ),
         ),
       ),
@@ -1061,108 +1083,120 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
   }
 
   Widget _buildLiveSearchInput(bool isDark) {
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.only(left: 16, right: 8),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.white.withValues(alpha: 0.78),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.65),
-          width: 1.0,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.05),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+    return GlassContainer(
+      useOwnLayer: true,
+      quality: GlassQuality.standard,
+      shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+      settings: LiquidGlassSettings(
+        thickness: 0.1,
+        blur: 2.0,
+        refractiveIndex: 1.0,
+        glassColor: Colors.transparent,
+        lightAngle: 45.0,
+        lightIntensity: isDark ? 0.1 : 0.2,
+        ambientStrength: 1.0,
+        saturation: 1.0,
+        chromaticAberration: 0.0,
       ),
-      child: Row(
-        children: [
-          const HugeIcon(
-            icon: HugeIcons.strokeRoundedSearch01,
-            color: Color(0xFF38BDF8),
-            size: 19,
+      child: Container(
+        height: 42.0,
+        padding: const EdgeInsets.only(left: 14, right: 6),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(50),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.4),
+            width: 1.0,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: TextField(
-              controller: _searchController,
-              focusNode: _searchFocusNode,
-              textInputAction: TextInputAction.search,
-              onChanged: _onQueryChanged,
-              onSubmitted: (val) {
-                _saveRecentSearch(val);
-                _runRemoteSearch(val);
-              },
-              style: TextStyle(
-                color: isDark ? Colors.white : const Color(0xFF0F172A),
-                fontSize: 13.5,
-                fontWeight: FontWeight.w500,
-              ),
-              decoration: InputDecoration(
-                hintText: widget.isVideoFocused
-                    ? 'search.hint_videos'.tr()
-                    : 'search.hint'.tr(),
-                hintStyle: TextStyle(
-                  color: isDark ? Colors.white54 : Colors.grey.shade600,
-                  fontSize: 13.5,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            HugeIcon(
+              icon: HugeIcons.strokeRoundedSearch01,
+              color: isDark ? Colors.white.withValues(alpha: 0.85) : const Color(0xFF1E293B),
+              size: 17,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: TextField(
+                controller: _searchController,
+                focusNode: _searchFocusNode,
+                textInputAction: TextInputAction.search,
+                onChanged: _onQueryChanged,
+                onSubmitted: (val) {
+                  _saveRecentSearch(val);
+                  _runRemoteSearch(val);
+                },
+                style: TextStyle(
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  fontSize: 12.5,
                   fontWeight: FontWeight.w500,
                 ),
-                filled: false,
-                fillColor: Colors.transparent,
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                errorBorder: InputBorder.none,
-                disabledBorder: InputBorder.none,
-                focusedErrorBorder: InputBorder.none,
-              ),
-            ),
-          ),
-          if (_query.isNotEmpty)
-            GestureDetector(
-              onTap: () {
-                _searchController.clear();
-                _onQueryChanged('');
-                _searchFocusNode.requestFocus();
-              },
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedCancel01,
-                  color: isDark ? Colors.white54 : Colors.black45,
-                  size: 17,
+                decoration: InputDecoration(
+                  hintText: widget.isVideoFocused
+                      ? 'search.hint_videos'.tr()
+                      : 'search.hint'.tr(),
+                  hintStyle: TextStyle(
+                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  filled: false,
+                  fillColor: Colors.transparent,
+                  isDense: true,
+                  contentPadding: EdgeInsets.zero,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  disabledBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
                 ),
               ),
             ),
-          GestureDetector(
-            onTap: _openFilterSheet,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _hasActiveFilters
-                        ? const Color(0xFF2563EB).withValues(alpha: 0.22)
-                        : (isDark
-                            ? Colors.white.withValues(alpha: 0.08)
-                            : Colors.black.withValues(alpha: 0.05)),
-                    border: Border.all(
-                      color: _hasActiveFilters
-                          ? const Color(0xFF38BDF8)
-                          : Colors.white.withValues(alpha: isDark ? 0.10 : 0.4),
-                    ),
+            if (_query.isNotEmpty)
+              GestureDetector(
+                onTap: () {
+                  _searchController.clear();
+                  _onQueryChanged('');
+                  _searchFocusNode.requestFocus();
+                },
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedCancel01,
+                    color: isDark ? Colors.white70 : const Color(0xFF64748B),
+                    size: 17,
                   ),
+                ),
+              ),
+            GestureDetector(
+              onTap: _openFilterSheet,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _hasActiveFilters
+                          ? const Color(0xFF2563EB).withValues(alpha: 0.22)
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.black.withValues(alpha: 0.05)),
+                      border: Border.all(
+                        color: _hasActiveFilters
+                            ? const Color(0xFF38BDF8)
+                            : Colors.white.withValues(alpha: isDark ? 0.12 : 0.4),
+                      ),
+                    ),
                   child: Center(
                     child: HugeIcon(
                       icon: HugeIcons.strokeRoundedSlidersHorizontal,
@@ -1191,6 +1225,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
           ),
         ],
       ),
+    ),
     );
   }
 
