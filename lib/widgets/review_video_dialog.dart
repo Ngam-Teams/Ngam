@@ -110,7 +110,7 @@ class _ReviewVideoDialogState extends State<ReviewVideoDialog> {
                             _controller!.value.isPlaying ? _controller!.pause() : _controller!.play();
                           });
                         },
-                        child: VideoPlayer(_controller!),
+                        child: IgnorePointer(child: VideoPlayer(_controller!)),
                       )
                     else if (_hasError)
                       const Column(

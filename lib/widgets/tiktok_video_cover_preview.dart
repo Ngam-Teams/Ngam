@@ -309,7 +309,7 @@ class _TikTokVideoCoverPreviewState extends State<TikTokVideoCoverPreview> {
                   height: ctrl.value.size.height > 0
                       ? ctrl.value.size.height
                       : 1280,
-                  child: VideoPlayer(ctrl),
+                  child: IgnorePointer(child: VideoPlayer(ctrl)),
                 ),
               ),
             ),

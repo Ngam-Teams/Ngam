@@ -3326,7 +3326,7 @@ class _CustomerChatVideoPlayerState extends State<_CustomerChatVideoPlayer> {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              VideoPlayer(_controller!),
+              IgnorePointer(child: VideoPlayer(_controller!)),
               GestureDetector(
                 onTap: () {
                   setState(() {

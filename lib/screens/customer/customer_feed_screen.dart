@@ -3301,7 +3301,7 @@ class _MiniCommentPostStageState extends State<_MiniCommentPostStage> {
                     child: SizedBox(
                       width: _vc!.value.size.width > 0 ? _vc!.value.size.width : 9,
                       height: _vc!.value.size.height > 0 ? _vc!.value.size.height : 16,
-                      child: VideoPlayer(_vc!),
+                      child: IgnorePointer(child: VideoPlayer(_vc!)),
                     ),
                   )
                 : (thumbUrl.isNotEmpty
@@ -6685,7 +6685,7 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
                   child: SizedBox(
                     width: _controller.value.size.width > 0 ? _controller.value.size.width : 720,
                     height: _controller.value.size.height > 0 ? _controller.value.size.height : 1280,
-                    child: VideoPlayer(_controller),
+                    child: IgnorePointer(child: VideoPlayer(_controller)),
                   ),
                 ),
               ),
@@ -7234,7 +7234,7 @@ class _LandscapeVideoFullscreenDialogState
               aspectRatio: widget.controller.value.aspectRatio > 0
                   ? widget.controller.value.aspectRatio
                   : 16 / 9,
-              child: VideoPlayer(widget.controller),
+              child: IgnorePointer(child: VideoPlayer(widget.controller)),
             ),
           ),
 

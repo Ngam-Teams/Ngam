@@ -321,6 +321,22 @@
         display: none !important;
       }
     }
+    /* Sekat menu tekan-lama (long-press) & muat turun video/audio pelayar */
+    html, body {
+      -webkit-touch-callout: none !important;
+    }
+    video, audio {
+      pointer-events: none !important;
+      -webkit-touch-callout: none !important;
+      -webkit-user-select: none !important;
+      user-select: none !important;
+    }
+    video::-internal-media-controls-download-button {
+      display: none !important;
+    }
+    video::-webkit-media-controls-enclosure {
+      overflow: hidden !important;
+    }
   </style>
   <script>
     (function() {
@@ -332,6 +348,141 @@
         style.textContent = '#ngam-splash { display: none !important; }';
         document.head.appendChild(style);
       }
+    })();
+  </script>
+  <script>
+    // Ngam Web/PWA Media & Context-Menu Protection Shield
+    // Blocks Chrome long-press Download/PiP/Copy-Frame menu on <video>, right-click, and inspect shortcuts.
+    (function() {
+      var MEDIA_CSS =
+        'video, audio { pointer-events: none !important; -webkit-touch-callout: none !important; -webkit-user-select: none !important; user-select: none !important; }' +
+        'video::-internal-media-controls-download-button { display: none !important; }';
+
+      function isEditable(el) {
+        if (!el || !el.tagName) return false;
+        var tag = el.tagName.toUpperCase();
+        if (tag === 'INPUT' || tag === 'TEXTAREA') return true;
+        return !!el.isContentEditable;
+      }
+
+      function hardenMediaElement(el) {
+        if (!el || el.__ngamHardened) return;
+        el.__ngamHardened = true;
+        try {
+          el.controls = false;
+          el.setAttribute('controlsList', 'nodownload noplaybackrate noremoteplayback');
+          el.setAttribute('disablePictureInPicture', 'true');
+          el.setAttribute('disableRemotePlayback', 'true');
+          el.setAttribute('playsinline', 'true');
+          el.disablePictureInPicture = true;
+          el.disableRemotePlayback = true;
+          el.style.pointerEvents = 'none';
+          el.style.webkitTouchCallout = 'none';
+          el.style.userSelect = 'none';
+          el.oncontextmenu = function(e) { e.preventDefault(); e.stopPropagation(); return false; };
+          el.ondragstart = function(e) { e.preventDefault(); return false; };
+        } catch (_) {}
+      }
+
+      function injectShadowCss(root) {
+        if (!root || root.__ngamCssInjected) return;
+        root.__ngamCssInjected = true;
+        try {
+          var s = document.createElement('style');
+          s.textContent = MEDIA_CSS;
+          root.appendChild(s);
+        } catch (_) {}
+      }
+
+      function scanRoot(root) {
+        if (!root || !root.querySelectorAll) return;
+        try {
+          var media = root.querySelectorAll('video, audio');
+          for (var i = 0; i < media.length; i++) {
+            hardenMediaElement(media[i]);
+          }
+          var all = root.querySelectorAll('*');
+          for (var j = 0; j < all.length; j++) {
+            if (all[j].shadowRoot) {
+              injectShadowCss(all[j].shadowRoot);
+              scanRoot(all[j].shadowRoot);
+            }
+          }
+        } catch (_) {}
+      }
+
+      function observeRoot(root) {
+        if (!root || root.__ngamObserved) return;
+        root.__ngamObserved = true;
+        try {
+          var mo = new MutationObserver(function(mutations) {
+            for (var i = 0; i < mutations.length; i++) {
+              var added = mutations[i].addedNodes;
+              for (var j = 0; j < added.length; j++) {
+                var node = added[j];
+                if (node && node.nodeType === 1) {
+                  var tag = node.tagName ? node.tagName.toUpperCase() : '';
+                  if (tag === 'VIDEO' || tag === 'AUDIO') {
+                    hardenMediaElement(node);
+                  } else {
+                    scanRoot(node);
+                  }
+                }
+              }
+            }
+          });
+          mo.observe(root, { childList: true, subtree: true });
+        } catch (_) {}
+      }
+
+      // Hook Shadow DOM creation (Flutter Web PlatformViews & flt-glass-pane)
+      try {
+        var origAttachShadow = Element.prototype.attachShadow;
+        if (origAttachShadow) {
+          Element.prototype.attachShadow = function(init) {
+            var sr = origAttachShadow.call(this, init);
+            injectShadowCss(sr);
+            observeRoot(sr);
+            return sr;
+          };
+        }
+      } catch (_) {}
+
+      // Block right-click & mobile long-press context menu everywhere outside text inputs
+      window.addEventListener('contextmenu', function(e) {
+        if (isEditable(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        return false;
+      }, true);
+
+      // Block drag-saving images/videos
+      window.addEventListener('dragstart', function(e) {
+        if (isEditable(e.target)) return;
+        e.preventDefault();
+        return false;
+      }, true);
+
+      // Block DevTools / Inspect / View Source / Save Page keyboard shortcuts
+      window.addEventListener('keydown', function(e) {
+        var key = (e.key || '').toUpperCase();
+        var ctrlOrMeta = e.ctrlKey || e.metaKey;
+        if (
+          key === 'F12' ||
+          (ctrlOrMeta && e.shiftKey && (key === 'I' || key === 'J' || key === 'C')) ||
+          (e.metaKey && e.altKey && (key === 'I' || key === 'J' || key === 'C')) ||
+          (ctrlOrMeta && (key === 'U' || key === 'S'))
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          return false;
+        }
+      }, true);
+
+      observeRoot(document.documentElement);
+      document.addEventListener('DOMContentLoaded', function() {
+        scanRoot(document);
+      });
     })();
   </script>
 </head>

@@ -960,7 +960,7 @@ class _SavedPostThumbnailState extends State<_SavedPostThumbnail> {
         child: SizedBox(
           width: _controller!.value.size.width > 0 ? _controller!.value.size.width : 300,
           height: _controller!.value.size.height > 0 ? _controller!.value.size.height : 400,
-          child: VideoPlayer(_controller!),
+          child: IgnorePointer(child: VideoPlayer(_controller!)),
         ),
       );
     }
@@ -1102,7 +1102,7 @@ class _SavedPostViewerModalState extends State<_SavedPostViewerModal> {
                             aspectRatio: _controller!.value.aspectRatio > 0
                                 ? _controller!.value.aspectRatio
                                 : 9 / 16,
-                            child: VideoPlayer(_controller!),
+                            child: IgnorePointer(child: VideoPlayer(_controller!)),
                           ),
                         )
                       : CachedNetworkImage(

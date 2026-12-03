@@ -372,7 +372,7 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
                       aspectRatio: _videoController!.value.aspectRatio > 0
                           ? _videoController!.value.aspectRatio
                           : (9 / 16),
-                      child: VideoPlayer(_videoController!),
+                      child: IgnorePointer(child: VideoPlayer(_videoController!)),
                     ),
                   )
                 : CachedNetworkImage(

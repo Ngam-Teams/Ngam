@@ -1,6 +1,6 @@
 {
-  "version": "1.0.212",
-  "build_number": "185",
-  "released_at": "2026-12-03T02:03:54Z",
-  "changelog": "Baiki kiraan Like, Simpan, Kongsi & Like Komen Feed supaya tidak melompat (segerak tepat per-akaun merentas telefon & laptop) serta tambah skrip SQL penyelarasan kiraan legasi."
+  "version": "1.0.213",
+  "build_number": "186",
+  "released_at": "2026-12-03T02:09:15Z",
+  "changelog": "Sekat menu tekan-lama muat turun video/PiP, klik kanan & pintasan Inspect pelayar pada semua paparan video."
 }

@@ -1864,7 +1864,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     height: ctrl.value.size.height > 0
                         ? ctrl.value.size.height
                         : 720,
-                    child: VideoPlayer(ctrl),
+                    child: IgnorePointer(child: VideoPlayer(ctrl)),
                   ),
                 ),
               )
