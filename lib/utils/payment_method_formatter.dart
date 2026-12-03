@@ -1,9 +1,16 @@
 import 'package:easy_localization/easy_localization.dart';
 
-/// Formats raw database / CHIP-in-Asia / gateway payment method codes (including
-/// sandbox & future connectors like `mpgs_apple_pay`, `mpgs_google_pay`,
-/// `razer_tng`, `fpx_b2b1`, `spaylater`, `crypto`, etc.) into clean,
+/// Formats raw database / official CHIP-in-Asia payment method codes into clean,
 /// user-friendly labels with NO internal gateway prefixes and NO underscores.
+///
+/// Aligned strictly to official CHIP Collect Online Payment methods:
+/// - FPX: `fpx`, `fpx_b2b1`
+/// - Cards & Fast Checkout: `visa`, `mastercard`, `maestro`, `card`, `mpgs_google_pay`, `mpgs_apple_pay`
+/// - DuitNow QR: `dnqr`, `duitnow_qr`
+/// - E-Wallets: `razer_tng`, `razer_grabpay`, `shopee_pay` / `razer_shopeepay`, `razer_maybankqr`, `razer_boost`
+/// - BNPL: `razer_atome`, `spaylater`
+/// - Stablecoin: `crypto`
+/// - Native Ngam: `cash`, `wallet`
 class PaymentMethodFormatter {
   PaymentMethodFormatter._();
 
@@ -23,7 +30,7 @@ class PaymentMethodFormatter {
       return 'order_status.method_online_fallback'.tr();
     }
 
-    // Digital Wallets (Apple Pay, Google Pay, Samsung Pay)
+    // Fast Checkout Wallets (CHIP MPGS)
     if (lower == 'mpgs_apple_pay' ||
         lower == 'apple_pay' ||
         lower == 'applepay' ||
@@ -34,40 +41,22 @@ class PaymentMethodFormatter {
     if (lower == 'mpgs_google_pay' ||
         lower == 'google_pay' ||
         lower == 'googlepay' ||
-        lower == 'gpay' ||
         lower.contains('google_pay') ||
         lower.contains('google pay')) {
       return 'Google Pay';
     }
-    if (lower.contains('samsung_pay') || lower.contains('samsung pay')) {
-      return 'Samsung Pay';
-    }
 
-    // BNPL / Pay Later (check before Shopee/Grab so SPayLater / Grab PayLater match accurately)
+    // BNPL supported by CHIP (check SPayLater before ShopeePay)
     if (lower == 'spaylater' ||
         lower == 'razer_spaylater' ||
-        lower == 'shopee_paylater' ||
         lower.contains('spaylater')) {
       return 'SPayLater';
-    }
-    if (lower == 'grab_paylater' ||
-        lower == 'grabpaylater' ||
-        lower == 'paylater_grab' ||
-        (lower.contains('grab') && lower.contains('later'))) {
-      return 'Grab PayLater';
     }
     if (lower == 'razer_atome' || lower == 'atome' || lower.contains('atome')) {
       return 'Atome';
     }
-    if (lower == 'pay_later' ||
-        lower == 'paylater' ||
-        lower == 'bnpl' ||
-        lower.contains('pay_later') ||
-        lower.contains('pay later')) {
-      return 'Pay Later';
-    }
 
-    // Specific e-Wallets (including CHIP Razer connector codes)
+    // E-Wallets supported by CHIP
     if (lower == 'razer_tng' ||
         lower == 'tng' ||
         lower == 'tng_ewallet' ||
@@ -78,37 +67,26 @@ class PaymentMethodFormatter {
     if (lower == 'razer_grabpay' || lower == 'grabpay' || lower.contains('grab')) {
       return 'GrabPay';
     }
-    if (lower == 'razer_shopeepay' || lower == 'shopeepay' || lower.contains('shopee')) {
+    if (lower == 'shopee_pay' ||
+        lower == 'razer_shopeepay' ||
+        lower == 'shopeepay' ||
+        lower.contains('shopee')) {
       return 'ShopeePay';
     }
     if (lower == 'razer_boost' || lower == 'boost' || lower.contains('boost')) {
       return 'Boost';
     }
-    if (lower == 'razer_mcash' || lower == 'mcash' || lower.contains('mcash')) {
-      return 'MCash';
-    }
-    if (lower == 'razer_setel' || lower == 'setel' || lower.contains('setel')) {
-      return 'Setel';
-    }
-    if (lower == 'wechat_pay' || lower == 'wechatpay' || lower.contains('wechat')) {
-      return 'WeChat Pay';
-    }
-    if (lower == 'alipay' || lower == 'alipay_plus' || lower.contains('alipay')) {
-      return 'Alipay';
-    }
 
-    // Maybank QRPay (MAE) — separate from generic DuitNow QR
+    // Maybank QRPay (MAE)
     if (lower == 'razer_maybankqr' ||
         lower == 'maybankqr' ||
         lower == 'maybank_qr' ||
-        lower == 'maybank_qrpay' ||
-        lower == 'mae' ||
         lower.contains('maybankqr') ||
         lower.contains('maybank_qr')) {
       return 'Maybank QRPay (MAE)';
     }
 
-    // DuitNow QR (pure QR — never slashed with FPX or CHIP)
+    // DuitNow QR (CHIP: `dnqr`, `duitnow_qr`)
     if (lower == 'duitnow' ||
         lower == 'duitnow_qr' ||
         lower == 'duitnowqr' ||
@@ -118,18 +96,18 @@ class PaymentMethodFormatter {
         lower.contains('dnqr') ||
         (lower.contains('duitnow') &&
             !lower.contains('obw') &&
-            !lower.contains('online') &&
-            !lower.contains('transfer') &&
-            !lower.contains('fpx'))) {
-      return 'order_status.method_duitnow'.tr();
+            !lower.contains('online banking'))) {
+      return 'DuitNow QR';
     }
 
-    // FPX B2B (Corporate)
-    if (lower == 'fpx_b2b1' || lower == 'fpx_b2b' || lower.contains('b2b')) {
+    // FPX B2B1 (Corporate)
+    if (lower == 'fpx_b2b1' ||
+        lower == 'fpx_b2b' ||
+        (lower.contains('fpx') && lower.contains('b2b'))) {
       return 'FPX B2B';
     }
 
-    // FPX B2C (Online Banking) — separate PayNet rail from DuitNow OBW
+    // FPX Online Banking (B2C)
     if (lower == 'fpx' ||
         lower == 'fpx_b2c' ||
         lower == 'fpx_card' ||
@@ -137,79 +115,59 @@ class PaymentMethodFormatter {
       return 'FPX Online Banking';
     }
 
-    // DuitNow Online Banking (OBW)
+    // Legacy DuitNow OBW rows already stored in DB
     if (lower == 'duitnow_obw' ||
         lower == 'dnobw' ||
         lower == 'obw' ||
-        lower == 'duitnow_transfer' ||
         lower == 'online_banking' ||
-        lower.contains('duitnow online') ||
-        lower.contains('duitnow transfer')) {
-      return 'order_status.method_fpx'.tr();
+        lower.contains('duitnow_obw') ||
+        lower.contains('online banking')) {
+      return 'DuitNow Online Banking';
     }
 
-    // Cards
-    if (lower == 'visa') return 'Visa';
-    if (lower == 'mastercard') return 'Mastercard';
-    if (lower == 'maestro') return 'Maestro';
-    if (lower == 'amex' || lower == 'american_express') return 'American Express';
-    if (lower == 'unionpay' || lower == 'union_pay') return 'UnionPay';
-    if (lower == 'jcb') return 'JCB';
+    // Credit & Debit Cards supported by CHIP (Visa, Mastercard, Maestro)
+    if (lower == 'visa' || lower.contains('visa')) return 'Visa';
+    if (lower == 'mastercard' || lower.contains('master')) return 'Mastercard';
+    if (lower == 'maestro' || lower.contains('maestro')) return 'Maestro';
     if (lower == 'card' ||
-        lower == 'mpgs_card' ||
         lower == 'credit_card' ||
         lower == 'debit_card' ||
-        lower.contains('credit') ||
-        lower.contains('debit') ||
-        lower.contains('visa') ||
-        lower.contains('mastercard') ||
+        lower.contains('card') ||
         lower.contains('kad')) {
       return 'order_status.method_card'.tr();
     }
 
-    // Crypto
+    // Stablecoin / Crypto supported by CHIP
     if (lower == 'crypto' ||
-        lower == 'cryptocurrency' ||
-        lower.contains('crypto')) {
+        lower.contains('crypto') ||
+        lower.contains('usdt') ||
+        lower.contains('usdc') ||
+        lower.contains('btc')) {
       return 'Crypto';
     }
 
-    // NgamPay / Wallet
-    if (lower == 'ngampay' || lower == 'wallet' || lower.contains('ngampay')) {
-      return 'order_status.method_ngampay'.tr();
-    }
-
-    // Generic e-Wallet
-    if (lower == 'ewallet' || lower == 'e-wallet' || lower == 'e_wallets' || lower.contains('ewallet')) {
-      return 'order_status.method_ewallet'.tr();
-    }
-
-    // Cash / Counter / COD
-    if (lower == 'cash' ||
-        lower == 'tunai' ||
-        lower == 'counter' ||
-        lower == 'cod' ||
-        lower.contains('cash') ||
-        lower.contains('tunai')) {
+    // Native Ngam methods
+    if (lower == 'cash' || lower.contains('tunai') || lower.contains('kaunter')) {
       return 'order_status.method_cash'.tr();
     }
+    if (lower == 'wallet' || lower.contains('ngampay')) {
+      return 'NgamPay';
+    }
 
-    // Future-proof fallback: strip gateway prefixes & convert any snake_case to clean Title Case
-    final stripped = trimmed
-        .replaceAll(RegExp(r'\s*\(?chip(\s+asia)?\)?', caseSensitive: false), '')
-        .replaceAll(RegExp(r'^(mpgs|razer|chip|rms|molpay)_+', caseSensitive: false), '')
-        .trim();
-    if (stripped.isEmpty) {
+    // Safe human-readable fallback: strip internal gateway prefixes & underscores
+    var cleaned = trimmed.replaceAll(
+      RegExp(r'^(mpgs_|razer_|rms_|chip_|molpay_)', caseSensitive: false),
+      '',
+    );
+    cleaned = cleaned.replaceAll(RegExp(r'[_\-]+'), ' ').trim();
+    if (cleaned.isEmpty) {
       return 'order_status.method_online_fallback'.tr();
     }
-    if (stripped.contains('_')) {
-      final words = stripped
-          .split(RegExp(r'[_\s]+'))
-          .where((w) => w.isNotEmpty)
-          .map((w) => w.length == 1 ? w.toUpperCase() : '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}')
-          .join(' ');
-      return words.isNotEmpty ? words : 'order_status.method_online_fallback'.tr();
-    }
-    return stripped;
+    return cleaned
+        .split(RegExp(r'\s+'))
+        .map((w) => w.isEmpty
+            ? ''
+            : '${w[0].toUpperCase()}${w.length > 1 ? w.substring(1).toLowerCase() : ''}')
+        .join(' ');
   }
 }
