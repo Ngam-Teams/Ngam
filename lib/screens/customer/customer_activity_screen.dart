@@ -196,6 +196,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
               centerTitle: true,
               title: 'activity.title'.tr(),
               subtitle: _currentSubtitle(),
+              titleMinWidth: 235.0,
             ),
           ],
         ),
@@ -342,21 +343,13 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              HugeIcon(
-                icon: icon,
-                size: 15,
-                color: isSelected
-                    ? (isDark ? const Color(0xFF38BDF8) : const Color(0xFF2196F3))
-                    : inactiveColor,
-              ),
-              const SizedBox(width: 5),
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 13,
                     fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                     color: isSelected ? activeColor : inactiveColor,
                   ),

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.221",
-  "build_number": 194,
-  "released_at": "2026-12-03T06:50:56Z",
-  "changelog": "Kad Tempahan & Pesanan aktif: buang label status atas supaya nombor rujukan penuh & ganti progress flow dengan banner Menunggu Pembayaran jika belum dibayar"
+  "version": "1.0.222",
+  "build_number": 195,
+  "released_at": "2026-12-03T06:53:52Z",
+  "changelog": "Halaman Aktiviti: buang ikon pada tab Pesanan/Mesej/Notifikasi supaya lebih lapang & tetapkan lebar pill header Aktiviti supaya tak mengecil/membesar bila tukar tab"
 }

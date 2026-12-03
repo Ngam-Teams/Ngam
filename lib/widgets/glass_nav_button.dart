@@ -405,6 +405,7 @@ class GlassTitlePill extends StatelessWidget {
   final bool? isDark;
   final bool centerTitle;
   final double height;
+  final double? minWidth;
   final EdgeInsetsGeometry padding;
 
   const GlassTitlePill({
@@ -414,6 +415,7 @@ class GlassTitlePill extends StatelessWidget {
     this.isDark,
     this.centerTitle = true,
     this.height = 44.0,
+    this.minWidth,
     this.padding = const EdgeInsets.symmetric(horizontal: 18),
   });
 
@@ -434,6 +436,7 @@ class GlassTitlePill extends StatelessWidget {
         filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
         child: Container(
           height: effectiveHeight,
+          constraints: minWidth != null ? BoxConstraints(minWidth: minWidth!) : null,
           padding: padding,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(100),
@@ -508,6 +511,7 @@ class FloatingTopBar extends StatelessWidget {
   final VoidCallback? onBack;
   final bool showBack;
   final String? fallbackRoute;
+  final double? titleMinWidth;
   final PreferredSizeWidget? bottomTabBar;
 
   const FloatingTopBar({
@@ -524,6 +528,7 @@ class FloatingTopBar extends StatelessWidget {
     this.onBack,
     this.showBack = true,
     this.fallbackRoute,
+    this.titleMinWidth,
     this.bottomTabBar,
   });
 
@@ -584,6 +589,7 @@ class FloatingTopBar extends StatelessWidget {
         subtitle: subtitle,
         isDark: effectiveDark,
         centerTitle: centerTitle,
+        minWidth: titleMinWidth,
       );
     }
 
