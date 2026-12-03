@@ -2021,8 +2021,8 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                     //  1. CLUSTER LAYER (For all unselected shops)
                     MarkerClusterLayerWidget(
                       options: MarkerClusterLayerOptions(
-                        maxClusterRadius: 45,
-                        size: const Size(40, 40),
+                        maxClusterRadius: 26,
+                        size: const Size(28, 28),
 
                         //  FIXED: Use the official cluster tap handler!
                         onMarkerTap: (Marker marker) {
@@ -2039,8 +2039,8 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                           return Marker(
                             key: ValueKey(shop['name']), //  ADDED: Unique key to identify the shop
                             point: shop['location'],
-                            width: 44, // Increased slightly for a better touch target
-                            height: 44,
+                            width: 30,
+                            height: 30,
                             child: _buildMarkerPin(shop, false), //  REMOVED GestureDetector from here
                           );
                         }).toList(),
@@ -2050,15 +2050,15 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                             decoration: BoxDecoration(
                                 color: Colors.blue.withValues(alpha: 0.9),
                                 shape: BoxShape.circle,
-                                border: Border.all(color: Colors.white, width: 2),
+                                border: Border.all(color: Colors.white, width: 1.5),
                                 boxShadow: [
-                                  BoxShadow(color: Colors.blue.withValues(alpha: 0.5), blurRadius: 10, spreadRadius: 2)
+                                  BoxShadow(color: Colors.blue.withValues(alpha: 0.45), blurRadius: 8, spreadRadius: 1)
                                 ]
                             ),
                             child: Center(
                               child: Text(
                                 markers.length.toString(),
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
                               ),
                             ),
                           );
@@ -3070,8 +3070,8 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     Widget pin = AnimatedContainer(
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOutCubic,
-      width: sel ? 44.0 : 35.0,
-      height: sel ? 44.0 : 35.0,
+      width: sel ? 34.0 : 26.0,
+      height: sel ? 34.0 : 26.0,
       decoration: BoxDecoration(
         color: sel ? pinColor : pinColor.withValues(alpha: 0.85),
         shape: BoxShape.circle,

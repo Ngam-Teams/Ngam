@@ -681,7 +681,8 @@
     "video_send_failed": "Failed to send video: {}",
     "file_send_failed": "Failed to send file: {}",
     "login_required": "Please sign in to chat with this shop",
-    "open_chat_failed": "Unable to open chat right now"
+    "open_chat_failed": "Unable to open chat right now",
+    "no_messages_yet": "No messages yet"
   },
   "privacy": {
     "title": "Privacy & Security",

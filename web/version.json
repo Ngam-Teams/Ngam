@@ -1,6 +1,6 @@
 {
-  "version": "1.0.218",
-  "build_number": 191,
-  "released_at": "2026-12-03T06:10:22Z",
-  "changelog": "Kurangkan gap bawah navbar 30% di semua halaman, gap atas Home 30%, & selaraskan bar carian Teroka 1:1 sebiji ikut Home"
+  "version": "1.0.219",
+  "build_number": 192,
+  "released_at": "2026-12-03T06:45:12Z",
+  "changelog": "Kompakkan kad perbualan Mesej + papar mesej terkini (ganti label Kedai) & kecilkan saiz pin bulatan peta Teroka"
 }

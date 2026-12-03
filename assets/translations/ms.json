@@ -681,7 +681,8 @@
     "video_send_failed": "Gagal menghantar video: {}",
     "file_send_failed": "Gagal menghantar fail: {}",
     "login_required": "Sila log masuk untuk mula chat dengan kedai ini",
-    "open_chat_failed": "Tidak dapat membuka chat buat masa ini"
+    "open_chat_failed": "Tidak dapat membuka chat buat masa ini",
+    "no_messages_yet": "Belum ada mesej lagi"
   },
   "privacy": {
     "title": "Privasi & Keselamatan",

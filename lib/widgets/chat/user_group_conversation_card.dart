@@ -182,10 +182,14 @@ class _UserGroupConversationCardState extends State<UserGroupConversationCard> {
     final name = widget.otherUser.userName;
     final avatar = (name?.isNotEmpty ?? false) ? name![0].toUpperCase() : '?';
 
+    final String latestMessage = widget.conversations
+        .map((c) => (c.lastMessage ?? '').trim())
+        .firstWhere((m) => m.isNotEmpty, orElse: () => '');
+
     return GlassContainer(
       useOwnLayer: true,
       quality: GlassQuality.standard,
-      shape: LiquidRoundedSuperellipse(borderRadius: 24.0),
+      shape: const LiquidRoundedSuperellipse(borderRadius: 18.0),
       settings: LiquidGlassSettings(
         thickness: 0.1,
         blur: 15,
@@ -202,7 +206,7 @@ class _UserGroupConversationCardState extends State<UserGroupConversationCard> {
           color: widget.isDark
               ? Colors.white.withValues(alpha: 0.05)
               : Colors.white.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: Colors.white.withValues(alpha: widget.isDark ? 0.12 : 0.7),
             width: 1.0,
@@ -210,8 +214,8 @@ class _UserGroupConversationCardState extends State<UserGroupConversationCard> {
           boxShadow: [
             BoxShadow(
               color: Colors.black.withValues(alpha: widget.isDark ? 0.15 : 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -225,17 +229,17 @@ class _UserGroupConversationCardState extends State<UserGroupConversationCard> {
                   _isExpanded = !_isExpanded;
                 });
               },
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(18),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Stack(
                       children: [
                         Container(
-                          width: 44,
-                          height: 44,
+                          width: 40,
+                          height: 40,
                           decoration: BoxDecoration(
                             color: avatarColor.withValues(alpha: 0.15),
                             shape: BoxShape.circle,
@@ -255,7 +259,7 @@ class _UserGroupConversationCardState extends State<UserGroupConversationCard> {
                                   child: Text(
                                     avatar,
                                     style: GoogleFonts.outfit(
-                                      fontSize: 18,
+                                      fontSize: 16,
                                       fontWeight: FontWeight.w800,
                                       color: avatarColor,
                                     ),
@@ -268,8 +272,8 @@ class _UserGroupConversationCardState extends State<UserGroupConversationCard> {
                             bottom: 0,
                             right: 0,
                             child: Container(
-                              width: 12,
-                              height: 12,
+                              width: 11,
+                              height: 11,
                               decoration: BoxDecoration(
                                 color: const Color(0xFF4CAF50),
                                 shape: BoxShape.circle,
@@ -282,7 +286,7 @@ class _UserGroupConversationCardState extends State<UserGroupConversationCard> {
                           ),
                       ],
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 11),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -290,20 +294,58 @@ class _UserGroupConversationCardState extends State<UserGroupConversationCard> {
                           Text(
                             name ?? '',
                             style: TextStyle(
-                              fontSize: 16,
+                              fontSize: 15,
                               fontWeight: FontWeight.w800,
                               color: widget.isDark ? Colors.white : Colors.black87,
                             ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 3),
+                          if (_isBusinessChat && !_isTyping)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    latestMessage.isNotEmpty
+                                        ? latestMessage
+                                        : 'chat.no_messages_yet'.tr(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: unreadCount > 0 ? FontWeight.w700 : FontWeight.w500,
+                                      color: unreadCount > 0
+                                          ? (widget.isDark ? Colors.white : Colors.black87)
+                                          : (widget.isDark ? Colors.white60 : Colors.black54),
+                                    ),
+                                  ),
+                                ),
+                                if (unreadCount > 0) ...[
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                    decoration: BoxDecoration(
+                                      color: Colors.redAccent,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '$unreadCount',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            )
+                          else
                           Wrap(
                             spacing: 6,
                             runSpacing: 4,
                             children: [
-                              if (_isBusinessChat)
-                                _buildBadge(HugeIcons.strokeRoundedStore01, const Color(0xFF42A5F5), 'chat.shop_badge'.tr()),
                               if (openCount > 0) _buildBadge(HugeIcons.strokeRoundedWorkHistory, AppTheme.primary, '$openCount'),
                               if (inProgressCount > 0) _buildBadge(HugeIcons.strokeRoundedHourglass, Colors.blue, '$inProgressCount'),
                               if (completedCount > 0) _buildBadge(HugeIcons.strokeRoundedTick01, Colors.green, '$completedCount'),
