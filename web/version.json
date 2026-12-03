@@ -1,8 +1,8 @@
 {
-  "version": "1.0.225",
-  "build_number": 198,
-  "released_at": "2026-12-03T11:52:14Z",
+  "version": "1.0.226",
+  "build_number": 199,
+  "released_at": "2026-12-03T12:21:09Z",
   "changelog": [
-    "Baiki 3 isu kad & penjejak pesanan: tukar notis menunggu bayaran pesanan produk daripada ayat slot 10 minit kepada tempoh bayaran pesanan 1 jam, ringkaskan butang kepada 'Jejak Pesanan' supaya tidak terpotong, dan pastikan pesanan Self-Pickup/Bungkus sentiasa memaparkan UI Ambil Sendiri (bukan UI Kurier/Penghantaran)."
+    "Asingkan label saluran pembayaran PayNet/CHIP dengan tepat dalam PaymentMethodFormatter: FPX Online Banking (fpx/fpx_b2c), FPX B2B (fpx_b2b1), DuitNow Online Banking (duitnow_obw), DuitNow QR (duitnow_qr), dan Maybank QRPay (MAE) (maybankqr/mae)."
   ]
 }

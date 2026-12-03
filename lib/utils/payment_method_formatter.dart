@@ -97,17 +97,23 @@ class PaymentMethodFormatter {
       return 'Alipay';
     }
 
+    // Maybank QRPay (MAE) — separate from generic DuitNow QR
+    if (lower == 'razer_maybankqr' ||
+        lower == 'maybankqr' ||
+        lower == 'maybank_qr' ||
+        lower == 'maybank_qrpay' ||
+        lower == 'mae' ||
+        lower.contains('maybankqr') ||
+        lower.contains('maybank_qr')) {
+      return 'Maybank QRPay (MAE)';
+    }
+
     // DuitNow QR (pure QR — never slashed with FPX or CHIP)
     if (lower == 'duitnow' ||
         lower == 'duitnow_qr' ||
         lower == 'duitnowqr' ||
         lower == 'dnqr' ||
         lower == 'dn_qr' ||
-        lower == 'razer_maybankqr' ||
-        lower == 'maybankqr' ||
-        lower == 'maybank_qr' ||
-        lower == 'maybank_qrpay' ||
-        lower == 'mae' ||
         lower == 'qr' ||
         lower.contains('dnqr') ||
         (lower.contains('duitnow') &&
@@ -118,23 +124,27 @@ class PaymentMethodFormatter {
       return 'order_status.method_duitnow'.tr();
     }
 
-    // FPX B2B Corporate
+    // FPX B2B (Corporate)
     if (lower == 'fpx_b2b1' || lower == 'fpx_b2b' || lower.contains('b2b')) {
       return 'FPX B2B';
     }
 
-    // DuitNow Online Banking / FPX B2C
+    // FPX B2C (Online Banking) — separate PayNet rail from DuitNow OBW
+    if (lower == 'fpx' ||
+        lower == 'fpx_b2c' ||
+        lower == 'fpx_card' ||
+        lower.contains('fpx')) {
+      return 'FPX Online Banking';
+    }
+
+    // DuitNow Online Banking (OBW)
     if (lower == 'duitnow_obw' ||
         lower == 'dnobw' ||
         lower == 'obw' ||
         lower == 'duitnow_transfer' ||
-        lower == 'fpx' ||
-        lower == 'fpx_b2c' ||
-        lower == 'fpx_card' ||
         lower == 'online_banking' ||
         lower.contains('duitnow online') ||
-        lower.contains('duitnow transfer') ||
-        lower.contains('fpx')) {
+        lower.contains('duitnow transfer')) {
       return 'order_status.method_fpx'.tr();
     }
 
