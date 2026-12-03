@@ -286,17 +286,29 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
   }
 
   bool get _isCourierDelivery {
-    if (_courierName != null && _courierName!.trim().isNotEmpty) return true;
-    if (_trackingNumber != null && _trackingNumber!.trim().isNotEmpty) return true;
     final lowerNotes = (_notes ?? '').toLowerCase();
     final lowerFulfill = (_fulfillmentLabel ?? widget.fulfillmentType ?? '').toLowerCase();
-    return lowerNotes.contains('[courier:') ||
+    final bool isExplicitPickupOrDineIn =
+        lowerFulfill.contains('self-pickup') ||
+        lowerFulfill.contains('self pickup') ||
+        lowerFulfill.contains('pickup') ||
+        lowerFulfill.contains('ambil sendiri') ||
+        lowerFulfill.contains('bungkus') ||
+        lowerFulfill.contains('dine-in') ||
+        lowerFulfill.contains('dine in') ||
+        lowerFulfill.contains('makan di sini');
+    final bool isExplicitCourierTag =
+        lowerNotes.contains('[courier:') ||
         lowerNotes.contains('[kurier:') ||
         lowerFulfill.contains('courier') ||
         lowerFulfill.contains('kurier') ||
         lowerFulfill.contains('delivery') ||
-        lowerFulfill.contains('penghantaran') ||
-        lowerFulfill.contains('pos');
+        lowerFulfill.contains('penghantaran');
+    if (isExplicitPickupOrDineIn && !isExplicitCourierTag) return false;
+
+    if (_courierName != null && _courierName!.trim().isNotEmpty) return true;
+    if (_trackingNumber != null && _trackingNumber!.trim().isNotEmpty) return true;
+    return isExplicitCourierTag;
   }
 
   /// True once the merchant has shipped out / generated courier AWB or courier tracking is live.

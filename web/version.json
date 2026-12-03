@@ -1,8 +1,8 @@
 {
-  "version": "1.0.224",
-  "build_number": 197,
-  "released_at": "2026-12-03T11:31:00Z",
+  "version": "1.0.225",
+  "build_number": 198,
+  "released_at": "2026-12-03T11:52:14Z",
   "changelog": [
-    "Ringkaskan lencana status bayaran kad pesanan kepada status bersih sahaja (Menunggu Bayaran, Bayar di Kaunter, Sudah Dibayar) dan tempah siap semua nama kaedah pembayaran CHIP-in-Asia (Apple Pay, Google Pay, FPX B2B, SPayLater, Grab PayLater, Boost, Atome, Crypto, dll.) merentas semua halaman butiran & resit PDF."
+    "Baiki 3 isu kad & penjejak pesanan: tukar notis menunggu bayaran pesanan produk daripada ayat slot 10 minit kepada tempoh bayaran pesanan 1 jam, ringkaskan butang kepada 'Jejak Pesanan' supaya tidak terpotong, dan pastikan pesanan Self-Pickup/Bungkus sentiasa memaparkan UI Ambil Sendiri (bukan UI Kurier/Penghantaran)."
   ]
 }

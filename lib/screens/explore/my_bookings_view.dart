@@ -1459,7 +1459,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'booking.awaiting_payment_desc'.tr(),
+                        'order_status.order_saved_awaiting_payment'.tr(),
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w600,
@@ -1784,21 +1784,33 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
   }
 
   bool _isOrderCourierDelivery(Map<String, dynamic> item) {
+    final lowerNotes = (item['notes'] ?? '').toString().toLowerCase();
+    final lowerFulfill = (item['category'] ?? '').toString().toLowerCase();
+    final bool isExplicitPickupOrDineIn =
+        lowerFulfill.contains('self-pickup') ||
+        lowerFulfill.contains('self pickup') ||
+        lowerFulfill.contains('pickup') ||
+        lowerFulfill.contains('ambil sendiri') ||
+        lowerFulfill.contains('bungkus') ||
+        lowerFulfill.contains('dine-in') ||
+        lowerFulfill.contains('dine in') ||
+        lowerFulfill.contains('makan di sini');
+    final bool isExplicitCourierTag =
+        lowerNotes.contains('[courier:') ||
+        lowerNotes.contains('[kurier:') ||
+        lowerFulfill.contains('courier') ||
+        lowerFulfill.contains('kurier') ||
+        lowerFulfill.contains('delivery') ||
+        lowerFulfill.contains('penghantaran');
+    if (isExplicitPickupOrDineIn && !isExplicitCourierTag) return false;
+
     final shipment = item['shipment'] as Map<String, dynamic>?;
     final courierName = (shipment?['courier_name'] ?? item['courierName'] ?? '').toString().trim();
     final awb = (shipment?['awb_number'] ?? item['trackingNumber'] ?? '').toString().trim();
     if (courierName.isNotEmpty || awb.isNotEmpty || shipment != null) return true;
     final source = (item['source'] ?? '').toString().toLowerCase();
     if (source == 'delivery') return true;
-    final lowerNotes = (item['notes'] ?? '').toString().toLowerCase();
-    final lowerFulfill = (item['category'] ?? '').toString().toLowerCase();
-    return lowerNotes.contains('[courier:') ||
-        lowerNotes.contains('[kurier:') ||
-        lowerFulfill.contains('courier') ||
-        lowerFulfill.contains('kurier') ||
-        lowerFulfill.contains('delivery') ||
-        lowerFulfill.contains('penghantaran') ||
-        lowerFulfill.contains('pos');
+    return isExplicitCourierTag;
   }
 
   int _resolveDeliveryStepIndex(Map<String, dynamic> item) {
