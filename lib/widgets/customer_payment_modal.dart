@@ -121,10 +121,10 @@ class CustomerPaymentModal extends StatefulWidget {
 class _CustomerPaymentModalState extends State<CustomerPaymentModal>
     with WidgetsBindingObserver {
   PaymentStep _currentStep = PaymentStep.duitNowQr;
-  String _selectedMethod = 'duitnow'; // 'duitnow', 'fpx_card', 'cash'
+  String _selectedMethod = 'duitnow'; // 'duitnow', 'fpx', 'card', 'cash'
   String? _resolvedPaidMethod;
   bool get _isCash => _selectedMethod == 'cash';
-  bool get _isOnlineBanking => _selectedMethod == 'fpx_card';
+  bool get _isOnlineBanking => _selectedMethod == 'fpx' || _selectedMethod == 'card' || _selectedMethod == 'fpx_card';
 
   ChipPurchaseResult? _purchase;
   bool _isLoadingQr = true;
@@ -148,7 +148,8 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
 
   String get _canonicalMethodCode {
     if (_selectedMethod == 'cash') return 'cash';
-    if (_selectedMethod == 'fpx_card') return 'duitnow_obw';
+    if (_selectedMethod == 'card') return 'card';
+    if (_selectedMethod == 'fpx' || _selectedMethod == 'fpx_card') return 'duitnow_obw';
     return 'duitnow_qr';
   }
 
@@ -160,12 +161,12 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final initMethod = (widget.initialMethod ?? 'duitnow').trim().toLowerCase();
-    if (initMethod.contains('fpx') ||
+    if (initMethod == 'card' || initMethod.contains('kad') || initMethod.contains('visa') || initMethod.contains('master')) {
+      _selectedMethod = widget.amount >= 10.0 ? 'card' : 'duitnow';
+    } else if (initMethod.contains('fpx') ||
         initMethod.contains('obw') ||
-        initMethod.contains('online') ||
-        initMethod.contains('card') ||
-        initMethod.contains('kad')) {
-      _selectedMethod = widget.amount >= 10.0 ? 'fpx_card' : 'duitnow';
+        initMethod.contains('online')) {
+      _selectedMethod = widget.amount >= 10.0 ? 'fpx' : 'duitnow';
     } else if (initMethod.contains('cash') || initMethod.contains('tunai')) {
       _selectedMethod = 'cash';
     } else {
@@ -805,10 +806,24 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
 
                             _buildPaymentOption(
                               isDark: isDark,
-                              value: 'fpx_card',
+                              value: 'fpx',
                               title: 'payment_modal.fpx_title'.tr(),
                               subtitle: widget.amount >= 10.0
                                   ? 'payment_modal.fpx_subtitle'.tr()
+                                  : 'cart.fpx_min_spend_subtitle'.tr(),
+                              icon: HugeIcons.strokeRoundedBank,
+                              badge: widget.amount >= 10.0 ? null : 'cart.fpx_min_spend_badge'.tr(),
+                              badgeColor: Colors.amber.shade800,
+                              isEnabled: widget.amount >= 10.0,
+                            ),
+                            const SizedBox(height: 10),
+
+                            _buildPaymentOption(
+                              isDark: isDark,
+                              value: 'card',
+                              title: 'payment_modal.card_title'.tr(),
+                              subtitle: widget.amount >= 10.0
+                                  ? 'payment_modal.card_subtitle'.tr()
                                   : 'cart.fpx_min_spend_subtitle'.tr(),
                               icon: HugeIcons.strokeRoundedCreditCard,
                               badge: widget.amount >= 10.0 ? null : 'cart.fpx_min_spend_badge'.tr(),
@@ -831,7 +846,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
                               child: _buildActionButton(
                                 label: 'payment_modal.proceed_payment'.tr(),
                                 onTap: () {
-                                  if (_selectedMethod == 'fpx_card' && widget.amount < 10.0) {
+                                  if (_isOnlineBanking && widget.amount < 10.0) {
                                     showGlassToast(context, 'cart.fpx_min_spend_error'.tr(), isError: true);
                                     return;
                                   }

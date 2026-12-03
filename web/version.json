@@ -1,8 +1,9 @@
 {
-  "version": "1.0.234",
-  "build_number": 207,
-  "released_at": "2026-12-03T14:25:05Z",
+  "version": "1.0.235",
+  "build_number": 208,
+  "released_at": "2026-12-03T17:42:20Z",
   "changelog": [
+    "Asingkan Perbankan Dalam Talian (FPX) & Kad Kredit/Debit dalam modal bayaran + buang teks 'Pantas (Zero Fee)' di seluruh app",
     "Reka bentuk semula BookingTicketScreen kepada Templat Butiran Tempahan Universal 1:1 ikut Order Details (lengkap kad Kod QR Daftar Masuk, butang pantas Chat/Hubungi/Arah sekata tanpa overflow, dan butang Batal penuh kemas), serta buang simbol '#' pada semua paparan No. Rujukan (NO/NB/NP/ND/dll)."
   ]
 }

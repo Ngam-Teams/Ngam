@@ -549,11 +549,11 @@
     "choose_method_subtitle": "Pilih kaedah bayaran pilihan anda",
     "savings": "Jimat RM {} ({})",
     "voucher": "Baucar",
-    "duitnow_title": "DuitNow QR Pantas (Zero Fee)",
+    "duitnow_title": "DuitNow QR",
     "duitnow_subtitle": "Imbas terus guna sebarang aplikasi Bank atau e-Wallet (MAE, TNG, GrabPay, ShopeePay)",
     "duitnow_badge": "DISYORKAN",
-    "fpx_title": "DuitNow Online Banking & Kad",
-    "fpx_subtitle": "Maybank2u, CIMB Clicks, Bank Islam, Visa & Mastercard",
+    "fpx_title": "Perbankan Dalam Talian (FPX)",
+    "fpx_subtitle": "Maybank2u, CIMB Clicks, Bank Islam, RHB & Public Bank",
     "cash_title": "Bayar di Kaunter (Tunai)",
     "cash_subtitle": "Buat bayaran secara fizikal terus kepada staf kedai semasa ambil pesanan",
     "proceed_payment": "Teruskan Pembayaran",
@@ -626,7 +626,9 @@
     "qr_malaysia_national_qr": "MALAYSIA NATIONAL QR",
     "qr_awaiting_payment": "Menunggu pembayaran",
     "qr_powered_by_chip": "DIKUASAKAN OLEH CHIP",
-    "qr_proof_note": "Simpan salinan bukti pembayaran anda untuk tujuan pengesahan, jika perlu."
+    "qr_proof_note": "Simpan salinan bukti pembayaran anda untuk tujuan pengesahan, jika perlu.",
+    "card_title": "Kad Kredit / Debit",
+    "card_subtitle": "Bayar terus guna kad Visa & Mastercard"
   },
   "chat": {
     "messages": "Mesej",

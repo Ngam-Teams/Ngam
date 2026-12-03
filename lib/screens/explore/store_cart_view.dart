@@ -3725,7 +3725,7 @@ class _StoreCartViewState extends State<StoreCartView> {
           // Option 1: DuitNow QR (Disyorkan)
           _buildPaymentChoiceTile(
             value: 'duitnow',
-            title: 'DuitNow QR Pantas (Zero Fee)',
+            title: 'payment_modal.duitnow_title'.tr(),
             subtitle: 'Imbas guna sebarang aplikasi Bank atau e-Wallet (TNG, GrabPay, ShopeePay)',
             icon: HugeIcons.strokeRoundedQrCode,
             iconColor: const Color(0xFFED0058),

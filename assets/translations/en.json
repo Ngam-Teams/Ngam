@@ -549,11 +549,11 @@
     "choose_method_subtitle": "Select your preferred payment method",
     "savings": "Save RM {} ({})",
     "voucher": "Voucher",
-    "duitnow_title": "Fast DuitNow QR (Zero Fee)",
+    "duitnow_title": "DuitNow QR",
     "duitnow_subtitle": "Scan directly with any Bank or e-Wallet app (MAE, TNG, GrabPay, ShopeePay)",
     "duitnow_badge": "RECOMMENDED",
-    "fpx_title": "DuitNow Online Banking & Card",
-    "fpx_subtitle": "Maybank2u, CIMB Clicks, Bank Islam, Visa & Mastercard",
+    "fpx_title": "Online Banking (FPX)",
+    "fpx_subtitle": "Maybank2u, CIMB Clicks, Bank Islam, RHB & Public Bank",
     "cash_title": "Pay at Counter (Cash)",
     "cash_subtitle": "Pay physically at the shop counter upon pickup",
     "proceed_payment": "Proceed to Payment",
@@ -626,7 +626,9 @@
     "qr_malaysia_national_qr": "MALAYSIA NATIONAL QR",
     "qr_awaiting_payment": "Awaiting payment",
     "qr_powered_by_chip": "POWERED BY CHIP",
-    "qr_proof_note": "Keep a copy of your payment proof for verification purposes, if needed."
+    "qr_proof_note": "Keep a copy of your payment proof for verification purposes, if needed.",
+    "card_title": "Credit / Debit Card",
+    "card_subtitle": "Pay directly with Visa & Mastercard"
   },
   "chat": {
     "messages": "Messages",
