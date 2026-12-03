@@ -103,7 +103,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
 
     return [
       GlassNavPillItem(
-        icon: HugeIcons.strokeRoundedNotification03,
+        icon: HugeIcons.strokeRoundedNotification01,
         tooltip: 'activity.tab_notifications'.tr(),
         iconColor: isDark ? Colors.white : const Color(0xFF0F172A),
         badge: ValueListenableBuilder<int>(
@@ -196,7 +196,6 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
               centerTitle: true,
               title: 'activity.title'.tr(),
               subtitle: _currentSubtitle(),
-              actionItems: _buildTopActions(isDark),
             ),
           ],
         ),
@@ -285,7 +284,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
                   builder: (_, unreadNotifs, __) {
                     return _buildHubTabItemContent(
                       index: 2,
-                      icon: HugeIcons.strokeRoundedNotification03,
+                      icon: HugeIcons.strokeRoundedNotification01,
                       label: 'activity.tab_notifications'.tr(),
                       badgeCount: unreadNotifs,
                       badgeColor: const Color(0xFFFF4757),
@@ -412,7 +411,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
                 ),
                 alignment: Alignment.center,
                 child: const HugeIcon(
-                  icon: HugeIcons.strokeRoundedNotification03,
+                  icon: HugeIcons.strokeRoundedNotification01,
                   color: Color(0xFF2196F3),
                   size: 32,
                 ),
@@ -505,7 +504,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
                               ),
                               alignment: Alignment.center,
                               child: HugeIcon(
-                                icon: HugeIcons.strokeRoundedNotification03,
+                                icon: HugeIcons.strokeRoundedNotification01,
                                 color: isDark ? Colors.white38 : Colors.black38,
                                 size: 32,
                               ),

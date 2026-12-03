@@ -241,7 +241,7 @@ class _CustomerNotificationCenterSheetState
                                 ),
                                 child: Center(
                                   child: HugeIcon(
-                                    icon: HugeIcons.strokeRoundedNotification03,
+                                    icon: HugeIcons.strokeRoundedNotification01,
                                     color: Colors.white.withValues(alpha: 0.35),
                                     size: 32,
                                   ),

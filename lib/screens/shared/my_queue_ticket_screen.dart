@@ -1471,7 +1471,7 @@ class _MyQueueTicketScreenState extends State<MyQueueTicketScreen>
       bannerSubtitle = station != null
           ? 'Sila ke $station sekarang!'
           : 'Sila ke kaunter sekarang!';
-      bannerIcon = HugeIcons.strokeRoundedNotification03;
+      bannerIcon = HugeIcons.strokeRoundedNotification01;
     } else if (isServing) {
       bannerColor = const Color(0xFF10B981);
       bannerTitle = 'SEDANG DISERVIS';

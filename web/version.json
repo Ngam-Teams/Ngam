@@ -1,6 +1,6 @@
 {
-  "version": "1.0.219",
-  "build_number": 192,
-  "released_at": "2026-12-03T06:45:12Z",
-  "changelog": "Kompakkan kad perbualan Mesej + papar mesej terkini (ganti label Kedai) & kecilkan saiz pin bulatan peta Teroka"
+  "version": "1.0.220",
+  "build_number": 193,
+  "released_at": "2026-12-03T06:47:44Z",
+  "changelog": "Tukar semua ikon Notification03 kepada Notification01 di seluruh app Ngam & buang butang tindakan kanan atas pada halaman Aktiviti"
 }
