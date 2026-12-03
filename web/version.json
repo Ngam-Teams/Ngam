@@ -1,8 +1,8 @@
 {
-  "version": "1.0.229",
-  "build_number": 202,
-  "released_at": "2026-12-03T13:25:03Z",
+  "version": "1.0.230",
+  "build_number": 203,
+  "released_at": "2026-12-03T13:39:35Z",
   "changelog": [
-    "Selaraskan payment-webhook dan PaymentMethodFormatter tepat mengikut saluran rasmi CHIP-in-Asia Online Payments sahaja (FPX, FPX B2B, Visa/Mastercard/Maestro, Google Pay, Apple Pay, DuitNow QR, TnG, GrabPay, ShopeePay/shopee_pay, Maybank QRPay, Boost, Atome, SPayLater, Crypto) dan buang saluran yang tidak disokong CHIP."
+    "Kunci payment_method_whitelist CHIP dalam payment-webhook kepada saluran wajib sahaja (DuitNow QR, FPX B2C, Visa, Mastercard, Maestro), sekat fpx_b2b1/atome/crypto, dan sediakan feature-flag sedia-launch (CHIP_ENABLE_WALLET_PAY, CHIP_ENABLE_EWALLETS, CHIP_ENABLE_SPAYLATER)."
   ]
 }

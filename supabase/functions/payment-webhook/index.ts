@@ -183,6 +183,48 @@ async function resolveCanonicalReferenceId(
 }
 
 /**
+ * Builds the strict `payment_method_whitelist` sent to CHIP Collect `POST /purchases/`.
+ *
+ * Active Wajib (Core Reliable B2C):
+ * - DuitNow QR channel: `["duitnow_qr"]`
+ * - FPX / Card channel: `["fpx", "visa", "mastercard", "maestro"]`
+ *
+ * Ready-to-launch optional channels (toggle via Supabase Edge Function Secrets = `"true"`):
+ * - `CHIP_ENABLE_WALLET_PAY=true` -> `mpgs_apple_pay`, `mpgs_google_pay`
+ * - `CHIP_ENABLE_EWALLETS=true`   -> `razer_tng`, `razer_grabpay`, `shopee_pay`
+ * - `CHIP_ENABLE_SPAYLATER=true`  -> `spaylater`
+ *
+ * Permanently excluded (unsuitable for B2C instant checkout):
+ * - `fpx_b2b1` (corporate maker-checker approval delays)
+ * - `razer_atome` (5.3% + 8% SST fee)
+ * - `crypto` (low B2C adoption & network-error refund risk)
+ */
+function buildChipPaymentMethodWhitelist(paymentChannel: string): string[] {
+  const ch = String(paymentChannel || "").trim().toLowerCase();
+  const enableWalletPay = Deno.env.get("CHIP_ENABLE_WALLET_PAY") === "true";
+  const enableEwallets = Deno.env.get("CHIP_ENABLE_EWALLETS") === "true";
+  const enableSpaylater = Deno.env.get("CHIP_ENABLE_SPAYLATER") === "true";
+
+  if (ch === "duitnow" || ch === "duitnow_qr" || ch === "dnqr") {
+    return ["duitnow_qr"];
+  }
+
+  const whitelist: string[] = ["fpx", "visa", "mastercard", "maestro"];
+
+  if (enableWalletPay) {
+    whitelist.push("mpgs_apple_pay", "mpgs_google_pay");
+  }
+  if (enableEwallets) {
+    whitelist.push("razer_tng", "razer_grabpay", "shopee_pay");
+  }
+  if (enableSpaylater) {
+    whitelist.push("spaylater");
+  }
+
+  return whitelist;
+}
+
+/**
  * Normalizes raw CHIP-IN Asia payment_method tokens strictly to official
  * CHIP Collect Online Payment methods:
  * - FPX: `fpx`, `fpx_b2b1`
@@ -701,11 +743,25 @@ serve(async (req: Request) => {
               );
             }
 
-            // Reuse active unpaid CHIP purchase with identical total so we never spawn a duplicate checkout link!
+            // Reuse active unpaid CHIP purchase with identical total & payment_method_whitelist
+            // so switching between DuitNow QR and FPX/Card always creates a matching checkout!
+            const requestedWhitelist = buildChipPaymentMethodWhitelist(paymentChannel);
+            const existingWhitelistKey = Array.isArray(existingChip.payment_method_whitelist)
+              ? existingChip.payment_method_whitelist
+                  .map((m: unknown) => String(m).trim().toLowerCase())
+                  .sort()
+                  .join(",")
+              : "";
+            const requestedWhitelistKey = [...requestedWhitelist]
+              .map((m) => m.trim().toLowerCase())
+              .sort()
+              .join(",");
+
             if (
               ["created", "viewed", "pending", "pending_execute"].includes(existingStatus) &&
               existingTotal === verifiedCents &&
-              existingChip.checkout_url
+              existingChip.checkout_url &&
+              existingWhitelistKey === requestedWhitelistKey
             ) {
               return new Response(
                 JSON.stringify({ ...existingChip, reused: true }),
@@ -844,6 +900,7 @@ serve(async (req: Request) => {
         brand_id: chipBrandId,
         reference: chipDisplayRef,
         send_receipt: true,
+        payment_method_whitelist: buildChipPaymentMethodWhitelist(paymentChannel),
         client: {
           email: clientEmail,
           full_name: clientName,
