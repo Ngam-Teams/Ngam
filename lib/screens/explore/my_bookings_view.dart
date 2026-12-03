@@ -2527,13 +2527,8 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                               ),
                             ),
                           ),
-<<<<<<< Updated upstream
-                          const Spacer(),
-                          _buildStatusBadge(isAwaitingPayment ? 'awaiting_payment' : status, isDark),
-=======
                           const SizedBox(width: 6),
-                          _buildStatusBadge(status, isDark),
->>>>>>> Stashed changes
+                          _buildStatusBadge(isAwaitingPayment ? 'awaiting_payment' : status, isDark),
                         ],
                       ),
                       const SizedBox(height: 5),
