@@ -14,6 +14,7 @@ import '../../services/dispute_service.dart';
 import '../../utils/glass_toast.dart';
 import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
+import '../../utils/payment_method_formatter.dart';
 import '../shared/chat_screen.dart';
 import '../../widgets/customer_payment_modal.dart';
 import 'bookings_view.dart';
@@ -1478,7 +1479,9 @@ Disahkan melalui aplikasi *Ngam*.
                               const SizedBox(height: 12),
                               _buildDetailRow(
                                 'booking.payment_method_label'.tr(),
-                                _displayPaymentMethod ?? 'booking.pay_counter_title'.tr(),
+                                _displayPaymentMethod != null && _displayPaymentMethod!.trim().isNotEmpty
+                                    ? PaymentMethodFormatter.format(_displayPaymentMethod)
+                                    : 'booking.pay_counter_title'.tr(),
                                 isDark,
                               ),
                               const SizedBox(height: 12),

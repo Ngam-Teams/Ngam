@@ -1402,11 +1402,11 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                         Flexible(
                           child: Text(
                             isPaid
-                                ? 'my_bookings.paid_online'.tr(args: [payMethod])
+                                ? 'my_bookings.paid_online'.tr()
                                 : ((item['paymentStatus'] == 'pending' &&
                                         !(payMethod.toLowerCase().contains('cash') || payMethod.toLowerCase().contains('tunai')))
-                                    ? 'my_bookings.awaiting_payment'.tr(args: [payMethod])
-                                    : 'my_bookings.pay_at_counter'.tr(args: [payMethod])),
+                                    ? 'my_bookings.awaiting_payment'.tr()
+                                    : 'my_bookings.pay_at_counter'.tr()),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

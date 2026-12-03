@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:intl/intl.dart';
 import '../utils/file_saver/file_saver.dart';
 import '../utils/ngam_ref.dart';
+import '../utils/payment_method_formatter.dart';
 
 /// Pure Dart Minimalist Fintech PDF Receipt Generator Service for Ngam Platform.
 /// Produces 100% compliant, standard PDF 1.4 documents without any external native dependencies.
@@ -197,7 +198,9 @@ class ReceiptPdfService {
         : NgamRef.order(orderId, createdAt: orderCreatedAt);
     final createdStr = orderCreatedAt != null ? dateFormat.format(orderCreatedAt) : dateFormat.format(DateTime.now());
     final isPaid = (paymentStatus?.toLowerCase() ?? 'paid') == 'paid';
-    final payMethodStr = (paymentMethod == null || paymentMethod.isEmpty) ? 'DuitNow QR / FPX' : paymentMethod.toUpperCase();
+    final payMethodStr = (paymentMethod == null || paymentMethod.trim().isEmpty)
+        ? 'DuitNow QR / FPX'
+        : PaymentMethodFormatter.format(paymentMethod);
     final paidTimeStr = paymentTime != null ? dateFormat.format(paymentTime) : (isPaid ? createdStr : '-');
 
     // Palette (Minimalist Fintech: Clean White + Ngam Blue #2563EB + Slate)

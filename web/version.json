@@ -1,6 +1,8 @@
 {
-  "version": "1.0.223",
-  "build_number": 196,
-  "released_at": "2026-12-03T07:02:57Z",
-  "changelog": "Selaraskan bar carian & butang kembali halaman Carian (HomeSearchScreen) 1:1 sebiji ikut Liquid Glass Home (tinggi 42px, radius 50)"
+  "version": "1.0.224",
+  "build_number": 197,
+  "released_at": "2026-12-03T11:31:00Z",
+  "changelog": [
+    "Ringkaskan lencana status bayaran kad pesanan kepada status bersih sahaja (Menunggu Bayaran, Bayar di Kaunter, Sudah Dibayar) dan tempah siap semua nama kaedah pembayaran CHIP-in-Asia (Apple Pay, Google Pay, FPX B2B, SPayLater, Grab PayLater, Boost, Atome, Crypto, dll.) merentas semua halaman butiran & resit PDF."
+  ]
 }
