@@ -1,8 +1,6 @@
 {
-  "version": "1.0.211",
-  "build_number": 184,
-  "released_at": "2026-12-02T17:38:07Z",
-  "changelog": [
-    "Baiki auto-isi nombor telefon pelanggan di skrin Tempahan (bookings_view.dart) yang sebelum ini menyemak ruangan eq('user_id') — kini menyemak eq('id') dari public.users dengan fallback ke user_addresses."
-  ]
+  "version": "1.0.212",
+  "build_number": "185",
+  "released_at": "2026-12-03T02:03:54Z",
+  "changelog": "Baiki kiraan Like, Simpan, Kongsi & Like Komen Feed supaya tidak melompat (segerak tepat per-akaun merentas telefon & laptop) serta tambah skrip SQL penyelarasan kiraan legasi."
 }

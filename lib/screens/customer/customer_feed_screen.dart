@@ -1233,9 +1233,21 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       if (postId != null && postId.isNotEmpty) {
         _persistPostLikeState(postId, true);
         if (postId.length > 20) {
+          final seq = (_likeSeqByPost[postId] ?? 0) + 1;
+          _likeSeqByPost[postId] = seq;
           Supabase.instance.client.rpc('toggle_feed_post_like', params: {
             'p_post_id': postId,
             'p_increment': true,
+          }).then((res) {
+            if (mounted &&
+                seq == _likeSeqByPost[postId] &&
+                res is Map &&
+                res['likes_count'] is num) {
+              setState(() {
+                post['likes'] = (res['likes_count'] as num).toInt();
+                if (res['liked'] is bool) post['isLiked'] = res['liked'];
+              });
+            }
           }).catchError((e) {
             debugPrint('[CustomerFeedScreen] Double-tap like RPC failed: $e');
           });
@@ -1243,6 +1255,9 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       }
     }
   }
+
+  final Map<String, int> _likeSeqByPost = {};
+  final Map<String, int> _saveSeqByPost = {};
 
   void _toggleLike(Map<String, dynamic> post) {
     final bool wasLiked = post['isLiked'] == true;
@@ -1256,11 +1271,16 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     if (postId != null && postId.isNotEmpty) {
       _persistPostLikeState(postId, nowLiked);
       if (postId.length > 20) {
+        final seq = (_likeSeqByPost[postId] ?? 0) + 1;
+        _likeSeqByPost[postId] = seq;
         Supabase.instance.client.rpc('toggle_feed_post_like', params: {
           'p_post_id': postId,
           'p_increment': nowLiked,
         }).then((res) {
-          if (mounted && res is Map && res['likes_count'] is num) {
+          if (mounted &&
+              seq == _likeSeqByPost[postId] &&
+              res is Map &&
+              res['likes_count'] is num) {
             setState(() {
               post['likes'] = (res['likes_count'] as num).toInt();
               if (res['liked'] is bool) post['isLiked'] = res['liked'];
@@ -1394,11 +1414,16 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     }
 
     if (postId.length > 20) {
+      final seq = (_saveSeqByPost[postId] ?? 0) + 1;
+      _saveSeqByPost[postId] = seq;
       Supabase.instance.client.rpc('toggle_feed_post_save', params: {
         'p_post_id': postId,
         'p_save': willBeSaved,
       }).then((res) {
-        if (mounted && res is Map && res['saves_count'] is num) {
+        if (mounted &&
+            seq == _saveSeqByPost[postId] &&
+            res is Map &&
+            res['saves_count'] is num) {
           setState(() {
             post['saves'] = (res['saves_count'] as num).toInt();
             if (res['saved'] is bool) post['isSaved'] = res['saved'];
@@ -3801,6 +3826,34 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
       if (!mounted || _loadedPostId != postId) return;
       if (silent && _isSubmitting) return;
 
+      // Segerakkan status like komen per-akaun daripada Supabase (`feed_comment_likes`)
+      // supaya telefon & laptop sentiasa menunjukkan status like komen yang sama tepat.
+      if (myUid != null && dbRes.isNotEmpty) {
+        try {
+          final commentIds = dbRes
+              .map((r) => r['id']?.toString() ?? '')
+              .where((id) => id.length > 20)
+              .toList();
+          if (commentIds.isNotEmpty) {
+            final likedRows = await Supabase.instance.client
+                .from('feed_comment_likes')
+                .select('comment_id')
+                .eq('user_id', myUid)
+                .inFilter('comment_id', commentIds);
+            final serverLiked = (likedRows as List)
+                .map((r) => (r['comment_id'] ?? '').toString())
+                .where((id) => id.isNotEmpty)
+                .toSet();
+            _likedCommentIds
+              ..removeAll(commentIds)
+              ..addAll(serverLiked);
+          }
+        } catch (_) {}
+      }
+
+      if (!mounted || _loadedPostId != postId) return;
+      if (silent && _isSubmitting) return;
+
       final List<Map<String, dynamic>> topLevelDb = [];
       final Map<String, List<Map<String, dynamic>>> repliesByParent = {};
 
@@ -4516,7 +4569,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
     _commentFocusNode.requestFocus();
   }
 
-  Future<void> _persistCommentLike(
+  Future<Map<String, dynamic>?> _persistCommentLike(
     String commentId,
     bool nowLiked,
     int newLikes, {
@@ -4536,7 +4589,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
         !commentId.startsWith('cm_') &&
         !commentId.startsWith('rp_')) {
       try {
-        await Supabase.instance.client.rpc(
+        final rpcRes = await Supabase.instance.client.rpc(
           'toggle_feed_comment_like',
           params: {
             'p_comment_id': commentId,
@@ -4544,6 +4597,11 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
             'p_is_owner': isOwner,
           },
         );
+        if (rpcRes is List && rpcRes.isNotEmpty && rpcRes.first is Map) {
+          return Map<String, dynamic>.from(rpcRes.first as Map);
+        } else if (rpcRes is Map) {
+          return Map<String, dynamic>.from(rpcRes);
+        }
       } catch (_) {
         try {
           await Supabase.instance.client
@@ -4555,6 +4613,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
         }
       }
     }
+    return null;
   }
 
   void _toggleLikeComment(int index) async {
@@ -4579,12 +4638,20 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
     });
 
     if (cid.isNotEmpty) {
-      await _persistCommentLike(
+      final serverRes = await _persistCommentLike(
         cid,
         nowLiked,
         newLikes,
         isOwner: _isCurrentUserStoreOwner,
       );
+      if (mounted && serverRes != null && serverRes['likes_count'] is num) {
+        setState(() {
+          c['likes'] = (serverRes['likes_count'] as num).toInt();
+          if (serverRes['liked_by_owner'] is bool) {
+            c['likedByOwner'] = serverRes['liked_by_owner'];
+          }
+        });
+      }
     }
     final String postId = widget.post['id']?.toString() ?? '';
     await _persistAndNotifyCount(postId);
@@ -4618,12 +4685,21 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
     });
 
     if (rid.isNotEmpty) {
-      await _persistCommentLike(
+      final serverRes = await _persistCommentLike(
         rid,
         nowLiked,
         newLikes,
         isOwner: _isCurrentUserStoreOwner,
       );
+      if (mounted && serverRes != null && serverRes['likes_count'] is num) {
+        setState(() {
+          r['likes'] = (serverRes['likes_count'] as num).toInt();
+          if (serverRes['liked_by_owner'] is bool) {
+            r['likedByOwner'] = serverRes['liked_by_owner'];
+          }
+          parent['replies'] = replies;
+        });
+      }
     }
     final String postId = widget.post['id']?.toString() ?? '';
     await _persistAndNotifyCount(postId);
