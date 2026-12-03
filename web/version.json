@@ -1,8 +1,9 @@
 {
-  "version": "1.0.230",
-  "build_number": 203,
-  "released_at": "2026-12-03T13:39:35Z",
+  "version": "1.0.231",
+  "build_number": 204,
+  "released_at": "2026-12-03T13:41:04Z",
   "changelog": [
+    "Buang pill header Aktiviti yang redundan supaya tab Pesanan/Mesej/Notifikasi terus naik ke atas & jimat ~68px ruang skrin",
     "Kunci payment_method_whitelist CHIP dalam payment-webhook kepada saluran wajib sahaja (DuitNow QR, FPX B2C, Visa, Mastercard, Maestro), sekat fpx_b2b1/atome/crypto, dan sediakan feature-flag sedia-launch (CHIP_ENABLE_WALLET_PAY, CHIP_ENABLE_EWALLETS, CHIP_ENABLE_SPAYLATER)."
   ]
 }

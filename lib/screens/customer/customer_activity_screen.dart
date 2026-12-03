@@ -138,65 +138,47 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
       backgroundColor: bg,
       body: SafeArea(
         bottom: false,
-        child: Stack(
+        child: Column(
           children: [
-            // Main Hub Body (starts cleanly below 1:1 FloatingTopBar)
-            Padding(
-              padding: const EdgeInsets.only(top: 68),
-              child: Column(
-                children: [
-                  // 3-Pillar Sliding Pill Switcher
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 680),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 6, 20, 12),
-                        child: _buildHubTabBar(isDark),
-                      ),
-                    ),
-                  ),
-
-                  // Persistent Zero-Lag Tab Content
-                  Expanded(
-                    child: IndexedStack(
-                      index: _activeTab,
-                      children: [
-                        _activatedTabs.contains(0)
-                            ? MyBookingsView(
-                                isEmbedded: true,
-                                onActiveCountChanged: (count) {
-                                  if (mounted && count != _activeOrdersCount) {
-                                    setState(() => _activeOrdersCount = count);
-                                  }
-                                },
-                              )
-                            : const SizedBox.shrink(),
-                        _activatedTabs.contains(1)
-                            ? ChatScreen(
-                                isEmbedded: true,
-                                onUnreadCountChanged: (count) {
-                                  if (mounted && count != _unreadMessagesCount) {
-                                    setState(() => _unreadMessagesCount = count);
-                                  }
-                                },
-                              )
-                            : const SizedBox.shrink(),
-                        _buildNotificationsTab(isDark),
-                      ],
-                    ),
-                  ),
-                ],
+            // 3-Pillar Sliding Pill Switcher (sits cleanly at top like Home bar)
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                  child: _buildHubTabBar(isDark),
+                ),
               ),
             ),
 
-            // Standardized 1:1 Ngam FloatingTopBar
-            FloatingTopBar(
-              isDark: isDark,
-              showBack: false,
-              centerTitle: true,
-              title: 'activity.title'.tr(),
-              subtitle: _currentSubtitle(),
-              titleMinWidth: 235.0,
+            // Persistent Zero-Lag Tab Content
+            Expanded(
+              child: IndexedStack(
+                index: _activeTab,
+                children: [
+                  _activatedTabs.contains(0)
+                      ? MyBookingsView(
+                          isEmbedded: true,
+                          onActiveCountChanged: (count) {
+                            if (mounted && count != _activeOrdersCount) {
+                              setState(() => _activeOrdersCount = count);
+                            }
+                          },
+                        )
+                      : const SizedBox.shrink(),
+                  _activatedTabs.contains(1)
+                      ? ChatScreen(
+                          isEmbedded: true,
+                          onUnreadCountChanged: (count) {
+                            if (mounted && count != _unreadMessagesCount) {
+                              setState(() => _unreadMessagesCount = count);
+                            }
+                          },
+                        )
+                      : const SizedBox.shrink(),
+                  _buildNotificationsTab(isDark),
+                ],
+              ),
             ),
           ],
         ),
