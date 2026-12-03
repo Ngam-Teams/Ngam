@@ -347,7 +347,7 @@ class ReceiptPdfService {
 
     final fulfill = (fulfillmentType != null && fulfillmentType.trim().isNotEmpty)
         ? fulfillmentType.trim()
-        : 'Self-Pickup / Ambil Sendiri';
+        : (isBooking ? 'Booking / Tempahan' : 'Self-Pickup / Ambil Sendiri');
     final slotPart = (pickupTime != null && pickupTime.trim().isNotEmpty) ? ' - ${pickupTime.trim()}' : '';
     final tablePart = (tableNumber != null && tableNumber.trim().isNotEmpty) ? ' (Table ${tableNumber.trim()})' : '';
     _drawText(commands, _truncate('$fulfill$slotPart$tablePart', 42), x: col2X, y: rightY, size: 8.3, rgb: cBlue);
@@ -381,7 +381,9 @@ class ReceiptPdfService {
         ? items
         : [
             {
-              'name': notes?.isNotEmpty == true ? notes! : 'Pesanan Kedai',
+              'name': notes?.isNotEmpty == true
+                  ? notes!
+                  : (isBooking ? 'Tempahan Servis' : 'Pesanan Kedai'),
               'qty': 1,
               'unit_price': totalAmount,
               'price': totalAmount,

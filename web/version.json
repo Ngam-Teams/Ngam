@@ -1,9 +1,8 @@
 {
-  "version": "1.0.235",
-  "build_number": 208,
-  "released_at": "2026-12-03T17:42:20Z",
+  "version": "1.0.236",
+  "build_number": 209,
+  "released_at": "2026-12-03T17:52:43Z",
   "changelog": [
-    "Asingkan Perbankan Dalam Talian (FPX) & Kad Kredit/Debit dalam modal bayaran + buang teks 'Pantas (Zero Fee)' di seluruh app",
-    "Reka bentuk semula BookingTicketScreen kepada Templat Butiran Tempahan Universal 1:1 ikut Order Details (lengkap kad Kod QR Daftar Masuk, butang pantas Chat/Hubungi/Arah sekata tanpa overflow, dan butang Batal penuh kemas), serta buang simbol '#' pada semua paparan No. Rujukan (NO/NB/NP/ND/dll)."
+    "Betulkan e-Resit Digital & Resit PDF untuk Tempahan (NB...) secara menyeluruh: EreceiptScreen, PaymentResultScreen, EreceiptService & ReceiptPdfService kini menarik data sebenar dari jadual bookings (nama kedai, servis, jumlah RM sebenar, slot masa, status dibayar & auto-kredit Poin Ngam) dan tidak lagi memaparkan RM 0.00 / Peniaga Ngam / Self-Pickup."
   ]
 }

@@ -642,9 +642,76 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
                       height: 50,
                       child: OutlinedButton.icon(
                         onPressed: () {
+                          final bool isBooking = _isBookingRecord || NgamRef.isBookingReference(widget.orderId);
+                          final meta = _orderData?['booking_metadata'] is Map
+                              ? Map<String, dynamic>.from(_orderData!['booking_metadata'] as Map)
+                              : <String, dynamic>{};
+                          final double resolvedAmt = totalAmount ?? 0.0;
+                          final List<Map<String, dynamic>> receiptItems = isBooking
+                              ? [
+                                  {
+                                    'name': _orderData?['service_name']?.toString().trim().isNotEmpty == true
+                                        ? _orderData!['service_name'].toString().trim()
+                                        : NgamCategoryCatalog.formatShopLabel({
+                                            'category': meta['category']?.toString() ?? '',
+                                            'business_type': meta['business_type']?.toString() ?? '',
+                                          }),
+                                    'qty': 1,
+                                    'unit_price': resolvedAmt,
+                                    'price': resolvedAmt,
+                                  },
+                                ]
+                              : _orderItems
+                                  .map((it) => {
+                                        'name': (it['product_name'] ?? it['name'] ?? 'Item').toString(),
+                                        'qty': (it['quantity'] ?? it['qty'] ?? 1) as num,
+                                        'unit_price': ((it['unit_price'] ?? 0) as num).toDouble(),
+                                        'price': ((it['subtotal'] ?? it['price'] ?? 0) as num).toDouble(),
+                                      })
+                                  .toList();
+
+                          final initialReceipt = <String, dynamic>{
+                            'order_id': _orderData?['id']?.toString() ?? widget.orderId!,
+                            'ref': displayOrderId,
+                            'source': isBooking ? 'booking' : 'online',
+                            if (_orderData?['business_id'] != null)
+                              'business_id': _orderData!['business_id'].toString(),
+                            'shop_name': shopName,
+                            if (_businessData?['business_logo_url'] != null)
+                              'shop_logo': _businessData!['business_logo_url'].toString(),
+                            if (_businessData?['business_phone'] != null)
+                              'shop_phone': _businessData!['business_phone'].toString(),
+                            if (_businessData?['address_line'] != null || _businessData?['address'] != null)
+                              'shop_address': (_businessData?['address_line'] ?? _businessData?['address']).toString(),
+                            'total': resolvedAmt,
+                            'subtotal': resolvedAmt,
+                            'payment_method': (_orderData?['payment_method'] ??
+                                    meta['payment_method'] ??
+                                    'DuitNow QR')
+                                .toString(),
+                            'payment_status': 'paid',
+                            'status': (_orderData?['status'] ?? 'confirmed').toString(),
+                            'created_at': (_orderData?['created_at'] ?? DateTime.now().toIso8601String()).toString(),
+                            'date': (_orderData?['paid_at'] ??
+                                    meta['paid_at'] ??
+                                    _orderData?['created_at'] ??
+                                    DateTime.now().toIso8601String())
+                                .toString(),
+                            if (isBooking && _orderData?['booking_date'] != null)
+                              'booking_date': _orderData!['booking_date'].toString(),
+                            if (isBooking && (meta['time_range'] != null || _orderData?['booking_time'] != null))
+                              'booking_time': (meta['time_range'] ?? _orderData?['booking_time']).toString(),
+                            if (isBooking && (meta['court_name'] != null || meta['provider_name'] != null))
+                              'provider_name': (meta['court_name'] ?? meta['provider_name']).toString(),
+                            'items': receiptItems,
+                          };
+
                           Navigator.of(context).push(
                             MaterialPageRoute(
-                              builder: (_) => EreceiptScreen(orderId: widget.orderId!),
+                              builder: (_) => EreceiptScreen(
+                                orderId: _orderData?['id']?.toString() ?? widget.orderId!,
+                                initialReceipt: initialReceipt,
+                              ),
                             ),
                           );
                         },

@@ -361,6 +361,141 @@ class EreceiptService {
           byKey[key] = mapped;
         }
 
+        // Also fetch paid / completed bookings for this customer so Booking e-Receipts
+        // appear accurately in "Resit Saya" and auto-credit Ngam Points
+        try {
+          final bookingRows = await Supabase.instance.client
+              .from('bookings')
+              .select('id, business_id, service_name, booking_date, booking_time, total_price, status, booking_metadata, created_at')
+              .eq('user_id', user.id)
+              .order('created_at', ascending: false)
+              .limit(40);
+
+          final bizIds = <String>{};
+          for (final br in (bookingRows as List)) {
+            final bid = br['business_id']?.toString().trim() ?? '';
+            if (bid.isNotEmpty) bizIds.add(bid);
+          }
+
+          final Map<String, Map<String, dynamic>> bizMap = {};
+          if (bizIds.isNotEmpty) {
+            try {
+              final bizRows = await Supabase.instance.client
+                  .from('businesses')
+                  .select('id, business_name, business_handle, business_logo_url, business_phone, address_line, address')
+                  .inFilter('id', bizIds.toList());
+              for (final b in (bizRows as List)) {
+                final id = b['id']?.toString() ?? '';
+                if (id.isNotEmpty) bizMap[id] = Map<String, dynamic>.from(b as Map);
+              }
+            } catch (_) {
+              try {
+                final bizRows = await Supabase.instance.client
+                    .from('businesses')
+                    .select('id, business_name, business_handle, business_logo_url, business_phone, address')
+                    .inFilter('id', bizIds.toList());
+                for (final b in (bizRows as List)) {
+                  final id = b['id']?.toString() ?? '';
+                  if (id.isNotEmpty) bizMap[id] = Map<String, dynamic>.from(b as Map);
+                }
+              } catch (_) {}
+            }
+          }
+
+          for (final raw in bookingRows) {
+            final r = Map<String, dynamic>.from(raw as Map);
+            final meta = r['booking_metadata'] is Map
+                ? Map<String, dynamic>.from(r['booking_metadata'] as Map)
+                : <String, dynamic>{};
+            final status = (r['status'] ?? '').toString().toLowerCase().trim();
+            final payStatus = (meta['payment_status'] ?? '').toString().toLowerCase().trim();
+            if (status == 'cancelled' || status == 'failed') continue;
+            if (payStatus != 'paid' && status != 'completed') continue;
+
+            final bid = r['id']?.toString() ?? '';
+            if (bid.isEmpty) continue;
+            final biz = bizMap[r['business_id']?.toString() ?? ''] ?? const <String, dynamic>{};
+
+            double total = (r['total_price'] as num?)?.toDouble() ?? 0.0;
+            if (total <= 0) {
+              final metaTotal = meta['total_price']?.toString().replaceAll(RegExp(r'[^0-9.]'), '') ?? '';
+              total = double.tryParse(metaTotal) ?? 0.0;
+            }
+            final discount = (meta['discount_amount'] as num?)?.toDouble() ??
+                (meta['voucher_discount'] as num?)?.toDouble() ??
+                0.0;
+            final subtotal = total + discount;
+
+            final createdDt = DateTime.tryParse((r['created_at'] ?? '').toString());
+            final rawRef = (meta['short_ref'] ?? meta['booking_id'])?.toString().trim().replaceAll('#', '') ?? '';
+            final shortRef = NgamRef.isValid(rawRef)
+                ? rawRef.toUpperCase()
+                : NgamRef.booking(bid, createdDt);
+
+            String serviceName = (r['service_name'] ?? meta['category'] ?? 'Tempahan Servis').toString().trim();
+            if (serviceName.isEmpty || serviceName.toLowerCase() == 'holding...') {
+              serviceName = (meta['court_name'] ?? meta['provider_name'] ?? 'Tempahan Servis').toString().trim();
+            }
+
+            final bDate = r['booking_date']?.toString().trim() ?? '';
+            final bTime = (meta['time_range'] ?? r['booking_time'] ?? '').toString().trim();
+
+            final mapped = <String, dynamic>{
+              'order_id': bid,
+              'ref': shortRef,
+              'created_at': (r['created_at'] ?? '').toString(),
+              'business_id': r['business_id']?.toString() ?? biz['id']?.toString() ?? '',
+              'store_handle': (biz['business_handle'] ?? '').toString().replaceAll('@', ''),
+              'shop_name': (biz['business_name'] ?? 'Peniaga Ngam').toString(),
+              'shop_logo': biz['business_logo_url']?.toString(),
+              'shop_phone': biz['business_phone']?.toString(),
+              'shop_address': (biz['address_line'] ?? biz['address'])?.toString(),
+              'total': total,
+              'subtotal': subtotal,
+              'tax': 0.0,
+              'service_charge': 0.0,
+              'rounding': 0.0,
+              'discount': discount,
+              'payment_method': (meta['payment_method'] ?? 'Online').toString(),
+              'payment_status': payStatus.isNotEmpty ? payStatus : 'paid',
+              'status': status,
+              'date': (meta['paid_at'] ?? r['created_at'] ?? DateTime.now().toIso8601String()).toString(),
+              if (bDate.isNotEmpty) 'booking_date': bDate,
+              if (bTime.isNotEmpty) 'booking_time': bTime,
+              'notes': meta['notes']?.toString(),
+              'items': [
+                {
+                  'name': serviceName,
+                  'qty': 1,
+                  'unit_price': subtotal,
+                  'price': subtotal,
+                },
+              ],
+              'source': 'booking',
+            };
+            final key = buildClaimKey(mapped);
+            mapped['claim_key'] = key;
+
+            final existing = byKey[key];
+            if (existing != null && existing['points_claimed'] == true && ((existing['total'] as num?)?.toDouble() ?? 0.0) > 0) {
+              mapped['points_claimed'] = true;
+              mapped['points_earned'] = existing['points_earned'] ?? computePoints(total);
+              mapped['claimed_at'] = existing['claimed_at'];
+            } else if (total > 0) {
+              final pts = computePoints(total);
+              mapped['points_claimed'] = true;
+              mapped['points_earned'] = pts;
+              mapped['claimed_at'] = DateTime.now().toIso8601String();
+              mapped['saved_at'] = mapped['saved_at'] ?? DateTime.now().toIso8601String();
+              autoCreditedAny = true;
+              addedPoints += pts;
+            }
+            byKey[key] = mapped;
+          }
+        } catch (e) {
+          debugPrint('[EreceiptService] Fetch Supabase bookings error: $e');
+        }
+
         if (autoCreditedAny) {
           final mergedList = byKey.values.toList()
             ..sort((a, b) {

@@ -81,7 +81,10 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
       base = EreceiptService.buildReceiptFromUri(widget.uri!);
     } else {
       final oid = (widget.orderId ?? '').trim();
-      final shortRef = oid.isNotEmpty ? NgamRef.order(oid) : NgamRef.pos();
+      final isBookingRef = NgamRef.isBookingReference(oid);
+      final shortRef = oid.isNotEmpty
+          ? (isBookingRef ? NgamRef.booking(oid) : NgamRef.order(oid))
+          : NgamRef.pos();
       base = {
         if (oid.isNotEmpty) 'order_id': oid,
         'ref': shortRef,
@@ -92,19 +95,24 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
         'payment_status': 'paid',
         'date': DateTime.now().toIso8601String(),
         'items': <Map<String, dynamic>>[],
-        'source': oid.isNotEmpty ? 'online' : 'scanned',
+        'source': isBookingRef ? 'booking' : (oid.isNotEmpty ? 'online' : 'scanned'),
       };
     }
 
     final existingSaved = EreceiptService.findSavedReceipt(base);
     if (existingSaved != null) {
-      base = {
-        ...base,
-        ...existingSaved,
-        if ((base['items'] is List) && (base['items'] as List).isNotEmpty &&
-            ((existingSaved['items'] as List?)?.isEmpty ?? true))
-          'items': base['items'],
-      };
+      final savedTotal = (existingSaved['total'] as num?)?.toDouble() ?? 0.0;
+      final baseTotal = (base['total'] as num?)?.toDouble() ?? 0.0;
+      if (savedTotal > 0 || baseTotal <= 0) {
+        base = {
+          ...base,
+          ...existingSaved,
+          if (baseTotal > 0 && savedTotal <= 0) 'total': baseTotal,
+          if ((base['items'] is List) && (base['items'] as List).isNotEmpty &&
+              ((existingSaved['items'] as List?)?.isEmpty ?? true))
+            'items': base['items'],
+        };
+      }
     }
     base['ref'] = _resolveReceiptRef(base);
 
@@ -152,8 +160,16 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
   Future<void> _enrichFromSupabase() async {
     final client = Supabase.instance.client;
     final oid = (_receipt['order_id'] ?? widget.orderId ?? '').toString().trim();
+    final refClean = (_receipt['ref'] ?? '').toString().trim().replaceAll('#', '').toUpperCase();
+    final bool isUuid = RegExp(
+      r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+    ).hasMatch(oid);
+    final bool looksLikeBooking = (_receipt['source']?.toString().toLowerCase() == 'booking') ||
+        NgamRef.isBookingReference(oid) ||
+        NgamRef.isBookingReference(refClean);
 
-    if (oid.isNotEmpty) {
+    // 1. Try `orders` table when UUID and not explicitly a booking
+    if (oid.isNotEmpty && isUuid && !looksLikeBooking) {
       try {
         final orderRes = await client
             .from('orders')
@@ -229,6 +245,135 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
           return;
         }
       } catch (_) {}
+    }
+
+    // 2. Try `bookings` table (supports both booking UUID and `NB...` / `RZRV-...` short_ref)
+    if (oid.isNotEmpty || NgamRef.isBookingReference(refClean)) {
+      try {
+        Map<String, dynamic>? bookingRes;
+        if (isUuid) {
+          bookingRes = await client
+              .from('bookings')
+              .select('*')
+              .eq('id', oid)
+              .maybeSingle();
+        }
+        final lookupCode = NgamRef.isBookingReference(oid)
+            ? oid.replaceAll('#', '').toUpperCase()
+            : (NgamRef.isBookingReference(refClean) ? refClean : '');
+        if (bookingRes == null && lookupCode.isNotEmpty) {
+          bookingRes = await client
+              .from('bookings')
+              .select('*')
+              .or('booking_metadata->>short_ref.eq.$lookupCode,booking_metadata->>booking_id.eq.$lookupCode')
+              .maybeSingle();
+        }
+
+        if (bookingRes != null && mounted) {
+          final meta = bookingRes['booking_metadata'] is Map
+              ? Map<String, dynamic>.from(bookingRes['booking_metadata'] as Map)
+              : <String, dynamic>{};
+          final bizId = bookingRes['business_id']?.toString().trim() ?? '';
+          Map<String, dynamic>? biz;
+          if (bizId.isNotEmpty) {
+            try {
+              biz = await client
+                  .from('businesses')
+                  .select('id, business_name, business_handle, business_logo_url, business_phone, address_line, address')
+                  .eq('id', bizId)
+                  .maybeSingle();
+            } catch (_) {
+              try {
+                biz = await client
+                    .from('businesses')
+                    .select('id, business_name, business_handle, business_logo_url, business_phone, address')
+                    .eq('id', bizId)
+                    .maybeSingle();
+              } catch (_) {}
+            }
+          }
+
+          final createdDt = DateTime.tryParse((bookingRes['created_at'] ?? '').toString());
+          final rawRef = (meta['short_ref'] ?? meta['booking_id'])?.toString().trim().replaceAll('#', '') ?? '';
+          final resolvedRef = NgamRef.isValid(rawRef)
+              ? rawRef.toUpperCase()
+              : NgamRef.booking(bookingRes['id']?.toString(), createdDt);
+
+          double total = (bookingRes['total_price'] as num?)?.toDouble() ?? 0.0;
+          if (total <= 0) {
+            final metaTotal = meta['total_price']?.toString().replaceAll(RegExp(r'[^0-9.]'), '') ?? '';
+            total = double.tryParse(metaTotal) ?? 0.0;
+          }
+          final discount = (meta['discount_amount'] as num?)?.toDouble() ??
+              (meta['voucher_discount'] as num?)?.toDouble() ??
+              0.0;
+          final subtotal = total + discount;
+
+          String serviceName = (bookingRes['service_name'] ?? meta['category'] ?? 'Tempahan Servis')
+              .toString()
+              .trim();
+          if (serviceName.isEmpty || serviceName.toLowerCase() == 'holding...') {
+            serviceName = (meta['court_name'] ?? meta['provider_name'] ?? 'Tempahan Servis').toString().trim();
+          }
+          final rawAddons = meta['addons_list'];
+          if (rawAddons is List && rawAddons.isNotEmpty) {
+            final addonsStr = rawAddons.map((a) => a.toString()).join(', ');
+            if (!serviceName.contains(addonsStr)) {
+              serviceName = '$serviceName + $addonsStr';
+            }
+          }
+
+          final bDate = bookingRes['booking_date']?.toString().trim() ?? '';
+          final bTime = (meta['time_range'] ?? bookingRes['booking_time'] ?? '').toString().trim();
+          final provider = (meta['court_name'] ?? meta['provider_name'] ?? '').toString().trim();
+
+          final bookingItems = <Map<String, dynamic>>[
+            {
+              'name': serviceName,
+              'qty': 1,
+              'unit_price': subtotal,
+              'price': subtotal,
+            },
+          ];
+
+          final payStatus = (meta['payment_status'] ?? 'paid').toString().toLowerCase().trim();
+          final payMethod = (meta['payment_method'] ?? _receipt['payment_method'] ?? 'DuitNow QR').toString();
+
+          if (!mounted) return;
+          setState(() {
+            _receipt['order_id'] = bookingRes!['id']?.toString() ?? _receipt['order_id'];
+            _receipt['ref'] = resolvedRef;
+            _receipt['source'] = 'booking';
+            _receipt['created_at'] = bookingRes['created_at'] ?? _receipt['created_at'];
+            _receipt['business_id'] = bizId.isNotEmpty ? bizId : _receipt['business_id'];
+            if (biz != null) {
+              _receipt['shop_name'] = biz['business_name'] ?? _receipt['shop_name'];
+              _receipt['store_handle'] = (biz['business_handle'] ?? _receipt['store_handle'] ?? '')
+                  .toString()
+                  .replaceAll('@', '');
+              _receipt['shop_logo'] = biz['business_logo_url'] ?? _receipt['shop_logo'];
+              _receipt['shop_phone'] = biz['business_phone'] ?? _receipt['shop_phone'];
+              _receipt['shop_address'] = biz['address_line'] ?? biz['address'] ?? _receipt['shop_address'];
+            }
+            _receipt['total'] = total;
+            _receipt['subtotal'] = subtotal;
+            if (discount > 0) _receipt['discount'] = discount;
+            _receipt['payment_method'] = payMethod;
+            _receipt['payment_status'] = payStatus.isNotEmpty ? payStatus : 'paid';
+            _receipt['status'] = (bookingRes['status'] ?? 'confirmed').toString();
+            _receipt['date'] = meta['paid_at'] ?? bookingRes['created_at'] ?? _receipt['date'];
+            if (bDate.isNotEmpty) _receipt['booking_date'] = bDate;
+            if (bTime.isNotEmpty) _receipt['booking_time'] = bTime;
+            if (provider.isNotEmpty) _receipt['provider_name'] = provider;
+            _receipt['notes'] = meta['notes']?.toString() ?? _receipt['notes'];
+            _receipt['items'] = bookingItems;
+            _refreshClaimState();
+          });
+          return;
+        }
+      } catch (e) {
+        debugPrint('[EreceiptScreen] Enrich booking error: $e');
+      }
     }
 
     // Try resolving business profile by bid or store_handle
@@ -316,6 +461,15 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
       final tax = ((_receipt['tax'] as num?)?.toDouble() ?? 0.0) +
           ((_receipt['service_charge'] as num?)?.toDouble() ?? 0.0);
 
+      final isBooking = (_receipt['source']?.toString().toLowerCase() == 'booking') ||
+          NgamRef.isBookingReference(resolvedRef);
+      final bDate = (_receipt['booking_date'] ?? '').toString().trim();
+      final bTime = (_receipt['booking_time'] ?? '').toString().trim();
+      final bookingSlot = [bDate, bTime].where((s) => s.isNotEmpty).join(', ');
+      final fulfillmentLabel = isBooking
+          ? (bookingSlot.isNotEmpty ? 'Tempahan: $bookingSlot' : 'Booking / Tempahan')
+          : _receipt['fulfillment_type']?.toString();
+
       await ReceiptPdfService.downloadReceiptPdf(
         orderId: resolvedRef,
         shopName: (_receipt['shop_name'] ?? 'ereceipt.default_shop'.tr()).toString(),
@@ -323,6 +477,7 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
         shopAddress: _receipt['shop_address']?.toString(),
         paymentMethod: PaymentMethodFormatter.format(_receipt['payment_method']?.toString()),
         paymentStatus: (_receipt['payment_status'] ?? 'paid').toString(),
+        fulfillmentType: fulfillmentLabel,
         orderCreatedAt: createdDt,
         paymentTime: dt,
         tableNumber: _receipt['table_number']?.toString(),
