@@ -1096,8 +1096,10 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          _buildStatusBadge(status, isDark),
+                          if (isHistory) ...[
+                            const SizedBox(width: 6),
+                            _buildStatusBadge(status, isDark),
+                          ],
                         ],
                       ),
                       const SizedBox(height: 5),
@@ -1431,12 +1433,48 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
             ),
           ),
 
-          // --- STEP PROGRESS TRACKER ---
+          // --- STEP PROGRESS TRACKER (or Awaiting Payment banner) ---
           if (!isHistory) ...[
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildOrderProgressTracker(item, isDark),
-            ),
+            if (!isPaid &&
+                item['paymentStatus'] == 'pending' &&
+                !(payMethod.toLowerCase().contains('cash') ||
+                    payMethod.toLowerCase().contains('tunai')))
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 16.0),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.14 : 0.10),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedClock01,
+                      color: Color(0xFFF59E0B),
+                      size: 15,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'booking.awaiting_payment_desc'.tr(),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: isDark ? Colors.amber.shade200 : const Color(0xFF92400E),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                child: _buildOrderProgressTracker(item, isDark),
+              ),
             const SizedBox(height: 12),
           ],
 
@@ -2527,8 +2565,6 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                               ),
                             ),
                           ),
-                          const SizedBox(width: 6),
-                          _buildStatusBadge(isAwaitingPayment ? 'awaiting_payment' : status, isDark),
                         ],
                       ),
                       const SizedBox(height: 5),
