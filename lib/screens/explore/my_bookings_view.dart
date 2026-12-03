@@ -1075,23 +1075,28 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'my_bookings.order_badge'.tr(args: [item['id']]),
-                              style: const TextStyle(
-                                color: Color(0xFF00B8D4),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'my_bookings.order_badge'.tr(args: [item['id']]),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF00B8D4),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                             ),
                           ),
-                          const Spacer(),
+                          const SizedBox(width: 6),
                           _buildStatusBadge(status, isDark),
                         ],
                       ),
@@ -1368,49 +1373,56 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: (isPaid ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: (isPaid ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.3),
-                      width: 1,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      HugeIcon(
-                        icon: isPaid
-                            ? HugeIcons.strokeRoundedCheckmarkCircle02
-                            : HugeIcons.strokeRoundedWallet02,
-                        size: 12,
-                        color: isPaid ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: (isPaid ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: (isPaid ? const Color(0xFF10B981) : const Color(0xFFF59E0B)).withValues(alpha: 0.3),
+                        width: 1,
                       ),
-                      const SizedBox(width: 4),
-                      Text(
-                        isPaid
-                            ? 'my_bookings.paid_online'.tr(args: [payMethod])
-                            : ((item['paymentStatus'] == 'pending' &&
-                                    !(payMethod.toLowerCase().contains('cash') || payMethod.toLowerCase().contains('tunai')))
-                                ? 'my_bookings.awaiting_payment'.tr(args: [payMethod])
-                                : 'my_bookings.pay_at_counter'.tr(args: [payMethod])),
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        HugeIcon(
+                          icon: isPaid
+                              ? HugeIcons.strokeRoundedCheckmarkCircle02
+                              : HugeIcons.strokeRoundedWallet02,
+                          size: 12,
                           color: isPaid ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
                         ),
-                      ),
-                    ],
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            isPaid
+                                ? 'my_bookings.paid_online'.tr(args: [payMethod])
+                                : ((item['paymentStatus'] == 'pending' &&
+                                        !(payMethod.toLowerCase().contains('cash') || payMethod.toLowerCase().contains('tunai')))
+                                    ? 'my_bookings.awaiting_payment'.tr(args: [payMethod])
+                                    : 'my_bookings.pay_at_counter'.tr(args: [payMethod])),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.bold,
+                              color: isPaid ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 10),
                 Text(
                   'my_bookings.total_payment'.tr(args: [item['totalPrice']]),
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: 14,
                     fontWeight: FontWeight.w900,
                     color: isDark ? Colors.white : Colors.black87,
                   ),
@@ -2494,24 +2506,34 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF2196F3).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'my_bookings.booking_badge'.tr(args: [item['id']]),
-                              style: const TextStyle(
-                                color: Color(0xFF2196F3),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
+                          Flexible(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF2196F3).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'my_bookings.booking_badge'.tr(args: [item['id']]),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF2196F3),
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900,
+                                ),
                               ),
                             ),
                           ),
+<<<<<<< Updated upstream
                           const Spacer(),
                           _buildStatusBadge(isAwaitingPayment ? 'awaiting_payment' : status, isDark),
+=======
+                          const SizedBox(width: 6),
+                          _buildStatusBadge(status, isDark),
+>>>>>>> Stashed changes
                         ],
                       ),
                       const SizedBox(height: 5),
