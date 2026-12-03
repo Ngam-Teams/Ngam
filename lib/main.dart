@@ -251,6 +251,7 @@ Route<dynamic>? _generateRoute(RouteSettings settings) {
                   return MaterialPageRoute(settings: settings, builder: (_) => const CustomerHomeScreen(initialIndex: 1));
                 case '/tab/feed':
                   return MaterialPageRoute(settings: settings, builder: (_) => const CustomerHomeScreen(initialIndex: 2));
+                case '/tab/activity':
                 case '/tab/inbox':
                   return MaterialPageRoute(settings: settings, builder: (_) => const CustomerHomeScreen(initialIndex: 3));
                 case '/tab/profile':

@@ -82,8 +82,8 @@ class _BottomNavCustomerState extends State<BottomNavCustomer> {
           title: 'nav.feed'.tr(),
         ),
         NavItem(
-          icon: HugeIcons.strokeRoundedMessage02,
-          title: 'nav.chat'.tr(),
+          icon: HugeIcons.strokeRoundedInvoice01,
+          title: 'nav.activity'.tr(),
         ),
         NavItem(
           icon: HugeIcons.strokeRoundedUser,

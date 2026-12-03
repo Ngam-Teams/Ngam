@@ -110,7 +110,8 @@
     "chat": "Mesej",
     "profile": "Profil",
     "discover": "Teroka",
-    "feed": "Suapan"
+    "feed": "Suapan",
+    "activity": "Aktiviti"
   },
   "customer": {
     "greeting": "Hai, {}",
@@ -2140,5 +2141,24 @@
     "report_misleading": "Maklumat kedai mengelirukan",
     "report_copyright": "Hak cipta atau pelanggaran privasi",
     "report_submitted": "Terima kasih. Laporan anda telah dihantar untuk semakan."
+  },
+  "activity": {
+    "title": "Aktiviti",
+    "subtitle_orders": "Pesanan, tempahan & tiket giliran",
+    "subtitle_messages": "Perbualan bersama kedai",
+    "subtitle_notifications": "Kemas kini & pemberitahuan langsung",
+    "tab_orders": "Pesanan",
+    "tab_messages": "Mesej",
+    "tab_notifications": "Notifikasi",
+    "notif_empty_title": "Tiada notifikasi baharu",
+    "notif_empty_desc": "Status pesanan, pengesahan tempahan dan baucar baharu akan dipaparkan di sini.",
+    "notif_marked_all_read": "Semua notifikasi ditanda sudah dibaca",
+    "notif_cleared_all": "Semua notifikasi telah dipadam",
+    "notif_filter_all": "Semua",
+    "notif_filter_order": "Pesanan",
+    "notif_filter_booking": "Tempahan",
+    "notif_filter_promo": "Promo",
+    "notif_just_now": "Baru sebentar tadi",
+    "notif_login_prompt": "Log masuk untuk terima kemas kini langsung pesanan & tempahan anda"
   }
 }

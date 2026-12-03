@@ -1,6 +1,6 @@
 {
-  "version": "1.0.214",
-  "build_number": "187",
-  "released_at": "2026-12-03T02:13:28Z",
-  "changelog": "Baiki video Feed yang kaku/tersekat selepas scroll (auto-play segera tanpa perlu tekan sekali) & jadikan muzik latar carousel (gambar + video) bersambung lancar gaya TikTok tanpa restart dari awal."
+  "version": "1.0.215",
+  "build_number": "188",
+  "released_at": "2026-12-03T04:29:16Z",
+  "changelog": "Tab Mesej kini dinaik taraf menjadi hub Aktiviti (Activity) gaya super-app dengan header 1:1 Ngam, menyatukan Pesanan & Tempahan, Mesej Kedai, dan Notifikasi Langsung bersama lencana kiraan masa nyata."
 }

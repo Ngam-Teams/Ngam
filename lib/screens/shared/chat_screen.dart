@@ -39,7 +39,14 @@ import 'package:video_player/video_player.dart';
 // ============================================================
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+  final bool isEmbedded;
+  final ValueChanged<int>? onUnreadCountChanged;
+
+  const ChatScreen({
+    super.key,
+    this.isEmbedded = false,
+    this.onUnreadCountChanged,
+  });
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -227,33 +234,35 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: SafeArea(
+        top: !widget.isEmbedded,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: Column(
               children: [
-                // ─── Header ─────────────────────────────────────
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'chat.messages'.tr(),
-                          style: GoogleFonts.outfit(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w900,
-                            color: isDark ? Colors.white : Colors.black87,
+                if (!widget.isEmbedded)
+                  // ─── Header ─────────────────────────────────────
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'chat.messages'.tr(),
+                            style: GoogleFonts.outfit(
+                              fontSize: 28,
+                              fontWeight: FontWeight.w900,
+                              color: isDark ? Colors.white : Colors.black87,
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
 
                 // ─── Search Bar (Cari Chat) ──────────────────────
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+                  padding: EdgeInsets.fromLTRB(20, widget.isEmbedded ? 4 : 8, 20, 12),
                   child: GlassContainer(
                     useOwnLayer: true,
                     quality: GlassQuality.standard,
@@ -371,9 +380,69 @@ class _ChatScreenState extends State<ChatScreen> {
                          return _buildChatShimmer(isDark);
                       }
                       if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                         return Center(child: Text("chat.no_conversations".tr()));
+                        if (widget.onUnreadCountChanged != null) {
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted) widget.onUnreadCountChanged?.call(0);
+                          });
+                        }
+                        return Center(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(32, 0, 32, 80),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  width: 68,
+                                  height: 68,
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.primary.withValues(alpha: isDark ? 0.12 : 0.08),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: AppTheme.primary.withValues(alpha: 0.28),
+                                    ),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: const HugeIcon(
+                                    icon: HugeIcons.strokeRoundedMessage02,
+                                    color: AppTheme.primary,
+                                    size: 30,
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Text(
+                                  'chat.no_conversations'.tr(),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark ? Colors.white70 : Colors.black54,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
                       }
                       final allConversations = snapshot.data!;
+                      if (widget.onUnreadCountChanged != null) {
+                        int totalUnread = 0;
+                        for (final c in allConversations) {
+                          if (c.isBusinessChat) {
+                            totalUnread += c.customerUnreadCount;
+                            continue;
+                          }
+                          if (c.lastMessageSenderId == activeUserId) continue;
+                          final specific = c.taskUnreadCounts?.values.fold<int>(0, (s, v) => s + v) ?? 0;
+                          if (specific > 0) {
+                            totalUnread += specific;
+                          } else if (!c.lastMessageIsRead && c.lastMessage != null) {
+                            totalUnread += 1;
+                          }
+                        }
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) widget.onUnreadCountChanged?.call(totalUnread);
+                        });
+                      }
                       final conversations = _searchQuery.isEmpty 
                           ? allConversations 
                           : allConversations.where((c) {

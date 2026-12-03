@@ -48,7 +48,7 @@ class CustomerDesktopSidebar extends StatelessWidget {
     (icon: HugeIcons.strokeRoundedHome11, label: 'Utama'),
     (icon: HugeIcons.strokeRoundedMaps, label: 'Terokai Peta'),
     (icon: HugeIcons.strokeRoundedPlayCircle02, label: 'Ngam Feed'),
-    (icon: HugeIcons.strokeRoundedMessage02, label: 'Mesej'),
+    (icon: HugeIcons.strokeRoundedInvoice01, label: 'Aktiviti'),
     (icon: HugeIcons.strokeRoundedUser, label: 'Profil Saya'),
   ];
 
@@ -63,7 +63,7 @@ class CustomerDesktopSidebar extends StatelessWidget {
       (icon: HugeIcons.strokeRoundedHome11, label: l10n?.navHome ?? 'Utama'),
       (icon: HugeIcons.strokeRoundedMaps, label: l10n?.navDiscover ?? 'Terokai Peta'),
       (icon: HugeIcons.strokeRoundedPlayCircle02, label: l10n?.navFeed ?? 'Ngam Feed'),
-      (icon: HugeIcons.strokeRoundedMessage02, label: l10n?.navInbox ?? 'Mesej'),
+      (icon: HugeIcons.strokeRoundedInvoice01, label: 'nav.activity'.tr()),
       (icon: HugeIcons.strokeRoundedUser, label: l10n?.navProfile ?? 'Profil Saya'),
     ];
 

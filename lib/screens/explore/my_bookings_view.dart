@@ -16,7 +16,14 @@ import 'order_status_tracker_screen.dart';
 
 class MyBookingsView extends StatefulWidget {
   final int initialCategoryFilter; // 0 = Semua, 1 = Tempahan, 2 = Pesanan
-  const MyBookingsView({super.key, this.initialCategoryFilter = 0});
+  final bool isEmbedded;
+  final ValueChanged<int>? onActiveCountChanged;
+  const MyBookingsView({
+    super.key,
+    this.initialCategoryFilter = 0,
+    this.isEmbedded = false,
+    this.onActiveCountChanged,
+  });
 
   @override
   State<MyBookingsView> createState() => _MyBookingsViewState();
@@ -392,32 +399,23 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
     } catch (_) {}
   }
 
+  int _lastReportedActiveCount = -1;
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, result) {
-        if (didPop) return;
-        safeNavBack(context, fallbackRoute: '/customer-home');
-      },
-      child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA),
-        body: SafeArea(
-        child: Stack(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 68, 20, 0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 8),
+    final Widget bodyColumn = Padding(
+      padding: EdgeInsets.fromLTRB(20, widget.isEmbedded ? 4 : 68, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!widget.isEmbedded) const SizedBox(height: 8),
 
-                  // --- CATEGORY FILTER PILLS (Semua / Tempahan / Pesanan) ---
-                  Row(
-                    children: [
-                      _buildCategoryChip('my_bookings.filter_all'.tr(), 0, HugeIcons.strokeRoundedLayers01, isDark),
+          // --- CATEGORY FILTER PILLS (Semua / Tempahan / Pesanan) ---
+          Row(
+            children: [
+              _buildCategoryChip('my_bookings.filter_all'.tr(), 0, HugeIcons.strokeRoundedLayers01, isDark),
                       const SizedBox(width: 8),
                       _buildCategoryChip('my_bookings.filter_slot'.tr(), 1, HugeIcons.strokeRoundedCalendar03, isDark),
                       const SizedBox(width: 8),
@@ -810,6 +808,16 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                                 .where((item) => terminalStatuses.contains(item['status']))
                                 .toList();
 
+                            if (widget.onActiveCountChanged != null &&
+                                upcomingList.length != _lastReportedActiveCount) {
+                              _lastReportedActiveCount = upcomingList.length;
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) {
+                                  widget.onActiveCountChanged?.call(upcomingList.length);
+                                }
+                              });
+                            }
+
                             return AnimatedSwitcher(
                               duration: const Duration(milliseconds: 250),
                               child: _selectedTab == 0
@@ -821,16 +829,38 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                   ),
                 ],
               ),
-            ),
-            FloatingTopBar(
-              isDark: isDark,
-              fallbackRoute: '/customer-home',
-              title: 'my_bookings.title'.tr(),
-            ),
-          ],
+            );
+
+    if (widget.isEmbedded) {
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: bodyColumn,
+        ),
+      );
+    }
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop) return;
+        safeNavBack(context, fallbackRoute: '/customer-home');
+      },
+      child: Scaffold(
+        backgroundColor: isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA),
+        body: SafeArea(
+          child: Stack(
+            children: [
+              bodyColumn,
+              FloatingTopBar(
+                isDark: isDark,
+                fallbackRoute: '/customer-home',
+                title: 'my_bookings.title'.tr(),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
     );
   }
 
@@ -976,6 +1006,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
       color: const Color(0xFF2196F3),
       onRefresh: () => _refreshAll(silent: true),
       child: ListView.builder(
+        padding: EdgeInsets.only(bottom: widget.isEmbedded ? 112 : 24),
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         itemCount: items.length,
         itemBuilder: (context, index) {

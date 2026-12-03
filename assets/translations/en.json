@@ -110,7 +110,8 @@
     "chat": "Chat",
     "profile": "Profile",
     "discover": "Discover",
-    "feed": "Feed"
+    "feed": "Feed",
+    "activity": "Activity"
   },
   "customer": {
     "greeting": "Hi, {}",
@@ -2140,5 +2141,24 @@
     "report_misleading": "Misleading store information",
     "report_copyright": "Copyright or privacy infringement",
     "report_submitted": "Thank you. Your report has been submitted for review."
+  },
+  "activity": {
+    "title": "Activity",
+    "subtitle_orders": "Orders, bookings & queue tickets",
+    "subtitle_messages": "Store conversations",
+    "subtitle_notifications": "Live updates & alerts",
+    "tab_orders": "Orders",
+    "tab_messages": "Messages",
+    "tab_notifications": "Updates",
+    "notif_empty_title": "You're all caught up",
+    "notif_empty_desc": "Order updates, booking confirmations, and vouchers will appear here.",
+    "notif_marked_all_read": "All notifications marked as read",
+    "notif_cleared_all": "All notifications cleared",
+    "notif_filter_all": "All",
+    "notif_filter_order": "Orders",
+    "notif_filter_booking": "Bookings",
+    "notif_filter_promo": "Promos",
+    "notif_just_now": "Just now",
+    "notif_login_prompt": "Sign in to receive live updates for your orders and bookings"
   }
 }

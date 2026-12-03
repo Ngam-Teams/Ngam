@@ -8,8 +8,8 @@ import '../../widgets/bottom_nav_customer.dart';
 import '../../widgets/customer_desktop_sidebar.dart';
 import 'customer_home_feed_view.dart';
 import 'customer_feed_screen.dart';
+import 'customer_activity_screen.dart';
 import '../explore/explore_view.dart';
-import '../shared/chat_screen.dart';
 import '../shared/profile_screen.dart';
 import '../../services/app_update_service.dart';
 import '../../services/customer_notification_service.dart';
@@ -59,7 +59,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     '/customer-home',
     '/tab/discover',
     '/tab/feed',
-    '/tab/inbox',
+    '/tab/activity',
     '/tab/profile',
   ];
 
@@ -132,7 +132,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
               refreshTrigger: _feedRefreshTrigger,
             )
           : const SizedBox.shrink(),
-      _initializedPages[3] ? const ChatScreen() : const SizedBox.shrink(),
+      _initializedPages[3] ? const CustomerActivityScreen() : const SizedBox.shrink(),
       _initializedPages[4] ? const ProfileScreen() : const SizedBox.shrink(),
     ];
 
