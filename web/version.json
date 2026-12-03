@@ -1,8 +1,8 @@
 {
-  "version": "1.0.226",
-  "build_number": 199,
-  "released_at": "2026-12-03T12:21:09Z",
+  "version": "1.0.227",
+  "build_number": 200,
+  "released_at": "2026-12-03T12:32:36Z",
   "changelog": [
-    "Asingkan label saluran pembayaran PayNet/CHIP dengan tepat dalam PaymentMethodFormatter: FPX Online Banking (fpx/fpx_b2c), FPX B2B (fpx_b2b1), DuitNow Online Banking (duitnow_obw), DuitNow QR (duitnow_qr), dan Maybank QRPay (MAE) (maybankqr/mae)."
+    "Chat pelanggan kini terus buka perbualan kedai bila ditekan (buang dropdown senarai task), bar 'Cari perbualan...' diselaraskan glassmorphism 1:1 ikut kad chat kedai, dan carian kini menyemak keseluruhan sejarah mesej (bukan mesej terkini sahaja) dengan serlahan kata kunci."
   ]
 }

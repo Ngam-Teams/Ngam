@@ -303,6 +303,90 @@ class ChatService {
     }
   }
 
+  /// Searches across ALL historical messages (not just last_message) within [conversationIds].
+  /// Queries Supabase `messages` directly (works on Web/PWA & Mobile) with local SQLite fallback on mobile.
+  /// Returns `conversation_id -> most recent matching message snippet`.
+  static Future<Map<String, String>> searchMessagesAcrossConversations({
+    required List<String> conversationIds,
+    required String query,
+  }) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty || conversationIds.isEmpty) return {};
+
+    final Map<String, String> matches = {};
+    final escaped = trimmed.replaceAll('%', r'\%').replaceAll('_', r'\_');
+
+    // 1. Remote Supabase full-history search across all messages in user's conversations
+    try {
+      const int batchSize = 50;
+      for (int i = 0; i < conversationIds.length; i += batchSize) {
+        final batch = conversationIds.sublist(
+          i,
+          (i + batchSize > conversationIds.length)
+              ? conversationIds.length
+              : i + batchSize,
+        );
+        final rows = await _supabase
+            .from('messages')
+            .select('conversation_id, content, created_at')
+            .inFilter('conversation_id', batch)
+            .ilike('content', '%$escaped%')
+            .order('created_at', ascending: false)
+            .limit(200);
+
+        for (final raw in rows) {
+          final convId = raw['conversation_id']?.toString();
+          if (convId == null || convId.isEmpty) continue;
+          final content = (raw['content']?.toString() ?? '').trim();
+          if (content.isEmpty) continue;
+          if (content.startsWith('__SYSTEM__') ||
+              content.startsWith('__TASK_CARD__:') ||
+              content.startsWith('__QUOTE__:') ||
+              content.startsWith('__COUNTER__:') ||
+              content == '__REQUEST_LOC__') {
+            continue;
+          }
+          matches.putIfAbsent(convId, () => content);
+        }
+      }
+    } catch (e) {
+      debugPrint('ChatService.searchMessagesAcrossConversations remote error: $e');
+    }
+
+    // 2. Local SQLite fallback on mobile (offline coverage)
+    if (!kIsWeb) {
+      try {
+        final db = await LocalDatabaseService.instance.database;
+        final placeholders = List.filled(conversationIds.length, '?').join(',');
+        final maps = await db.query(
+          'messages',
+          columns: ['conversation_id', 'content'],
+          where: 'conversation_id IN ($placeholders) AND content LIKE ?',
+          whereArgs: [...conversationIds, '%$trimmed%'],
+          orderBy: 'created_at DESC',
+          limit: 200,
+        );
+        for (final row in maps) {
+          final convId = row['conversation_id']?.toString();
+          final content = (row['content']?.toString() ?? '').trim();
+          if (convId == null || convId.isEmpty || content.isEmpty) continue;
+          if (content.startsWith('__SYSTEM__') ||
+              content.startsWith('__TASK_CARD__:') ||
+              content.startsWith('__QUOTE__:') ||
+              content.startsWith('__COUNTER__:') ||
+              content == '__REQUEST_LOC__') {
+            continue;
+          }
+          matches.putIfAbsent(convId, () => content);
+        }
+      } catch (e) {
+        debugPrint('ChatService.searchMessagesAcrossConversations local error: $e');
+      }
+    }
+
+    return matches;
+  }
+
   /// Subscribe to new messages and typing events via Supabase Realtime
   static RealtimeChannel subscribeToChatEvents(
     String conversationId, {

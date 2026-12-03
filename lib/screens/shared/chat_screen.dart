@@ -58,7 +58,11 @@ class _ChatScreenState extends State<ChatScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   String _searchQuery = '';
-  List<String> _matchingConversationIds = [];
+  Map<String, String> _matchedMessageSnippets = {};
+  List<String> _allConversationIds = [];
+  Timer? _searchDebounce;
+  int _searchToken = 0;
+  bool _isSearchingMessages = false;
   Set<String> _onlineUserIds = {};
 
   void _initStreamForUser(String userId) {
@@ -70,32 +74,36 @@ class _ChatScreenState extends State<ChatScreen> {
     ChatService.onlineUsers.addListener(_onPresenceUpdate);
   }
 
-  void _onSearchChanged(String query) async {
+  void _onSearchChanged(String query) {
+    final normalized = query.trim().toLowerCase();
+    _searchDebounce?.cancel();
+    final int token = ++_searchToken;
+
+    if (normalized.isEmpty) {
+      setState(() {
+        _searchQuery = '';
+        _matchedMessageSnippets = {};
+        _isSearchingMessages = false;
+      });
+      return;
+    }
+
     setState(() {
-      _searchQuery = query.trim().toLowerCase();
+      _searchQuery = normalized;
+      _isSearchingMessages = true;
     });
 
-    if (_searchQuery.isNotEmpty && !kIsWeb) {
-      final db = await LocalDatabaseService.instance.database;
-      final maps = await db.query(
-        'messages',
-        columns: ['conversation_id'],
-        where: 'content LIKE ?',
-        whereArgs: ['%$_searchQuery%'],
-        distinct: true,
+    _searchDebounce = Timer(const Duration(milliseconds: 220), () async {
+      final matches = await ChatService.searchMessagesAcrossConversations(
+        conversationIds: _allConversationIds,
+        query: normalized,
       );
-      if (mounted) {
-        setState(() {
-          _matchingConversationIds = maps.map((e) => e['conversation_id'] as String).toList();
-        });
-      }
-    } else {
-      if (mounted) {
-        setState(() {
-          _matchingConversationIds = [];
-        });
-      }
-    }
+      if (!mounted || token != _searchToken) return;
+      setState(() {
+        _matchedMessageSnippets = matches;
+        _isSearchingMessages = false;
+      });
+    });
   }
 
   @override
@@ -123,6 +131,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
     ChatService.onlineUsers.removeListener(_onPresenceUpdate);
@@ -266,22 +275,31 @@ class _ChatScreenState extends State<ChatScreen> {
                   child: GlassContainer(
                     useOwnLayer: true,
                     quality: GlassQuality.standard,
-                    shape: LiquidRoundedSuperellipse(borderRadius: 26.0),
+                    shape: const LiquidRoundedSuperellipse(borderRadius: 18.0),
                     settings: _glassSettings(isDark),
                     child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 300),
+                      duration: const Duration(milliseconds: 240),
                       curve: Curves.easeOutCubic,
                       height: 48,
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? Colors.white.withValues(alpha: 0.06)
-                            : Colors.white.withValues(alpha: 0.78),
-                        borderRadius: BorderRadius.circular(26),
+                            ? Colors.white.withValues(alpha: 0.05)
+                            : Colors.white.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: Colors.white.withValues(alpha: isDark ? 0.14 : 0.65),
+                          color: _searchFocus.hasFocus
+                              ? AppTheme.primary.withValues(alpha: isDark ? 0.45 : 0.55)
+                              : Colors.white.withValues(alpha: isDark ? 0.12 : 0.7),
                           width: 1.0,
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.04),
+                            blurRadius: 10,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
                       ),
                       child: Row(
                         children: [
@@ -326,11 +344,23 @@ class _ChatScreenState extends State<ChatScreen> {
                               ),
                             ),
                           ),
-                          if (_searchQuery.isNotEmpty)
+                          if (_isSearchingMessages) ...[
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: isDark ? Colors.white60 : AppTheme.primary,
+                              ),
+                            ),
+                          ],
+                          if (_searchQuery.isNotEmpty) ...[
+                            const SizedBox(width: 8),
                             GestureDetector(
                               onTap: () {
                                 _searchController.clear();
-                                setState(() => _searchQuery = '');
+                                _onSearchChanged('');
                                 _searchFocus.unfocus();
                               },
                               child: Container(
@@ -346,6 +376,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                 ),
                               ),
                             ),
+                          ],
                         ],
                       ),
                     ),
@@ -424,6 +455,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         );
                       }
                       final allConversations = snapshot.data!;
+                      _allConversationIds = allConversations.map((c) => c.id).toList();
                       if (widget.onUnreadCountChanged != null) {
                         int totalUnread = 0;
                         for (final c in allConversations) {
@@ -443,38 +475,40 @@ class _ChatScreenState extends State<ChatScreen> {
                           if (mounted) widget.onUnreadCountChanged?.call(totalUnread);
                         });
                       }
-                      final conversations = _searchQuery.isEmpty 
-                          ? allConversations 
+                      final conversations = _searchQuery.isEmpty
+                          ? allConversations
                           : allConversations.where((c) {
-                              final nameMatch = (c.otherUser?.userName ?? '').toLowerCase().contains(_searchQuery);
-                              final msgMatch = _matchingConversationIds.contains(c.id);
-                              return nameMatch || msgMatch;
+                              final nameMatch = (c.otherUser?.userName ?? '').toLowerCase().contains(_searchQuery) ||
+                                  (c.businessName ?? '').toLowerCase().contains(_searchQuery);
+                              final lastMsgMatch = (c.lastMessage ?? '').toLowerCase().contains(_searchQuery);
+                              final historyMatch = _matchedMessageSnippets.containsKey(c.id);
+                              return nameMatch || lastMsgMatch || historyMatch;
                             }).toList();
-                      
+
                       final groupedConversations = <String, List<ConversationModel>>{};
                       for (var c in conversations) {
                         if (c.otherUser == null) continue;
                         groupedConversations.putIfAbsent(c.otherUser!.id, () => []).add(c);
                       }
-                      
+
                       final groupedList = groupedConversations.values.toList();
-                      
+
                       if (_searchQuery.isNotEmpty) {
                         groupedList.sort((aList, bList) {
                           final aName = (aList.first.otherUser?.userName ?? '').toLowerCase();
                           final bName = (bList.first.otherUser?.userName ?? '').toLowerCase();
                           final aMatchName = aName.contains(_searchQuery);
                           final bMatchName = bName.contains(_searchQuery);
-                          
+
                           if (aMatchName && !bMatchName) return -1;
                           if (!aMatchName && bMatchName) return 1;
                           return 0; // Kekalkan turutan masa (latest message) kalau dua-dua sama level
                         });
                       }
                       if (groupedList.isEmpty) {
-                         return Center(child: Text("chat.no_matching_conversations".tr()));
+                        return Center(child: Text("chat.no_matching_conversations".tr()));
                       }
-                      
+
                       return ListView.separated(
                         padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
                         physics: const BouncingScrollPhysics(),
@@ -484,12 +518,33 @@ class _ChatScreenState extends State<ChatScreen> {
                           final userConvs = groupedList[index];
                           final otherUser = userConvs.first.otherUser!;
                           final isOnline = _onlineUserIds.contains(otherUser.id);
+                          String? matchedSnippet;
+                          if (_searchQuery.isNotEmpty) {
+                            for (final c in userConvs) {
+                              final s = _matchedMessageSnippets[c.id];
+                              if (s != null && s.isNotEmpty) {
+                                matchedSnippet = s;
+                                break;
+                              }
+                            }
+                            if (matchedSnippet == null) {
+                              for (final c in userConvs) {
+                                final lm = (c.lastMessage ?? '').trim();
+                                if (lm.toLowerCase().contains(_searchQuery)) {
+                                  matchedSnippet = lm;
+                                  break;
+                                }
+                              }
+                            }
+                          }
                           return UserGroupConversationCard(
                             otherUser: otherUser,
                             conversations: userConvs,
                             currentUserId: activeUserId,
                             isDark: isDark,
                             isOnline: isOnline,
+                            searchQuery: _searchQuery,
+                            matchedMessageSnippet: matchedSnippet,
                             onTap: (c, gigId) => _openChat(context, c, isDark, gigId),
                             onLongPress: (c) => _showDeleteDialog(context, c),
                           );
