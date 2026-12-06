@@ -2580,10 +2580,11 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     return Container(
       color: Colors.black,
       child: SizedBox.expand(
-        child: CachedNetworkImage(
+        child: NgamNetworkImage(
           imageUrl: mediaUrl,
+          cacheWidth: 1080,
           fit: BoxFit.contain,
-          placeholder: (_, __) => Container(
+          placeholderBuilder: (_) => Container(
             color: const Color(0xFF11171E),
             child: const Center(
               child: CircularProgressIndicator(
@@ -2592,7 +2593,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
               ),
             ),
           ),
-          errorWidget: (_, __, ___) => Container(
+          errorBuilder: (_) => Container(
             color: const Color(0xFF11171E),
             child: const Center(
               child: HugeIcon(icon: HugeIcons.strokeRoundedImage01, color: Colors.white38, size: 28),
@@ -7725,8 +7726,13 @@ class _FeedCarouselMediaViewState extends State<_FeedCarouselMediaView> {
             },
             itemBuilder: (ctx, i) {
               final item = widget.items[i];
-              final url = item['url'] ?? '';
-              final isVideo = item['type'] == 'video';
+              final url = (item['url'] ?? item['media_url'] ?? item['image_url'] ?? '').trim();
+              final lowerUrl = url.split('?').first.toLowerCase();
+              final isVideo = item['type'] == 'video' ||
+                  lowerUrl.endsWith('.mp4') ||
+                  lowerUrl.endsWith('.mov') ||
+                  lowerUrl.endsWith('.webm') ||
+                  lowerUrl.endsWith('.m3u8');
 
               if (isVideo) {
                 return _FeedVideoPlayerItem(
@@ -7750,10 +7756,11 @@ class _FeedCarouselMediaViewState extends State<_FeedCarouselMediaView> {
                 onDoubleTapDown: (details) =>
                     widget.onDoubleTap?.call(details.globalPosition),
                 child: SizedBox.expand(
-                  child: CachedNetworkImage(
+                  child: NgamNetworkImage(
                     imageUrl: url,
+                    cacheWidth: 1080,
                     fit: BoxFit.contain,
-                    placeholder: (_, __) => Container(
+                    placeholderBuilder: (_) => Container(
                       color: const Color(0xFF11171E),
                       child: const Center(
                         child: CircularProgressIndicator(
@@ -7762,7 +7769,7 @@ class _FeedCarouselMediaViewState extends State<_FeedCarouselMediaView> {
                         ),
                       ),
                     ),
-                    errorWidget: (_, __, ___) => Container(
+                    errorBuilder: (_) => Container(
                       color: const Color(0xFF11171E),
                       child: const Center(
                         child: HugeIcon(icon: HugeIcons.strokeRoundedImage01, color: Colors.white38, size: 28),
@@ -7794,33 +7801,6 @@ class _FeedCarouselMediaViewState extends State<_FeedCarouselMediaView> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-              ),
-            ),
-          ),
-
-          // Dot Indicator ala TikTok Photo Mode
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: widget.isDesktop ? 14 : widget.bottomOffset + 128,
-            child: IgnorePointer(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(widget.items.length, (i) {
-                  final bool isActive = i == _activeIndex;
-                  return AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    width: isActive ? 16 : 6,
-                    height: 6,
-                    decoration: BoxDecoration(
-                      color: isActive
-                          ? const Color(0xFF00E5FF)
-                          : Colors.white.withValues(alpha: 0.45),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  );
-                }),
               ),
             ),
           ),
