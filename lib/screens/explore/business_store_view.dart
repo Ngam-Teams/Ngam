@@ -21,6 +21,7 @@ import 'store_cart_view.dart';
 import 'store_info_view.dart';
 import '../shared/my_queue_ticket_screen.dart';
 import '../../services/chat_service.dart';
+import '../../utils/stay_profile_config.dart';
 import '../../widgets/promo_claim_sheet.dart';
 import '../shared/chat_screen.dart';
 
@@ -91,51 +92,23 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     return name.contains('futsal') || cat.contains('futsal');
   }
 
-  bool get _isStayStore {
-    final bType = (_syncedBusinessType ??
-            _effectiveOperatingHours?['business_type']?.toString() ??
-            widget.shop['business_type']?.toString() ??
-            '')
-        .toLowerCase()
-        .trim();
-    if (bType == 'pet_hotel') return false;
-    final cGroup = (_effectiveOperatingHours?['category_group']?.toString() ??
-            widget.shop['category_group']?.toString() ??
-            '')
-        .toLowerCase()
-        .trim();
-    if (cGroup == 'stay') return true;
-    const stayTypes = {
-      'hotel',
-      'homestay',
-      'chalet',
-      'roomstay',
-      'resort',
-      'glamping',
-    };
-    if (stayTypes.contains(bType)) return true;
-    if (_activeRooms.isNotEmpty) return true;
-    final cat = _shopCategory.toLowerCase();
-    if (cat.contains('pet') || cat.contains('kucing') || cat.contains('haiwan')) {
-      return false;
-    }
-    return cat.contains('hotel') ||
-        cat.contains('homestay') ||
-        cat.contains('chalet') ||
-        cat.contains('roomstay') ||
-        cat.contains('resort') ||
-        cat.contains('glamping') ||
-        cat.contains('penginapan');
-  }
-
-  bool get _isWholeUnitStay {
-    final bType = (_syncedBusinessType ??
-            _effectiveOperatingHours?['business_type']?.toString() ??
-            widget.shop['business_type']?.toString() ??
-            '')
-        .toLowerCase()
-        .trim();
-    return bType == 'homestay' || bType == 'chalet' || bType == 'glamping';
+  StayProfileConfig? get _stayProfile {
+    if (_isFutsalStore) return null;
+    return StayProfileConfig.resolve(
+      businessType: (_syncedBusinessType ??
+              _effectiveOperatingHours?['business_type'] ??
+              widget.shop['business_type'])
+          ?.toString(),
+      categoryGroup: (_effectiveOperatingHours?['category_group'] ??
+              widget.shop['category_group'])
+          ?.toString(),
+      bookingMode: (_effectiveOperatingHours?['booking_mode'] ??
+              widget.shop['booking_mode'])
+          ?.toString(),
+      category: _shopCategory,
+      industry: widget.shop['business_industry']?.toString(),
+      hasRooms: _activeRooms.isNotEmpty,
+    );
   }
 
   List<Map<String, dynamic>> get _activeCourts {
@@ -1095,17 +1068,18 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
   Widget _buildBookingEmptyStateCard(bool isDark, Color textPrimary, Color textSecondary) {
     final bool isFutsal = _isFutsalStore;
-    final bool isStay = !isFutsal && _isStayStore;
+    final stayProfile = _stayProfile;
+    final bool isStay = !isFutsal && stayProfile != null;
     final Color accent = isFutsal
         ? const Color(0xFF10B981)
-        : (isStay ? const Color(0xFF8B5CF6) : const Color(0xFF3B82F6));
+        : (isStay ? stayProfile.accentColor : const Color(0xFF3B82F6));
     final Color accentDark = isFutsal
         ? const Color(0xFF059669)
-        : (isStay ? const Color(0xFF7C3AED) : const Color(0xFF2563EB));
+        : (isStay ? stayProfile.accentSecondary : const Color(0xFF2563EB));
     final dynamic heroIcon = isFutsal
         ? HugeIcons.strokeRoundedFootballPitch
         : (isStay
-            ? HugeIcons.strokeRoundedHotel01
+            ? stayProfile.primaryIcon
             : HugeIcons.strokeRoundedCalendar03);
 
     Widget featurePill(dynamic icon, String label) {
@@ -1170,7 +1144,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               isFutsal
                   ? 'store.booking_futsal_hero_title'.tr()
                   : (isStay
-                      ? 'store.booking_stay_hero_title'.tr()
+                      ? stayProfile.storeHeroTitleKey.tr()
                       : 'store.booking_hero_title'.tr()),
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -1184,7 +1158,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               isFutsal
                   ? 'store.booking_futsal_hero_desc'.tr()
                   : (isStay
-                      ? 'store.booking_stay_hero_desc'.tr()
+                      ? stayProfile.storeHeroDescKey.tr()
                       : 'store.booking_hero_desc'.tr()),
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -1232,7 +1206,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   isFutsal
                       ? 'store.booking_futsal_cta_btn'.tr()
                       : (isStay
-                          ? 'store.booking_stay_cta_btn'.tr()
+                          ? stayProfile.storeHeroCtaKey.tr()
                           : 'store.booking_cta_btn'.tr()),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
@@ -1455,8 +1429,12 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     Color textPrimary,
     Color textSecondary,
   ) {
-    const purple = Color(0xFF8B5CF6);
-    const purpleDark = Color(0xFF7C3AED);
+    final stayProfile = _stayProfile ??
+        StayProfileConfig.fromKindId(room['stay_kind']?.toString()) ??
+        StayProfileConfig.homestay;
+    final accent = stayProfile.accentColor;
+    final accentDark = stayProfile.accentSecondary;
+    final accentSoft = stayProfile.accentSoft;
     final String roomId = (room['id'] ?? room['name'] ?? '').toString();
     final String unitMode = (room['unit_mode'] ?? 'room').toString();
     final String name = (room['name'] ?? '').toString().trim();
@@ -1464,8 +1442,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     final double nightRate = (room['night_rate'] as num?)?.toDouble() ?? 0.0;
     final double weekendRate = (room['weekend_rate'] as num?)?.toDouble() ?? 0.0;
     final int maxGuests = (room['max_guests'] as num?)?.toInt() ?? 2;
-    final int bedrooms = (room['bedrooms'] as num?)?.toInt() ?? 1;
-    final int bathrooms = (room['bathrooms'] as num?)?.toInt() ?? 1;
+    final int bedrooms = (room['bedrooms'] as num?)?.toInt() ?? 0;
+    final int bathrooms = (room['bathrooms'] as num?)?.toInt() ?? 0;
     final int unitsCount = (room['units_count'] as num?)?.toInt() ?? 1;
     final String checkIn = (room['check_in_time'] ?? '15:00').toString().trim();
     final String checkOut = (room['check_out_time'] ?? '12:00').toString().trim();
@@ -1473,6 +1451,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     final List<String> amenities = (room['amenities'] is List)
         ? (room['amenities'] as List).map((e) => e.toString()).toList()
         : const [];
+    final modeIcon = stayProfile.unitModeIcon(unitMode);
 
     Widget tagPill(String label, Color color) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
@@ -1484,7 +1463,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           child: Text(
             label,
             style: TextStyle(
-              color: isDark ? color : purpleDark,
+              color: isDark ? color : accentDark,
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
             ),
@@ -1508,12 +1487,12 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        purple.withValues(alpha: 0.24),
-                        purpleDark.withValues(alpha: 0.12),
+                        accent.withValues(alpha: 0.24),
+                        accentDark.withValues(alpha: 0.12),
                       ],
                     ),
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: purple.withValues(alpha: 0.4)),
+                    border: Border.all(color: accent.withValues(alpha: 0.4)),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: roomImg.isNotEmpty
@@ -1525,20 +1504,16 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                           fit: BoxFit.cover,
                           errorBuilder: (_) => Center(
                             child: HugeIcon(
-                              icon: unitMode == 'whole_unit'
-                                  ? HugeIcons.strokeRoundedHome11
-                                  : HugeIcons.strokeRoundedBedDouble,
-                              color: purple,
+                              icon: modeIcon,
+                              color: accent,
                               size: 24,
                             ),
                           ),
                         )
                       : Center(
                           child: HugeIcon(
-                            icon: unitMode == 'whole_unit'
-                                ? HugeIcons.strokeRoundedHome11
-                                : HugeIcons.strokeRoundedBedDouble,
-                            color: purple,
+                            icon: modeIcon,
+                            color: accent,
                             size: 24,
                           ),
                         ),
@@ -1574,11 +1549,11 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [purple, purpleDark]),
+                    gradient: LinearGradient(colors: [accent, accentDark]),
                     borderRadius: BorderRadius.circular(100),
                   ),
                   child: Text(
-                    'store.stay_book_btn'.tr(),
+                    stayProfile.storeBookBtnKey.tr(),
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 11.5,
@@ -1594,34 +1569,34 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               runSpacing: 6,
               children: [
                 tagPill(
-                  unitMode == 'whole_unit'
-                      ? 'store.stay_whole_unit_tag'.tr()
-                      : 'store.stay_room_tag'.tr(),
-                  const Color(0xFFA78BFA),
+                  stayProfile.unitModeTagKey(unitMode).tr(),
+                  accentSoft,
                 ),
                 tagPill(
-                  'store.stay_guests_pill'.tr(args: ['$maxGuests']),
+                  stayProfile.storeCapacityPillKey.tr(args: ['$maxGuests']),
                   const Color(0xFF38BDF8),
                 ),
-                tagPill(
-                  'store.stay_bedrooms_pill'.tr(args: ['$bedrooms']),
-                  const Color(0xFF34D399),
-                ),
-                tagPill(
-                  'store.stay_bathrooms_pill'.tr(args: ['$bathrooms']),
-                  const Color(0xFF60A5FA),
-                ),
+                if (stayProfile.showBedroomsAndBathrooms && bedrooms > 0)
+                  tagPill(
+                    'store.stay_bedrooms_pill'.tr(args: ['$bedrooms']),
+                    const Color(0xFF34D399),
+                  ),
+                if (stayProfile.showBedroomsAndBathrooms && bathrooms > 0)
+                  tagPill(
+                    'store.stay_bathrooms_pill'.tr(args: ['$bathrooms']),
+                    const Color(0xFF60A5FA),
+                  ),
                 if (unitsCount > 1)
                   tagPill(
-                    'store.stay_units_avail_pill'.tr(args: ['$unitsCount']),
+                    stayProfile.storeUnitsAvailPillKey.tr(args: ['$unitsCount']),
                     const Color(0xFFF472B6),
                   ),
                 tagPill(
                   'store.stay_checkin_out_pill'.tr(args: [checkIn, checkOut]),
-                  purple,
+                  accent,
                 ),
                 for (final ak in amenities.take(3))
-                  tagPill('store.stay_amenity_$ak'.tr(), textSecondary),
+                  tagPill(stayProfile.amenityLabelKey(ak).tr(), textSecondary),
               ],
             ),
             if (nightRate > 0) ...[
@@ -1630,8 +1605,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                 children: [
                   Text(
                     'RM${_fmtCourtMoney(nightRate)}',
-                    style: const TextStyle(
-                      color: purple,
+                    style: TextStyle(
+                      color: accent,
                       fontSize: 17,
                       fontWeight: FontWeight.w900,
                     ),
@@ -1650,17 +1625,25 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.16 : 0.12),
+                        color: (stayProfile.isPetHotel
+                                ? const Color(0xFFFB7185)
+                                : const Color(0xFFF59E0B))
+                            .withValues(alpha: isDark ? 0.16 : 0.12),
                         borderRadius: BorderRadius.circular(100),
                         border: Border.all(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.38),
+                          color: (stayProfile.isPetHotel
+                                  ? const Color(0xFFFB7185)
+                                  : const Color(0xFFF59E0B))
+                              .withValues(alpha: 0.38),
                           width: 0.8,
                         ),
                       ),
                       child: Text(
                         'store.stay_weekend_rate'.tr(args: [_fmtCourtMoney(weekendRate)]),
                         style: TextStyle(
-                          color: isDark ? const Color(0xFFFDE68A) : const Color(0xFFB45309),
+                          color: stayProfile.isPetHotel
+                              ? (isDark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C))
+                              : (isDark ? const Color(0xFFFDE68A) : const Color(0xFFB45309)),
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -2208,15 +2191,12 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             child: _buildQuickActionButton(
                               icon: _isFutsalStore
                                   ? HugeIcons.strokeRoundedFootballPitch
-                                  : (_isStayStore
-                                      ? HugeIcons.strokeRoundedHotel01
-                                      : HugeIcons.strokeRoundedCalendar03),
+                                  : (_stayProfile?.primaryIcon ??
+                                      HugeIcons.strokeRoundedCalendar03),
                               label: AppLocalizations.of(context)?.bookNow ?? 'Book Slot',
                               color: _isFutsalStore
                                   ? const Color(0xFF10B981)
-                                  : (_isStayStore
-                                      ? const Color(0xFF8B5CF6)
-                                      : Colors.blue),
+                                  : (_stayProfile?.accentColor ?? Colors.blue),
                               onTap: _openBookings,
                               isDark: isDark,
                               textPrimary: textPrimary,
@@ -2535,15 +2515,12 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                           child: _buildQuickActionButton(
                             icon: _isFutsalStore
                                 ? HugeIcons.strokeRoundedFootballPitch
-                                : (_isStayStore
-                                    ? HugeIcons.strokeRoundedHotel01
-                                    : HugeIcons.strokeRoundedCalendar03),
+                                : (_stayProfile?.primaryIcon ??
+                                    HugeIcons.strokeRoundedCalendar03),
                             label: AppLocalizations.of(context)?.bookNow ?? 'Book Slot',
                             color: _isFutsalStore
                                 ? const Color(0xFF10B981)
-                                : (_isStayStore
-                                    ? const Color(0xFF8B5CF6)
-                                    : Colors.blue),
+                                : (_stayProfile?.accentColor ?? Colors.blue),
                             onTap: _openBookings,
                             isDark: isDark,
                             textPrimary: textPrimary,
@@ -2613,7 +2590,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             ),
           ),
 
-        // 1c. Scrollable Stay Rooms / Homestay Unit Cards (directly from database)
+        // 1c. Scrollable Stay Rooms / Cabins / Homestay Unit Cards (directly from database)
         if (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, _filteredProducts.isEmpty ? 100 : 20),
@@ -2621,20 +2598,19 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
                   if (index == 0) {
+                    final stayProfile = _stayProfile ?? StayProfileConfig.homestay;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Row(
                         children: [
-                          const HugeIcon(
-                            icon: HugeIcons.strokeRoundedHotel01,
-                            color: Color(0xFF8B5CF6),
+                          HugeIcon(
+                            icon: stayProfile.primaryIcon,
+                            color: stayProfile.accentColor,
                             size: 16,
                           ),
                           const SizedBox(width: 7),
                           Text(
-                            _isWholeUnitStay
-                                ? 'store.stay_homestay_section_title'.tr()
-                                : 'store.stay_rooms_section_title'.tr(),
+                            stayProfile.storeSectionTitleKey.tr(),
                             style: TextStyle(
                               color: textPrimary,
                               fontSize: 15,

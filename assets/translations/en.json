@@ -215,7 +215,16 @@
     "price_from_per_hour": "From {}/hr",
     "price_from_per_night": "From {}/night",
     "price_per_night": "{}/night",
-    "stay_check_rates": "View Rates"
+    "stay_check_rates": "View Rates",
+    "badge_homestay": "Homestay",
+    "badge_hotel": "Hotel",
+    "badge_resort": "Resort",
+    "badge_chalet": "Chalet",
+    "badge_roomstay": "Roomstay",
+    "badge_glamping": "Glamping",
+    "badge_pet_hotel": "Cat Hotel",
+    "pet_cabins_count_badge": "{} Cabins",
+    "pet_capacity_badge": "{} Pets"
   },
   "post_task": {
     "title_runner": "Post a Service",
@@ -1183,7 +1192,9 @@
     "rooms_not_configured_title": "Rooms Not Set Up Yet",
     "rooms_not_configured_desc": "This property has not listed its rooms or units yet. Please check back soon or chat with the host.",
     "room_units_left": "{} left",
-    "stay_optional_addons_hint": "Optional packages & preferences"
+    "stay_optional_addons_hint": "Optional packages & preferences",
+    "pet_cabins_not_configured_title": "Pet Cabins Not Set Up Yet",
+    "pet_cabins_not_configured_desc": "This pet hotel has not listed its boarding cabins or suites yet. Please check back soon or chat with the caretaker."
   },
   "queue": {
     "title": "My Queue Ticket",
@@ -1428,7 +1439,23 @@
     "stay_amenity_bbq": "BBQ",
     "stay_amenity_tv": "Smart TV",
     "stay_amenity_water_heater": "Heater",
-    "stay_amenity_balcony": "Balcony"
+    "stay_amenity_balcony": "Balcony",
+    "pet_hotel_section_title": "Cat Cabins & Suites",
+    "pet_hotel_book_btn": "Book Stay",
+    "stay_pet_cabin_tag": "Boarding Cabin",
+    "stay_pet_suite_tag": "VIP Pet Suite",
+    "stay_pets_pill": "{} Pets",
+    "stay_cabins_avail_pill": "{} cabins",
+    "booking_pet_hotel_hero_title": "Book Pet Boarding Online",
+    "booking_pet_hotel_hero_desc": "Pick your check-in date, nights, and pet count to check cabin availability and reserve instantly.",
+    "booking_pet_hotel_cta_btn": "Check Cabins",
+    "stay_amenity_pet_cctv": "24/7 CCTV",
+    "stay_amenity_pet_litter": "2x Litter Clean",
+    "stay_amenity_pet_cat_tree": "Cat Tree",
+    "stay_amenity_pet_food": "Meals Incl.",
+    "stay_amenity_pet_playtime": "Playtime",
+    "stay_amenity_pet_filtered_water": "Filtered Water",
+    "stay_amenity_pet_daily_update": "Daily Update"
   },
   "feed": {
     "title": "Ngam Feed",

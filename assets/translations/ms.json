@@ -215,7 +215,16 @@
     "price_from_per_hour": "Dari {}/jam",
     "price_from_per_night": "Dari {}/mlm",
     "price_per_night": "{}/mlm",
-    "stay_check_rates": "Lihat Kadar"
+    "stay_check_rates": "Lihat Kadar",
+    "badge_homestay": "Homestay",
+    "badge_hotel": "Hotel",
+    "badge_resort": "Resort",
+    "badge_chalet": "Chalet",
+    "badge_roomstay": "Roomstay",
+    "badge_glamping": "Glamping",
+    "badge_pet_hotel": "Hotel Kucing",
+    "pet_cabins_count_badge": "{} Kabin",
+    "pet_capacity_badge": "{} Ekor"
   },
   "post_task": {
     "title_runner": "Tawar Servis",
@@ -1183,7 +1192,9 @@
     "rooms_not_configured_title": "Bilik Belum Ditetapkan",
     "rooms_not_configured_desc": "Penginapan ini belum menyenaraikan bilik atau unitnya lagi. Sila semak semula nanti atau hubungi hos.",
     "room_units_left": "{} kosong",
-    "stay_optional_addons_hint": "Pakej tambahan & pilihan bilik (pilihan)"
+    "stay_optional_addons_hint": "Pakej tambahan & pilihan bilik (pilihan)",
+    "pet_cabins_not_configured_title": "Kabin Kucing Belum Ditetapkan",
+    "pet_cabins_not_configured_desc": "Hotel kucing ini belum menyenaraikan jenis kabin atau suite penginapannya lagi. Sila semak semula nanti atau hubungi penjaga."
   },
   "queue": {
     "title": "Tiket Giliran Saya",
@@ -1428,7 +1439,23 @@
     "stay_amenity_bbq": "BBQ",
     "stay_amenity_tv": "TV Pintar",
     "stay_amenity_water_heater": "Pemanas Air",
-    "stay_amenity_balcony": "Balkoni"
+    "stay_amenity_balcony": "Balkoni",
+    "pet_hotel_section_title": "Kabin & Suite Kucing",
+    "pet_hotel_book_btn": "Tempah",
+    "stay_pet_cabin_tag": "Kabin Penginapan",
+    "stay_pet_suite_tag": "Suite VIP",
+    "stay_pets_pill": "{} Ekor",
+    "stay_cabins_avail_pill": "{} kabin",
+    "booking_pet_hotel_hero_title": "Tempah Hotel Kucing Dalam Talian",
+    "booking_pet_hotel_hero_desc": "Pilih tarikh daftar masuk, bilangan malam dan ekor kucing untuk semak kekosongan kabin secara masa nyata.",
+    "booking_pet_hotel_cta_btn": "Semak Kabin",
+    "stay_amenity_pet_cctv": "CCTV 24/7",
+    "stay_amenity_pet_litter": "Cuci Pasir 2x",
+    "stay_amenity_pet_cat_tree": "Cat Tree",
+    "stay_amenity_pet_food": "Termasuk Makan",
+    "stay_amenity_pet_playtime": "Masa Bermain",
+    "stay_amenity_pet_filtered_water": "Air Bertapis",
+    "stay_amenity_pet_daily_update": "Update Harian"
   },
   "feed": {
     "title": "Ngam Feed",

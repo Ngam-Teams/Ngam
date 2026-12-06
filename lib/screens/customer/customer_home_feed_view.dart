@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../utils/stay_profile_config.dart';
 import '../../widgets/stable_masonry.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../widgets/liquid_glass_compat.dart';
@@ -815,41 +816,17 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     );
   }
 
-  bool _isStayShop(Map<String, dynamic>? shop, Map? op) {
-    final bType = (op?['business_type'] ?? shop?['business_type'] ?? '')
-        .toString()
-        .toLowerCase()
-        .trim();
-    if (bType == 'pet_hotel') return false;
-    final cGroup = (op?['category_group'] ?? shop?['category_group'] ?? '')
-        .toString()
-        .toLowerCase()
-        .trim();
-    if (cGroup == 'stay') return true;
-    const stayTypes = {
-      'hotel',
-      'homestay',
-      'chalet',
-      'roomstay',
-      'resort',
-      'glamping',
-    };
-    if (stayTypes.contains(bType)) return true;
+  StayProfileConfig? _resolveStayProfile(Map<String, dynamic>? shop, Map? op) {
     final rawRooms = op?['rooms'];
-    if (rawRooms is List && rawRooms.isNotEmpty) return true;
-    final ind = (shop?['business_industry'] ?? shop?['category'] ?? '')
-        .toString()
-        .toLowerCase();
-    if (ind.contains('pet') || ind.contains('kucing') || ind.contains('haiwan')) {
-      return false;
-    }
-    return ind.contains('hotel') ||
-        ind.contains('homestay') ||
-        ind.contains('chalet') ||
-        ind.contains('roomstay') ||
-        ind.contains('resort') ||
-        ind.contains('glamping') ||
-        ind.contains('penginapan');
+    final hasRooms = rawRooms is List && rawRooms.isNotEmpty;
+    return StayProfileConfig.resolve(
+      businessType: (op?['business_type'] ?? shop?['business_type'])?.toString(),
+      categoryGroup: (op?['category_group'] ?? shop?['category_group'])?.toString(),
+      bookingMode: (op?['booking_mode'] ?? shop?['booking_mode'])?.toString(),
+      category: (shop?['category'] ?? shop?['business_category'])?.toString(),
+      industry: shop?['business_industry']?.toString(),
+      hasRooms: hasRooms,
+    );
   }
 
   Future<void> _fetchHomeDiscoveryData({bool isRetry = false}) async {
@@ -1027,7 +1004,8 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         final bizId = entry.key;
         final shop = entry.value;
         final op = opHoursByBiz[bizId];
-        if (!_isStayShop(shop, op)) continue;
+        final stayProfile = _resolveStayProfile(shop, op);
+        if (stayProfile == null) continue;
         stayShopIds.add(bizId);
 
         final rawRooms = op?['rooms'];
@@ -1065,7 +1043,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           if (beds > maxBedrooms) maxBedrooms = beds;
           final guests = (r['max_guests'] as num?)?.toInt() ?? 0;
           if (guests > maxGuests) maxGuests = guests;
-          if ((r['unit_mode'] ?? 'room').toString() == 'whole_unit') {
+          if (StayProfileConfig.isWholeOrSuiteMode(r['unit_mode']?.toString())) {
             hasWholeUnit = true;
           } else {
             hasRoomType = true;
@@ -1108,17 +1086,17 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             ? shopCover
             : (firstRoomImg.isNotEmpty ? firstRoomImg : shopLogo);
 
-        final bType = (op?['business_type'] ?? shop['business_type'] ?? '').toString().toLowerCase().trim();
         final formattedCat = NgamCategoryCatalog.formatShopLabel(shop);
         final stayBadgeLabel = formattedCat.isNotEmpty && formattedCat.toLowerCase() != 'service'
             ? formattedCat
-            : 'customer.badge_stay'.tr();
+            : stayProfile.badgeFallbackKey.tr();
         final bool isWholeUnit = hasWholeUnit && !hasRoomType ||
-            (!hasRoomType && (bType == 'homestay' || bType == 'chalet' || bType == 'glamping'));
+            (!hasRoomType && stayProfile.prefersWholeUnit);
 
         final keyId = 'venue_stay::$bizId';
         _venueCardMetaById[keyId] = {
           'kind': 'stay_venue',
+          'stay_kind': stayProfile.id,
           'count': unitTypeCount,
           'total_units': totalUnits,
           'is_whole_unit': isWholeUnit,
@@ -3196,11 +3174,15 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     final bool isVenueCard = isCourtVenue || isStayVenue;
     final Map<String, dynamic>? venueMeta =
         isVenueCard ? _venueCardMetaById[product.id] : null;
+    final StayProfileConfig? stayProfile = isStayVenue
+        ? (StayProfileConfig.fromKindId(venueMeta?['stay_kind']?.toString()) ??
+            StayProfileConfig.homestay)
+        : null;
     final bool isService = product.isService;
     final Color typeColor = isCourtVenue
         ? const Color(0xFF10B981)
         : (isStayVenue
-            ? const Color(0xFF7C3AED)
+            ? stayProfile!.accentSecondary
             : (isService ? const Color(0xFF3B82F6) : const Color(0xFF10B981)));
     final String shopName =
         (shop['name'] ?? shop['business_name'] ?? 'Ngam').toString();
@@ -3218,7 +3200,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         : (isStayVenue
             ? (product.category.isNotEmpty
                 ? product.category
-                : 'customer.badge_stay'.tr())
+                : stayProfile!.badgeFallbackKey.tr())
             : (isService
                 ? 'customer.badge_service'.tr()
                 : 'customer.badge_product'.tr()));
@@ -3245,12 +3227,18 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       if (venueChips.length < 2 && venueMeta['has_indoor'] == true) {
         venueChips.add('Indoor');
       }
-    } else if (isStayVenue && venueMeta != null) {
+    } else if (isStayVenue && venueMeta != null && stayProfile != null) {
       final int count = (venueMeta['count'] as num?)?.toInt() ?? 0;
       final bool isWholeUnit = venueMeta['is_whole_unit'] == true;
       final int bedrooms = (venueMeta['bedrooms'] as num?)?.toInt() ?? 0;
       final int maxGuests = (venueMeta['max_guests'] as num?)?.toInt() ?? 0;
-      if (isWholeUnit && count <= 1) {
+      if (stayProfile.isPetHotel) {
+        if (count > 1) {
+          venueChips.add(stayProfile.typesCountBadgeKey.tr(args: ['$count']));
+        } else if (maxGuests > 0) {
+          venueChips.add(stayProfile.capacityBadgeKey.tr(args: ['$maxGuests']));
+        }
+      } else if (isWholeUnit && count <= 1) {
         if (bedrooms > 0) {
           venueChips.add('customer.stay_bedrooms_badge'.tr(args: ['$bedrooms']));
         }
@@ -3274,7 +3262,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         for (final a in rawAmenities) {
           final ak = a.toString().trim();
           if (ak.isNotEmpty && venueChips.length < 3) {
-            venueChips.add('store.stay_amenity_$ak'.tr());
+            venueChips.add(stayProfile.amenityLabelKey(ak).tr());
           }
         }
       }
@@ -3328,7 +3316,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               icon: isCourtVenue
                   ? HugeIcons.strokeRoundedFootballPitch
                   : (isStayVenue
-                      ? HugeIcons.strokeRoundedHotel01
+                      ? stayProfile!.primaryIcon
                       : (isService
                           ? HugeIcons.strokeRoundedSparkles
                           : HugeIcons.strokeRoundedStore01)),

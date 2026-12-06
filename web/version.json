@@ -1,8 +1,8 @@
 {
-  "version": "1.0.238",
-  "build_number": 211,
-  "released_at": "2026-12-06T03:39:03Z",
+  "version": "1.0.239",
+  "build_number": 212,
+  "released_at": "2026-12-06T05:41:05Z",
   "changelog": [
-    "Tukar suapan Home sukan & penginapan kepada kad premis pintar (1 kad per venue/homestay dengan jumlah court/jenis bilik & harga bermula), tambah kad bilik/unit penginapan dalam halaman kedai serta sokongan kadar bermalam & inventori multi-unit dalam tempahan."
+    "Seragamkan enjin penginapan bermalam merangkumi homestay, hotel, resort, chalet, roomstay, glamping & hotel kucing (pet_hotel) di bawah satu model modular StayProfileConfig pada kad premis Home, halaman kedai serta aliran tempahan dengan tema warna, label kapasiti, kemudahan dan inventori kabin/unit masa nyata."
   ]
 }
