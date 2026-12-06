@@ -146,7 +146,46 @@ class _BookingsViewState extends State<BookingsView> {
     return '${endH.toString().padLeft(2, '0')}:${endM.toString().padLeft(2, '0')}';
   }
 
+  bool _awaitingCheckOutTap = false;
+
+  DateTime get _checkOutDate =>
+      _selectedCalendarDate.add(Duration(days: _nightsCount.clamp(1, 30)));
+
+  String get _stayCheckInTime {
+    final t = (_selectedRoomMap?['check_in_time'] ?? '').trim();
+    return t.isNotEmpty ? t : '15:00';
+  }
+
+  String get _stayCheckOutTime {
+    final t = (_selectedRoomMap?['check_out_time'] ?? '').trim();
+    return t.isNotEmpty ? t : '12:00';
+  }
+
+  String get _effectiveTargetTime {
+    if (_isOvernightBooking) return _stayCheckInTime;
+    if (_selectedTimeIndex >= 0 && _selectedTimeIndex < _times.length) {
+      return _times[_selectedTimeIndex];
+    }
+    return '';
+  }
+
+  String _fmtShortDate(DateTime d) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${d.day} ${months[d.month - 1]}';
+  }
+
+  String _fmtDayShortDate(DateTime d) {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    return '${days[d.weekday - 1]}, ${_fmtShortDate(d)}';
+  }
+
   String get _selectedTimeRangeLabel {
+    if (_isOvernightBooking) {
+      return '$_stayCheckInTime – $_stayCheckOutTime';
+    }
     if (_selectedTimeIndex < 0 || _selectedTimeIndex >= _times.length) return '';
     final start = _times[_selectedTimeIndex];
     if (!_isFacilityBooking) return start;
@@ -689,81 +728,12 @@ class _BookingsViewState extends State<BookingsView> {
         break;
 
       case BookingType.hospitality:
-        _staffs = [
-          {
-            "name": "Standard Queen Room (1-2 Pax)",
-            "specialty": "Katil Queen Selesa & Bilik Mandi En-Suite",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1590490360182-c33d57733427?q=80&w=400",
-          },
-          {
-            "name": "Deluxe King Suite (2 Pax)",
-            "specialty": "Pemandangan Menarik, Balkoni & Tab Mandi",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1566665797739-1674de7a421a?q=80&w=400",
-          },
-          {
-            "name": "Family Suite Room (3-5 Pax)",
-            "specialty": "2 Katil Queen, Ruang Tamu & Dapur Kecil",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?q=80&w=400",
-          },
-          {
-            "name": "Private Pool Villa / Homestay (6-10 Pax)",
-            "specialty": "Kolam Peribadi, Kawasan BBQ & 3 Bilik Tidur",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?q=80&w=400",
-          },
-        ];
-        _servicesList = [
-          {"name": "Penginapan 1 Malam (Bilik Sahaja / Room Only)", "price": "RM150", "time": "1440m"},
-          {"name": "Pakej Staycation + Sarapan Pagi Bufet (2 Pax)", "price": "RM210", "time": "1440m"},
-          {"name": "Pakej Percutian Keluarga Penuh (Bilik + Makan + Kolam)", "price": "RM350", "time": "1440m"},
-          {"name": "Day Use Room / Transit Rehat (6 Jam)", "price": "RM80", "time": "360m"},
-          {"name": "Pakej Romantik Bulan Madu / Honeymoon Surprise", "price": "RM290", "time": "1440m"},
-        ];
-        _addonsList = [
-          {"name": "Sarapan Pagi Bufet Tambahan (Dewasa/Kanak)", "price": "+RM25", "time": "+0m"},
-          {"name": "Katil Tambahan (Extra Bed & Bantal)", "price": "+RM45", "time": "+0m"},
-          {"name": "Daftar Keluar Lewat (Late Check-Out hingga 2:00 PM)", "price": "+RM30", "time": "+0m"},
-          {"name": "Hiasan Bilik Romantik & Sejambak Bunga", "price": "+RM60", "time": "+0m"},
-          {"name": "Set Arang & Peralatan Barbeku (BBQ Pit)", "price": "+RM40", "time": "+0m"},
-          {"name": "Slot Parkir Kereta Berbumbung Terjamin", "price": "+RM10", "time": "+0m"},
-        ];
-        break;
-
       case BookingType.petHotel:
-        _staffs = [
-          {
-            "name": "Standard Cat Cabin (1 Ekor)",
-            "specialty": "Bilik Berhawa Dingin, Litter Box & Air Bertapis",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?q=80&w=400",
-          },
-          {
-            "name": "Deluxe Condo Suite (1-2 Ekor)",
-            "specialty": "Ruang 2 Tingkat, Cat Tree & Pemantauan Harian",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1573865526739-10659fec78a5?q=80&w=400",
-          },
-          {
-            "name": "VIP Private Family Room (2-4 Ekor)",
-            "specialty": "Bilik Persendirian Luas, CCTV & Sesi Bermain Harian",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1495360010541-f48722b34f7d?q=80&w=400",
-          },
-        ];
-        _servicesList = [
-          {"name": "Penginapan Standard Cat Cabin (1 Malam)", "price": "RM35", "time": "1440m"},
-          {"name": "Penginapan Deluxe Condo Suite (1 Malam)", "price": "RM55", "time": "1440m"},
-          {"name": "Penginapan VIP Private Room (1 Malam)", "price": "RM85", "time": "1440m"},
-        ];
-        _addonsList = [
-          {"name": "Basic Grooming & Mandian Wangi Sebelum Check-Out", "price": "+RM45", "time": "+60m"},
-          {"name": "Makanan Premium (Wet Food & Kibbles Harian)", "price": "+RM10", "time": "+0m"},
-          {"name": "Potong Kuku & Cuci Telinga", "price": "+RM15", "time": "+15m"},
-          {"name": "Update Video & Gambar Harian di WhatsApp", "price": "+RM0", "time": "+0m"},
-        ];
+        // 100% database-driven: rooms/cabins come from business_settings.operating_hours['rooms'],
+        // and optional add-on services come from business_products. No hardcoded dummy data.
+        _staffs = [];
+        _servicesList = [];
+        _addonsList = [];
         break;
 
       case BookingType.petService:
@@ -1092,7 +1062,7 @@ class _BookingsViewState extends State<BookingsView> {
   String _fmtMoney(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
   int _serviceMultiplier(int serviceIdx) {
-    if (_isOvernightBooking) return _nightsCount;
+    if (_isOvernightBooking && !_hasDbRoomPricing) return _nightsCount;
     if (_isFacilityBooking && serviceIdx >= 0 && serviceIdx < _servicesList.length) {
       final dur = int.tryParse((_servicesList[serviceIdx]["time"] ?? '').replaceAll(RegExp(r'[^0-9]'), '')) ?? 60;
       if (dur <= 60) return _facilityDurationHours;
@@ -1551,6 +1521,38 @@ class _BookingsViewState extends State<BookingsView> {
     return timeToCompare.isAfter(now);
   }
 
+  /// Checks whether the currently selected stay room / cabin has at least 1 unit
+  /// available across `_selectedCalendarDate` .. `_checkOutDate` (date-range only,
+  /// independent of hourly time slots).
+  bool _isOvernightRangeAvailable() {
+    if (!_isOvernightBooking) return true;
+    if (_staffs.isEmpty) return false;
+    final int targetIdx = _frontCardIndex.clamp(0, _staffs.length - 1);
+    final staff = _staffs[targetIdx];
+    final String selectedId = (staff['id'] ?? '').trim();
+    final String selectedName = (staff['name'] ?? '').trim();
+    final int roomUnits = (int.tryParse(staff['units_count'] ?? '1') ?? 1).clamp(1, 99);
+    final String targetDate =
+        "${_selectedCalendarDate.year}-${_selectedCalendarDate.month.toString().padLeft(2, '0')}-${_selectedCalendarDate.day.toString().padLeft(2, '0')}";
+    final String targetTime = _stayCheckInTime;
+
+    final int overlappingCount = _slotRows.where((b) {
+      if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
+        return false;
+      }
+      return _rowTakesSlot(
+        b,
+        targetDate,
+        targetTime,
+        true,
+        selectedId,
+        selectedName,
+      );
+    }).length;
+
+    return overlappingCount < roomUnits;
+  }
+
   /// Checks whether a booking starting at [timeStr] on [dateIndex] can fit
   /// [durationHours] consecutive open & unbooked hourly slots without exceeding
   /// the venue's closing time.
@@ -1942,14 +1944,20 @@ class _BookingsViewState extends State<BookingsView> {
           if (realBookingMode != null && realBookingMode.trim().isNotEmpty) {
             _loadedBookingMode = realBookingMode.trim().toLowerCase();
           }
+          final mergedCategory = [realIndustry, widget.category]
+              .where((s) => s.trim().isNotEmpty)
+              .join(' ');
           final detected = _detectBookingType(
-            realIndustry,
+            mergedCategory,
             realName,
             realBusinessType,
             realCategoryGroup,
             realBookingMode,
           );
-          if (detected != _bookingType || _loadedBusinessType == 'futsal_court') {
+          final bool isDowngradeToGeneric =
+              detected == BookingType.service && _bookingType != BookingType.service;
+          if (!isDowngradeToGeneric &&
+              (detected != _bookingType || _loadedBusinessType == 'futsal_court')) {
             _bookingType = detected;
             _initCategoryTemplate();
           }
@@ -1970,31 +1978,68 @@ class _BookingsViewState extends State<BookingsView> {
 
       if (settings != null && settings['operating_hours'] is Map) {
         final opHours = settings['operating_hours'] as Map<String, dynamic>;
-        final opBizType = opHours['business_type']?.toString();
-        final opCatGroup = opHours['category_group']?.toString();
-        final opBookMode = opHours['booking_mode']?.toString();
+        final opBizType = opHours['business_type']?.toString().trim();
+        final opCatGroup = opHours['category_group']?.toString().trim();
+        final opBookMode = opHours['booking_mode']?.toString().trim();
+        final bool hasOpRooms =
+            opHours['rooms'] is List && (opHours['rooms'] as List).isNotEmpty;
         if (_loadedCategoryGroup.isEmpty && opCatGroup != null && opCatGroup.isNotEmpty) {
-          _loadedCategoryGroup = opCatGroup.trim().toLowerCase();
+          _loadedCategoryGroup = opCatGroup.toLowerCase();
         }
         if (_loadedBookingMode.isEmpty && opBookMode != null && opBookMode.isNotEmpty) {
-          _loadedBookingMode = opBookMode.trim().toLowerCase();
+          _loadedBookingMode = opBookMode.toLowerCase();
         }
-        if ((realBusinessType == null || realBusinessType.isEmpty) &&
-            opBizType != null &&
-            opBizType.isNotEmpty) {
-          _loadedBusinessType = opBizType.trim().toLowerCase();
-          final detected = _detectBookingType(
-            realIndustry,
-            realName,
-            opBizType,
-            realCategoryGroup ?? opCatGroup,
-            realBookingMode ?? opBookMode,
+        final bool realBizEmptyOrGeneric = realBusinessType == null ||
+            realBusinessType.trim().isEmpty ||
+            realBusinessType.trim().toLowerCase() == 'service';
+        if (realBizEmptyOrGeneric && opBizType != null && opBizType.isNotEmpty) {
+          _loadedBusinessType = opBizType.toLowerCase();
+        }
+
+        final effectiveBizType =
+            (!realBizEmptyOrGeneric ? realBusinessType : opBizType) ?? _loadedBusinessType;
+        final effectiveCatGroup =
+            (realCategoryGroup != null && realCategoryGroup.trim().isNotEmpty)
+                ? realCategoryGroup
+                : opCatGroup;
+        final effectiveBookMode =
+            (realBookingMode != null && realBookingMode.trim().isNotEmpty)
+                ? realBookingMode
+                : opBookMode;
+        final mergedCategory = [realIndustry, widget.category]
+            .where((s) => s.trim().isNotEmpty)
+            .join(' ');
+        BookingType detectedFromSettings = _detectBookingType(
+          mergedCategory,
+          realName,
+          effectiveBizType,
+          effectiveCatGroup,
+          effectiveBookMode,
+        );
+        if (hasOpRooms &&
+            detectedFromSettings != BookingType.hospitality &&
+            detectedFromSettings != BookingType.petHotel &&
+            detectedFromSettings != BookingType.facility) {
+          final stayProf = StayProfileConfig.resolve(
+            businessType: effectiveBizType,
+            categoryGroup: effectiveCatGroup,
+            bookingMode: effectiveBookMode,
+            category: mergedCategory,
+            industry: realIndustry,
+            hasRooms: true,
           );
-          if (detected != _bookingType || _loadedBusinessType == 'futsal_court') {
-            _bookingType = detected;
-            _initCategoryTemplate();
-            if (mounted) setState(() {});
-          }
+          detectedFromSettings = (stayProf?.isPetHotel ?? false)
+              ? BookingType.petHotel
+              : BookingType.hospitality;
+        }
+        final bool isDowngrade = detectedFromSettings == BookingType.service &&
+            _bookingType != BookingType.service;
+        if (!isDowngrade &&
+            (detectedFromSettings != _bookingType ||
+                _loadedBusinessType == 'futsal_court')) {
+          _bookingType = detectedFromSettings;
+          _initCategoryTemplate();
+          if (mounted) setState(() {});
         }
 
         final openStr = opHours['open_time'] as String?;
@@ -2641,11 +2686,17 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   Widget _buildModernStepper(bool isDark) {
-    final steps = [
-      (label: 'booking.step_slot'.tr(), icon: HugeIcons.strokeRoundedCalendar03),
-      (label: 'booking.step_service'.tr(), icon: HugeIcons.strokeRoundedLayers01),
-      (label: 'booking.step_confirm'.tr(), icon: HugeIcons.strokeRoundedCheckmarkCircle02),
-    ];
+    final steps = _isOvernightBooking
+        ? [
+            (label: 'booking.step_stay'.tr(), icon: HugeIcons.strokeRoundedCalendar03),
+            (label: 'booking.step_addons'.tr(), icon: HugeIcons.strokeRoundedLayers01),
+            (label: 'booking.step_confirm'.tr(), icon: HugeIcons.strokeRoundedCheckmarkCircle02),
+          ]
+        : [
+            (label: 'booking.step_slot'.tr(), icon: HugeIcons.strokeRoundedCalendar03),
+            (label: 'booking.step_service'.tr(), icon: HugeIcons.strokeRoundedLayers01),
+            (label: 'booking.step_confirm'.tr(), icon: HugeIcons.strokeRoundedCheckmarkCircle02),
+          ];
 
     return Container(
       padding: const EdgeInsets.all(4),
@@ -3073,12 +3124,20 @@ class _BookingsViewState extends State<BookingsView> {
 
   Widget _buildStickyBottomBar(bool isDark, Map<String, String> staff) {
     final double bottomPad = MediaQuery.of(context).padding.bottom;
-    final String summaryText = _selectedTimeIndex >= 0 &&
-            _selectedTimeIndex < _times.length &&
-            _selectedDateIndex >= 0 &&
-            _selectedDateIndex < _dates.length
-        ? '${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']} • $_selectedTimeRangeLabel'
-        : 'booking.select_slot_hint'.tr();
+    final String summaryText = _isOvernightBooking
+        ? '${_fmtShortDate(_selectedCalendarDate)} → ${_fmtShortDate(_checkOutDate)} • ${'booking.nights_unit'.tr(args: ['$_nightsCount'])}'
+        : (_selectedTimeIndex >= 0 &&
+                _selectedTimeIndex < _times.length &&
+                _selectedDateIndex >= 0 &&
+                _selectedDateIndex < _dates.length
+            ? '${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']} • $_selectedTimeRangeLabel'
+            : 'booking.select_slot_hint'.tr());
+
+    final String priceSummaryLine = _isOvernightBooking
+        ? 'RM$_totalPriceLabel'
+        : (_isFacilityBooking
+            ? 'RM$_totalPriceLabel • ${'booking.hours_unit'.tr(args: ['$_facilityDurationHours'])}'
+            : 'RM$_totalPriceLabel • ~${_totalTime}m');
 
     final String buttonLabel = _currentStep == 0
         ? 'booking.continue_btn'.tr()
@@ -3162,7 +3221,7 @@ class _BookingsViewState extends State<BookingsView> {
                       ),
                       if (_subtotal > 0)
                         Text(
-                          'RM$_totalPriceLabel • ~${_totalTime}m',
+                          priceSummaryLine,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w900,
@@ -3183,15 +3242,15 @@ class _BookingsViewState extends State<BookingsView> {
                   child: Container(
                     height: 50,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
+                      gradient: LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+                        colors: [_accentPrimary, _accentSecondary],
                       ),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                          color: _accentSecondary.withValues(alpha: 0.35),
                           blurRadius: 14,
                           offset: const Offset(0, 5),
                         ),
@@ -3351,7 +3410,18 @@ class _BookingsViewState extends State<BookingsView> {
 
     // ───────── STEP 1 → 2: reserve the slot (temporary hold) ─────────
     if (_currentStep == 0) {
-      if (_selectedTimeIndex == -1) {
+      if (_isOvernightBooking) {
+        if (_staffs.isEmpty) {
+          showGlassToast(
+            context,
+            (_stayProfile?.roomsNotConfiguredTitleKey ??
+                    'booking.rooms_not_configured_title')
+                .tr(),
+            isError: true,
+          );
+          return;
+        }
+      } else if (_selectedTimeIndex == -1) {
         showGlassToast(context, "Sila pilih slot masa yang tersedia terlebih dahulu.", isError: true);
         return;
       }
@@ -3370,23 +3440,28 @@ class _BookingsViewState extends State<BookingsView> {
 
       await _refreshBookedSlots();
       if (!mounted) return;
-      if (!_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
+      if (_isOvernightBooking) {
+        if (!_isOvernightRangeAvailable()) {
+          showGlassToast(context, 'booking.stay_dates_full'.tr(), isError: true);
+          return;
+        }
+      } else if (!_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
         showGlassToast(context, 'booking.slot_taken_choose_another'.tr(), isError: true);
         setState(() => _selectedTimeIndex = -1);
         return;
       }
 
-      final String targetDate = _dates[_selectedDateIndex]['fullDate']!.substring(0, 10);
-      final String targetTime = _times[_selectedTimeIndex];
+      final String targetDate = _isOvernightBooking
+          ? "${_selectedCalendarDate.year}-${_selectedCalendarDate.month.toString().padLeft(2, '0')}-${_selectedCalendarDate.day.toString().padLeft(2, '0')}"
+          : _dates[_selectedDateIndex]['fullDate']!.substring(0, 10);
+      final String targetTime = _effectiveTargetTime;
       final String holdName = _customerNameCtrl.text.trim().isNotEmpty
           ? _customerNameCtrl.text.trim()
           : (UserData.userName.value.isNotEmpty ? UserData.userName.value : 'Pelanggan Ngam');
 
       final String? staffUuid = _resolveDbStaffUuid(staff);
       final String? selectionId = _resolveSelectionId(staff);
-      final DateTime? holdCheckOutDate = _isOvernightBooking
-          ? DateTime.parse(_dates[_selectedDateIndex]['fullDate']!).add(Duration(days: _nightsCount))
-          : null;
+      final DateTime? holdCheckOutDate = _isOvernightBooking ? _checkOutDate : null;
 
       Map<String, dynamic> basePayload(bool withCustomerId) => {
             'business_id': widget.shopId,
@@ -3525,8 +3600,10 @@ class _BookingsViewState extends State<BookingsView> {
     // Generate 14-char Ngam Booking reference (cth: NB261123H4W8X3)
     final String shortBookingId = NgamRef.booking();
 
-    final String targetDate = _dates[_selectedDateIndex]['fullDate']!.substring(0, 10);
-    final String targetTime = _times[_selectedTimeIndex];
+    final String targetDate = _isOvernightBooking
+        ? "${_selectedCalendarDate.year}-${_selectedCalendarDate.month.toString().padLeft(2, '0')}-${_selectedCalendarDate.day.toString().padLeft(2, '0')}"
+        : _dates[_selectedDateIndex]['fullDate']!.substring(0, 10);
+    final String targetTime = _effectiveTargetTime;
     final String combinedServiceTitle = _fullServiceSummary;
     final List<String> selectedAddonNames = _selectedAddons
         .where((i) => i >= 0 && i < _addonsList.length)
@@ -3563,9 +3640,7 @@ class _BookingsViewState extends State<BookingsView> {
     String paymentStatus = chosenPaymentType == 'cash' ? 'unpaid' : 'pending';
     String transactionRef = '';
 
-    final DateTime? checkOutDate = _isOvernightBooking
-        ? DateTime.parse(_dates[_selectedDateIndex]['fullDate']!).add(Duration(days: _nightsCount))
-        : null;
+    final DateTime? checkOutDate = _isOvernightBooking ? _checkOutDate : null;
 
     final String paxNoteText = _bookingType == BookingType.petHotel
         ? 'booking.pets_unit'.tr(args: ['$_paxCount'])
@@ -4108,7 +4183,9 @@ class _BookingsViewState extends State<BookingsView> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          l10n.bkApptDate,
+                          _isOvernightBooking
+                              ? 'booking.stay_dates_title'.tr()
+                              : l10n.bkApptDate,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -4119,7 +4196,11 @@ class _BookingsViewState extends State<BookingsView> {
                         ),
                         const SizedBox(height: 1),
                         Text(
-                          'booking.select_date_sub'.tr(),
+                          _isOvernightBooking
+                              ? (_awaitingCheckOutTap
+                                  ? 'booking.stay_tap_checkout_hint'.tr()
+                                  : 'booking.stay_date_range_sub'.tr())
+                              : 'booking.select_date_sub'.tr(),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -4142,12 +4223,16 @@ class _BookingsViewState extends State<BookingsView> {
                       ),
                     ),
                     child: Text(
-                      "$selDay, $selDate $selMonth",
+                      _isOvernightBooking
+                          ? '${_fmtShortDate(_selectedCalendarDate)} → ${_fmtShortDate(_checkOutDate)}'
+                          : "$selDay, $selDate $selMonth",
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
                         color: isDark
-                            ? (_isFacilityBooking ? const Color(0xFF34D399) : _accentPrimary)
+                            ? (_isFacilityBooking
+                                ? const Color(0xFF34D399)
+                                : (_stayProfile?.accentSoft ?? _accentPrimary))
                             : _accentSecondary,
                       ),
                     ),
@@ -4272,8 +4357,18 @@ class _BookingsViewState extends State<BookingsView> {
                       _selectedCalendarDate.year,
                       _selectedCalendarDate.month,
                       _selectedCalendarDate.day);
+                  final DateTime pureCheckOut = DateTime(
+                      _checkOutDate.year,
+                      _checkOutDate.month,
+                      _checkOutDate.day);
 
-                  final bool isSelected = pureSelected == pureThis;
+                  final bool isCheckIn = pureSelected == pureThis;
+                  final bool isCheckOut =
+                      _isOvernightBooking && pureCheckOut == pureThis;
+                  final bool isInStayRange = _isOvernightBooking &&
+                      pureThis.isAfter(pureSelected) &&
+                      pureThis.isBefore(pureCheckOut);
+                  final bool isSelected = isCheckIn || isCheckOut;
                   final bool isToday = pureNow == pureThis;
                   final bool isPast =
                       pureThis.isBefore(pureNow) || pureThis.isAfter(maxDate);
@@ -4284,44 +4379,70 @@ class _BookingsViewState extends State<BookingsView> {
                         : () {
                             HapticFeedback.selectionClick();
                             setState(() {
-                              _selectedCalendarDate = thisDate;
+                              if (_isOvernightBooking) {
+                                if (_awaitingCheckOutTap) {
+                                  final diff =
+                                      pureThis.difference(pureSelected).inDays;
+                                  if (diff >= 1 && diff <= 30) {
+                                    _nightsCount = diff;
+                                    _awaitingCheckOutTap = false;
+                                  } else {
+                                    _selectedCalendarDate = thisDate;
+                                    _nightsCount = 1;
+                                    _awaitingCheckOutTap = true;
+                                  }
+                                } else {
+                                  _selectedCalendarDate = thisDate;
+                                  _nightsCount = 1;
+                                  _awaitingCheckOutTap = true;
+                                }
+                              } else {
+                                _selectedCalendarDate = thisDate;
+                              }
                               final targetString =
-                                  thisDate.toIso8601String().substring(0, 10);
+                                  _selectedCalendarDate.toIso8601String().substring(0, 10);
                               _selectedDateIndex = _dates.indexWhere((d) =>
                                   d['fullDate']!.substring(0, 10) ==
                                   targetString);
                               if (_selectedDateIndex == -1) {
                                 _selectedDateIndex = 0;
                               }
-                              _selectedTimeIndex = -1;
-                              _selectedTime = '';
-                              _clampDurationForDate(_selectedDateIndex);
+                              if (!_isOvernightBooking) {
+                                _selectedTimeIndex = -1;
+                                _selectedTime = '';
+                                _clampDurationForDate(_selectedDateIndex);
+                              }
                             });
+                            if (_isOvernightBooking) {
+                              _refreshBookingVoucher();
+                            }
                           },
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       decoration: BoxDecoration(
                         gradient: isSelected
-                            ? const LinearGradient(
-                                colors: [Color(0xFF3B82F6), Color(0xFF2563EB)],
+                            ? LinearGradient(
+                                colors: [_accentPrimary, _accentSecondary],
                               )
                             : null,
-                        color: !isSelected && isToday
-                            ? const Color(0xFF3B82F6).withValues(alpha: 0.12)
-                            : Colors.transparent,
-                        shape: BoxShape.circle,
+                        color: !isSelected && isInStayRange
+                            ? _accentPrimary.withValues(alpha: isDark ? 0.24 : 0.16)
+                            : (!isSelected && isToday
+                                ? _accentPrimary.withValues(alpha: 0.12)
+                                : Colors.transparent),
+                        shape: isInStayRange ? BoxShape.rectangle : BoxShape.circle,
+                        borderRadius:
+                            isInStayRange ? BorderRadius.circular(10) : null,
                         border: !isSelected && isToday
                             ? Border.all(
-                                color: const Color(0xFF3B82F6)
-                                    .withValues(alpha: 0.45),
+                                color: _accentPrimary.withValues(alpha: 0.45),
                                 width: 1.2,
                               )
                             : null,
                         boxShadow: isSelected
                             ? [
                                 BoxShadow(
-                                  color: const Color(0xFF2563EB)
-                                      .withValues(alpha: 0.45),
+                                  color: _accentSecondary.withValues(alpha: 0.45),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
@@ -4333,20 +4454,24 @@ class _BookingsViewState extends State<BookingsView> {
                           day.toString(),
                           style: TextStyle(
                             fontSize: 13.5,
-                            fontWeight: isSelected || isToday
+                            fontWeight: isSelected || isInStayRange || isToday
                                 ? FontWeight.w800
                                 : FontWeight.w600,
                             color: isSelected
                                 ? Colors.white
-                                : (isPast
+                                : (isInStayRange
                                     ? (isDark
-                                        ? Colors.white24
-                                        : Colors.black26)
-                                    : (isToday
-                                        ? const Color(0xFF3B82F6)
-                                        : (isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A)))),
+                                        ? (_stayProfile?.accentSoft ?? Colors.white)
+                                        : _accentSecondary)
+                                    : (isPast
+                                        ? (isDark
+                                            ? Colors.white24
+                                            : Colors.black26)
+                                        : (isToday
+                                            ? _accentPrimary
+                                            : (isDark
+                                                ? Colors.white
+                                                : const Color(0xFF0F172A))))),
                           ),
                         ),
                       ),
@@ -4366,6 +4491,204 @@ class _BookingsViewState extends State<BookingsView> {
           const SizedBox(height: 18),
         ],
 
+        // 4. Overnight Check-in / Check-out Schedule Card OR Hourly Time Slot Picker
+        if (_isOvernightBooking) ...[
+          Builder(
+            builder: (context) {
+              final bool isAvail = _staffs.isEmpty || _isOvernightRangeAvailable();
+              final Color statusColor =
+                  isAvail ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+              return _buildGlassBox(
+                isDark: isDark,
+                radius: 20,
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _accentPrimary.withValues(
+                                alpha: isDark ? 0.14 : 0.08,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: _accentPrimary.withValues(alpha: 0.30),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'booking.stay_checkin_label'.tr(),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? (_stayProfile?.accentSoft ?? _accentPrimary)
+                                        : _accentSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _fmtDayShortDate(_selectedCalendarDate),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _stayCheckInTime,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? Colors.white60
+                                        : const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 18,
+                            color: _accentPrimary,
+                          ),
+                        ),
+                        Expanded(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _accentPrimary.withValues(
+                                alpha: isDark ? 0.14 : 0.08,
+                              ),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: _accentPrimary.withValues(alpha: 0.30),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'booking.stay_checkout_label'.tr(),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? (_stayProfile?.accentSoft ?? _accentPrimary)
+                                        : _accentSecondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  _fmtDayShortDate(_checkOutDate),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  _stayCheckOutTime,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? Colors.white60
+                                        : const Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_staffs.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'booking.nights_unit'.tr(args: ['$_nightsCount']),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: isDark
+                                  ? Colors.white70
+                                  : const Color(0xFF475569),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(
+                                color: statusColor.withValues(alpha: 0.4),
+                                width: 0.8,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  isAvail
+                                      ? Icons.check_circle_rounded
+                                      : Icons.cancel_rounded,
+                                  size: 12,
+                                  color: statusColor,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  isAvail
+                                      ? 'booking.stay_dates_available'.tr()
+                                      : 'booking.stay_dates_full_badge'.tr(),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: statusColor,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ] else
         // 4. Unified Available Time Card (matches Match Duration card template)
         _buildGlassBox(
           isDark: isDark,
@@ -4638,9 +4961,17 @@ class _BookingsViewState extends State<BookingsView> {
                           ),
                         ),
                         HoldRepeatButton(
-                          enabled: _paxCount < 30,
+                          enabled: _paxCount <
+                              (_isOvernightBooking && _selectedRoomMap != null
+                                  ? (int.tryParse(_selectedRoomMap!['max_guests'] ?? '') ?? 30)
+                                      .clamp(1, 30)
+                                  : 30),
                           onStep: () {
-                            if (_paxCount < 30) setState(() => _paxCount++);
+                            final maxCap = _isOvernightBooking && _selectedRoomMap != null
+                                ? (int.tryParse(_selectedRoomMap!['max_guests'] ?? '') ?? 30)
+                                    .clamp(1, 30)
+                                : 30;
+                            if (_paxCount < maxCap) setState(() => _paxCount++);
                           },
                           child: Container(
                             width: 32,
@@ -4687,11 +5018,11 @@ class _BookingsViewState extends State<BookingsView> {
                             ),
                           ),
                           Text(
-                            'Check-out: ${_selectedCalendarDate.add(Duration(days: _nightsCount)).day}/${_selectedCalendarDate.add(Duration(days: _nightsCount)).month}/${_selectedCalendarDate.add(Duration(days: _nightsCount)).year}',
-                            style: const TextStyle(
+                            '${'booking.stay_checkout_label'.tr()}: ${_fmtDayShortDate(_checkOutDate)}',
+                            style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
-                              color: Color(0xFF3B82F6),
+                              color: _accentPrimary,
                             ),
                           ),
                         ],
@@ -4701,7 +5032,10 @@ class _BookingsViewState extends State<BookingsView> {
                           GestureDetector(
                             onTap: () {
                               if (_nightsCount > 1) {
-                                setState(() => _nightsCount--);
+                                setState(() {
+                                  _nightsCount--;
+                                  _awaitingCheckOutTap = false;
+                                });
                                 _refreshBookingVoucher();
                               }
                             },
@@ -4738,15 +5072,18 @@ class _BookingsViewState extends State<BookingsView> {
                           GestureDetector(
                             onTap: () {
                               if (_nightsCount < 30) {
-                                setState(() => _nightsCount++);
+                                setState(() {
+                                  _nightsCount++;
+                                  _awaitingCheckOutTap = false;
+                                });
                                 _refreshBookingVoucher();
                               }
                             },
                             child: Container(
                               width: 32,
                               height: 32,
-                              decoration: const BoxDecoration(
-                                color: Color(0xFF3B82F6),
+                              decoration: BoxDecoration(
+                                color: _accentPrimary,
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -5361,19 +5698,30 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   Widget _buildStepTwoServicesAndAddons(bool isDark) {
+    final bool isStayAddonsMode = _isOvernightBooking && _hasDbRoomPricing;
     return Column(
       key: const ValueKey(1),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (_servicesList.isNotEmpty) ...[
           Text(
-            _mainServiceTitle,
+            isStayAddonsMode ? _addonsTitle : _mainServiceTitle,
             style: TextStyle(
               fontSize: 15.5,
               fontWeight: FontWeight.w700,
               color: isDark ? Colors.white : const Color(0xFF0F172A),
             ),
           ),
+          if (isStayAddonsMode) ...[
+            const SizedBox(height: 3),
+            Text(
+              'booking.stay_optional_addons_hint'.tr(),
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark ? Colors.white54 : const Color(0xFF64748B),
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           ...List.generate(
             _servicesList.length,
@@ -5386,15 +5734,53 @@ class _BookingsViewState extends State<BookingsView> {
             ),
           ),
         ] else if (_addonsList.isEmpty && _isOvernightBooking) ...[
-          Text(
-            'booking.stay_optional_addons_hint'.tr(),
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
-              color: isDark ? Colors.white54 : const Color(0xFF64748B),
+          _buildGlassBox(
+            isDark: isDark,
+            radius: 18,
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+                    size: 18,
+                    color: _accentPrimary,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'booking.stay_ready_addons_title'.tr(),
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'booking.stay_ready_addons_desc'.tr(),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.35,
+                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 12),
         ],
         if (_addonsList.isNotEmpty) ...[
           const SizedBox(height: 18),
@@ -5548,21 +5934,47 @@ class _BookingsViewState extends State<BookingsView> {
                 isDark,
               ),
               const SizedBox(height: 10),
-              _buildSummaryRow(
-                "booking.date_label".tr(),
-                "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}",
-                HugeIcons.strokeRoundedCalendar03,
-                isDark,
-              ),
-              const SizedBox(height: 10),
-              _buildSummaryRow(
-                _isFacilityBooking
-                    ? "booking.match_window_label".tr()
-                    : "booking.time_label".tr(),
-                _selectedTimeRangeLabel,
-                HugeIcons.strokeRoundedClock01,
-                isDark,
-              ),
+              if (_isOvernightBooking) ...[
+                _buildSummaryRow(
+                  'booking.stay_checkin_label'.tr(),
+                  '${_fmtDayShortDate(_selectedCalendarDate)} • $_stayCheckInTime',
+                  HugeIcons.strokeRoundedCalendar03,
+                  isDark,
+                ),
+                const SizedBox(height: 10),
+                _buildSummaryRow(
+                  'booking.stay_checkout_label'.tr(),
+                  '${_fmtDayShortDate(_checkOutDate)} • $_stayCheckOutTime',
+                  HugeIcons.strokeRoundedCalendar03,
+                  isDark,
+                ),
+                const SizedBox(height: 10),
+                _buildSummaryRow(
+                  _bookingType == BookingType.petHotel
+                      ? 'booking.stay_pets_summary_label'.tr()
+                      : 'booking.stay_guests_summary_label'.tr(),
+                  (_stayProfile?.capacityUnitKey ?? 'customer.stay_guests_badge')
+                      .tr(args: ['$_paxCount']),
+                  HugeIcons.strokeRoundedUserGroup,
+                  isDark,
+                ),
+              ] else ...[
+                _buildSummaryRow(
+                  "booking.date_label".tr(),
+                  "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}",
+                  HugeIcons.strokeRoundedCalendar03,
+                  isDark,
+                ),
+                const SizedBox(height: 10),
+                _buildSummaryRow(
+                  _isFacilityBooking
+                      ? "booking.match_window_label".tr()
+                      : "booking.time_label".tr(),
+                  _selectedTimeRangeLabel,
+                  HugeIcons.strokeRoundedClock01,
+                  isDark,
+                ),
+              ],
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Divider(
@@ -6429,9 +6841,10 @@ class _BookingsViewState extends State<BookingsView> {
                           category: _fullServiceSummary,
                           shopImage: widget.shopImage,
                           providerName: providerName,
-                          date:
-                              "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}",
-                          time: _times[_selectedTimeIndex],
+                          date: _isOvernightBooking
+                              ? '${_fmtDayShortDate(_selectedCalendarDate)} → ${_fmtDayShortDate(_checkOutDate)}'
+                              : "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}",
+                          time: _effectiveTargetTime,
                           totalPrice: "RM$_totalPriceLabel",
                           bookingId: _generatedBookingId,
                           status: 'pending',
@@ -6448,13 +6861,13 @@ class _BookingsViewState extends State<BookingsView> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(vertical: 15),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF3B82F6), Color(0xFF1D4ED8)],
+                      gradient: LinearGradient(
+                        colors: [_accentPrimary, _accentSecondary],
                       ),
                       borderRadius: BorderRadius.circular(18),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF2563EB).withValues(alpha: 0.35),
+                          color: _accentSecondary.withValues(alpha: 0.35),
                           blurRadius: 14,
                           offset: const Offset(0, 5),
                         ),

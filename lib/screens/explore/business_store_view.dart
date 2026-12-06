@@ -891,13 +891,18 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
       return;
     }
 
+    final resolvedBookingCategory = _stayProfile?.id ??
+        ((_syncedBusinessType ?? '').trim().isNotEmpty
+            ? _syncedBusinessType!.trim()
+            : _shopCategory);
+
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => BookingsView(
           shopId: widget.shop['id']?.toString() ?? '1',
           shopName: _shopName,
-          category: _shopCategory,
+          category: resolvedBookingCategory,
           shopImage: _coverUrl.isNotEmpty ? _coverUrl : (_logoUrl.isNotEmpty ? _logoUrl : (widget.shop['image'] ?? '')),
           initialCourtId: initialCourtId,
           initialRoomId: initialRoomId,

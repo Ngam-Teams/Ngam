@@ -1194,7 +1194,21 @@
     "room_units_left": "{} left",
     "stay_optional_addons_hint": "Optional packages & preferences",
     "pet_cabins_not_configured_title": "Pet Cabins Not Set Up Yet",
-    "pet_cabins_not_configured_desc": "This pet hotel has not listed its boarding cabins or suites yet. Please check back soon or chat with the caretaker."
+    "pet_cabins_not_configured_desc": "This pet hotel has not listed its boarding cabins or suites yet. Please check back soon or chat with the caretaker.",
+    "step_stay": "Stay",
+    "step_addons": "Add-ons",
+    "stay_dates_title": "Stay Dates",
+    "stay_date_range_sub": "Tap check-in, then tap check-out date",
+    "stay_tap_checkout_hint": "Now tap your check-out date on the calendar",
+    "stay_checkin_label": "Check-in",
+    "stay_checkout_label": "Check-out",
+    "stay_dates_available": "Available",
+    "stay_dates_full_badge": "Fully Booked",
+    "stay_dates_full": "Selected dates are fully booked for this unit. Please choose other dates or another unit.",
+    "stay_ready_addons_title": "Your Stay Is Ready",
+    "stay_ready_addons_desc": "No extra add-ons listed for this property. Add any special requests below or continue to confirm your booking.",
+    "stay_guests_summary_label": "Guests",
+    "stay_pets_summary_label": "Pets"
   },
   "queue": {
     "title": "My Queue Ticket",

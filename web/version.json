@@ -1,8 +1,8 @@
 {
-  "version": "1.0.239",
-  "build_number": 212,
-  "released_at": "2026-12-06T05:41:05Z",
+  "version": "1.0.240",
+  "build_number": 213,
+  "released_at": "2026-12-06T06:12:30Z",
   "changelog": [
-    "Seragamkan enjin penginapan bermalam merangkumi homestay, hotel, resort, chalet, roomstay, glamping & hotel kucing (pet_hotel) di bawah satu model modular StayProfileConfig pada kad premis Home, halaman kedai serta aliran tempahan dengan tema warna, label kapasiti, kemudahan dan inventori kabin/unit masa nyata."
+    "Baiki pengesanan jenis penginapan supaya tidak jatuh ke templat juruteknik, tambah pilihan tarikh daftar masuk & daftar keluar terus pada kalendar, sembunyikan slot masa sejam bagi penginapan bermalam, serta kemaskan aliran servis tambahan hingga pengesahan dan tiket."
   ]
 }

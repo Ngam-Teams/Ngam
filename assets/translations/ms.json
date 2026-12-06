@@ -1194,7 +1194,21 @@
     "room_units_left": "{} kosong",
     "stay_optional_addons_hint": "Pakej tambahan & pilihan bilik (pilihan)",
     "pet_cabins_not_configured_title": "Kabin Kucing Belum Ditetapkan",
-    "pet_cabins_not_configured_desc": "Hotel kucing ini belum menyenaraikan jenis kabin atau suite penginapannya lagi. Sila semak semula nanti atau hubungi penjaga."
+    "pet_cabins_not_configured_desc": "Hotel kucing ini belum menyenaraikan jenis kabin atau suite penginapannya lagi. Sila semak semula nanti atau hubungi penjaga.",
+    "step_stay": "Penginapan",
+    "step_addons": "Tambahan",
+    "stay_dates_title": "Tarikh Penginapan",
+    "stay_date_range_sub": "Ketik tarikh masuk, kemudian tarikh keluar",
+    "stay_tap_checkout_hint": "Sekarang ketik tarikh daftar keluar pada kalendar",
+    "stay_checkin_label": "Daftar Masuk",
+    "stay_checkout_label": "Daftar Keluar",
+    "stay_dates_available": "Tersedia",
+    "stay_dates_full_badge": "Penuh",
+    "stay_dates_full": "Tarikh pilihan sudah penuh untuk unit ini. Sila pilih tarikh lain atau unit lain.",
+    "stay_ready_addons_title": "Penginapan Anda Sedia",
+    "stay_ready_addons_desc": "Tiada servis tambahan disenaraikan untuk premis ini. Anda boleh nyatakan permintaan khas di bawah atau teruskan ke pengesahan.",
+    "stay_guests_summary_label": "Tetamu",
+    "stay_pets_summary_label": "Haiwan"
   },
   "queue": {
     "title": "Tiket Giliran Saya",
