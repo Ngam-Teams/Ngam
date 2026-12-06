@@ -62,6 +62,8 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   List<Map<String, dynamic>> _nearbyShops = [];
   List<ProductModel> _discoveryProducts = [];
   final Map<String, Map<String, dynamic>> _courtMetaById = {};
+  final Map<String, Map<String, dynamic>> _venueCardMetaById = {};
+  final Map<String, Map<String, dynamic>> _discoveryShopMetaById = {};
   List<Map<String, dynamic>> _liveVouchers = [];
   bool _isLoadingShops = true;
   bool _isLoadingDiscovery = true;
@@ -495,16 +497,31 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       }
 
       List<ProductModel>? cachedProducts;
-      final productsJson = prefs.getString('cached_discovery_products_v1');
+      final productsJson = prefs.getString('cached_discovery_products_v2');
       if (productsJson != null && productsJson.trim().isNotEmpty) {
         final List decoded = jsonDecode(productsJson);
         final list = decoded
             .whereType<Map>()
             .map((e) => ProductModel.fromJson(Map<String, dynamic>.from(e)))
-            .where((p) => p.name.trim().isNotEmpty && !p.isOutOfStock)
+            .where((p) =>
+                p.name.trim().isNotEmpty &&
+                !p.isOutOfStock &&
+                !p.id.startsWith('court::'))
             .toList();
         if (list.isNotEmpty) {
           cachedProducts = list;
+        }
+      }
+
+      final venueMetaJson = prefs.getString('cached_venue_card_meta_v2');
+      if (venueMetaJson != null && venueMetaJson.trim().isNotEmpty) {
+        final decodedMeta = jsonDecode(venueMetaJson);
+        if (decodedMeta is Map) {
+          decodedMeta.forEach((k, v) {
+            if (v is Map) {
+              _venueCardMetaById[k.toString()] = Map<String, dynamic>.from(v);
+            }
+          });
         }
       }
 
@@ -554,6 +571,8 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   }) {
     final shops = shopsOverride ?? _nearbyShops;
     final Map<String, Map<String, dynamic>> shopsById = {
+      for (final entry in _discoveryShopMetaById.entries)
+        entry.key: entry.value,
       for (final s in shops)
         if (s['id'] != null) s['id'].toString(): s,
     };
@@ -598,8 +617,14 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       if (products.isNotEmpty) {
         final serializedProducts = products.take(30).map((p) => p.toJson()).toList();
         await prefs.setString(
-          'cached_discovery_products_v1',
+          'cached_discovery_products_v2',
           jsonEncode(serializedProducts),
+        );
+      }
+      if (_venueCardMetaById.isNotEmpty) {
+        await prefs.setString(
+          'cached_venue_card_meta_v2',
+          jsonEncode(_venueCardMetaById),
         );
       }
       if (vouchers.isNotEmpty) {
@@ -737,6 +762,20 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   }
 
   void _openDiscoveryItem(ProductModel product, Map<String, dynamic> shop) {
+    if (product.id.startsWith('venue_court::') ||
+        product.id.startsWith('venue_stay::')) {
+      unawaited(
+        HomePersonalizationService.instance.recordShopTap(shop),
+      );
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => BusinessStoreView(shop: shop),
+        ),
+      );
+      return;
+    }
+
     unawaited(
       HomePersonalizationService.instance.recordProductTap(
         product,
@@ -776,6 +815,43 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     );
   }
 
+  bool _isStayShop(Map<String, dynamic>? shop, Map? op) {
+    final bType = (op?['business_type'] ?? shop?['business_type'] ?? '')
+        .toString()
+        .toLowerCase()
+        .trim();
+    if (bType == 'pet_hotel') return false;
+    final cGroup = (op?['category_group'] ?? shop?['category_group'] ?? '')
+        .toString()
+        .toLowerCase()
+        .trim();
+    if (cGroup == 'stay') return true;
+    const stayTypes = {
+      'hotel',
+      'homestay',
+      'chalet',
+      'roomstay',
+      'resort',
+      'glamping',
+    };
+    if (stayTypes.contains(bType)) return true;
+    final rawRooms = op?['rooms'];
+    if (rawRooms is List && rawRooms.isNotEmpty) return true;
+    final ind = (shop?['business_industry'] ?? shop?['category'] ?? '')
+        .toString()
+        .toLowerCase();
+    if (ind.contains('pet') || ind.contains('kucing') || ind.contains('haiwan')) {
+      return false;
+    }
+    return ind.contains('hotel') ||
+        ind.contains('homestay') ||
+        ind.contains('chalet') ||
+        ind.contains('roomstay') ||
+        ind.contains('resort') ||
+        ind.contains('glamping') ||
+        ind.contains('penginapan');
+  }
+
   Future<void> _fetchHomeDiscoveryData({bool isRetry = false}) async {
     try {
       final client = Supabase.instance.client;
@@ -797,13 +873,22 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         client
             .from('business_settings')
             .select('business_id, operating_hours')
-            .limit(40)
+            .limit(60)
+            .catchError((_) => <dynamic>[]),
+        client
+            .from('businesses')
+            .select(
+              'id, business_name, trading_name, business_industry, business_type, category_group, business_cover_url, business_logo_url, address_line, address',
+            )
+            .eq('status', 'active')
+            .limit(120)
             .catchError((_) => <dynamic>[]),
       ]).timeout(const Duration(seconds: 7));
 
       final rawProducts = results[0] as List;
       final rawVouchers = results[1] as List;
       final rawSettings = results[2] as List;
+      final rawBusinesses = results[3] as List;
       final now = DateTime.now();
 
       final parsedProducts = rawProducts
@@ -812,23 +897,85 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           .where((p) => p.name.trim().isNotEmpty && !p.isOutOfStock)
           .toList();
 
-      // Convert active sports/futsal courts from business_settings.operating_hours['courts']
-      // into discovery service cards so they appear seamlessly on Ngam Home!
-      final Map<String, Map<String, dynamic>> shopsById = {
-        for (final s in _nearbyShops)
-          if (s['id'] != null) s['id'].toString(): s,
-      };
-      final List<ProductModel> courtDiscoveryItems = [];
+      // Merge active business metadata with _nearbyShops (keeping calculated distances)
+      final Map<String, Map<String, dynamic>> shopsById = {};
+      for (final row in rawBusinesses.whereType<Map>()) {
+        final m = Map<String, dynamic>.from(row);
+        final id = m['id']?.toString() ?? '';
+        if (id.isEmpty) continue;
+        m['name'] = m['business_name'] ?? m['trading_name'] ?? m['name'] ?? 'Ngam Partner';
+        m['category'] = m['business_industry'] ?? m['category'] ?? 'Service';
+        shopsById[id] = m;
+      }
+      for (final s in _nearbyShops) {
+        final id = s['id']?.toString() ?? '';
+        if (id.isEmpty) continue;
+        final prev = shopsById[id];
+        shopsById[id] = prev != null ? {...prev, ...s} : Map<String, dynamic>.from(s);
+      }
+
+      _discoveryShopMetaById
+        ..clear()
+        ..addAll(shopsById);
+
+      final Map<String, Map<String, dynamic>> opHoursByBiz = {};
       for (final row in rawSettings.whereType<Map>()) {
         final bizId = row['business_id']?.toString() ?? '';
         final op = row['operating_hours'];
-        if (bizId.isEmpty || op is! Map) continue;
+        if (bizId.isNotEmpty && op is Map) {
+          opHoursByBiz[bizId] = Map<String, dynamic>.from(op);
+        }
+      }
+
+      // 1. Aggregate active Sports / Futsal Courts into 1 Smart Venue Card per venue
+      final List<ProductModel> venueCourtItems = [];
+      for (final entry in opHoursByBiz.entries) {
+        final bizId = entry.key;
+        final op = entry.value;
         final rawCourts = op['courts'];
         if (rawCourts is! List || rawCourts.isEmpty) continue;
         final shop = shopsById[bizId];
-        final shopCover = (shop?['business_cover_url'] ?? shop?['image'] ?? shop?['business_logo_url'] ?? '').toString();
-        final bizType = (op['business_type'] ?? shop?['business_type'] ?? '').toString().toLowerCase();
-        final categoryLabel = bizType.contains('futsal')
+        if (shop == null) continue;
+
+        final List<Map<String, dynamic>> activeCourts = [];
+        double minRate = 0.0;
+        final Set<double> distinctRates = {};
+        final List<String> uniqueSurfaces = [];
+        bool hasIndoor = false;
+        bool hasLed = false;
+        String firstCourtImg = '';
+
+        for (final rawC in rawCourts.whereType<Map>()) {
+          if (rawC['is_active'] == false) continue;
+          final c = Map<String, dynamic>.from(rawC);
+          final cName = (c['name'] ?? '').toString().trim();
+          if (cName.isEmpty) continue;
+          activeCourts.add(c);
+          final r = (c['hourly_rate'] as num?)?.toDouble() ?? 0.0;
+          if (r > 0) {
+            distinctRates.add(r);
+            if (minRate == 0.0 || r < minRate) minRate = r;
+          }
+          final surf = (c['surface'] ?? '').toString().trim();
+          if (surf.isNotEmpty && !uniqueSurfaces.contains(surf)) {
+            uniqueSurfaces.add(surf);
+          }
+          if (c['is_indoor'] == true) hasIndoor = true;
+          if (c['has_led'] == true) hasLed = true;
+          final img = (c['image_url'] ?? '').toString().trim();
+          if (firstCourtImg.isEmpty && img.isNotEmpty) firstCourtImg = img;
+        }
+        if (activeCourts.isEmpty) continue;
+
+        final shopName = (shop['business_name'] ?? shop['name'] ?? 'Sports Venue').toString().trim();
+        final shopCover = (shop['business_cover_url'] ?? '').toString().trim();
+        final shopLogo = (shop['business_logo_url'] ?? shop['image'] ?? '').toString().trim();
+        final bestImg = shopCover.isNotEmpty
+            ? shopCover
+            : (firstCourtImg.isNotEmpty ? firstCourtImg : shopLogo);
+
+        final bizType = (op['business_type'] ?? shop['business_type'] ?? '').toString().toLowerCase();
+        final sportLabel = bizType.contains('futsal')
             ? 'Futsal'
             : bizType.contains('badminton')
                 ? 'Badminton'
@@ -844,39 +991,168 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                                     ? 'Swimming'
                                     : bizType.contains('sports_complex')
                                         ? 'Sports Complex'
-                                        : 'Sports';
+                                        : 'customer.badge_sports'.tr();
 
-        for (final c in rawCourts.whereType<Map>()) {
-          if (c['is_active'] == false) continue;
-          final cName = (c['name'] ?? '').toString().trim();
-          if (cName.isEmpty) continue;
-          final cId = (c['id'] ?? cName).toString();
-          final dayRate = (c['hourly_rate'] as num?)?.toDouble() ?? 0.0;
-          final surface = (c['surface'] ?? '').toString().trim();
-          final cImg = (c['image_url'] ?? '').toString().trim();
-          _courtMetaById['court::$cId'] = Map<String, dynamic>.from(c);
-          courtDiscoveryItems.add(
-            ProductModel(
-              id: 'court::$cId',
-              shopId: bizId,
-              name: cName,
-              description: surface,
-              price: dayRate,
-              category: categoryLabel,
-              imageUrl: cImg.isNotEmpty ? cImg : shopCover,
-              itemType: 'service',
-              durationMinutes: 60,
-              isActive: true,
-              stock: 99,
-              trackInventory: false,
-            ),
-          );
-        }
+        final keyId = 'venue_court::$bizId';
+        _venueCardMetaById[keyId] = {
+          'kind': 'court_venue',
+          'count': activeCourts.length,
+          'surfaces': uniqueSurfaces.take(2).toList(),
+          'has_indoor': hasIndoor,
+          'has_led': hasLed,
+          'has_from': distinctRates.length > 1 || activeCourts.length > 1,
+        };
+        venueCourtItems.add(
+          ProductModel(
+            id: keyId,
+            shopId: bizId,
+            name: shopName,
+            description: uniqueSurfaces.join(' · '),
+            price: minRate,
+            category: sportLabel,
+            imageUrl: bestImg,
+            itemType: 'service',
+            durationMinutes: 60,
+            isActive: true,
+            stock: 99,
+            trackInventory: false,
+          ),
+        );
       }
 
+      // 2. Aggregate Stay / Accommodation Properties (1 Smart Property Card per premis)
+      final Set<String> stayShopIds = {};
+      final List<ProductModel> venueStayItems = [];
+      for (final entry in shopsById.entries) {
+        final bizId = entry.key;
+        final shop = entry.value;
+        final op = opHoursByBiz[bizId];
+        if (!_isStayShop(shop, op)) continue;
+        stayShopIds.add(bizId);
+
+        final rawRooms = op?['rooms'];
+        final List<Map<String, dynamic>> activeRooms = (rawRooms is List)
+            ? rawRooms
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .where((r) => r['is_active'] != false && (r['name'] ?? '').toString().trim().isNotEmpty)
+                .toList()
+            : const [];
+
+        final fallbackStayServices = activeRooms.isEmpty
+            ? parsedProducts.where((p) => p.shopId == bizId && p.isService).toList()
+            : const <ProductModel>[];
+
+        double minNightRate = 0.0;
+        final Set<double> distinctRates = {};
+        int totalUnits = 0;
+        int maxBedrooms = 0;
+        int maxGuests = 0;
+        bool hasWholeUnit = false;
+        bool hasRoomType = false;
+        final List<String> uniqueAmenities = [];
+        String firstRoomImg = '';
+
+        for (final r in activeRooms) {
+          final rate = (r['night_rate'] as num?)?.toDouble() ?? 0.0;
+          if (rate > 0) {
+            distinctRates.add(rate);
+            if (minNightRate == 0.0 || rate < minNightRate) minNightRate = rate;
+          }
+          final u = (r['units_count'] as num?)?.toInt() ?? 1;
+          totalUnits += u > 0 ? u : 1;
+          final beds = (r['bedrooms'] as num?)?.toInt() ?? 0;
+          if (beds > maxBedrooms) maxBedrooms = beds;
+          final guests = (r['max_guests'] as num?)?.toInt() ?? 0;
+          if (guests > maxGuests) maxGuests = guests;
+          if ((r['unit_mode'] ?? 'room').toString() == 'whole_unit') {
+            hasWholeUnit = true;
+          } else {
+            hasRoomType = true;
+          }
+          if (r['amenities'] is List) {
+            for (final a in r['amenities'] as List) {
+              final ak = a.toString().trim();
+              if (ak.isNotEmpty && !uniqueAmenities.contains(ak)) {
+                uniqueAmenities.add(ak);
+              }
+            }
+          }
+          final rImg = (r['image_url'] ?? '').toString().trim();
+          if (firstRoomImg.isEmpty && rImg.isNotEmpty) firstRoomImg = rImg;
+        }
+
+        if (activeRooms.isEmpty && fallbackStayServices.isNotEmpty) {
+          for (final p in fallbackStayServices) {
+            if (p.minPrice > 0) {
+              distinctRates.add(p.minPrice);
+              if (minNightRate == 0.0 || p.minPrice < minNightRate) {
+                minNightRate = p.minPrice;
+              }
+            }
+            if (p.maxPax > maxGuests) maxGuests = p.maxPax;
+            if (firstRoomImg.isEmpty && p.imageUrl.trim().isNotEmpty) {
+              firstRoomImg = p.imageUrl.trim();
+            }
+          }
+          totalUnits = fallbackStayServices.length;
+        }
+
+        final int unitTypeCount = activeRooms.isNotEmpty
+            ? activeRooms.length
+            : fallbackStayServices.length;
+        final shopName = (shop['business_name'] ?? shop['name'] ?? 'Penginapan Ngam').toString().trim();
+        final shopCover = (shop['business_cover_url'] ?? '').toString().trim();
+        final shopLogo = (shop['business_logo_url'] ?? shop['image'] ?? '').toString().trim();
+        final bestImg = shopCover.isNotEmpty
+            ? shopCover
+            : (firstRoomImg.isNotEmpty ? firstRoomImg : shopLogo);
+
+        final bType = (op?['business_type'] ?? shop['business_type'] ?? '').toString().toLowerCase().trim();
+        final formattedCat = NgamCategoryCatalog.formatShopLabel(shop);
+        final stayBadgeLabel = formattedCat.isNotEmpty && formattedCat.toLowerCase() != 'service'
+            ? formattedCat
+            : 'customer.badge_stay'.tr();
+        final bool isWholeUnit = hasWholeUnit && !hasRoomType ||
+            (!hasRoomType && (bType == 'homestay' || bType == 'chalet' || bType == 'glamping'));
+
+        final keyId = 'venue_stay::$bizId';
+        _venueCardMetaById[keyId] = {
+          'kind': 'stay_venue',
+          'count': unitTypeCount,
+          'total_units': totalUnits,
+          'is_whole_unit': isWholeUnit,
+          'bedrooms': maxBedrooms,
+          'max_guests': maxGuests,
+          'amenities': uniqueAmenities.take(2).toList(),
+          'has_from': unitTypeCount > 1 || distinctRates.length > 1,
+        };
+        venueStayItems.add(
+          ProductModel(
+            id: keyId,
+            shopId: bizId,
+            name: shopName,
+            description: stayBadgeLabel,
+            price: minNightRate,
+            category: stayBadgeLabel,
+            imageUrl: bestImg,
+            itemType: 'service',
+            durationMinutes: 1440,
+            isActive: true,
+            stock: 99,
+            trackInventory: false,
+          ),
+        );
+      }
+
+      final nonStayParsedProducts = parsedProducts
+          .where((p) => !(stayShopIds.contains(p.shopId) && p.isService))
+          .toList();
+
       final combinedProducts = <ProductModel>[
-        ...courtDiscoveryItems,
-        ...parsedProducts,
+        ...venueCourtItems,
+        ...venueStayItems,
+        ...nonStayParsedProducts,
       ];
 
       final activeVouchers = rawVouchers
@@ -2432,6 +2708,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
 
   Widget _buildDealsBentoCard(bool isDark) {
     final Map<String, Map<String, dynamic>> shopById = {
+      ..._discoveryShopMetaById,
       for (final s in _nearbyShops)
         if (s['id'] != null) s['id'].toString(): s,
     };
@@ -2618,9 +2895,15 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               child: Text(
-                                product.id.startsWith('court::')
-                                    ? 'RM${product.minPrice.toStringAsFixed(2)}${'store.court_per_hour_compact'.tr()}'
-                                    : 'RM${product.minPrice.toStringAsFixed(2)}',
+                                (product.id.startsWith('venue_court::') || product.id.startsWith('court::'))
+                                    ? (product.minPrice > 0
+                                        ? 'RM${product.minPrice.toStringAsFixed(2)}${'store.court_per_hour_compact'.tr()}'
+                                        : 'customer.stay_check_rates'.tr())
+                                    : (product.id.startsWith('venue_stay::')
+                                        ? (product.minPrice > 0
+                                            ? 'customer.price_per_night'.tr(args: ['RM${product.minPrice.toStringAsFixed(0)}'])
+                                            : 'customer.stay_check_rates'.tr())
+                                        : 'RM${product.minPrice.toStringAsFixed(2)}'),
                                 maxLines: 1,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
@@ -2768,6 +3051,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     }
 
     final Map<String, Map<String, dynamic>> shopById = {
+      ..._discoveryShopMetaById,
       for (final s in _nearbyShops)
         if (s['id'] != null) s['id'].toString(): s,
     };
@@ -2795,9 +3079,10 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             }
             final product = filtered[index];
             final shop = shopById[product.shopId] ??
+                _discoveryShopMetaById[product.shopId] ??
                 {
                   'id': product.shopId,
-                  'name': 'Ngam Partner',
+                  'name': product.name.isNotEmpty ? product.name : 'Ngam Partner',
                   'category': product.category.isNotEmpty ? product.category : 'Service',
                 };
             return _buildDiscoveryProductCard(product, shop, isDark);
@@ -2906,14 +3191,123 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     Map<String, dynamic> shop,
     bool isDark,
   ) {
+    final bool isCourtVenue = product.id.startsWith('venue_court::');
+    final bool isStayVenue = product.id.startsWith('venue_stay::');
+    final bool isVenueCard = isCourtVenue || isStayVenue;
+    final Map<String, dynamic>? venueMeta =
+        isVenueCard ? _venueCardMetaById[product.id] : null;
     final bool isService = product.isService;
-    final Color typeColor = isService ? const Color(0xFF3B82F6) : const Color(0xFF10B981);
-    final String shopName = (shop['name'] ?? shop['business_name'] ?? 'Ngam').toString();
+    final Color typeColor = isCourtVenue
+        ? const Color(0xFF10B981)
+        : (isStayVenue
+            ? const Color(0xFF7C3AED)
+            : (isService ? const Color(0xFF3B82F6) : const Color(0xFF10B981)));
+    final String shopName =
+        (shop['name'] ?? shop['business_name'] ?? 'Ngam').toString();
     final dynamic distRaw = shop['distanceKm'];
     String distLabel = '';
     if (distRaw is num) {
       final d = distRaw.toDouble();
       distLabel = d < 1.0 ? '${(d * 1000).round()}m' : '${d.toStringAsFixed(1)}km';
+    }
+
+    final String topBadgeLabel = isCourtVenue
+        ? (product.category.isNotEmpty
+            ? product.category
+            : 'customer.badge_sports'.tr())
+        : (isStayVenue
+            ? (product.category.isNotEmpty
+                ? product.category
+                : 'customer.badge_stay'.tr())
+            : (isService
+                ? 'customer.badge_service'.tr()
+                : 'customer.badge_product'.tr()));
+
+    final List<String> venueChips = <String>[];
+    if (isCourtVenue && venueMeta != null) {
+      final int count = (venueMeta['count'] as num?)?.toInt() ?? 0;
+      if (count > 0) {
+        venueChips.add(
+          count == 1
+              ? 'customer.court_single_badge'.tr()
+              : 'customer.courts_count_badge'.tr(args: ['$count']),
+        );
+      }
+      final rawSurfaces = venueMeta['surfaces'];
+      if (rawSurfaces is List) {
+        for (final s in rawSurfaces) {
+          final text = s.toString().trim();
+          if (text.isNotEmpty && venueChips.length < 3) {
+            venueChips.add(text);
+          }
+        }
+      }
+      if (venueChips.length < 2 && venueMeta['has_indoor'] == true) {
+        venueChips.add('Indoor');
+      }
+    } else if (isStayVenue && venueMeta != null) {
+      final int count = (venueMeta['count'] as num?)?.toInt() ?? 0;
+      final bool isWholeUnit = venueMeta['is_whole_unit'] == true;
+      final int bedrooms = (venueMeta['bedrooms'] as num?)?.toInt() ?? 0;
+      final int maxGuests = (venueMeta['max_guests'] as num?)?.toInt() ?? 0;
+      if (isWholeUnit && count <= 1) {
+        if (bedrooms > 0) {
+          venueChips.add('customer.stay_bedrooms_badge'.tr(args: ['$bedrooms']));
+        }
+        if (maxGuests > 0 && venueChips.length < 2) {
+          venueChips.add('customer.stay_guests_badge'.tr(args: ['$maxGuests']));
+        }
+        if (venueChips.isEmpty) {
+          venueChips.add('customer.stay_whole_unit_badge'.tr());
+        }
+      } else {
+        if (count > 1) {
+          venueChips.add('customer.room_types_count_badge'.tr(args: ['$count']));
+        } else if (count == 1 && maxGuests > 0) {
+          venueChips.add('customer.stay_guests_badge'.tr(args: ['$maxGuests']));
+        } else if (isWholeUnit) {
+          venueChips.add('customer.stay_whole_unit_badge'.tr());
+        }
+      }
+      final rawAmenities = venueMeta['amenities'];
+      if (rawAmenities is List) {
+        for (final a in rawAmenities) {
+          final ak = a.toString().trim();
+          if (ak.isNotEmpty && venueChips.length < 3) {
+            venueChips.add('store.stay_amenity_$ak'.tr());
+          }
+        }
+      }
+    }
+
+    final bool hasFrom = venueMeta?['has_from'] == true;
+    final String priceLabel;
+    if (isCourtVenue) {
+      priceLabel = product.minPrice > 0
+          ? (hasFrom
+              ? 'customer.price_from_per_hour'.tr(args: [product.formattedMinPrice])
+              : '${product.formattedMinPrice}${'store.court_per_hour_compact'.tr()}')
+          : 'customer.stay_check_rates'.tr();
+    } else if (isStayVenue) {
+      priceLabel = product.minPrice > 0
+          ? (hasFrom
+              ? 'customer.price_from_per_night'.tr(args: [product.formattedMinPrice])
+              : 'customer.price_per_night'.tr(args: [product.formattedMinPrice]))
+          : 'customer.stay_check_rates'.tr();
+    } else if (product.id.startsWith('court::')) {
+      priceLabel = '${product.formattedMinPrice}${'store.court_per_hour_compact'.tr()}';
+    } else {
+      priceLabel = product.formattedMinPrice;
+    }
+
+    final String footerLabel;
+    if (isVenueCard) {
+      final city = (shop['address_city'] ?? shop['address_line'] ?? shop['address'] ?? '')
+          .toString()
+          .trim();
+      footerLabel = city.isNotEmpty ? city : topBadgeLabel;
+    } else {
+      footerLabel = shopName;
     }
 
     Widget imageFallback(double height) => Container(
@@ -2931,9 +3325,13 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           ),
           child: Center(
             child: HugeIcon(
-              icon: isService
-                  ? HugeIcons.strokeRoundedSparkles
-                  : HugeIcons.strokeRoundedStore01,
+              icon: isCourtVenue
+                  ? HugeIcons.strokeRoundedFootballPitch
+                  : (isStayVenue
+                      ? HugeIcons.strokeRoundedHotel01
+                      : (isService
+                          ? HugeIcons.strokeRoundedSparkles
+                          : HugeIcons.strokeRoundedStore01)),
               color: typeColor.withValues(alpha: 0.7),
               size: 28,
             ),
@@ -2993,9 +3391,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
-                              isService
-                                  ? 'customer.badge_service'.tr()
-                                  : 'customer.badge_product'.tr(),
+                              topBadgeLabel,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 9.5,
@@ -3040,6 +3436,46 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                       height: 1.25,
                     ),
                   ),
+                  if (venueChips.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Wrap(
+                      spacing: 4,
+                      runSpacing: 4,
+                      children: venueChips.map((chipText) {
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: typeColor.withValues(
+                              alpha: isDark ? 0.16 : 0.10,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: typeColor.withValues(alpha: 0.30),
+                              width: 0.7,
+                            ),
+                          ),
+                          child: Text(
+                            chipText,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isDark
+                                  ? (isStayVenue
+                                      ? const Color(0xFFC4B5FD)
+                                      : const Color(0xFF6EE7B7))
+                                  : typeColor,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              height: 1.1,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
                   const SizedBox(height: 6),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -3050,12 +3486,12 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            product.id.startsWith('court::')
-                                ? '${product.formattedMinPrice}${'store.court_per_hour_compact'.tr()}'
-                                : product.formattedMinPrice,
+                            priceLabel,
                             maxLines: 1,
-                            style: const TextStyle(
-                              color: Color(0xFF3B82F6),
+                            style: TextStyle(
+                              color: isVenueCard
+                                  ? typeColor
+                                  : const Color(0xFF3B82F6),
                               fontSize: 14.5,
                               fontWeight: FontWeight.w900,
                             ),
@@ -3083,14 +3519,16 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                   Row(
                     children: [
                       HugeIcon(
-                        icon: HugeIcons.strokeRoundedStore01,
+                        icon: isVenueCard
+                            ? HugeIcons.strokeRoundedLocation01
+                            : HugeIcons.strokeRoundedStore01,
                         color: isDark ? Colors.white38 : Colors.black38,
                         size: 11,
                       ),
                       const SizedBox(width: 4),
                       Expanded(
                         child: Text(
-                          shopName,
+                          footerLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

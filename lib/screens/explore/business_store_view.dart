@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/product_model.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/glass_nav_button.dart';
+import '../../widgets/ngam_network_image.dart';
 import '../../services/saved_service.dart';
 import '../../services/store_cart_service.dart';
 import 'business_products_view.dart';
@@ -90,6 +91,53 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     return name.contains('futsal') || cat.contains('futsal');
   }
 
+  bool get _isStayStore {
+    final bType = (_syncedBusinessType ??
+            _effectiveOperatingHours?['business_type']?.toString() ??
+            widget.shop['business_type']?.toString() ??
+            '')
+        .toLowerCase()
+        .trim();
+    if (bType == 'pet_hotel') return false;
+    final cGroup = (_effectiveOperatingHours?['category_group']?.toString() ??
+            widget.shop['category_group']?.toString() ??
+            '')
+        .toLowerCase()
+        .trim();
+    if (cGroup == 'stay') return true;
+    const stayTypes = {
+      'hotel',
+      'homestay',
+      'chalet',
+      'roomstay',
+      'resort',
+      'glamping',
+    };
+    if (stayTypes.contains(bType)) return true;
+    if (_activeRooms.isNotEmpty) return true;
+    final cat = _shopCategory.toLowerCase();
+    if (cat.contains('pet') || cat.contains('kucing') || cat.contains('haiwan')) {
+      return false;
+    }
+    return cat.contains('hotel') ||
+        cat.contains('homestay') ||
+        cat.contains('chalet') ||
+        cat.contains('roomstay') ||
+        cat.contains('resort') ||
+        cat.contains('glamping') ||
+        cat.contains('penginapan');
+  }
+
+  bool get _isWholeUnitStay {
+    final bType = (_syncedBusinessType ??
+            _effectiveOperatingHours?['business_type']?.toString() ??
+            widget.shop['business_type']?.toString() ??
+            '')
+        .toLowerCase()
+        .trim();
+    return bType == 'homestay' || bType == 'chalet' || bType == 'glamping';
+  }
+
   List<Map<String, dynamic>> get _activeCourts {
     final raw = _effectiveOperatingHours?['courts'];
     if (raw is! List) return const [];
@@ -97,6 +145,16 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .where((c) => c['is_active'] != false && (c['name'] ?? '').toString().trim().isNotEmpty)
+        .toList();
+  }
+
+  List<Map<String, dynamic>> get _activeRooms {
+    final raw = _effectiveOperatingHours?['rooms'];
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .where((r) => r['is_active'] != false && (r['name'] ?? '').toString().trim().isNotEmpty)
         .toList();
   }
 
@@ -848,7 +906,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     );
   }
 
-  void _openBookings({String? initialCourtId}) {
+  void _openBookings({String? initialCourtId, String? initialRoomId}) {
     final user = Supabase.instance.client.auth.currentUser;
     if (user == null) {
       showGlassToast(
@@ -869,6 +927,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           category: _shopCategory,
           shopImage: _coverUrl.isNotEmpty ? _coverUrl : (_logoUrl.isNotEmpty ? _logoUrl : (widget.shop['image'] ?? '')),
           initialCourtId: initialCourtId,
+          initialRoomId: initialRoomId,
         ),
       ),
     );
@@ -1036,11 +1095,18 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
   Widget _buildBookingEmptyStateCard(bool isDark, Color textPrimary, Color textSecondary) {
     final bool isFutsal = _isFutsalStore;
-    final Color accent = isFutsal ? const Color(0xFF10B981) : const Color(0xFF3B82F6);
-    final Color accentDark = isFutsal ? const Color(0xFF059669) : const Color(0xFF2563EB);
+    final bool isStay = !isFutsal && _isStayStore;
+    final Color accent = isFutsal
+        ? const Color(0xFF10B981)
+        : (isStay ? const Color(0xFF8B5CF6) : const Color(0xFF3B82F6));
+    final Color accentDark = isFutsal
+        ? const Color(0xFF059669)
+        : (isStay ? const Color(0xFF7C3AED) : const Color(0xFF2563EB));
     final dynamic heroIcon = isFutsal
         ? HugeIcons.strokeRoundedFootballPitch
-        : HugeIcons.strokeRoundedCalendar03;
+        : (isStay
+            ? HugeIcons.strokeRoundedHotel01
+            : HugeIcons.strokeRoundedCalendar03);
 
     Widget featurePill(dynamic icon, String label) {
       return Container(
@@ -1103,7 +1169,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             Text(
               isFutsal
                   ? 'store.booking_futsal_hero_title'.tr()
-                  : 'store.booking_hero_title'.tr(),
+                  : (isStay
+                      ? 'store.booking_stay_hero_title'.tr()
+                      : 'store.booking_hero_title'.tr()),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: textPrimary,
@@ -1115,7 +1183,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             Text(
               isFutsal
                   ? 'store.booking_futsal_hero_desc'.tr()
-                  : 'store.booking_hero_desc'.tr(),
+                  : (isStay
+                      ? 'store.booking_stay_hero_desc'.tr()
+                      : 'store.booking_hero_desc'.tr()),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: textSecondary,
@@ -1161,7 +1231,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                 label: Text(
                   isFutsal
                       ? 'store.booking_futsal_cta_btn'.tr()
-                      : 'store.booking_cta_btn'.tr(),
+                      : (isStay
+                          ? 'store.booking_stay_cta_btn'.tr()
+                          : 'store.booking_cta_btn'.tr()),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 15,
@@ -1196,6 +1268,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     final bool isIndoor = court['is_indoor'] == true;
     final bool hasLed = court['has_led'] == true;
 
+    final String courtImg = (court['image_url'] ?? '').toString().trim();
+
     Widget tagPill(String label, Color color) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
           decoration: BoxDecoration(
@@ -1225,8 +1299,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 48,
+                  height: 48,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
@@ -1237,13 +1311,29 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(color: emerald.withValues(alpha: 0.4)),
                   ),
-                  child: const Center(
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedFootballPitch,
-                      color: emerald,
-                      size: 22,
-                    ),
-                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: courtImg.isNotEmpty
+                      ? NgamNetworkImage(
+                          imageUrl: courtImg,
+                          width: 48,
+                          height: 48,
+                          cacheWidth: 200,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_) => const Center(
+                            child: HugeIcon(
+                              icon: HugeIcons.strokeRoundedFootballPitch,
+                              color: emerald,
+                              size: 22,
+                            ),
+                          ),
+                        )
+                      : const Center(
+                          child: HugeIcon(
+                            icon: HugeIcons.strokeRoundedFootballPitch,
+                            color: emerald,
+                            size: 22,
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -1347,6 +1437,233 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             ),
                           ),
                         ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStoreStayRoomCard(
+    Map<String, dynamic> room,
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    const purple = Color(0xFF8B5CF6);
+    const purpleDark = Color(0xFF7C3AED);
+    final String roomId = (room['id'] ?? room['name'] ?? '').toString();
+    final String unitMode = (room['unit_mode'] ?? 'room').toString();
+    final String name = (room['name'] ?? '').toString().trim();
+    final String bedType = (room['bed_type'] ?? '').toString().trim();
+    final double nightRate = (room['night_rate'] as num?)?.toDouble() ?? 0.0;
+    final double weekendRate = (room['weekend_rate'] as num?)?.toDouble() ?? 0.0;
+    final int maxGuests = (room['max_guests'] as num?)?.toInt() ?? 2;
+    final int bedrooms = (room['bedrooms'] as num?)?.toInt() ?? 1;
+    final int bathrooms = (room['bathrooms'] as num?)?.toInt() ?? 1;
+    final int unitsCount = (room['units_count'] as num?)?.toInt() ?? 1;
+    final String checkIn = (room['check_in_time'] ?? '15:00').toString().trim();
+    final String checkOut = (room['check_out_time'] ?? '12:00').toString().trim();
+    final String roomImg = (room['image_url'] ?? '').toString().trim();
+    final List<String> amenities = (room['amenities'] is List)
+        ? (room['amenities'] as List).map((e) => e.toString()).toList()
+        : const [];
+
+    Widget tagPill(String label, Color color) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: isDark ? 0.15 : 0.1),
+            borderRadius: BorderRadius.circular(100),
+            border: Border.all(color: color.withValues(alpha: 0.35), width: 0.8),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: isDark ? color : purpleDark,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        );
+
+    return GestureDetector(
+      onTap: () => _openBookings(initialRoomId: roomId),
+      child: _glassBox(
+        isDark: isDark,
+        radius: 22,
+        padding: const EdgeInsets.all(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        purple.withValues(alpha: 0.24),
+                        purpleDark.withValues(alpha: 0.12),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: purple.withValues(alpha: 0.4)),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: roomImg.isNotEmpty
+                      ? NgamNetworkImage(
+                          imageUrl: roomImg,
+                          width: 64,
+                          height: 64,
+                          cacheWidth: 240,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_) => Center(
+                            child: HugeIcon(
+                              icon: unitMode == 'whole_unit'
+                                  ? HugeIcons.strokeRoundedHome11
+                                  : HugeIcons.strokeRoundedBedDouble,
+                              color: purple,
+                              size: 24,
+                            ),
+                          ),
+                        )
+                      : Center(
+                          child: HugeIcon(
+                            icon: unitMode == 'whole_unit'
+                                ? HugeIcons.strokeRoundedHome11
+                                : HugeIcons.strokeRoundedBedDouble,
+                            color: purple,
+                            size: 24,
+                          ),
+                        ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: textPrimary,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      if (bedType.isNotEmpty) ...[
+                        const SizedBox(height: 3),
+                        Text(
+                          bedType,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: textSecondary, fontSize: 12),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [purple, purpleDark]),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                  child: Text(
+                    'store.stay_book_btn'.tr(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                tagPill(
+                  unitMode == 'whole_unit'
+                      ? 'store.stay_whole_unit_tag'.tr()
+                      : 'store.stay_room_tag'.tr(),
+                  const Color(0xFFA78BFA),
+                ),
+                tagPill(
+                  'store.stay_guests_pill'.tr(args: ['$maxGuests']),
+                  const Color(0xFF38BDF8),
+                ),
+                tagPill(
+                  'store.stay_bedrooms_pill'.tr(args: ['$bedrooms']),
+                  const Color(0xFF34D399),
+                ),
+                tagPill(
+                  'store.stay_bathrooms_pill'.tr(args: ['$bathrooms']),
+                  const Color(0xFF60A5FA),
+                ),
+                if (unitsCount > 1)
+                  tagPill(
+                    'store.stay_units_avail_pill'.tr(args: ['$unitsCount']),
+                    const Color(0xFFF472B6),
+                  ),
+                tagPill(
+                  'store.stay_checkin_out_pill'.tr(args: [checkIn, checkOut]),
+                  purple,
+                ),
+                for (final ak in amenities.take(3))
+                  tagPill('store.stay_amenity_$ak'.tr(), textSecondary),
+              ],
+            ),
+            if (nightRate > 0) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Text(
+                    'RM${_fmtCourtMoney(nightRate)}',
+                    style: const TextStyle(
+                      color: purple,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    'store.stay_per_night'.tr(),
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (weekendRate > 0) ...[
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.16 : 0.12),
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.38),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Text(
+                        'store.stay_weekend_rate'.tr(args: [_fmtCourtMoney(weekendRate)]),
+                        style: TextStyle(
+                          color: isDark ? const Color(0xFFFDE68A) : const Color(0xFFB45309),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ],
@@ -1635,6 +1952,20 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           ),
         );
       }
+      if (_activeRooms.isNotEmpty && _selectedCategory == 'All items') {
+        return ListView.separated(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 40),
+          itemCount: _activeRooms.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 12),
+          itemBuilder: (context, index) => _buildStoreStayRoomCard(
+            _activeRooms[index],
+            isDark,
+            textPrimary,
+            textSecondary,
+          ),
+        );
+      }
       if (_enableBooking && !_enableWalkIn && _selectedCategory == 'All items') {
         return Center(
           child: SingleChildScrollView(
@@ -1877,9 +2208,15 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             child: _buildQuickActionButton(
                               icon: _isFutsalStore
                                   ? HugeIcons.strokeRoundedFootballPitch
-                                  : HugeIcons.strokeRoundedCalendar03,
+                                  : (_isStayStore
+                                      ? HugeIcons.strokeRoundedHotel01
+                                      : HugeIcons.strokeRoundedCalendar03),
                               label: AppLocalizations.of(context)?.bookNow ?? 'Book Slot',
-                              color: _isFutsalStore ? const Color(0xFF10B981) : Colors.blue,
+                              color: _isFutsalStore
+                                  ? const Color(0xFF10B981)
+                                  : (_isStayStore
+                                      ? const Color(0xFF8B5CF6)
+                                      : Colors.blue),
                               onTap: _openBookings,
                               isDark: isDark,
                               textPrimary: textPrimary,
@@ -2198,9 +2535,15 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                           child: _buildQuickActionButton(
                             icon: _isFutsalStore
                                 ? HugeIcons.strokeRoundedFootballPitch
-                                : HugeIcons.strokeRoundedCalendar03,
+                                : (_isStayStore
+                                    ? HugeIcons.strokeRoundedHotel01
+                                    : HugeIcons.strokeRoundedCalendar03),
                             label: AppLocalizations.of(context)?.bookNow ?? 'Book Slot',
-                            color: _isFutsalStore ? const Color(0xFF10B981) : Colors.blue,
+                            color: _isFutsalStore
+                                ? const Color(0xFF10B981)
+                                : (_isStayStore
+                                    ? const Color(0xFF8B5CF6)
+                                    : Colors.blue),
                             onTap: _openBookings,
                             isDark: isDark,
                             textPrimary: textPrimary,
@@ -2227,7 +2570,12 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         // 1b. Scrollable Sports / Futsal Court Cards (directly from database)
         if (_isSettingsLoaded && !_isLoading && _activeCourts.isNotEmpty)
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(20, 0, 20, _filteredProducts.isEmpty ? 100 : 20),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              0,
+              20,
+              (_filteredProducts.isEmpty && _activeRooms.isEmpty) ? 100 : 20,
+            ),
             sliver: SliverList(
               delegate: SliverChildBuilderDelegate(
                 (context, index) {
@@ -2265,6 +2613,49 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             ),
           ),
 
+        // 1c. Scrollable Stay Rooms / Homestay Unit Cards (directly from database)
+        if (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, _filteredProducts.isEmpty ? 100 : 20),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: [
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedHotel01,
+                            color: Color(0xFF8B5CF6),
+                            size: 16,
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            _isWholeUnitStay
+                                ? 'store.stay_homestay_section_title'.tr()
+                                : 'store.stay_rooms_section_title'.tr(),
+                            style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  final room = _activeRooms[index - 1];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _buildStoreStayRoomCard(room, isDark, textPrimary, textSecondary),
+                  );
+                },
+                childCount: _activeRooms.length + 1,
+              ),
+            ),
+          ),
+
         // 2. Product Grid or Empty State
         if (_isLoading || !_isSettingsLoaded)
           SliverPadding(
@@ -2294,7 +2685,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               },
             ),
           )
-        else if (_filteredProducts.isEmpty && _activeCourts.isEmpty)
+        else if (_filteredProducts.isEmpty && _activeCourts.isEmpty && _activeRooms.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Center(

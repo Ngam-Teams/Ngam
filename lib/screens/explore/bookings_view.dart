@@ -15,6 +15,7 @@ import '../../services/voucher_service.dart';
 import '../../widgets/voucher_selection_sheet.dart';
 import '../../widgets/customer_payment_modal.dart';
 import '../../widgets/hold_repeat_button.dart';
+import '../../widgets/ngam_network_image.dart';
 import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -43,6 +44,7 @@ class BookingsView extends StatefulWidget {
   final String? initialServiceId;
   final String? initialServiceName;
   final String? initialCourtId;
+  final String? initialRoomId;
 
   const BookingsView({
     super.key,
@@ -53,6 +55,7 @@ class BookingsView extends StatefulWidget {
     this.initialServiceId,
     this.initialServiceName,
     this.initialCourtId,
+    this.initialRoomId,
   });
 
   @override
@@ -88,6 +91,7 @@ class _BookingsViewState extends State<BookingsView> {
   late BookingType _bookingType;
   String _loadedBusinessType = '';
   int _facilityDurationHours = 1;
+  bool get _isHospitalityBooking => _bookingType == BookingType.hospitality;
   bool get _isOvernightBooking =>
       _bookingType == BookingType.hospitality || _bookingType == BookingType.petHotel;
   bool get _isFacilityBooking => _bookingType == BookingType.facility;
@@ -102,10 +106,16 @@ class _BookingsViewState extends State<BookingsView> {
         combined.contains('turf');
   }
 
-  Color get _accentPrimary =>
-      _isFacilityBooking ? const Color(0xFF10B981) : const Color(0xFF3B82F6);
-  Color get _accentSecondary =>
-      _isFacilityBooking ? const Color(0xFF059669) : const Color(0xFF2563EB);
+  Color get _accentPrimary => _isFacilityBooking
+      ? const Color(0xFF10B981)
+      : (_isHospitalityBooking
+          ? const Color(0xFF8B5CF6)
+          : const Color(0xFF3B82F6));
+  Color get _accentSecondary => _isFacilityBooking
+      ? const Color(0xFF059669)
+      : (_isHospitalityBooking
+          ? const Color(0xFF7C3AED)
+          : const Color(0xFF2563EB));
 
   int? _parseTimeToMinutes(String t) {
     final p = t.split(':');
@@ -155,6 +165,7 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   bool _dbCourtsLoaded = false;
+  bool _dbRoomsLoaded = false;
   String _openTimeLabel = '09:00';
   String _closeTimeLabel = '22:00';
 
@@ -178,6 +189,49 @@ class _BookingsViewState extends State<BookingsView> {
     if (c == null) return false;
     final rate = double.tryParse(c['hourly_rate'] ?? '') ?? 0.0;
     return rate > 0;
+  }
+
+  Map<String, String>? get _selectedRoomMap {
+    if (!_isHospitalityBooking || _staffs.isEmpty) return null;
+    final idx = _frontCardIndex.clamp(0, _staffs.length - 1);
+    return _staffs[idx];
+  }
+
+  bool get _hasDbRoomPricing {
+    final r = _selectedRoomMap;
+    if (r == null) return false;
+    final rate = double.tryParse(r['night_rate'] ?? '') ?? 0.0;
+    return rate > 0;
+  }
+
+  /// Calculates total stay price across `_nightsCount` starting at `_selectedCalendarDate`,
+  /// using weekend rate for Friday/Saturday/Sunday nights when configured.
+  double _calculateRoomTotalForIndex(int roomIdx) {
+    if (roomIdx < 0 || roomIdx >= _staffs.length) return 0.0;
+    final r = _staffs[roomIdx];
+    final double weekdayRate = double.tryParse(r['night_rate'] ?? '') ?? 0.0;
+    final double weekendRate = double.tryParse(r['weekend_rate'] ?? '') ?? 0.0;
+    if (weekdayRate <= 0) return 0.0;
+
+    final int nights = _nightsCount.clamp(1, 30);
+    if (weekendRate <= 0) {
+      return double.parse((weekdayRate * nights).toStringAsFixed(2));
+    }
+
+    double sum = 0.0;
+    for (int offset = 0; offset < nights; offset++) {
+      final nightDate = _selectedCalendarDate.add(Duration(days: offset));
+      final bool isWeekend = nightDate.weekday == DateTime.friday ||
+          nightDate.weekday == DateTime.saturday ||
+          nightDate.weekday == DateTime.sunday;
+      sum += isWeekend ? weekendRate : weekdayRate;
+    }
+    return double.parse(sum.toStringAsFixed(2));
+  }
+
+  double _calculateSelectedRoomTotal() {
+    if (!_isHospitalityBooking || _staffs.isEmpty) return 0.0;
+    return _calculateRoomTotalForIndex(_frontCardIndex.clamp(0, _staffs.length - 1));
   }
 
   /// Calculates exact court rental total for a specific court index across
@@ -1040,6 +1094,9 @@ class _BookingsViewState extends State<BookingsView> {
     if (_isFacilityBooking && _hasDbCourtPricing) {
       total += _calculateSelectedCourtTotal();
     }
+    if (_isHospitalityBooking && _hasDbRoomPricing) {
+      total += _calculateSelectedRoomTotal();
+    }
     for (int i in _selectedServices) {
       if (i >= 0 && i < _servicesList.length) {
         total += _parseMoney(_servicesList[i]["price"] ?? '') * _serviceMultiplier(i);
@@ -1331,12 +1388,12 @@ class _BookingsViewState extends State<BookingsView> {
     }
 
     if (isSpecificStaff) {
-      final String bStaffId = (b['staff_id'] ?? metaMap['court_id'] ?? metaMap['staff_id'] ?? '').toString().trim();
+      final String bStaffId = (b['staff_id'] ?? metaMap['room_id'] ?? metaMap['court_id'] ?? metaMap['staff_id'] ?? '').toString().trim();
       final String bProviderName = (metaMap['provider_name'] ?? '').toString().trim();
       final String lowerProvider = bProviderName.toLowerCase();
       final String lowerSelected = selectedStaffName.toLowerCase().trim();
 
-      // Exact staff UUID match -> definitely taken by this barber/staff regardless of service or name suffix!
+      // Exact staff UUID / court / room ID match -> taken by this resource
       if (bStaffId.isNotEmpty && selectedStaffId.isNotEmpty) {
         return bStaffId == selectedStaffId;
       }
@@ -1409,24 +1466,45 @@ class _BookingsViewState extends State<BookingsView> {
         selectedStaffId != 'any' &&
         !selectedStaffName.toLowerCase().contains('mana-mana');
 
-    // Semak jika slot masa pada tarikh (dan staf) tersebut telah ditempah orang lain
+    // Semak jika slot masa pada tarikh (dan staf/bilik/court) tersebut telah ditempah orang lain
     final int? singleSlotDur = _isFacilityBooking ? 60 : null;
     final bool isSlotTaken;
     if (isSpecificStaff) {
-      isSlotTaken = _slotRows.any((b) {
-        if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
-          return false; // Jangan kunci slot yang sedang dipegang oleh pengguna ini sendiri
-        }
-        return _rowTakesSlot(
-          b,
-          targetDate,
-          timeStr,
-          true,
-          selectedStaffId,
-          selectedStaffName,
-          checkDurationMins: singleSlotDur,
-        );
-      });
+      final int roomUnits = (_isHospitalityBooking && _hasDbRoomPricing && targetIdx >= 0 && targetIdx < _staffs.length)
+          ? (int.tryParse(_staffs[targetIdx]['units_count'] ?? '1') ?? 1).clamp(1, 99)
+          : 1;
+      if (roomUnits > 1) {
+        final int overlappingCount = _slotRows.where((b) {
+          if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
+            return false;
+          }
+          return _rowTakesSlot(
+            b,
+            targetDate,
+            timeStr,
+            true,
+            selectedStaffId,
+            selectedStaffName,
+            checkDurationMins: singleSlotDur,
+          );
+        }).length;
+        isSlotTaken = overlappingCount >= roomUnits;
+      } else {
+        isSlotTaken = _slotRows.any((b) {
+          if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
+            return false; // Jangan kunci slot yang sedang dipegang oleh pengguna ini sendiri
+          }
+          return _rowTakesSlot(
+            b,
+            targetDate,
+            timeStr,
+            true,
+            selectedStaffId,
+            selectedStaffName,
+            checkDurationMins: singleSlotDur,
+          );
+        });
+      }
     } else {
       final int specificStaffCount = _staffs
           .where((s) =>
@@ -1565,7 +1643,24 @@ class _BookingsViewState extends State<BookingsView> {
         .where((i) => i >= 0 && i < _addonsList.length)
         .map((i) => _addonsList[i]['name']!)
         .toList();
-    if (mainNames.isEmpty) return 'Servis Pilihan';
+    if (mainNames.isEmpty) {
+      String baseTitle = '';
+      if (_isHospitalityBooking && _hasDbRoomPricing && _selectedRoomMap != null) {
+        final roomName = (_selectedRoomMap!['name'] ?? '').trim();
+        final nights = 'booking.nights_unit'.tr(args: ['$_nightsCount']);
+        baseTitle = roomName.isNotEmpty ? '$roomName ($nights)' : nights;
+      } else if (_isFacilityBooking && _hasDbCourtPricing && _selectedCourtMap != null) {
+        final courtName = (_selectedCourtMap!['name'] ?? '').trim();
+        final hours = 'booking.hours_unit'.tr(args: ['$_facilityDurationHours']);
+        baseTitle = courtName.isNotEmpty ? '$courtName ($hours)' : hours;
+      }
+      if (baseTitle.isNotEmpty) {
+        return addonNames.isEmpty
+            ? baseTitle
+            : '$baseTitle + ${addonNames.join(', ')}';
+      }
+      return 'Servis Pilihan';
+    }
     if (addonNames.isEmpty) return mainNames.join(', ');
     return '${mainNames.join(', ')} + ${addonNames.join(', ')}';
   }
@@ -1964,11 +2059,83 @@ class _BookingsViewState extends State<BookingsView> {
             }
           }
         }
+
+        // Load real stay rooms / units from business_settings.operating_hours['rooms']
+        if (_bookingType == BookingType.hospitality) {
+          final rawRooms = opHours['rooms'];
+          if (rawRooms is List) {
+            final List<Map<String, String>> dbRooms = [];
+            for (final item in rawRooms) {
+              if (item is! Map) continue;
+              final m = Map<String, dynamic>.from(item);
+              if (m['is_active'] == false) continue;
+              final name = (m['name'] ?? '').toString().trim();
+              if (name.isEmpty) continue;
+              final bedType = (m['bed_type'] ?? '').toString().trim();
+              final nightRate = (m['night_rate'] as num?)?.toDouble() ?? 0.0;
+              final weekendRate = (m['weekend_rate'] as num?)?.toDouble() ?? 0.0;
+              final maxGuests = (m['max_guests'] as num?)?.toInt() ?? 2;
+              final bedrooms = (m['bedrooms'] as num?)?.toInt() ?? 1;
+              final bathrooms = (m['bathrooms'] as num?)?.toInt() ?? 1;
+              final unitsCount = (m['units_count'] as num?)?.toInt() ?? 1;
+              final checkInTime = (m['check_in_time'] ?? '15:00').toString().trim();
+              final checkOutTime = (m['check_out_time'] ?? '12:00').toString().trim();
+              final unitMode = (m['unit_mode'] ?? 'room').toString().trim();
+              final amenities = (m['amenities'] is List)
+                  ? (m['amenities'] as List)
+                      .take(2)
+                      .map((a) => 'store.stay_amenity_${a.toString().trim()}'.tr())
+                      .toList()
+                  : const <String>[];
+              final tags = <String>[
+                if (bedType.isNotEmpty) bedType,
+                'customer.stay_guests_badge'.tr(args: ['$maxGuests']),
+                ...amenities,
+              ];
+              dbRooms.add({
+                'id': (m['id'] ?? name).toString(),
+                'name': name,
+                'specialty': tags.join(' • '),
+                'night_rate': nightRate > 0 ? _fmtMoney(nightRate) : '0',
+                'weekend_rate': weekendRate > 0 ? _fmtMoney(weekendRate) : '0',
+                'max_guests': '$maxGuests',
+                'bedrooms': '$bedrooms',
+                'bathrooms': '$bathrooms',
+                'units_count': '${unitsCount > 0 ? unitsCount : 1}',
+                'check_in_time': checkInTime,
+                'check_out_time': checkOutTime,
+                'unit_mode': unitMode,
+                'rating': nightRate > 0
+                    ? 'customer.price_per_night'.tr(args: ['RM${_fmtMoney(nightRate)}'])
+                    : '',
+                'image': (m['image_url'] ?? '').toString(),
+              });
+            }
+            _staffs = dbRooms;
+            _servicesList = [];
+            _addonsList = [];
+            _selectedServices.clear();
+            if (dbRooms.isNotEmpty) {
+              int initialIdx = 0;
+              final targetRoomId = widget.initialRoomId?.trim() ?? '';
+              if (targetRoomId.isNotEmpty) {
+                final found = dbRooms.indexWhere(
+                  (r) => (r['id'] ?? '').trim() == targetRoomId,
+                );
+                if (found >= 0) initialIdx = found;
+              }
+              _frontCardIndex = initialIdx;
+              final maxG = int.tryParse(dbRooms[initialIdx]['max_guests'] ?? '') ?? 2;
+              _paxCount = (2 > maxG ? maxG : 2).clamp(1, maxG > 0 ? maxG : 1);
+            }
+          }
+        }
       }
     } catch (e) {
       debugPrint('Error fetching business_settings in booking: $e');
     } finally {
       _dbCourtsLoaded = true;
+      _dbRoomsLoaded = true;
     }
 
     // 2. Dapatkan katalog servis sebenar dari business_products (jika wujud)
@@ -1998,7 +2165,11 @@ class _BookingsViewState extends State<BookingsView> {
           // Template add-ons are placeholders (not real merchant data) → hide them.
           _addonsList = [];
           _selectedAddons.clear();
+          final bool hasBaseResourcePricing =
+              (_isFacilityBooking && _hasDbCourtPricing) ||
+              (_isHospitalityBooking && _hasDbRoomPricing);
           _selectedServices.removeWhere((i) => i >= _servicesList.length);
+          bool matchedInitial = false;
           if (widget.initialServiceId != null || widget.initialServiceName != null) {
             final targetId = widget.initialServiceId?.trim() ?? '';
             final targetName = widget.initialServiceName?.trim().toLowerCase() ?? '';
@@ -2009,9 +2180,14 @@ class _BookingsViewState extends State<BookingsView> {
               _selectedServices
                 ..clear()
                 ..add(matchIdx);
+              matchedInitial = true;
             }
           }
-          if (_selectedServices.isEmpty && _servicesList.isNotEmpty) _selectedServices.add(0);
+          if (hasBaseResourcePricing && !matchedInitial) {
+            _selectedServices.clear();
+          } else if (_selectedServices.isEmpty && _servicesList.isNotEmpty) {
+            _selectedServices.add(0);
+          }
         }
       }
     } catch (e) {
@@ -2598,7 +2774,8 @@ class _BookingsViewState extends State<BookingsView> {
 
   Widget _buildStaffSelector(bool isDark) {
     if (_staffs.isEmpty) {
-      if (_isFacilityBooking && _dbCourtsLoaded) {
+      if ((_isFacilityBooking && _dbCourtsLoaded) ||
+          (_isHospitalityBooking && _dbRoomsLoaded)) {
         return _buildGlassBox(
           isDark: isDark,
           radius: 18,
@@ -2623,7 +2800,9 @@ class _BookingsViewState extends State<BookingsView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'booking.courts_not_configured_title'.tr(),
+                      _isHospitalityBooking
+                          ? 'booking.rooms_not_configured_title'.tr()
+                          : 'booking.courts_not_configured_title'.tr(),
                       style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w800,
@@ -2632,7 +2811,9 @@ class _BookingsViewState extends State<BookingsView> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'booking.courts_not_configured_desc'.tr(),
+                      _isHospitalityBooking
+                          ? 'booking.rooms_not_configured_desc'.tr()
+                          : 'booking.courts_not_configured_desc'.tr(),
                       style: TextStyle(
                         fontSize: 11.5,
                         color: isDark ? Colors.white54 : const Color(0xFF64748B),
@@ -2660,7 +2841,9 @@ class _BookingsViewState extends State<BookingsView> {
           final bool isSelected = index == _frontCardIndex;
           final String name = staff['name'] ?? '';
           final String specialty = staff['specialty'] ?? '';
-          final String rating = staff['rating'] ?? (_isFacilityBooking ? '' : '5.0');
+          final bool showPricePill =
+              _isFacilityBooking || (_isHospitalityBooking && _hasDbRoomPricing);
+          final String rating = staff['rating'] ?? (showPricePill ? '' : '5.0');
           final String imageUrl = staff['image'] ?? '';
 
           return GestureDetector(
@@ -2672,6 +2855,11 @@ class _BookingsViewState extends State<BookingsView> {
                   if (_isFacilityBooking) {
                     final mp = int.tryParse(staff['max_players'] ?? '');
                     if (mp != null && mp > 0) _paxCount = mp;
+                  } else if (_isHospitalityBooking) {
+                    final mg = int.tryParse(staff['max_guests'] ?? '');
+                    if (mg != null && mg > 0 && _paxCount > mg) {
+                      _paxCount = _paxCount.clamp(1, mg);
+                    }
                   }
                   if (_selectedTimeIndex >= 0 &&
                       _selectedTimeIndex < _times.length &&
@@ -2680,6 +2868,9 @@ class _BookingsViewState extends State<BookingsView> {
                     _selectedTime = '';
                   }
                 });
+                if (_isHospitalityBooking) {
+                  _refreshBookingVoucher();
+                }
               }
             },
             child: AnimatedContainer(
@@ -2712,21 +2903,40 @@ class _BookingsViewState extends State<BookingsView> {
                               width: 1.8,
                             ),
                           ),
-                          child: CircleAvatar(
-                            radius: 19,
-                            backgroundColor: isDark
-                                ? Colors.white10
-                                : Colors.black.withValues(alpha: 0.06),
-                            backgroundImage: imageUrl.isNotEmpty
-                                ? NetworkImage(imageUrl)
-                                : null,
-                            child: imageUrl.isEmpty
-                                ? HugeIcon(
-                                    icon: _providerSummaryIcon,
-                                    size: 18,
-                                    color: isDark ? Colors.white70 : Colors.black54,
-                                  )
-                                : null,
+                          child: ClipOval(
+                            child: Container(
+                              width: 38,
+                              height: 38,
+                              color: isDark
+                                  ? Colors.white10
+                                  : Colors.black.withValues(alpha: 0.06),
+                              child: imageUrl.isNotEmpty
+                                  ? NgamNetworkImage(
+                                      imageUrl: imageUrl,
+                                      width: 38,
+                                      height: 38,
+                                      cacheWidth: 160,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_) => Center(
+                                        child: HugeIcon(
+                                          icon: _providerSummaryIcon,
+                                          size: 18,
+                                          color: isDark
+                                              ? Colors.white70
+                                              : Colors.black54,
+                                        ),
+                                      ),
+                                    )
+                                  : Center(
+                                      child: HugeIcon(
+                                        icon: _providerSummaryIcon,
+                                        size: 18,
+                                        color: isDark
+                                            ? Colors.white70
+                                            : Colors.black54,
+                                      ),
+                                    ),
+                            ),
                           ),
                         ),
                         const Spacer(),
@@ -2737,7 +2947,7 @@ class _BookingsViewState extends State<BookingsView> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: _isFacilityBooking
+                              color: showPricePill
                                   ? _accentPrimary.withValues(alpha: isDark ? 0.2 : 0.12)
                                   : (isDark
                                       ? Colors.white.withValues(alpha: 0.08)
@@ -2747,7 +2957,7 @@ class _BookingsViewState extends State<BookingsView> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (!_isFacilityBooking) ...[
+                                if (!showPricePill) ...[
                                   const Icon(
                                     Icons.star_rounded,
                                     color: Color(0xFFFBBF24),
@@ -2760,8 +2970,14 @@ class _BookingsViewState extends State<BookingsView> {
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
-                                    color: _isFacilityBooking
-                                        ? (isDark ? const Color(0xFF6EE7B7) : _accentSecondary)
+                                    color: showPricePill
+                                        ? (_isHospitalityBooking
+                                            ? (isDark
+                                                ? const Color(0xFFC4B5FD)
+                                                : _accentSecondary)
+                                            : (isDark
+                                                ? const Color(0xFF6EE7B7)
+                                                : _accentSecondary))
                                         : (isDark
                                             ? Colors.white
                                             : const Color(0xFF0F172A)),
@@ -2772,9 +2988,9 @@ class _BookingsViewState extends State<BookingsView> {
                           ),
                         if (isSelected) ...[
                           const SizedBox(width: 6),
-                          const Icon(
+                          Icon(
                             Icons.check_circle_rounded,
-                            color: Color(0xFF3B82F6),
+                            color: _accentPrimary,
                             size: 18,
                           ),
                         ],
@@ -3029,14 +3245,14 @@ class _BookingsViewState extends State<BookingsView> {
   /// column (UUID type + FK to `public.team_members`). Sports/facility court IDs
   /// (e.g. `court_1764...`) are stored inside `booking_metadata` instead.
   String? _resolveDbStaffUuid(Map<String, String> staff) {
-    if (_isFacilityBooking) return null;
+    if (_isFacilityBooking || _isHospitalityBooking) return null;
     final raw = (staff['id'] ?? '').trim();
     if (raw.isEmpty || raw == 'any') return null;
     return _uuidRegex.hasMatch(raw) ? raw : null;
   }
 
-  /// Identifier for the chosen staff member or court stored in `booking_metadata`
-  /// and used for slot-level conflict checks.
+  /// Identifier for the chosen staff member, court, or room stored in
+  /// `booking_metadata` and used for slot-level conflict checks.
   String? _resolveSelectionId(Map<String, String> staff) {
     final raw = (staff['id'] ?? '').trim();
     if (raw.isEmpty || raw == 'any') return null;
@@ -3134,6 +3350,9 @@ class _BookingsViewState extends State<BookingsView> {
 
       final String? staffUuid = _resolveDbStaffUuid(staff);
       final String? selectionId = _resolveSelectionId(staff);
+      final DateTime? holdCheckOutDate = _isOvernightBooking
+          ? DateTime.parse(_dates[_selectedDateIndex]['fullDate']!).add(Duration(days: _nightsCount))
+          : null;
 
       Map<String, dynamic> basePayload(bool withCustomerId) => {
             'business_id': widget.shopId,
@@ -3150,6 +3369,12 @@ class _BookingsViewState extends State<BookingsView> {
               'provider_name': staff["name"],
               if (_isFacilityBooking) 'court_name': staff["name"],
               if (_isFacilityBooking && selectionId != null) 'court_id': selectionId,
+              if (_isHospitalityBooking) 'room_name': staff["name"],
+              if (_isHospitalityBooking && selectionId != null) 'room_id': selectionId,
+              if (_isOvernightBooking) 'nights_count': _nightsCount,
+              if (holdCheckOutDate != null)
+                'check_out_date':
+                    "${holdCheckOutDate.year}-${holdCheckOutDate.month.toString().padLeft(2, '0')}-${holdCheckOutDate.day.toString().padLeft(2, '0')}",
               if (staffUuid != null) 'staff_id': staffUuid,
               if (_isFacilityBooking) 'estimated_duration_mins': _totalTime,
               'phone': _customerPhoneCtrl.text.trim(),
@@ -3189,16 +3414,21 @@ class _BookingsViewState extends State<BookingsView> {
       // Two customers may hold the same slot at the same moment: the earliest hold wins.
       await _refreshBookedSlots();
       final myCreated = DateTime.tryParse('${hold['created_at']}');
-      final bool isSpecific = staffUuid != null || (_isFacilityBooking && selectionId != null);
+      final bool isSpecific = staffUuid != null ||
+          ((_isFacilityBooking || _isHospitalityBooking) && selectionId != null);
       final bool lostRace;
       if (isSpecific) {
-        lostRace = _slotRows.any((b) {
+        final int roomUnits = (_isHospitalityBooking && _hasDbRoomPricing)
+            ? (int.tryParse(staff['units_count'] ?? '1') ?? 1).clamp(1, 99)
+            : 1;
+        final int earlierSpecificCount = _slotRows.where((b) {
           if (b['id']?.toString() == _holdingRecordId) return false;
           if (!_rowTakesSlot(b, targetDate, targetTime, true, selectionId ?? '', staff["name"] ?? '')) return false;
           final theirs = DateTime.tryParse('${b['created_at']}');
           if (theirs == null || myCreated == null) return false;
           return theirs.isBefore(myCreated);
-        });
+        }).length;
+        lostRace = earlierSpecificCount >= roomUnits;
       } else {
         final int specificStaffCount = _staffs
             .where((s) =>
@@ -3228,7 +3458,10 @@ class _BookingsViewState extends State<BookingsView> {
 
     // ───────── STEP 2 → 3: services ─────────
     if (_currentStep == 1) {
-      if (_selectedServices.isEmpty) {
+      final bool hasBaseResourcePricing =
+          (_isFacilityBooking && _hasDbCourtPricing) ||
+          (_isHospitalityBooking && _hasDbRoomPricing);
+      if (_selectedServices.isEmpty && !hasBaseResourcePricing) {
         showGlassToast(context, "Sila pilih sekurang-kurangnya satu servis utama.", isError: true);
         return;
       }
@@ -3320,6 +3553,8 @@ class _BookingsViewState extends State<BookingsView> {
       'provider_name': staff["name"],
       if (_isFacilityBooking) 'court_name': staff["name"],
       if (_isFacilityBooking && selectionId != null) 'court_id': selectionId,
+      if (_isHospitalityBooking) 'room_name': staff["name"],
+      if (_isHospitalityBooking && selectionId != null) 'room_id': selectionId,
       if (staffId != null) 'staff_id': staffId,
       if (serviceId != null && serviceId.isNotEmpty) 'service_id': serviceId,
       'addons_list': selectedAddonNames,
@@ -5094,25 +5329,37 @@ class _BookingsViewState extends State<BookingsView> {
       key: const ValueKey(1),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          _mainServiceTitle,
-          style: TextStyle(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+        if (_servicesList.isNotEmpty) ...[
+          Text(
+            _mainServiceTitle,
+            style: TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
-        ...List.generate(
-          _servicesList.length,
-          (index) => _buildSelectionTile(
-            _servicesList[index],
-            index,
-            isDark,
-            _selectedServices,
-            false,
+          const SizedBox(height: 10),
+          ...List.generate(
+            _servicesList.length,
+            (index) => _buildSelectionTile(
+              _servicesList[index],
+              index,
+              isDark,
+              _selectedServices,
+              false,
+            ),
           ),
-        ),
+        ] else if (_addonsList.isEmpty && _isHospitalityBooking) ...[
+          Text(
+            'booking.stay_optional_addons_hint'.tr(),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+              color: isDark ? Colors.white54 : const Color(0xFF64748B),
+            ),
+          ),
+          const SizedBox(height: 6),
+        ],
         if (_addonsList.isNotEmpty) ...[
           const SizedBox(height: 18),
           Text(
@@ -5135,7 +5382,8 @@ class _BookingsViewState extends State<BookingsView> {
             ),
           ),
         ],
-        const SizedBox(height: 18),
+        if (_servicesList.isNotEmpty || _addonsList.isNotEmpty)
+          const SizedBox(height: 18),
         Text(
           "booking.requirements_safety".tr(),
           style: TextStyle(
@@ -5178,7 +5426,7 @@ class _BookingsViewState extends State<BookingsView> {
               const SizedBox(width: 8),
               Switch.adaptive(
                 value: _hasAllergies,
-                activeTrackColor: const Color(0xFF3B82F6),
+                activeTrackColor: _accentPrimary,
                 onChanged: (val) => setState(() => _hasAllergies = val),
               ),
             ],
@@ -5214,6 +5462,12 @@ class _BookingsViewState extends State<BookingsView> {
                 _buildReceiptRow(
                   '${staff["name"]!} • ${'booking.court_rental_line'.tr(args: ['$_facilityDurationHours'])}',
                   'RM${_fmtMoney(_calculateSelectedCourtTotal())}',
+                  isDark,
+                ),
+              if (_isHospitalityBooking && _hasDbRoomPricing)
+                _buildReceiptRow(
+                  '${staff["name"]!} • ${'booking.room_stay_line'.tr(args: ['$_nightsCount'])}',
+                  'RM${_fmtMoney(_calculateSelectedRoomTotal())}',
                   isDark,
                 ),
               ..._selectedServices.where((i) => i >= 0 && i < _servicesList.length).map((i) {
@@ -5288,7 +5542,9 @@ class _BookingsViewState extends State<BookingsView> {
                   Text(
                     _isFacilityBooking
                         ? "booking.court_duration_title".tr()
-                        : "booking.estimated_duration".tr(),
+                        : (_isOvernightBooking
+                            ? "booking.nights_title".tr()
+                            : "booking.estimated_duration".tr()),
                     style: TextStyle(
                       fontSize: 13.5,
                       color: isDark ? Colors.white70 : const Color(0xFF475569),
@@ -5304,7 +5560,9 @@ class _BookingsViewState extends State<BookingsView> {
                     child: Text(
                       _isFacilityBooking
                           ? 'booking.hours_unit_full'.tr(args: ['${(_totalTime / 60).ceil()}'])
-                          : "~$_totalTime mins",
+                          : (_isOvernightBooking
+                              ? 'booking.nights_unit'.tr(args: ['$_nightsCount'])
+                              : "~$_totalTime mins"),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,

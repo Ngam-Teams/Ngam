@@ -1,8 +1,8 @@
 {
-  "version": "1.0.237",
-  "build_number": 210,
-  "released_at": "2026-12-03T18:15:05Z",
+  "version": "1.0.238",
+  "build_number": 211,
+  "released_at": "2026-12-06T03:39:03Z",
   "changelog": [
-    "Tukar semua logo janaan PDF resit (ReceiptPdfService), e-Resit Digital & pilihan muat turun kepada logo rasmi Ngam daripada aset aplikasi (assets/app.png) tanpa placeholder huruf 'N'."
+    "Tukar suapan Home sukan & penginapan kepada kad premis pintar (1 kad per venue/homestay dengan jumlah court/jenis bilik & harga bermula), tambah kad bilik/unit penginapan dalam halaman kedai serta sokongan kadar bermalam & inventori multi-unit dalam tempahan."
   ]
 }
