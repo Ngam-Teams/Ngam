@@ -3205,69 +3205,6 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                 ? 'customer.badge_service'.tr()
                 : 'customer.badge_product'.tr()));
 
-    final List<String> venueChips = <String>[];
-    if (isCourtVenue && venueMeta != null) {
-      final int count = (venueMeta['count'] as num?)?.toInt() ?? 0;
-      if (count > 0) {
-        venueChips.add(
-          count == 1
-              ? 'customer.court_single_badge'.tr()
-              : 'customer.courts_count_badge'.tr(args: ['$count']),
-        );
-      }
-      final rawSurfaces = venueMeta['surfaces'];
-      if (rawSurfaces is List) {
-        for (final s in rawSurfaces) {
-          final text = s.toString().trim();
-          if (text.isNotEmpty && venueChips.length < 3) {
-            venueChips.add(text);
-          }
-        }
-      }
-      if (venueChips.length < 2 && venueMeta['has_indoor'] == true) {
-        venueChips.add('Indoor');
-      }
-    } else if (isStayVenue && venueMeta != null && stayProfile != null) {
-      final int count = (venueMeta['count'] as num?)?.toInt() ?? 0;
-      final bool isWholeUnit = venueMeta['is_whole_unit'] == true;
-      final int bedrooms = (venueMeta['bedrooms'] as num?)?.toInt() ?? 0;
-      final int maxGuests = (venueMeta['max_guests'] as num?)?.toInt() ?? 0;
-      if (stayProfile.isPetHotel) {
-        if (count > 1) {
-          venueChips.add(stayProfile.typesCountBadgeKey.tr(args: ['$count']));
-        } else if (maxGuests > 0) {
-          venueChips.add(stayProfile.capacityBadgeKey.tr(args: ['$maxGuests']));
-        }
-      } else if (isWholeUnit && count <= 1) {
-        if (bedrooms > 0) {
-          venueChips.add('customer.stay_bedrooms_badge'.tr(args: ['$bedrooms']));
-        }
-        if (maxGuests > 0 && venueChips.length < 2) {
-          venueChips.add('customer.stay_guests_badge'.tr(args: ['$maxGuests']));
-        }
-        if (venueChips.isEmpty) {
-          venueChips.add('customer.stay_whole_unit_badge'.tr());
-        }
-      } else {
-        if (count > 1) {
-          venueChips.add('customer.room_types_count_badge'.tr(args: ['$count']));
-        } else if (count == 1 && maxGuests > 0) {
-          venueChips.add('customer.stay_guests_badge'.tr(args: ['$maxGuests']));
-        } else if (isWholeUnit) {
-          venueChips.add('customer.stay_whole_unit_badge'.tr());
-        }
-      }
-      final rawAmenities = venueMeta['amenities'];
-      if (rawAmenities is List) {
-        for (final a in rawAmenities) {
-          final ak = a.toString().trim();
-          if (ak.isNotEmpty && venueChips.length < 3) {
-            venueChips.add(stayProfile.amenityLabelKey(ak).tr());
-          }
-        }
-      }
-    }
-
     final bool hasFrom = venueMeta?['has_from'] == true;
     final String priceLabel;
     if (isCourtVenue) {
@@ -3424,46 +3361,6 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                       height: 1.25,
                     ),
                   ),
-                  if (venueChips.isNotEmpty) ...[
-                    const SizedBox(height: 5),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: venueChips.map((chipText) {
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: typeColor.withValues(
-                              alpha: isDark ? 0.16 : 0.10,
-                            ),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(
-                              color: typeColor.withValues(alpha: 0.30),
-                              width: 0.7,
-                            ),
-                          ),
-                          child: Text(
-                            chipText,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: isDark
-                                  ? (isStayVenue
-                                      ? const Color(0xFFC4B5FD)
-                                      : const Color(0xFF6EE7B7))
-                                  : typeColor,
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w700,
-                              height: 1.1,
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
                   const SizedBox(height: 6),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.baseline,

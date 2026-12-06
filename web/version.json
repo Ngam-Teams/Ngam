@@ -1,9 +1,9 @@
 {
-  "version": "1.0.241",
-  "build_number": 214,
-  "released_at": "2026-12-06T06:36:12Z",
+  "version": "1.0.242",
+  "build_number": 215,
+  "released_at": "2026-12-06T06:49:07Z",
   "changelog": [
-    "Baiki bug imej/video karusel Feed kosong (guna NgamNetworkImage selamat WebGL + pengesanan video automatik) & buang bar titik slaid terapung di tengah skrin",
-    "Baiki pengesanan jenis penginapan supaya tidak jatuh ke templat juruteknik, tambah pilihan tarikh daftar masuk & daftar keluar terus pada kalendar, sembunyikan slot masa sejam bagi penginapan bermalam, serta kemaskan aliran servis tambahan hingga pengesahan dan tiket."
+    "Buang label/chip kecil (cth: Gelanggang, WiFi, Aircond) bawah tajuk kad Home supaya paparan kad lebih kemas dan lapang",
+    "Baiki bug imej/video karusel Feed kosong (guna NgamNetworkImage selamat WebGL + pengesanan video automatik) & buang bar titik slaid terapung di tengah skrin"
   ]
 }
