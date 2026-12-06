@@ -2579,6 +2579,12 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
     return Container(
       color: Colors.black,
+      padding: isDesktop
+          ? EdgeInsets.zero
+          : EdgeInsets.only(
+              top: MediaQuery.paddingOf(context).top + 48,
+              bottom: bottomOffset + 96,
+            ),
       child: SizedBox.expand(
         child: NgamNetworkImage(
           imageUrl: mediaUrl,
@@ -7755,24 +7761,32 @@ class _FeedCarouselMediaViewState extends State<_FeedCarouselMediaView> {
                 behavior: HitTestBehavior.opaque,
                 onDoubleTapDown: (details) =>
                     widget.onDoubleTap?.call(details.globalPosition),
-                child: SizedBox.expand(
-                  child: NgamNetworkImage(
-                    imageUrl: url,
-                    cacheWidth: 1080,
-                    fit: BoxFit.contain,
-                    placeholderBuilder: (_) => Container(
-                      color: const Color(0xFF11171E),
-                      child: const Center(
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Color(0xFF00E5FF),
+                child: Padding(
+                  padding: widget.isDesktop
+                      ? EdgeInsets.zero
+                      : EdgeInsets.only(
+                          top: MediaQuery.paddingOf(context).top + 48,
+                          bottom: widget.bottomOffset + 96,
+                        ),
+                  child: SizedBox.expand(
+                    child: NgamNetworkImage(
+                      imageUrl: url,
+                      cacheWidth: 1080,
+                      fit: BoxFit.contain,
+                      placeholderBuilder: (_) => Container(
+                        color: const Color(0xFF11171E),
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Color(0xFF00E5FF),
+                          ),
                         ),
                       ),
-                    ),
-                    errorBuilder: (_) => Container(
-                      color: const Color(0xFF11171E),
-                      child: const Center(
-                        child: HugeIcon(icon: HugeIcons.strokeRoundedImage01, color: Colors.white38, size: 28),
+                      errorBuilder: (_) => Container(
+                        color: const Color(0xFF11171E),
+                        child: const Center(
+                          child: HugeIcon(icon: HugeIcons.strokeRoundedImage01, color: Colors.white38, size: 28),
+                        ),
                       ),
                     ),
                   ),

@@ -1,9 +1,9 @@
 {
-  "version": "1.0.242",
-  "build_number": 215,
-  "released_at": "2026-12-06T06:49:07Z",
+  "version": "1.0.243",
+  "build_number": 216,
+  "released_at": "2026-12-06T06:53:05Z",
   "changelog": [
-    "Buang label/chip kecil (cth: Gelanggang, WiFi, Aircond) bawah tajuk kad Home supaya paparan kad lebih kemas dan lapang",
-    "Baiki bug imej/video karusel Feed kosong (guna NgamNetworkImage selamat WebGL + pengesanan video automatik) & buang bar titik slaid terapung di tengah skrin"
+    "Laraskan kedudukan foto Feed & karusel supaya betul-betul berada di tengah ruang skrin yang kelihatan (di bawah header atas & di atas kapsyen/lagu/navbar)",
+    "Buang label/chip kecil (cth: Gelanggang, WiFi, Aircond) bawah tajuk kad Home supaya paparan kad lebih kemas dan lapang"
   ]
 }
