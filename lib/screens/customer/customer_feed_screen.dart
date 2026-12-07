@@ -235,81 +235,90 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   String? _bgMusicPostId;
   int _bgMusicToken = 0;
 
-  // Preload pool untuk muzik latar (gaya TikTok: sedia buffer & seek sebelum user scroll)
+  // Preload pool untuk muzik latar (kalis jam: debounce bila scroll laju + kitar semula controller)
   final Map<String, VideoPlayerController> _preloadedBgMusic = {};
   final Map<String, Future<void>> _preloadingBgMusicFutures = {};
+  Timer? _bgMusicPreloadDebounce;
 
   void _preloadNearbyBgMusic(int currentIndex) {
+    _bgMusicPreloadDebounce?.cancel();
     if (!mounted || _posts.isEmpty) return;
-    final int start = math.max(0, currentIndex - 1);
-    final int end = math.min(_posts.length - 1, currentIndex + 2);
-    final keepKeys = <String>{};
 
-    for (int i = start; i <= end; i++) {
-      final p = _posts[i];
-      final postId = (p['id'] ?? '').toString();
-      final musicUrl = (p['music_audio_url'] ?? '').toString().trim();
-      if (musicUrl.isEmpty) continue;
-      final key = '$postId|$musicUrl';
-      keepKeys.add(key);
+    // Tunggu 260ms selepas scroll berhenti supaya flick laju tak buka banyak decoder serentak
+    _bgMusicPreloadDebounce = Timer(const Duration(milliseconds: 260), () {
+      if (!mounted || _posts.isEmpty) return;
+      final int anchor = _currentPage.clamp(0, _posts.length - 1);
+      final int start = math.max(0, anchor - 1);
+      final int end = math.min(_posts.length - 1, anchor + 1);
+      final keepKeys = <String>{};
 
-      // Jangan preload jika sudah aktif, sudah dipreload, atau sedang di-preload
-      if ((_bgMusicPostId == postId && _bgMusicUrl == musicUrl) ||
-          _preloadedBgMusic.containsKey(key) ||
-          _preloadingBgMusicFutures.containsKey(key)) {
-        continue;
-      }
+      for (int i = start; i <= end; i++) {
+        final p = _posts[i];
+        final postId = (p['id'] ?? '').toString();
+        final musicUrl = (p['music_audio_url'] ?? '').toString().trim();
+        if (musicUrl.isEmpty) continue;
+        final key = '$postId|$musicUrl';
+        keepKeys.add(key);
 
-      final startSec = (p['music_start_seconds'] as num?)?.toInt() ?? 0;
-      final fut = () async {
-        VideoPlayerController? ctrl;
-        try {
-          ctrl = VideoPlayerController.networkUrl(
-            Uri.parse(musicUrl),
-            videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-          );
-          await ctrl.initialize();
-          if (!mounted) {
-            await ctrl.dispose();
-            return;
-          }
-          final totalSec = ctrl.value.duration.inSeconds;
-          final safeStart = (totalSec > 1 && startSec >= totalSec) ? 0 : startSec;
-          if (safeStart > 0) {
-            await ctrl.seekTo(Duration(seconds: safeStart));
-          }
-          await ctrl.setLooping(true);
-          await ctrl.setVolume(0.0);
-          _preloadedBgMusic[key] = ctrl;
-        } catch (_) {
-          if (ctrl != null) {
-            try {
-              await ctrl.dispose();
-            } catch (_) {}
-          }
-        } finally {
-          _preloadingBgMusicFutures.remove(key);
+        if ((_bgMusicPostId == postId && _bgMusicUrl == musicUrl) ||
+            _preloadedBgMusic.containsKey(key) ||
+            _preloadingBgMusicFutures.containsKey(key)) {
+          continue;
         }
-      }();
-      _preloadingBgMusicFutures[key] = fut;
-    }
 
-    // Buang controller muzik yang jauh dari tetingkap aktif untuk jimat memori
-    final toRemove = _preloadedBgMusic.keys
-        .where((k) => !keepKeys.contains(k))
-        .toList();
-    for (final k in toRemove) {
-      final c = _preloadedBgMusic.remove(k);
-      if (c != null && c != _bgMusicController) {
-        try {
-          c.pause();
-          c.dispose();
-        } catch (_) {}
+        final startSec = (p['music_start_seconds'] as num?)?.toInt() ?? 0;
+        final fut = () async {
+          VideoPlayerController? ctrl;
+          try {
+            ctrl = VideoPlayerController.networkUrl(
+              Uri.parse(musicUrl),
+              videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+            );
+            await ctrl.initialize();
+            if (!mounted) {
+              ctrl.dispose();
+              return;
+            }
+            final totalSec = ctrl.value.duration.inSeconds;
+            final safeStart = (totalSec > 1 && startSec >= totalSec) ? 0 : startSec;
+            if (safeStart > 0) {
+              await ctrl.seekTo(Duration(seconds: safeStart));
+            }
+            await ctrl.setLooping(true);
+            await ctrl.setVolume(0.0);
+            _preloadedBgMusic[key] = ctrl;
+          } catch (_) {
+            if (ctrl != null) {
+              try {
+                ctrl.dispose();
+              } catch (_) {}
+            }
+          } finally {
+            _preloadingBgMusicFutures.remove(key);
+          }
+        }();
+        _preloadingBgMusicFutures[key] = fut;
       }
-    }
+
+      // Buang controller jauh dari tetingkap aktif tanpa sekat UI
+      final toRemove = _preloadedBgMusic.keys
+          .where((k) => !keepKeys.contains(k))
+          .toList();
+      for (final k in toRemove) {
+        final c = _preloadedBgMusic.remove(k);
+        if (c != null && c != _bgMusicController) {
+          try {
+            c.pause();
+            c.dispose();
+          } catch (_) {}
+        }
+      }
+    });
   }
 
   void _disposePreloadedBgMusic() {
+    _bgMusicPreloadDebounce?.cancel();
+    _bgMusicPreloadDebounce = null;
     for (final c in _preloadedBgMusic.values) {
       if (c != _bgMusicController) {
         try {
@@ -336,7 +345,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
         !_isModalOrRouteOpen &&
         isCurrentRoute;
     if (!canStayLoaded) {
-      await _stopBackgroundMusic();
+      await _stopBackgroundMusic(recycle: widget.isTabActive && !_isModalOrRouteOpen && isCurrentRoute);
       return;
     }
     // Jika pos sama & muzik sudah dimuatkan: JANGAN restart dari awal — cuma pause/resume!
@@ -359,7 +368,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     if (!_isVideoPlaying) {
       return;
     }
-    await _stopBackgroundMusic();
+    // Kitar semula controller lama ke cache (pause sahaja) supaya scroll balik ke atas 0ms instant!
+    await _stopBackgroundMusic(recycle: true);
     final token = ++_bgMusicToken;
     _bgMusicUrl = musicUrl;
     _bgMusicPostId = postId;
@@ -382,7 +392,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       } else {
         if (cached != null) {
           try {
-            await cached.dispose();
+            cached.dispose();
           } catch (_) {}
         }
         ctrl = VideoPlayerController.networkUrl(
@@ -407,8 +417,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
           _bgMusicPostId = null;
         }
         try {
-          await ctrl.pause();
-          await ctrl.dispose();
+          ctrl.pause();
+          ctrl.dispose();
         } catch (_) {}
         return;
       }
@@ -466,24 +476,38 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     } catch (_) {
       if (ctrl != null && _bgMusicController != ctrl) {
         try {
-          await ctrl.pause();
-          await ctrl.dispose();
+          ctrl.pause();
+          ctrl.dispose();
         } catch (_) {}
       }
       await _stopBackgroundMusic();
     }
   }
 
-  Future<void> _stopBackgroundMusic() async {
+  Future<void> _stopBackgroundMusic({bool recycle = false}) async {
     _bgMusicToken++;
     final c = _bgMusicController;
+    final prevPostId = _bgMusicPostId;
+    final prevUrl = _bgMusicUrl;
     _bgMusicController = null;
     _bgMusicUrl = null;
     _bgMusicPostId = null;
     if (c != null) {
       try {
         await c.pause();
-        await c.dispose();
+        if (recycle &&
+            prevPostId != null &&
+            prevUrl != null &&
+            prevUrl.isNotEmpty &&
+            c.value.isInitialized) {
+          final key = '$prevPostId|$prevUrl';
+          if (!_preloadedBgMusic.containsKey(key)) {
+            await c.setVolume(0.0);
+            _preloadedBgMusic[key] = c;
+            return;
+          }
+        }
+        c.dispose();
       } catch (_) {}
     }
   }
