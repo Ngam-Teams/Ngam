@@ -235,6 +235,93 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   String? _bgMusicPostId;
   int _bgMusicToken = 0;
 
+  // Preload pool untuk muzik latar (gaya TikTok: sedia buffer & seek sebelum user scroll)
+  final Map<String, VideoPlayerController> _preloadedBgMusic = {};
+  final Map<String, Future<void>> _preloadingBgMusicFutures = {};
+
+  void _preloadNearbyBgMusic(int currentIndex) {
+    if (!mounted || _posts.isEmpty) return;
+    final int start = math.max(0, currentIndex - 1);
+    final int end = math.min(_posts.length - 1, currentIndex + 2);
+    final keepKeys = <String>{};
+
+    for (int i = start; i <= end; i++) {
+      final p = _posts[i];
+      final postId = (p['id'] ?? '').toString();
+      final musicUrl = (p['music_audio_url'] ?? '').toString().trim();
+      if (musicUrl.isEmpty) continue;
+      final key = '$postId|$musicUrl';
+      keepKeys.add(key);
+
+      // Jangan preload jika sudah aktif, sudah dipreload, atau sedang di-preload
+      if ((_bgMusicPostId == postId && _bgMusicUrl == musicUrl) ||
+          _preloadedBgMusic.containsKey(key) ||
+          _preloadingBgMusicFutures.containsKey(key)) {
+        continue;
+      }
+
+      final startSec = (p['music_start_seconds'] as num?)?.toInt() ?? 0;
+      final fut = () async {
+        VideoPlayerController? ctrl;
+        try {
+          ctrl = VideoPlayerController.networkUrl(
+            Uri.parse(musicUrl),
+            videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+          );
+          await ctrl.initialize();
+          if (!mounted) {
+            await ctrl.dispose();
+            return;
+          }
+          final totalSec = ctrl.value.duration.inSeconds;
+          final safeStart = (totalSec > 1 && startSec >= totalSec) ? 0 : startSec;
+          if (safeStart > 0) {
+            await ctrl.seekTo(Duration(seconds: safeStart));
+          }
+          await ctrl.setLooping(true);
+          await ctrl.setVolume(0.0);
+          _preloadedBgMusic[key] = ctrl;
+        } catch (_) {
+          if (ctrl != null) {
+            try {
+              await ctrl.dispose();
+            } catch (_) {}
+          }
+        } finally {
+          _preloadingBgMusicFutures.remove(key);
+        }
+      }();
+      _preloadingBgMusicFutures[key] = fut;
+    }
+
+    // Buang controller muzik yang jauh dari tetingkap aktif untuk jimat memori
+    final toRemove = _preloadedBgMusic.keys
+        .where((k) => !keepKeys.contains(k))
+        .toList();
+    for (final k in toRemove) {
+      final c = _preloadedBgMusic.remove(k);
+      if (c != null && c != _bgMusicController) {
+        try {
+          c.pause();
+          c.dispose();
+        } catch (_) {}
+      }
+    }
+  }
+
+  void _disposePreloadedBgMusic() {
+    for (final c in _preloadedBgMusic.values) {
+      if (c != _bgMusicController) {
+        try {
+          c.pause();
+          c.dispose();
+        } catch (_) {}
+      }
+    }
+    _preloadedBgMusic.clear();
+    _preloadingBgMusicFutures.clear();
+  }
+
   Future<void> _syncBackgroundMusic() async {
     if (!mounted || _posts.isEmpty || _currentPage < 0 || _currentPage >= _posts.length) {
       await _stopBackgroundMusic();
@@ -276,14 +363,37 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     final token = ++_bgMusicToken;
     _bgMusicUrl = musicUrl;
     _bgMusicPostId = postId;
+    final cacheKey = '$postId|$musicUrl';
     VideoPlayerController? ctrl;
+    bool wasPreloaded = false;
     try {
-      ctrl = VideoPlayerController.networkUrl(
-        Uri.parse(musicUrl),
-        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-      );
+      // 1. Jika sedang di-preload di latar belakang, tunggu sebentar hingga siap
+      final inFlight = _preloadingBgMusicFutures[cacheKey];
+      if (inFlight != null) {
+        await inFlight;
+        if (!mounted || token != _bgMusicToken) return;
+      }
+
+      // 2. Ambil controller yang sudah siap dibuffer jika ada (main serta-merta!)
+      final cached = _preloadedBgMusic.remove(cacheKey);
+      if (cached != null && cached.value.isInitialized) {
+        ctrl = cached;
+        wasPreloaded = true;
+      } else {
+        if (cached != null) {
+          try {
+            await cached.dispose();
+          } catch (_) {}
+        }
+        ctrl = VideoPlayerController.networkUrl(
+          Uri.parse(musicUrl),
+          videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+        );
+        _bgMusicController = ctrl;
+        await ctrl.initialize();
+      }
       _bgMusicController = ctrl;
-      await ctrl.initialize();
+
       final stillValid = mounted &&
           token == _bgMusicToken &&
           _bgMusicController == ctrl &&
@@ -309,7 +419,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       final int? endSec = (clipDurSec > 0 && totalSec > 0 && (safeStart + clipDurSec) < totalSec)
           ? (safeStart + clipDurSec)
           : null;
-      if (safeStart > 0) {
+      if (!wasPreloaded && safeStart > 0) {
         await ctrl.seekTo(Duration(seconds: safeStart));
       }
       final activeCtrl = ctrl;
@@ -334,7 +444,9 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
           activeCtrl.seekTo(Duration(seconds: safeStart));
         }
       });
-      await ctrl.setLooping(true);
+      if (!wasPreloaded) {
+        await ctrl.setLooping(true);
+      }
       await ctrl.setVolume(_isMuted ? 0.0 : 1.0);
       if (mounted &&
           token == _bgMusicToken &&
@@ -634,6 +746,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     }
     WidgetsBinding.instance.removeObserver(this);
     _stopBackgroundMusic();
+    _disposePreloadedBgMusic();
     _pageController.dispose();
     _discAnimController.dispose();
     _mobileCommentsAnim.dispose();
@@ -1066,6 +1179,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
   /// Pemuatan awal video berdekatan secara pintar (gaya TikTok)
   void _preloadNearbyVideos(int currentIndex) {
     if (_posts.isEmpty) return;
+    _preloadNearbyBgMusic(currentIndex);
     final keepUrls = <String>{};
     final int start = math.max(0, currentIndex - 1);
     final int end = math.min(_posts.length - 1, currentIndex + 2);

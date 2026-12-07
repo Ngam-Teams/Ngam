@@ -1,9 +1,9 @@
 {
-  "version": "1.0.243",
-  "build_number": 216,
-  "released_at": "2026-12-06T06:53:05Z",
+  "version": "1.0.244",
+  "build_number": 217,
+  "released_at": "2026-12-07T02:19:58Z",
   "changelog": [
-    "Laraskan kedudukan foto Feed & karusel supaya betul-betul berada di tengah ruang skrin yang kelihatan (di bawah header atas & di atas kapsyen/lagu/navbar)",
-    "Buang label/chip kecil (cth: Gelanggang, WiFi, Aircond) bawah tajuk kad Home supaya paparan kad lebih kemas dan lapang"
+    "Tambah preload muzik latar Feed (buffer & seek 1–2 post seterusnya di latar belakang) supaya lagu terus berbunyi serta-merta bila scroll",
+    "Laraskan kedudukan foto Feed & karusel supaya betul-betul berada di tengah ruang skrin yang kelihatan (di bawah header atas & di atas kapsyen/lagu/navbar)"
   ]
 }
