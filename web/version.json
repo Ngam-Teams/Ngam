@@ -1,9 +1,9 @@
 {
-  "version": "1.0.245",
-  "build_number": 218,
-  "released_at": "2026-12-07T13:01:03Z",
+  "version": "1.0.246",
+  "build_number": 219,
+  "released_at": "2026-12-07T15:23:26Z",
   "changelog": [
-    "Jadikan preload muzik Feed kalis lag/jam semasa scroll laju: tambah debounce 260ms, kitar semula controller aktif ke cache (scroll balik ke atas 0ms instant), & hadkan tetingkap preload kepada ±1 post",
-    "Tambah preload muzik latar Feed (buffer & seek 1–2 post seterusnya di latar belakang) supaya lagu terus berbunyi serta-merta bila scroll"
+    "Kuatkuasakan semakan Kelayakan Sasaran Pelanggan baucar (Pelanggan Baru & Ahli Sahaja) semasa checkout pelanggan",
+    "Jadikan preload muzik Feed kalis lag/jam semasa scroll laju: tambah debounce 260ms, kitar semula controller aktif ke cache (scroll balik ke atas 0ms instant), & hadkan tetingkap preload kepada ±1 post"
   ]
 }

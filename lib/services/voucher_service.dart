@@ -556,6 +556,7 @@ class VoucherService {
           'applicable_scope': rawScope,
           'applicable_categories': appCats,
           'applicable_ids': m['applicable_ids'],
+          'customer_eligibility': (m['customer_eligibility'] ?? 'all').toString().toLowerCase(),
         });
       }
     } catch (e) {
@@ -578,7 +579,23 @@ class VoucherService {
       combined.add(Map<String, dynamic>.from(p));
     }
 
-    // 4. Semak status kelayakan setiap baucar untuk subtotal dan kategori semasa
+    // Semak sama ada pelanggan pernah membuat pesanan di kedai ini (untuk sasaran Pelanggan Baru)
+    final currentUid = Supabase.instance.client.auth.currentUser?.id;
+    bool hasPriorOrderAtBusiness = false;
+    if (currentUid != null && businessId != null && businessId.isNotEmpty) {
+      try {
+        final prior = await Supabase.instance.client
+            .from('orders')
+            .select('id')
+            .eq('business_id', businessId)
+            .eq('user_id', currentUid)
+            .neq('status', 'cancelled')
+            .limit(1);
+        hasPriorOrderAtBusiness = (prior as List).isNotEmpty;
+      } catch (_) {}
+    }
+
+    // 4. Semak status kelayakan setiap baucar untuk subtotal, kategori & sasaran pelanggan
     final List<Map<String, dynamic>> enriched = [];
     for (var v in combined) {
       final status = checkVoucherEligibility(
@@ -588,9 +605,21 @@ class VoucherService {
         category: resolvedCategory,
       );
       final entry = Map<String, dynamic>.from(v);
-      entry['is_eligible'] = status['isEligible'];
-      entry['calculated_discount'] = status['discountAmount'];
-      entry['eligibility_reason'] = status['reason'];
+      bool isEligible = status['isEligible'] == true;
+      String? reason = status['reason']?.toString();
+      final target = (v['customer_eligibility'] ?? 'all').toString().toLowerCase();
+      if (isEligible) {
+        if (target == 'members_only' && currentUid == null) {
+          isEligible = false;
+          reason = 'Khas untuk ahli berdaftar sahaja. Sila log masuk.';
+        } else if (target == 'new_customers' && hasPriorOrderAtBusiness) {
+          isEligible = false;
+          reason = 'Khas untuk pelanggan baru kedai ini sahaja.';
+        }
+      }
+      entry['is_eligible'] = isEligible;
+      entry['calculated_discount'] = isEligible ? status['discountAmount'] : 0.0;
+      entry['eligibility_reason'] = reason;
       entry['shortfall'] = status['shortfall'] ?? 0.0;
       enriched.add(entry);
     }
