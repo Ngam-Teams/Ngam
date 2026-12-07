@@ -1,9 +1,9 @@
 {
-  "version": "1.0.246",
-  "build_number": 219,
-  "released_at": "2026-12-07T15:23:26Z",
+  "version": "1.0.247",
+  "build_number": 220,
+  "released_at": "2026-12-07T15:26:56Z",
   "changelog": [
-    "Kuatkuasakan semakan Kelayakan Sasaran Pelanggan baucar (Pelanggan Baru & Ahli Sahaja) semasa checkout pelanggan",
-    "Jadikan preload muzik Feed kalis lag/jam semasa scroll laju: tambah debounce 260ms, kitar semula controller aktif ke cache (scroll balik ke atas 0ms instant), & hadkan tetingkap preload kepada ±1 post"
+    "Semak keahlian (membership) kedai dalam customer_loyalty_cards bagi baucar sasaran Ahli Sahaja semasa checkout",
+    "Kuatkuasakan semakan Kelayakan Sasaran Pelanggan baucar (Pelanggan Baru & Ahli Sahaja) semasa checkout pelanggan"
   ]
 }

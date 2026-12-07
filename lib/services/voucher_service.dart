@@ -579,9 +579,10 @@ class VoucherService {
       combined.add(Map<String, dynamic>.from(p));
     }
 
-    // Semak sama ada pelanggan pernah membuat pesanan di kedai ini (untuk sasaran Pelanggan Baru)
+    // Semak sejarah pesanan (Pelanggan Baru) & kad keahlian kedai ini (Ahli Sahaja)
     final currentUid = Supabase.instance.client.auth.currentUser?.id;
     bool hasPriorOrderAtBusiness = false;
+    bool isStoreMember = false;
     if (currentUid != null && businessId != null && businessId.isNotEmpty) {
       try {
         final prior = await Supabase.instance.client
@@ -592,6 +593,15 @@ class VoucherService {
             .neq('status', 'cancelled')
             .limit(1);
         hasPriorOrderAtBusiness = (prior as List).isNotEmpty;
+      } catch (_) {}
+      try {
+        final memberCard = await Supabase.instance.client
+            .from('customer_loyalty_cards')
+            .select('id')
+            .eq('business_id', businessId)
+            .eq('user_id', currentUid)
+            .limit(1);
+        isStoreMember = (memberCard as List).isNotEmpty;
       } catch (_) {}
     }
 
@@ -609,9 +619,9 @@ class VoucherService {
       String? reason = status['reason']?.toString();
       final target = (v['customer_eligibility'] ?? 'all').toString().toLowerCase();
       if (isEligible) {
-        if (target == 'members_only' && currentUid == null) {
+        if (target == 'members_only' && !isStoreMember) {
           isEligible = false;
-          reason = 'Khas untuk ahli berdaftar sahaja. Sila log masuk.';
+          reason = 'Khas untuk ahli (membership) kedai ini sahaja.';
         } else if (target == 'new_customers' && hasPriorOrderAtBusiness) {
           isEligible = false;
           reason = 'Khas untuk pelanggan baru kedai ini sahaja.';
