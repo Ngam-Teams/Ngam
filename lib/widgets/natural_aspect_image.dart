@@ -16,26 +16,43 @@ class NaturalImageAspectCache {
   /// WebGL textures automatically repaint from browser HTTP cache.
   static final ValueNotifier<int> resumeEpoch = ValueNotifier<int>(0);
   static DateTime? _lastResumeAt;
+  static DateTime? _pausedAt;
+
+  /// Dipanggil apabila PWA masuk ke latar belakang supaya kita tahu tempoh sebenar di background.
+  static void notifyAppPaused() {
+    if (!kIsWeb) return;
+    _pausedAt ??= DateTime.now();
+  }
 
   static void notifyAppResumed() {
     if (!kIsWeb) return;
     final now = DateTime.now();
+    final pausedAt = _pausedAt;
+    _pausedAt = null;
+
+    // Jika hanya sekejap di latar belakang (< 15 saat), tekstur WebGL masih hidup —
+    // jangan kosongkan imageCache atau imbas keseluruhan pokok widget (elak lag/beku bila buka semula).
+    if (pausedAt != null && now.difference(pausedAt).inSeconds < 15) {
+      return;
+    }
+
     if (_lastResumeAt != null &&
-        now.difference(_lastResumeAt!).inMilliseconds < 400) {
+        now.difference(_lastResumeAt!).inSeconds < 10) {
       return;
     }
     _lastResumeAt = now;
 
-    PaintingBinding.instance.imageCache.clear();
-    PaintingBinding.instance.imageCache.clearLiveImages();
-    resumeEpoch.value = resumeEpoch.value + 1;
+    // Tangguh sedikit selepas frame pertama dilukis supaya app responsif serta-merta bila resume.
+    Future<void>.delayed(const Duration(milliseconds: 120), () {
+      PaintingBinding.instance.imageCache.clear();
+      PaintingBinding.instance.imageCache.clearLiveImages();
+      resumeEpoch.value = resumeEpoch.value + 1;
 
-    // Re-resolve every mounted Image & DecorationImage across the entire app
-    // so zero screens are left with dead WebGL textures (no scroll/form reset).
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final root = WidgetsBinding.instance.rootElement;
-      if (root == null) return;
-      _refreshImageElements(root);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final root = WidgetsBinding.instance.rootElement;
+        if (root == null) return;
+        _refreshImageElements(root);
+      });
     });
   }
 

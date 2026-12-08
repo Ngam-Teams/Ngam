@@ -55,6 +55,8 @@ void main() async {
   PaintingBinding.instance.imageCache.maximumSize = 400;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 120 * 1024 * 1024;
   _appLifecycleListener ??= AppLifecycleListener(
+    onPause: NaturalImageAspectCache.notifyAppPaused,
+    onHide: NaturalImageAspectCache.notifyAppPaused,
     onResume: NaturalImageAspectCache.notifyAppResumed,
   );
   AppUpdateService.getAppVersion();
