@@ -1,7 +1,7 @@
 {
-  "version": "1.0.250",
-  "build_number": 223,
-  "released_at": "2026-12-08T02:32:39Z",
+  "version": "1.0.251",
+  "build_number": 224,
+  "released_at": "2026-12-08T02:48:41Z",
   "changelog": [
     "Tambah pendaftaran Keahlian Kedai (Membership) 1-klik secara dalam talian pada halaman kedai (butang Sertai Ahli) dan popup 1-klik Daftar Ahli & Guna bila menebus baucar Ahli Sahaja di Cart"
   ]

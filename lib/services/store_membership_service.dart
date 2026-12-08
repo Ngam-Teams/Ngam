@@ -66,7 +66,7 @@ class StoreMembershipService {
         'business_id': businessId.trim(),
         'user_id': user.id,
         'customer_name': customerName,
-        if (customerPhone.isNotEmpty) 'customer_phone': customerPhone,
+        'customer_phone': customerPhone,
         'current_stamps': 0,
       }).timeout(const Duration(seconds: 8));
 
