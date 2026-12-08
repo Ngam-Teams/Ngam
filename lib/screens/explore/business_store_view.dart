@@ -19,6 +19,7 @@ import 'bookings_view.dart';
 import 'product_detail_screen.dart';
 import 'store_cart_view.dart';
 import 'store_info_view.dart';
+import 'stay_room_detail_screen.dart';
 import '../shared/my_queue_ticket_screen.dart';
 import '../../services/chat_service.dart';
 import '../../services/store_membership_service.dart';
@@ -1481,227 +1482,178 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     final stayProfile = _stayProfile ??
         StayProfileConfig.fromKindId(room['stay_kind']?.toString()) ??
         StayProfileConfig.homestay;
-    final accent = stayProfile.accentColor;
-    final accentDark = stayProfile.accentSecondary;
-    final accentSoft = stayProfile.accentSoft;
     final String roomId = (room['id'] ?? room['name'] ?? '').toString();
     final String unitMode = (room['unit_mode'] ?? 'room').toString();
     final String name = (room['name'] ?? '').toString().trim();
     final String bedType = (room['bed_type'] ?? '').toString().trim();
     final double nightRate = (room['night_rate'] as num?)?.toDouble() ?? 0.0;
-    final double weekendRate = (room['weekend_rate'] as num?)?.toDouble() ?? 0.0;
     final int maxGuests = (room['max_guests'] as num?)?.toInt() ?? 2;
     final int bedrooms = (room['bedrooms'] as num?)?.toInt() ?? 0;
     final int bathrooms = (room['bathrooms'] as num?)?.toInt() ?? 0;
-    final int unitsCount = (room['units_count'] as num?)?.toInt() ?? 1;
-    final String checkIn = (room['check_in_time'] ?? '15:00').toString().trim();
-    final String checkOut = (room['check_out_time'] ?? '12:00').toString().trim();
     final String roomImg = (room['image_url'] ?? '').toString().trim();
-    final List<String> amenities = (room['amenities'] is List)
-        ? (room['amenities'] as List).map((e) => e.toString()).toList()
-        : const [];
     final modeIcon = stayProfile.unitModeIcon(unitMode);
 
-    Widget tagPill(String label, Color color) => Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: isDark ? 0.15 : 0.1),
-            borderRadius: BorderRadius.circular(100),
-            border: Border.all(color: color.withValues(alpha: 0.35), width: 0.8),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: isDark ? color : accentDark,
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
+    final List<String> metaParts = [
+      stayProfile.storeCapacityPillKey.tr(args: ['$maxGuests']),
+      if (stayProfile.showBedroomsAndBathrooms && bedrooms > 0)
+        'store.stay_bedrooms_pill'.tr(args: ['$bedrooms']),
+      if (stayProfile.showBedroomsAndBathrooms && bathrooms > 0)
+        'store.stay_bathrooms_pill'.tr(args: ['$bathrooms']),
+      if (bedType.isNotEmpty) bedType,
+    ];
+
+    return GestureDetector(
+      onTap: () {
+        Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => StayRoomDetailScreen(
+              room: room,
+              shopName: _shopName,
+              stayProfile: stayProfile,
+              onBookNow: () => _openBookings(initialRoomId: roomId),
             ),
           ),
         );
-
-    return GestureDetector(
-      onTap: () => _openBookings(initialRoomId: roomId),
-      child: _glassBox(
-        isDark: isDark,
-        radius: 22,
-        padding: const EdgeInsets.all(15),
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF141722) : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.07),
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        accent.withValues(alpha: 0.24),
-                        accentDark.withValues(alpha: 0.12),
-                      ],
-                    ),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: accent.withValues(alpha: 0.4)),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: roomImg.isNotEmpty
-                      ? NgamNetworkImage(
-                          imageUrl: roomImg,
-                          width: 64,
-                          height: 64,
-                          cacheWidth: 240,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_) => Center(
-                            child: HugeIcon(
-                              icon: modeIcon,
-                              color: accent,
-                              size: 24,
-                            ),
-                          ),
-                        )
-                      : Center(
-                          child: HugeIcon(
-                            icon: modeIcon,
-                            color: accent,
-                            size: 24,
-                          ),
-                        ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: textPrimary,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
+            // Clean 16:10 Hero Image (Airbnb / Booking.com style)
+            AspectRatio(
+              aspectRatio: 16 / 10,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (roomImg.isNotEmpty)
+                    NgamNetworkImage(
+                      imageUrl: roomImg,
+                      cacheWidth: 600,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_) => Container(
+                        color: isDark ? const Color(0xFF1B1F30) : const Color(0xFFF1F5F9),
+                        child: Center(
+                          child: HugeIcon(icon: modeIcon, color: textSecondary, size: 32),
                         ),
                       ),
-                      if (bedType.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          bedType,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: textSecondary, fontSize: 12),
+                    )
+                  else
+                    Container(
+                      color: isDark ? const Color(0xFF1B1F30) : const Color(0xFFF1F5F9),
+                      child: Center(
+                        child: HugeIcon(icon: modeIcon, color: textSecondary, size: 32),
+                      ),
+                    ),
+                  // Single subtle monochrome unit-type badge
+                  Positioned(
+                    top: 10,
+                    left: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
+                      ),
+                      child: Text(
+                        stayProfile.unitModeTagKey(unitMode).tr(),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
                         ),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [accent, accentDark]),
-                    borderRadius: BorderRadius.circular(100),
-                  ),
-                  child: Text(
-                    stayProfile.storeBookBtnKey.tr(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                tagPill(
-                  stayProfile.unitModeTagKey(unitMode).tr(),
-                  accentSoft,
-                ),
-                tagPill(
-                  stayProfile.storeCapacityPillKey.tr(args: ['$maxGuests']),
-                  const Color(0xFF38BDF8),
-                ),
-                if (stayProfile.showBedroomsAndBathrooms && bedrooms > 0)
-                  tagPill(
-                    'store.stay_bedrooms_pill'.tr(args: ['$bedrooms']),
-                    const Color(0xFF34D399),
-                  ),
-                if (stayProfile.showBedroomsAndBathrooms && bathrooms > 0)
-                  tagPill(
-                    'store.stay_bathrooms_pill'.tr(args: ['$bathrooms']),
-                    const Color(0xFF60A5FA),
-                  ),
-                if (unitsCount > 1)
-                  tagPill(
-                    stayProfile.storeUnitsAvailPillKey.tr(args: ['$unitsCount']),
-                    const Color(0xFFF472B6),
-                  ),
-                tagPill(
-                  'store.stay_checkin_out_pill'.tr(args: [checkIn, checkOut]),
-                  accent,
-                ),
-                for (final ak in amenities.take(3))
-                  tagPill(stayProfile.amenityLabelKey(ak).tr(), textSecondary),
-              ],
-            ),
-            if (nightRate > 0) ...[
-              const SizedBox(height: 12),
-              Row(
+
+            // Clean Minimal Info Body
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'RM${_fmtCourtMoney(nightRate)}',
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: accent,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
+                      color: textPrimary,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
                     ),
                   ),
-                  const SizedBox(width: 4),
+                  const SizedBox(height: 4),
                   Text(
-                    'store.stay_per_night'.tr(),
+                    metaParts.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: textSecondary,
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                  if (weekendRate > 0) ...[
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: (stayProfile.isPetHotel
-                                ? const Color(0xFFFB7185)
-                                : const Color(0xFFF59E0B))
-                            .withValues(alpha: isDark ? 0.16 : 0.12),
-                        borderRadius: BorderRadius.circular(100),
-                        border: Border.all(
-                          color: (stayProfile.isPetHotel
-                                  ? const Color(0xFFFB7185)
-                                  : const Color(0xFFF59E0B))
-                              .withValues(alpha: 0.38),
-                          width: 0.8,
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (nightRate > 0) ...[
+                        Text(
+                          'RM${_fmtCourtMoney(nightRate)}',
+                          style: TextStyle(
+                            color: textPrimary,
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w900,
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        'store.stay_weekend_rate'.tr(args: [_fmtCourtMoney(weekendRate)]),
-                        style: TextStyle(
-                          color: stayProfile.isPetHotel
-                              ? (isDark ? const Color(0xFFFDA4AF) : const Color(0xFFBE123C))
-                              : (isDark ? const Color(0xFFFDE68A) : const Color(0xFFB45309)),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
+                        const SizedBox(width: 4),
+                        Text(
+                          'store.stay_per_night'.tr(),
+                          style: TextStyle(
+                            color: textSecondary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
+                      ],
+                      const Spacer(),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Lihat Butiran',
+                            style: TextStyle(
+                              color: textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedArrowRight01,
+                            color: textSecondary,
+                            size: 15,
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ],
               ),
-            ],
+            ),
           ],
         ),
       ),
@@ -2992,14 +2944,15 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                               ),
                               onTap: _openShopChat,
                             ),
-                            _buildNavbarGlassIconTap(
-                              isDark: isDark,
-                              width: 36.0,
-                              iconWidget: HugeIcon(
-                                icon: HugeIcons.strokeRoundedShoppingCart02,
-                                color: iconColor,
-                                size: 20,
-                              ),
+                            if (_allProducts.isNotEmpty || _activeRooms.isEmpty)
+                              _buildNavbarGlassIconTap(
+                                isDark: isDark,
+                                width: 36.0,
+                                iconWidget: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedShoppingCart02,
+                                  color: iconColor,
+                                  size: 20,
+                                ),
                               badge: cartCount > 0
                                   ? Container(
                                       padding: const EdgeInsets.all(3),
