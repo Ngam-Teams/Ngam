@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -153,65 +154,71 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.25),
       builder: (ctx) {
-        return Container(
-          padding: const EdgeInsets.all(24),
-          decoration: const BoxDecoration(
-            color: Color(0xFF161622),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border(top: BorderSide(color: Colors.white24)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
-                ),
+        return ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B0E1A).withValues(alpha: 0.40),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                border: Border.all(color: Colors.white.withValues(alpha: 0.20), width: 1.0),
               ),
-              const SizedBox(height: 18),
-              Text(
-                'stamp.show_to_cashier'.tr(),
-                style: GoogleFonts.outfit(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'stamp.cashier_scan_desc'.tr(),
-                style: const TextStyle(color: Colors.white54, fontSize: 12),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 20),
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: QrImageView(
-                  data: qrPayload,
-                  size: 160,
-                  version: QrVersions.auto,
-                ),
-              ),
-              const SizedBox(height: 16),
-              if (phone.isNotEmpty)
-                Text(
-                  phone,
-                  style: GoogleFonts.outfit(
-                    color: const Color(0xFF42A5F5),
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.5,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
+                    ),
                   ),
-                ),
-              Text(
-                name.isNotEmpty ? name : 'stamp.ngam_customer'.tr(),
-                style: const TextStyle(color: Colors.white70, fontSize: 14),
+                  const SizedBox(height: 16),
+                  Text(
+                    'stamp.show_to_cashier'.tr(),
+                    style: GoogleFonts.outfit(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'stamp.cashier_scan_desc'.tr(),
+                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 18),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: QrImageView(
+                      data: qrPayload,
+                      size: 156,
+                      version: QrVersions.auto,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  if (phone.isNotEmpty)
+                    Text(
+                      phone,
+                      style: GoogleFonts.outfit(
+                        color: const Color(0xFF42A5F5),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  Text(
+                    name.isNotEmpty ? name : 'stamp.ngam_customer'.tr(),
+                    style: const TextStyle(color: Colors.white70, fontSize: 13.5),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-            ],
+            ),
           ),
         );
       },
@@ -325,22 +332,24 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
 
   Widget _buildPassIdBanner(String phone, String name) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF2563EB), Color(0xFF1E1B4B)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1D3461), Color(0xFF11182E)],
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.3),
+            color: const Color(0xFF2563EB).withValues(alpha: 0.18),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Expanded(
             child: Column(
@@ -348,7 +357,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
               children: [
                 Row(
                   children: [
-                    const HugeIcon(icon: HugeIcons.strokeRoundedCheckmarkBadge01, color: Color(0xFF67E8F9), size: 16),
+                    const HugeIcon(icon: HugeIcons.strokeRoundedCheckmarkBadge01, color: Color(0xFF67E8F9), size: 14),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -357,26 +366,28 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.outfit(
                           color: const Color(0xFF67E8F9),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
                         ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 6),
                 Text(
                   name,
-                  style: GoogleFonts.outfit(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                  style: GoogleFonts.outfit(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.bold),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
-                if (phone.isNotEmpty)
+                if (phone.isNotEmpty) ...[
+                  const SizedBox(height: 2),
                   Text(
                     phone,
-                    style: const TextStyle(color: Colors.white70, fontSize: 13, fontFamily: 'monospace'),
+                    style: const TextStyle(color: Colors.white60, fontSize: 12.5, fontFamily: 'monospace'),
                   ),
+                ],
               ],
             ),
           ),
@@ -384,12 +395,12 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           GestureDetector(
             onTap: () => _showCustomerQrSheet(phone, name),
             child: Container(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: const HugeIcon(icon: HugeIcons.strokeRoundedQrCode, color: Colors.black, size: 26),
+              child: const HugeIcon(icon: HugeIcons.strokeRoundedQrCode, color: Color(0xFF0F172A), size: 22),
             ),
           ),
         ],
@@ -404,24 +415,17 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     final Color accent = card['accentColor'] as Color;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.all(18),
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161622) : Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        color: isDark ? const Color(0xFF141722) : Colors.white,
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: isReady ? const Color(0xFF10B981) : (isDark ? Colors.white12 : Colors.black12),
-          width: isReady ? 2 : 1,
+          color: isReady
+              ? const Color(0xFF10B981).withValues(alpha: 0.7)
+              : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black12),
+          width: isReady ? 1.5 : 1.0,
         ),
-        boxShadow: isReady
-            ? [
-                BoxShadow(
-                  color: const Color(0xFF10B981).withValues(alpha: 0.2),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ]
-            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
