@@ -533,8 +533,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  Icon(
-                    Icons.chevron_right_rounded,
+                  HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01,
                     color: textSecondary,
                     size: 22,
                   ),
@@ -564,8 +563,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                       },
                       child: Padding(
                         padding: const EdgeInsets.all(4),
-                        child: Icon(
-                          Icons.copy_rounded,
+                        child: HugeIcon(icon: HugeIcons.strokeRoundedCopy01,
                           size: 15,
                           color: cyan,
                         ),
@@ -1206,8 +1204,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                           ),
                           IconButton(
                             onPressed: () => Navigator.pop(ctx),
-                            icon: Icon(
-                              Icons.close_rounded,
+                            icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
                               size: 20,
                               color: isDark ? Colors.white60 : Colors.black54,
                             ),
@@ -1261,8 +1258,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  Icon(
-                                    isSelected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                                  HugeIcon(icon: isSelected ? HugeIcons.strokeRoundedRadioButton : HugeIcons.strokeRoundedCircle,
                                     size: 18,
                                     color: isSelected ? Colors.redAccent : (isDark ? Colors.white38 : Colors.black38),
                                   ),
@@ -1469,8 +1465,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                 color: const Color(0xFFFFB300).withValues(alpha: 0.35),
                               ),
                             ),
-                            child: const Icon(
-                              Icons.star_rounded,
+                            child: const HugeIcon(icon: HugeIcons.strokeRoundedStar,
                               color: Color(0xFFFFB300),
                               size: 24,
                             ),
@@ -1509,8 +1504,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                   ? Colors.white.withValues(alpha: 0.06)
                                   : Colors.black.withValues(alpha: 0.05),
                             ),
-                            icon: Icon(
-                              Icons.close_rounded,
+                            icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
                               size: 18,
                               color: isDark ? Colors.white60 : Colors.black54,
                             ),
@@ -1550,10 +1544,8 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                     child: AnimatedScale(
                                       scale: active ? 1.08 : 0.94,
                                       duration: const Duration(milliseconds: 150),
-                                      child: Icon(
-                                        active
-                                            ? Icons.star_rounded
-                                            : Icons.star_outline_rounded,
+                                      child: HugeIcon(
+                                        icon: HugeIcons.strokeRoundedStar,
                                         color: active
                                             ? const Color(0xFFFFB300)
                                             : (isDark ? Colors.white24 : Colors.black26),
@@ -2309,7 +2301,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                         ),
                                       ),
                                       const SizedBox(width: 4),
-                                      Icon(Icons.copy_rounded, size: 12, color: isDark ? Colors.white54 : Colors.black54),
+                                      HugeIcon(icon: HugeIcons.strokeRoundedCopy01, size: 12, color: isDark ? Colors.white54 : Colors.black54),
                                     ],
                                   ),
                                 ),
@@ -2338,8 +2330,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                     color: Colors.green.withValues(alpha: 0.15),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Icon(
-                                    Icons.check_circle_rounded,
+                                  child: const HugeIcon(icon: HugeIcons.strokeRoundedCheckmarkCircle02,
                                     color: Colors.greenAccent,
                                     size: 26,
                                   ),
@@ -2455,7 +2446,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                   child: Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      const Icon(Icons.lock_outline_rounded, size: 15, color: Color(0xFF00E5FF)),
+                                      const HugeIcon(icon: HugeIcons.strokeRoundedLockPassword, size: 15, color: Color(0xFF00E5FF)),
                                       const SizedBox(width: 8),
                                       Text(
                                         'order_status.prep_badge_locked'.tr(),
@@ -3099,8 +3090,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    const Icon(
-                                      Icons.star_rounded,
+                                    const HugeIcon(icon: HugeIcons.strokeRoundedStar,
                                       color: Color(0xFFFFB300),
                                       size: 22,
                                     ),
@@ -3395,7 +3385,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                       ),
                       child: Center(
                         child: isCompleted
-                            ? const Icon(Icons.check, size: 16, color: Colors.black)
+                            ? const HugeIcon(icon: HugeIcons.strokeRoundedTick01, size: 16, color: Colors.black)
                             : Text(
                                 '${index + 1}',
                                 style: TextStyle(

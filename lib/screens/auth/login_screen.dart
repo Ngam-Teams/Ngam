@@ -663,8 +663,7 @@ class _LoginScreenState extends State<LoginScreen>
                               color: const Color(0xFFEF4444).withValues(alpha: 0.2),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              Icons.error_outline_rounded,
+                            child: const HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle,
                               color: Color(0xFFFF5252),
                               size: 16,
                             ),
@@ -932,8 +931,7 @@ class _LoginScreenState extends State<LoginScreen>
                               color: const Color(0xFFEF4444).withValues(alpha: 0.2),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              Icons.error_outline_rounded,
+                            child: const HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle,
                               color: Color(0xFFFF5252),
                               size: 16,
                             ),

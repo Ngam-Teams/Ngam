@@ -903,8 +903,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       final starNum = i + 1;
                       return IconButton(
                         iconSize: 32,
-                        icon: Icon(
-                          starNum <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                        icon: HugeIcon(icon: starNum <= rating ? HugeIcons.strokeRoundedStar : HugeIcons.strokeRoundedStar,
                           color: Colors.amber,
                         ),
                         onPressed: () {
@@ -994,8 +993,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                       color: Colors.black87,
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Icon(
-                                      Icons.close_rounded,
+                                    child: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
                                       size: 12,
                                       color: Colors.white,
                                     ),
@@ -1530,8 +1528,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         Container(
                           color: Colors.black.withValues(alpha: 0.42),
                           child: const Center(
-                            child: Icon(
-                              Icons.play_circle_filled_rounded,
+                            child: HugeIcon(icon: HugeIcons.strokeRoundedPlayCircle,
                               color: Colors.white,
                               size: 28,
                             ),
@@ -1709,7 +1706,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildMediaModeChip(
-                      icon: Icons.play_arrow_rounded,
+                      icon: HugeIcons.strokeRoundedPlay,
                       label: 'product_detail.video_tab'.tr(),
                       selected: _currentImageIndex == 0,
                       onTap: () => _imagePageCtrl.animateToPage(
@@ -1720,7 +1717,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                     const SizedBox(width: 2),
                     _buildMediaModeChip(
-                      icon: Icons.photo_library_outlined,
+                      icon: HugeIcons.strokeRoundedImage02,
                       label: 'product_detail.photos_tab'.tr(),
                       selected: _currentImageIndex > 0,
                       onTap: () => _imagePageCtrl.animateToPage(
@@ -1758,10 +1755,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white24, width: 0.8),
                         ),
-                        child: Icon(
-                          _heroVideoMuted
-                              ? Icons.volume_off_rounded
-                              : Icons.volume_up_rounded,
+                        child: HugeIcon(
+                          icon: _heroVideoMuted
+                              ? HugeIcons.strokeRoundedVolumeOff
+                              : HugeIcons.strokeRoundedVolumeHigh,
                           color: Colors.white,
                           size: 16,
                         ),
@@ -1796,7 +1793,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Widget _buildMediaModeChip({
-    required IconData icon,
+    required List<List<dynamic>> icon,
     required String label,
     required bool selected,
     required VoidCallback onTap,
@@ -1813,8 +1810,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
+            HugeIcon(icon: icon,
               size: 13,
               color: selected ? Colors.black87 : Colors.white70,
             ),
@@ -1883,8 +1879,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white30),
                 ),
-                child: const Icon(
-                  Icons.play_arrow_rounded,
+                child: const HugeIcon(icon: HugeIcons.strokeRoundedPlay,
                   color: Colors.white,
                   size: 36,
                 ),
@@ -1985,8 +1980,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ),
             ),
           icon is IconData
-              ? Icon(
-                  icon,
+              ? Icon(icon,
                   size: 21,
                   color: effectiveColor,
                 )
@@ -2068,7 +2062,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     _buildNavbarGlassIconTap(
                       useWhiteIcon: useWhiteIcons,
                       width: 36.0,
-                      icon: _isSaved ? Icons.favorite : HugeIcons.strokeRoundedFavourite,
+                      icon: _isSaved ? HugeIcons.strokeRoundedFavourite : HugeIcons.strokeRoundedFavourite,
                       iconColor: _isSaved ? const Color(0xFFFE2C55) : null,
                       onTap: _toggleSave,
                     ),
@@ -2280,7 +2274,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           Row(
             children: [
               // Rating
-              const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
+              const HugeIcon(icon: HugeIcons.strokeRoundedStar, color: Colors.amber, size: 18),
               const SizedBox(width: 3),
               Text(
                 (_product.rating ?? 5.0).toStringAsFixed(1),
@@ -2440,7 +2434,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ),
             ),
           ),
-          const Icon(Icons.chevron_right_rounded, color: Colors.grey, size: 20),
+          const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, color: Colors.grey, size: 20),
         ],
       ),
     );
@@ -2870,14 +2864,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                             width: 84,
                                             height: 84,
                                             color: isDark ? Colors.white10 : Colors.black12,
-                                            child: const Icon(Icons.image_not_supported_outlined),
+                                            child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01),
                                           ),
                                         )
                                       : Container(
                                           width: 84,
                                           height: 84,
                                           color: isDark ? Colors.white10 : Colors.black12,
-                                          child: const Icon(Icons.inventory_2_outlined),
+                                          child: const HugeIcon(icon: HugeIcons.strokeRoundedPackage),
                                         ),
                                 ),
                                 const SizedBox(width: 14),
@@ -2930,7 +2924,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 ),
                                 IconButton(
                                   onPressed: () => Navigator.pop(sheetCtx),
-                                  icon: Icon(Icons.close_rounded, color: textSecondary),
+                                  icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: textSecondary),
                                 ),
                               ],
                             ),
@@ -2997,8 +2991,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                                 width: 34,
                                                 height: 34,
                                                 child: Center(
-                                                  child: Icon(
-                                                    Icons.remove_rounded,
+                                                  child: HugeIcon(icon: HugeIcons.strokeRoundedRemove01,
                                                     size: 16,
                                                     color: tempQty > 1
                                                         ? textPrimary
@@ -3037,8 +3030,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                                 width: 34,
                                                 height: 34,
                                                 child: Center(
-                                                  child: Icon(
-                                                    Icons.add_rounded,
+                                                  child: HugeIcon(icon: HugeIcons.strokeRoundedAdd01,
                                                     size: 16,
                                                     color: tempQty < maxQty
                                                         ? textPrimary
@@ -3210,8 +3202,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          isSelected ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded,
+                        HugeIcon(icon: isSelected ? HugeIcons.strokeRoundedCheckmarkCircle02 : HugeIcons.strokeRoundedAddCircle,
                           size: 14,
                           color: isSelected ? const Color(0xFF10B981) : textSecondary,
                         ),
@@ -3286,8 +3277,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       }),
                       child: Padding(
                         padding: const EdgeInsets.all(6),
-                        child: Icon(
-                          Icons.remove,
+                        child: HugeIcon(icon: HugeIcons.strokeRoundedRemove01,
                           size: 18,
                           color: _quantity > 1
                               ? textPrimary
@@ -3329,8 +3319,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           ),
                           child: Padding(
                             padding: const EdgeInsets.all(6),
-                            child: Icon(
-                              Icons.add,
+                            child: HugeIcon(icon: HugeIcons.strokeRoundedAdd01,
                               size: 18,
                               color: canIncrease
                                   ? textPrimary
@@ -3830,10 +3819,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  Icon(
-                    _isDescriptionExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
+                  HugeIcon(
+                    icon: _isDescriptionExpanded
+                        ? HugeIcons.strokeRoundedArrowUp01
+                        : HugeIcons.strokeRoundedArrowDown01,
                     color: const Color(0xFF3B82F6),
                     size: 18,
                   ),
@@ -3880,8 +3869,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
-                    const Icon(
-                      Icons.chevron_right_rounded,
+                    const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01,
                       color: Color(0xFF3B82F6),
                       size: 18,
                     ),
@@ -3941,7 +3929,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ),
                     ),
                   ),
-                  Icon(Icons.edit_outlined, size: 16, color: textSecondary),
+                  HugeIcon(icon: HugeIcons.strokeRoundedPencilEdit02, size: 16, color: textSecondary),
                 ],
               ),
             ),
@@ -4102,8 +4090,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     children: [
                       Row(
                         children: List.generate(5, (starIdx) {
-                          return Icon(
-                            starIdx < rating ? Icons.star_rounded : Icons.star_outline_rounded,
+                          return HugeIcon(icon: starIdx < rating ? HugeIcons.strokeRoundedStar : HugeIcons.strokeRoundedStar,
                             size: 13,
                             color: Colors.amber,
                           );

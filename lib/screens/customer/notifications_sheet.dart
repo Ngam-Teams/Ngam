@@ -180,8 +180,7 @@ class _CustomerNotificationCenterSheetState
                     // Clear All button
                     IconButton(
                       tooltip: 'notifications.clear_all'.tr(),
-                      icon: Icon(
-                        Icons.delete_sweep_rounded,
+                      icon: HugeIcon(icon: HugeIcons.strokeRoundedDelete02,
                         color: Colors.white.withValues(alpha: 0.55),
                         size: 22,
                       ),
@@ -363,7 +362,7 @@ class _CustomerNotificationCenterSheetState
           color: Colors.redAccent.withValues(alpha: 0.25),
           borderRadius: BorderRadius.circular(18),
         ),
-        child: const Icon(Icons.delete_outline, color: Colors.redAccent),
+        child: const HugeIcon(icon: HugeIcons.strokeRoundedDelete02, color: Colors.redAccent),
       ),
       onDismissed: (_) {
         NotificationData.removeNotification(id);

@@ -32,7 +32,7 @@ class AppReleaseInfo {
 }
 
 class AppUpdateService {
-  static const String fallbackVersion = '1.0.251';
+  static const String fallbackVersion = '1.0.252';
   static String? _cachedVersion;
   static bool _startupDialogShown = false;
   static String? _lastNotifiedVersion;
@@ -435,7 +435,7 @@ class AppUpdateService {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.open_in_new_rounded, size: 13, color: Color(0xFF38BDF8)),
+                                      const HugeIcon(icon: HugeIcons.strokeRoundedLinkSquare02, size: 13, color: Color(0xFF38BDF8)),
                                       const SizedBox(width: 5),
                                       Text(
                                         'app_update.view_release'.tr(),
@@ -583,7 +583,7 @@ class AppUpdateService {
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           if (kIsWeb)
-                                            const Icon(Icons.refresh_rounded, color: Colors.white, size: 16)
+                                            const HugeIcon(icon: HugeIcons.strokeRoundedRefresh, color: Colors.white, size: 16)
                                           else
                                             const HugeIcon(icon: HugeIcons.strokeRoundedDownload01, color: Colors.white, size: 16),
                                           const SizedBox(width: 6),

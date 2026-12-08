@@ -274,8 +274,7 @@ class CustomerDesktopSidebar extends StatelessWidget {
                                     ],
                                   ),
                                 ),
-                                Icon(
-                                  Icons.chevron_right_rounded,
+                                HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01,
                                   size: 16,
                                   color: isDark ? Colors.white.withValues(alpha: 0.3) : Colors.black26,
                                 ),

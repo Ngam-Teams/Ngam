@@ -264,7 +264,7 @@ class _OpenDisputeModalState extends State<_OpenDisputeModal> {
                   ),
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: Icon(Icons.close_rounded, color: textSecondary),
+                    icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: textSecondary),
                   ),
                 ],
               ),
@@ -389,7 +389,7 @@ class _OpenDisputeModalState extends State<_OpenDisputeModal> {
                               child: Container(
                                 padding: const EdgeInsets.all(3),
                                 decoration: const BoxDecoration(color: Colors.black87, shape: BoxShape.circle),
-                                child: const Icon(Icons.close, size: 12, color: Colors.white),
+                                child: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 12, color: Colors.white),
                               ),
                             ),
                           ),
@@ -439,7 +439,7 @@ class _OpenDisputeModalState extends State<_OpenDisputeModal> {
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 18),
+                      const HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle, color: Colors.redAccent, size: 18),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
@@ -687,7 +687,7 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
               right: 8,
               child: IconButton(
                 onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close, color: Colors.white),
+                icon: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: Colors.white),
               ),
             ),
           ],
@@ -983,7 +983,7 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
             shape: BoxShape.circle,
             color: active ? activeCol : Colors.grey.withValues(alpha: 0.25),
           ),
-          child: active ? const Icon(Icons.check, size: 11, color: Colors.white) : null,
+          child: active ? const HugeIcon(icon: HugeIcons.strokeRoundedTick01, size: 11, color: Colors.white) : null,
         ),
         const SizedBox(height: 3),
         Text(

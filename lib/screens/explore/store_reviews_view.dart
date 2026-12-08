@@ -163,7 +163,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                     fit: BoxFit.contain,
                     errorBuilder: (_, __, ___) => const Padding(
                       padding: EdgeInsets.all(32),
-                      child: Icon(Icons.broken_image_rounded, color: Colors.white54, size: 54),
+                      child: HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white54, size: 54),
                     ),
                   ),
                 ),
@@ -180,7 +180,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                     color: Colors.black54,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.close_rounded, color: Colors.white, size: 22),
+                  child: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: Colors.white, size: 22),
                 ),
               ),
             ),
@@ -348,16 +348,16 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                     runSpacing: 8,
                     children: [
                       ...attachedImages.map((img) => Chip(
-                            avatar: const Icon(Icons.image, size: 16, color: Colors.blue),
+                            avatar: const HugeIcon(icon: HugeIcons.strokeRoundedImage01, size: 16, color: Colors.blue),
                             label: Text(img.name, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
-                            deleteIcon: const Icon(Icons.close, size: 14),
+                            deleteIcon: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 14),
                             onDeleted: () => setModalState(() => attachedImages.remove(img)),
                           )),
                       if (attachedVideo != null)
                         Chip(
-                          avatar: const Icon(Icons.videocam, size: 16, color: Colors.purpleAccent),
+                          avatar: const HugeIcon(icon: HugeIcons.strokeRoundedVideo01, size: 16, color: Colors.purpleAccent),
                           label: Text(attachedVideo!.name, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
-                          deleteIcon: const Icon(Icons.close, size: 14),
+                          deleteIcon: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 14),
                           onDeleted: () => setModalState(() => attachedVideo = null),
                         ),
                     ],
@@ -658,7 +658,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                                                   width: 72,
                                                   height: 72,
                                                   color: Colors.white12,
-                                                  child: const Icon(Icons.broken_image_rounded, color: Colors.white38, size: 22),
+                                                  child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white38, size: 22),
                                                 ),
                                               ),
                                               Positioned(
@@ -670,7 +670,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                                                     color: Colors.black.withValues(alpha: 0.60),
                                                     borderRadius: BorderRadius.circular(6),
                                                   ),
-                                                  child: const Icon(Icons.zoom_in_rounded, color: Colors.white, size: 12),
+                                                  child: const HugeIcon(icon: HugeIcons.strokeRoundedZoomInArea, color: Colors.white, size: 12),
                                                 ),
                                               ),
                                             ],
@@ -723,7 +723,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                                                 color: Colors.black.withValues(alpha: 0.55),
                                                 border: Border.all(color: Colors.white.withValues(alpha: 0.40)),
                                               ),
-                                              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                                              child: const HugeIcon(icon: HugeIcons.strokeRoundedPlay, color: Colors.white, size: 22),
                                             ),
                                           ),
                                           Positioned(
@@ -738,7 +738,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  const Icon(Icons.videocam_rounded, color: Colors.white70, size: 10),
+                                                  const HugeIcon(icon: HugeIcons.strokeRoundedVideo01, color: Colors.white70, size: 10),
                                                   const SizedBox(width: 3),
                                                   Text(
                                                     rev['videoDuration']?.toString() ?? '0:20',

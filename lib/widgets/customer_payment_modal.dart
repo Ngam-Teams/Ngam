@@ -1893,8 +1893,7 @@ $thanksStr
               ),
               const SizedBox(width: 8),
               if (!isEnabled)
-                Icon(
-                  Icons.lock_outline_rounded,
+                HugeIcon(icon: HugeIcons.strokeRoundedLockPassword,
                   size: 18,
                   color: isDark ? Colors.white38 : Colors.black38,
                 )

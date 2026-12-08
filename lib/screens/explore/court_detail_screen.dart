@@ -274,7 +274,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                                     ),
                                   ),
                                 ),
-                                Icon(Icons.chevron_right_rounded, color: textSecondary, size: 18),
+                                HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, color: textSecondary, size: 18),
                               ],
                             ),
                           ),
@@ -768,7 +768,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 _buildNavbarGlassIconTap(
                   useWhiteIcon: useWhiteIcons,
                   width: 36.0,
-                  icon: _isLiked ? Icons.favorite : HugeIcons.strokeRoundedFavourite,
+                  icon: _isLiked ? HugeIcons.strokeRoundedFavourite : HugeIcons.strokeRoundedFavourite,
                   iconColor: _isLiked ? const Color(0xFFFE2C55) : null,
                   onTap: () {
                     HapticFeedback.lightImpact();

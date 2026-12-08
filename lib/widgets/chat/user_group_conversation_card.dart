@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -386,10 +387,10 @@ class _UserGroupConversationCardState extends State<UserGroupConversationCard> {
                                 child: Row(
                                   children: [
                                     if (isSentByMe) ...[
-                                      Icon(
-                                        primaryConv.lastMessageIsRead
-                                            ? Icons.done_all_rounded
-                                            : Icons.check_rounded,
+                                      HugeIcon(
+                                        icon: primaryConv.lastMessageIsRead
+                                            ? HugeIcons.strokeRoundedTickDouble01
+                                            : HugeIcons.strokeRoundedTick01,
                                         size: 14,
                                         color: primaryConv.lastMessageIsRead
                                             ? AppTheme.primary

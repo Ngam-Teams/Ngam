@@ -277,8 +277,7 @@ class _CustomerNotificationBannerWidgetState
                               behavior: HitTestBehavior.opaque,
                               child: Padding(
                                 padding: const EdgeInsets.all(4.0),
-                                child: Icon(
-                                  Icons.close_rounded,
+                                child: HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
                                   color: Colors.white.withValues(alpha: 0.5),
                                   size: 18,
                                 ),

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.251",
-  "build_number": 224,
-  "released_at": "2026-12-08T02:48:41Z",
+  "version": "1.0.252",
+  "build_number": 225,
+  "released_at": "2026-12-08T10:00:51Z",
   "changelog": [
-    "Tambah pendaftaran Keahlian Kedai (Membership) 1-klik secara dalam talian pada halaman kedai (butang Sertai Ahli) dan popup 1-klik Daftar Ahli & Guna bila menebus baucar Ahli Sahaja di Cart"
+    "Semakan menyeluruh UI Ngam: tukar kesemua ikon Material/Cupertino kepada HugeIcons (stroke-rounded) serta buang emoji daripada teks UI (kecuali bahagian komen Ngam Feed)."
   ]
 }

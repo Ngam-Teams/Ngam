@@ -1694,7 +1694,7 @@ class _BookingsViewState extends State<BookingsView> {
             _selectedVoucher = best;
             _voucherDiscount = d;
           });
-          showGlassToast(context, 'Baucar ${best['code']} (Jimat RM ${_fmtMoney(d)}) auto-digunakan! 🎟️');
+         showGlassToast(context,'Baucar ${best['code']} (Jimat RM ${_fmtMoney(d)}) auto-digunakan!');
         }
       }
     } catch (e) {
@@ -3042,8 +3042,7 @@ class _BookingsViewState extends State<BookingsView> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (!showPricePill) ...[
-                                  const Icon(
-                                    Icons.star_rounded,
+                                  const HugeIcon(icon: HugeIcons.strokeRoundedStar,
                                     color: Color(0xFFFBBF24),
                                     size: 13,
                                   ),
@@ -3073,8 +3072,7 @@ class _BookingsViewState extends State<BookingsView> {
                           ),
                         if (isSelected) ...[
                           const SizedBox(width: 6),
-                          Icon(
-                            Icons.check_circle_rounded,
+                          HugeIcon(icon: HugeIcons.strokeRoundedCheckmarkCircle02,
                             color: _accentPrimary,
                             size: 18,
                           ),
@@ -4564,8 +4562,7 @@ class _BookingsViewState extends State<BookingsView> {
                         ),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: Icon(
-                            Icons.arrow_forward_rounded,
+                          child: HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01,
                             size: 18,
                             color: _accentPrimary,
                           ),
@@ -4659,10 +4656,10 @@ class _BookingsViewState extends State<BookingsView> {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(
-                                  isAvail
-                                      ? Icons.check_circle_rounded
-                                      : Icons.cancel_rounded,
+                                HugeIcon(
+                                  icon: isAvail
+                                      ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                      : HugeIcons.strokeRoundedCancelCircle,
                                   size: 12,
                                   color: statusColor,
                                 ),
@@ -4756,8 +4753,7 @@ class _BookingsViewState extends State<BookingsView> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
-                            Icons.nightlight_round,
+                          const HugeIcon(icon: HugeIcons.strokeRoundedMoon02,
                             size: 11,
                             color: Color(0xFFFBBF24),
                           ),
@@ -4936,8 +4932,7 @@ class _BookingsViewState extends State<BookingsView> {
                                   : Colors.black.withValues(alpha: 0.06),
                               shape: BoxShape.circle,
                             ),
-                            child: Icon(
-                              Icons.remove,
+                            child: HugeIcon(icon: HugeIcons.strokeRoundedRemove01,
                               size: 16,
                               color: isDark ? Colors.white : Colors.black87,
                             ),
@@ -4980,8 +4975,7 @@ class _BookingsViewState extends State<BookingsView> {
                               color: _accentPrimary,
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(
-                              Icons.add,
+                            child: const HugeIcon(icon: HugeIcons.strokeRoundedAdd01,
                               size: 16,
                               color: Colors.white,
                             ),
@@ -5048,8 +5042,7 @@ class _BookingsViewState extends State<BookingsView> {
                                     : Colors.black.withValues(alpha: 0.06),
                                 shape: BoxShape.circle,
                               ),
-                              child: Icon(
-                                Icons.remove,
+                              child: HugeIcon(icon: HugeIcons.strokeRoundedRemove01,
                                 size: 16,
                                 color: isDark ? Colors.white : Colors.black87,
                               ),
@@ -5086,8 +5079,7 @@ class _BookingsViewState extends State<BookingsView> {
                                 color: _accentPrimary,
                                 shape: BoxShape.circle,
                               ),
-                              child: const Icon(
-                                Icons.add,
+                              child: const HugeIcon(icon: HugeIcons.strokeRoundedAdd01,
                                 size: 16,
                                 color: Colors.white,
                               ),
@@ -5551,12 +5543,12 @@ class _BookingsViewState extends State<BookingsView> {
                             ],
                           ),
                           const SizedBox(width: 8),
-                          Icon(
-                            isSelected
-                                ? Icons.check_circle_rounded
+                          HugeIcon(
+                            icon: isSelected
+                                ? HugeIcons.strokeRoundedCheckmarkCircle02
                                 : (isAvailable
-                                    ? Icons.radio_button_unchecked_rounded
-                                    : Icons.block_rounded),
+                                    ? HugeIcons.strokeRoundedCircle
+                                    : HugeIcons.strokeRoundedUnavailable),
                             size: 18,
                             color: isSelected
                                 ? _accentPrimary
@@ -5682,8 +5674,7 @@ class _BookingsViewState extends State<BookingsView> {
               ),
               if (showNightLed) ...[
                 const SizedBox(width: 2),
-                Icon(
-                  Icons.nightlight_round,
+                HugeIcon(icon: HugeIcons.strokeRoundedMoon02,
                   size: 10,
                   color: isSelected
                       ? const Color(0xFFFDE68A)

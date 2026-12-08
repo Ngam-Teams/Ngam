@@ -323,7 +323,7 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
                       const SizedBox(height: 20),
                       ElevatedButton.icon(
                         onPressed: () => safeNavBack(context, fallbackRoute: '/tab/feed'),
-                        icon: const Icon(Icons.video_library_rounded, size: 18),
+                        icon: const HugeIcon(icon: HugeIcons.strokeRoundedVideoReplay, size: 18),
                         label: Text('feed.open_feed'.tr()),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF2563EB),
@@ -400,8 +400,7 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
                   color: Colors.black.withValues(alpha: 0.55),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
-                  Icons.play_arrow_rounded,
+                child: const HugeIcon(icon: HugeIcons.strokeRoundedPlay,
                   color: Colors.white,
                   size: 48,
                 ),
@@ -491,8 +490,7 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white24, width: 0.8),
                         ),
-                        child: Icon(
-                          isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                        child: HugeIcon(icon: isSaved ? HugeIcons.strokeRoundedBookmark01 : HugeIcons.strokeRoundedBookmark01,
                           color: isSaved ? const Color(0xFFFBBF24) : Colors.white,
                           size: 24,
                         ),
@@ -532,8 +530,7 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white24, width: 0.8),
                       ),
-                      child: Icon(
-                        _isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                      child: HugeIcon(icon: _isMuted ? HugeIcons.strokeRoundedVolumeOff : HugeIcons.strokeRoundedVolumeHigh,
                         color: Colors.white,
                         size: 22,
                       ),
@@ -696,7 +693,7 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
                                   ),
                                 ),
                                 const SizedBox(width: 6),
-                                const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 14),
+                                const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, color: Colors.white, size: 14),
                               ],
                             ),
                           ),

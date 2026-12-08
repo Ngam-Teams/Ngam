@@ -1554,10 +1554,10 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                                               ),
                                               child: Row(
                                                 children: [
-                                                  Icon(
-                                                    sel
-                                                        ? Icons.radio_button_checked_rounded
-                                                        : Icons.radio_button_off_rounded,
+                                                  HugeIcon(
+                                                    icon: sel
+                                                        ? HugeIcons.strokeRoundedRadioButton
+                                                        : HugeIcons.strokeRoundedCircle,
                                                     size: 17,
                                                     color: sel ? Colors.redAccent : Colors.grey,
                                                   ),

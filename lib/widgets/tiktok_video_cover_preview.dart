@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:hugeicons/hugeicons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -330,8 +331,7 @@ class _TikTokVideoCoverPreviewState extends State<TikTokVideoCoverPreview> {
                   width: 0.8,
                 ),
               ),
-              child: const Icon(
-                Icons.volume_off_rounded,
+              child: const HugeIcon(icon: HugeIcons.strokeRoundedVolumeOff,
                 color: Colors.white,
                 size: 12,
               ),

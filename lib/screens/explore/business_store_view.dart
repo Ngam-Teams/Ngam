@@ -1449,7 +1449,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.nightlight_round, size: 11, color: Color(0xFFFBBF24)),
+                          const HugeIcon(icon: HugeIcons.strokeRoundedMoon02, size: 11, color: Color(0xFFFBBF24)),
                           const SizedBox(width: 4),
                           Text(
                             'RM${_fmtCourtMoney(nightRate)} • $nightStart:00+',
@@ -2944,8 +2944,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                                 transitionBuilder: (child, anim) =>
                                     ScaleTransition(scale: anim, child: child),
                                 child: isSaved
-                                    ? const Icon(
-                                        Icons.bookmark_rounded,
+                                    ? const HugeIcon(icon: HugeIcons.strokeRoundedBookmark01,
                                         key: ValueKey(true),
                                         color: Color(0xFFFBBF24),
                                         size: 20,

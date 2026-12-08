@@ -3416,7 +3416,7 @@ class _CustomerChatVideoPlayerState extends State<_CustomerChatVideoPlayer> {
             borderRadius: BorderRadius.circular(12),
           ),
           child: const Center(
-            child: Icon(Icons.play_circle_fill_rounded, color: Colors.white, size: 42),
+            child: HugeIcon(icon: HugeIcons.strokeRoundedPlayCircle, color: Colors.white, size: 42),
           ),
         ),
       );
@@ -3473,8 +3473,7 @@ class _CustomerChatVideoPlayerState extends State<_CustomerChatVideoPlayer> {
                         color: Colors.black54,
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
-                        Icons.play_arrow_rounded,
+                      child: const HugeIcon(icon: HugeIcons.strokeRoundedPlay,
                         color: Colors.white,
                         size: 30,
                       ),

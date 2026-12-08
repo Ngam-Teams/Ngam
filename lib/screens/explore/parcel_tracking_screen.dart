@@ -383,8 +383,7 @@ class ParcelTrackingScreen extends StatelessWidget {
                                           ),
                                         ),
                                         const SizedBox(width: 6),
-                                        Icon(
-                                          Icons.copy_rounded,
+                                        HugeIcon(icon: HugeIcons.strokeRoundedCopy01,
                                           size: 14,
                                           color: const Color(0xFF00B8D4),
                                         ),
@@ -402,8 +401,7 @@ class ParcelTrackingScreen extends StatelessWidget {
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(
-                              Icons.location_on_outlined,
+                            HugeIcon(icon: HugeIcons.strokeRoundedLocation01,
                               size: 16,
                               color: textSecondary,
                             ),
@@ -456,7 +454,7 @@ class ParcelTrackingScreen extends StatelessWidget {
                                 await launchUrl(uri, mode: LaunchMode.externalApplication);
                               }
                             },
-                            icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                            icon: const HugeIcon(icon: HugeIcons.strokeRoundedLinkSquare02, size: 15),
                             label: Text(
                               'easyparcel.track_parcel_btn'.tr(),
                               style: const TextStyle(

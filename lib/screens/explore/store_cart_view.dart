@@ -1227,7 +1227,7 @@ class _StoreCartViewState extends State<StoreCartView> {
             _discountAmount = d;
             _voucherController.text = (best['code'] ?? '').toString();
           });
-          showGlassToast(context, 'Baucar ${best['code']} (Jimat RM ${d.toStringAsFixed(2)}) auto-digunakan! 🎟️');
+         showGlassToast(context,'Baucar ${best['code']} (Jimat RM ${d.toStringAsFixed(2)}) auto-digunakan!');
         }
       }
     } catch (e) {
@@ -3391,7 +3391,7 @@ class _StoreCartViewState extends State<StoreCartView> {
       minDays = sortedRates.map((r) => r.estimatedDays).reduce((a, b) => a < b ? a : b);
     }
 
-    Widget sortChip(String id, String label, IconData icon) {
+    Widget sortChip(String id, String label, List<List<dynamic>> icon) {
       final active = _epSortMode == id;
       return GestureDetector(
         onTap: () => setState(() => _epSortMode = id),
@@ -3410,7 +3410,7 @@ class _StoreCartViewState extends State<StoreCartView> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 12, color: active ? epPink : textSecondary),
+              HugeIcon(icon: icon, size: 12, color: active ? epPink : textSecondary),
               const SizedBox(width: 4),
               Text(
                 label,
@@ -3426,7 +3426,7 @@ class _StoreCartViewState extends State<StoreCartView> {
       );
     }
 
-    Widget microBadge(String text, Color color, {IconData? icon}) {
+    Widget microBadge(String text, Color color, {List<List<dynamic>>? icon}) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
@@ -3438,7 +3438,7 @@ class _StoreCartViewState extends State<StoreCartView> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 10, color: color),
+              HugeIcon(icon: icon, size: 10, color: color),
               const SizedBox(width: 3),
             ],
             Text(
@@ -3477,7 +3477,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                   color: epPink.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.local_shipping_rounded, color: epPink, size: 16),
+                child: const HugeIcon(icon: HugeIcons.strokeRoundedDeliveryTruck01, color: epPink, size: 16),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -3509,7 +3509,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                 onTap: _epLoadingRates ? null : () => _fetchEasyParcelRates(force: true),
                 child: Padding(
                   padding: const EdgeInsets.all(4),
-                  child: Icon(Icons.refresh_rounded, size: 16, color: textSecondary),
+                  child: HugeIcon(icon: HugeIcons.strokeRoundedRefresh, size: 16, color: textSecondary),
                 ),
               ),
             ],
@@ -3520,11 +3520,11 @@ class _StoreCartViewState extends State<StoreCartView> {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  sortChip('recommended', 'easyparcel.sort_recommended'.tr(), Icons.auto_awesome_rounded),
+                  sortChip('recommended', 'easyparcel.sort_recommended'.tr(), HugeIcons.strokeRoundedSparkles),
                   const SizedBox(width: 6),
-                  sortChip('cheapest', 'easyparcel.sort_cheapest'.tr(), Icons.savings_outlined),
+                  sortChip('cheapest', 'easyparcel.sort_cheapest'.tr(), HugeIcons.strokeRoundedPiggyBank),
                   const SizedBox(width: 6),
-                  sortChip('fastest', 'easyparcel.sort_fastest'.tr(), Icons.bolt_rounded),
+                  sortChip('fastest', 'easyparcel.sort_fastest'.tr(), HugeIcons.strokeRoundedFlash),
                 ],
               ),
             ),
@@ -3595,8 +3595,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      Icon(
-                        isSelected ? Icons.check_circle_rounded : Icons.radio_button_off_rounded,
+                      HugeIcon(icon: isSelected ? HugeIcons.strokeRoundedCheckmarkCircle02 : HugeIcons.strokeRoundedCircle,
                         color: isSelected ? epPink : textSecondary,
                         size: 19,
                       ),
@@ -3614,14 +3613,12 @@ class _StoreCartViewState extends State<StoreCartView> {
                             ? Image.network(
                                 rate.courierLogo,
                                 fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const Icon(
-                                  Icons.local_shipping_outlined,
+                                errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedDeliveryTruck01,
                                   size: 18,
                                   color: epPink,
                                 ),
                               )
-                            : const Icon(
-                                Icons.local_shipping_outlined,
+                            : const HugeIcon(icon: HugeIcons.strokeRoundedDeliveryTruck01,
                                 size: 18,
                                 color: epPink,
                               ),
@@ -3659,13 +3656,13 @@ class _StoreCartViewState extends State<StoreCartView> {
                                     microBadge(
                                       'easyparcel.badge_auto_selected'.tr(),
                                       const Color(0xFF38BDF8),
-                                      icon: Icons.verified_rounded,
+                                      icon: HugeIcons.strokeRoundedCheckmarkBadge01,
                                     )
                                   else if (rate.isPreferred)
                                     microBadge(
                                       'easyparcel.badge_store_pick'.tr(),
                                       const Color(0xFFF59E0B),
-                                      icon: Icons.star_rounded,
+                                      icon: HugeIcons.strokeRoundedStar,
                                     ),
                                   if (!isAutoBest && isCheapest)
                                     microBadge(
@@ -3726,8 +3723,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                           ),
                         ),
                       ),
-                      Icon(
-                        _epShowAllCouriers ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded,
+                      HugeIcon(icon: _epShowAllCouriers ? HugeIcons.strokeRoundedArrowUp01 : HugeIcons.strokeRoundedArrowDown01,
                         color: epPink,
                         size: 16,
                       ),
@@ -4049,8 +4045,7 @@ class _StoreCartViewState extends State<StoreCartView> {
             ),
             const SizedBox(width: 8),
             if (!isEnabled)
-              Icon(
-                Icons.lock_outline_rounded,
+              HugeIcon(icon: HugeIcons.strokeRoundedLockPassword,
                 size: 18,
                 color: isDark ? Colors.white38 : Colors.black38,
               )
@@ -4068,7 +4063,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                 ),
                 child: isSelected
                     ? const Center(
-                        child: Icon(Icons.check, size: 13, color: Colors.black),
+                        child: HugeIcon(icon: HugeIcons.strokeRoundedTick01, size: 13, color: Colors.black),
                       )
                     : null,
               ),

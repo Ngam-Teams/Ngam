@@ -232,7 +232,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
     } else {
       showGlassToast(
         context,
-        'Kod $code telah disalin! Baucar aktif & sedia digunakan di troli atau checkout. 🎟️',
+      'Kod $code telah disalin! Baucar aktif & sedia digunakan di troli atau checkout.',
       );
       Navigator.pop(context, voucher);
     }

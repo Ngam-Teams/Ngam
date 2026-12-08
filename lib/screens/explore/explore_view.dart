@@ -1545,9 +1545,9 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                         ? Image.network(
                             logoUrl,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const Icon(Icons.storefront_rounded, color: Color(0xFF00E5FF)),
+                            errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)),
                           )
-                        : const Icon(Icons.storefront_rounded, color: Color(0xFF00E5FF)),
+                        : const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -1630,8 +1630,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                             ),
                           ),
                           const SizedBox(width: 4),
-                          Icon(
-                            _isNavStepsExpanded ? Icons.keyboard_arrow_down_rounded : Icons.keyboard_arrow_up_rounded,
+                          HugeIcon(icon: _isNavStepsExpanded ? HugeIcons.strokeRoundedArrowDown01 : HugeIcons.strokeRoundedArrowUp01,
                             color: isDark ? Colors.white70 : const Color(0xFF334155),
                             size: 18,
                           ),
@@ -3518,7 +3517,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                     fit: BoxFit.contain,
                     errorBuilder: (_, __, ___) => const Padding(
                       padding: EdgeInsets.all(32),
-                      child: Icon(Icons.broken_image_rounded, color: Colors.white54, size: 54),
+                      child: HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white54, size: 54),
                     ),
                   ),
                 ),
@@ -3535,7 +3534,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                     color: Colors.black54,
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(Icons.close_rounded, color: Colors.white, size: 22),
+                  child: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: Colors.white, size: 22),
                 ),
               ),
             ),
@@ -3755,7 +3754,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                       ),
                     ),
                     SizedBox(width: 2),
-                    Icon(Icons.chevron_right_rounded, size: 16, color: Colors.blue),
+                    HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, size: 16, color: Colors.blue),
                   ],
                 ),
               ),
@@ -3810,8 +3809,8 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                             const SizedBox(height: 4),
                             Row(
                               children: List.generate(5, (index) {
-                                return Icon(
-                                  index < rating.floor() ? Icons.star_rounded : (index < rating ? Icons.star_half_rounded : Icons.star_outline_rounded),
+                                return HugeIcon(
+                                  icon: index < rating.floor() ? HugeIcons.strokeRoundedStar : (index < rating ? HugeIcons.strokeRoundedStarHalf : HugeIcons.strokeRoundedStar),
                                   size: 15,
                                   color: Colors.amber,
                                 );
@@ -3936,10 +3935,10 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                   ),
                                   Row(
                                     children: List.generate(5, (sIdx) {
-                                      return Icon(
-                                        sIdx < revRating.floor() ? Icons.star_rounded : Icons.star_outline_rounded,
+                                      return HugeIcon(
+                                        icon: HugeIcons.strokeRoundedStar,
                                         size: 13,
-                                        color: Colors.amber,
+                                        color: sIdx < revRating.floor() ? Colors.amber : Colors.white24,
                                       );
                                     }),
                                   ),
@@ -3982,7 +3981,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                                   width: 72,
                                                   height: 72,
                                                   color: Colors.white12,
-                                                  child: const Icon(Icons.broken_image_rounded, color: Colors.white38, size: 22),
+                                                  child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white38, size: 22),
                                                 ),
                                               ),
                                               Positioned(
@@ -3994,7 +3993,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                                     color: Colors.black.withValues(alpha: 0.60),
                                                     borderRadius: BorderRadius.circular(6),
                                                   ),
-                                                  child: const Icon(Icons.zoom_in_rounded, color: Colors.white, size: 12),
+                                                  child: const HugeIcon(icon: HugeIcons.strokeRoundedZoomInArea, color: Colors.white, size: 12),
                                                 ),
                                               ),
                                             ],
@@ -4027,7 +4026,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                               errorBuilder: (_, __, ___) => Container(
                                                 color: const Color(0xFF161622),
                                                 child: const Center(
-                                                  child: Icon(Icons.videocam_rounded, color: Colors.white38, size: 28),
+                                                  child: HugeIcon(icon: HugeIcons.strokeRoundedVideo01, color: Colors.white38, size: 28),
                                                 ),
                                               ),
                                             )
@@ -4057,7 +4056,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                                 color: Colors.black.withValues(alpha: 0.55),
                                                 border: Border.all(color: Colors.white.withValues(alpha: 0.40)),
                                               ),
-                                              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                                              child: const HugeIcon(icon: HugeIcons.strokeRoundedPlay, color: Colors.white, size: 22),
                                             ),
                                           ),
 
@@ -4074,7 +4073,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                               child: Row(
                                                 mainAxisSize: MainAxisSize.min,
                                                 children: [
-                                                  const Icon(Icons.videocam_rounded, color: Colors.white70, size: 10),
+                                                  const HugeIcon(icon: HugeIcons.strokeRoundedVideo01, color: Colors.white70, size: 10),
                                                   const SizedBox(width: 3),
                                                   Text(
                                                     videoDuration,
@@ -4130,7 +4129,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
           ),
         ),
         const SizedBox(width: 3),
-        const Icon(Icons.star_rounded, size: 10, color: Colors.amber),
+        const HugeIcon(icon: HugeIcons.strokeRoundedStar, size: 10, color: Colors.amber),
         const SizedBox(width: 5),
         Expanded(
           child: ClipRRect(

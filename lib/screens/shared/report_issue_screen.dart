@@ -184,7 +184,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                 right: 20,
                 child: IconButton(
                   onPressed: () => Navigator.pop(ctx),
-                  icon: const Icon(Icons.close_rounded, color: Colors.white, size: 28),
+                  icon: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: Colors.white, size: 28),
                 ),
               ),
             ],
@@ -565,7 +565,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                                   borderRadius: BorderRadius.circular(11),
                                   child: bytes != null
                                       ? Image.memory(bytes, fit: BoxFit.cover)
-                                      : const Icon(Icons.image_outlined),
+                                      : const HugeIcon(icon: HugeIcons.strokeRoundedImage01),
                                 ),
                               ),
                               Positioned(
@@ -585,7 +585,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                                       color: Color(0xFFEF4444),
                                       shape: BoxShape.circle,
                                     ),
-                                    child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                                    child: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 14, color: Colors.white),
                                   ),
                                 ),
                               ),
@@ -871,7 +871,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                       foregroundColor: Colors.white,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
-                    icon: const Icon(Icons.add_rounded, size: 18),
+                    icon: const HugeIcon(icon: HugeIcons.strokeRoundedAdd01, size: 18),
                     label: Text('support_ticket.tab_submit'.tr()),
                   ),
                 ],

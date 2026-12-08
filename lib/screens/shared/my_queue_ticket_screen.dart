@@ -781,10 +781,10 @@ class _MyQueueTicketScreenState extends State<MyQueueTicketScreen>
                       ),
                       child: Row(
                         children: [
-                          Icon(
-                            activeWaitingCount == 0
-                                ? Icons.flash_on_rounded
-                                : Icons.people_alt_rounded,
+                          HugeIcon(
+                            icon: activeWaitingCount == 0
+                                ? HugeIcons.strokeRoundedFlash
+                                : HugeIcons.strokeRoundedUserGroup,
                             size: 16,
                             color: activeWaitingCount == 0
                                 ? const Color(0xFF10B981)

@@ -769,7 +769,7 @@ class ChatService {
       } else {
         try {
           await _supabase.from('conversations').update({
-            'last_message': '📷 Photo',
+          'last_message':'Photo',
             'last_message_sender_id': pendingMessage.senderId,
             'last_message_is_read': false,
             'updated_at': actualMessage.createdAt.toUtc().toIso8601String(),
@@ -831,7 +831,7 @@ class ChatService {
       } else {
         try {
           await _supabase.from('conversations').update({
-            'last_message': '🎬 Video',
+          'last_message':'Video',
             'last_message_sender_id': pendingMessage.senderId,
             'last_message_is_read': false,
             'updated_at': actualMessage.createdAt.toUtc().toIso8601String(),
@@ -892,7 +892,7 @@ class ChatService {
       } else {
         try {
           await _supabase.from('conversations').update({
-            'last_message': '📎 $fileName',
+          'last_message':'$fileName',
             'last_message_sender_id': pendingMessage.senderId,
             'last_message_is_read': false,
             'updated_at': actualMessage.createdAt.toUtc().toIso8601String(),

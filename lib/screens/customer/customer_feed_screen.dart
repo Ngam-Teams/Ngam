@@ -3131,7 +3131,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
         // Like (Hati) Action (TikTok Style: Solid #FE2C55 heart with bounce when liked)
         _buildRightActionButton(
-          hugeIcon: isLiked ? Icons.favorite : HugeIcons.strokeRoundedFavourite,
+          hugeIcon: isLiked ? HugeIcons.strokeRoundedFavourite : HugeIcons.strokeRoundedFavourite,
           iconColor: isLiked ? const Color(0xFFFE2C55) : Colors.white,
           label: '$likes',
           isCompact: isShortPhone,
@@ -3163,7 +3163,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             final bool isItemSaved = post['isSaved'] == true;
             final int savesCount = (post['saves'] as num?)?.toInt() ?? 0;
             return _buildRightActionButton(
-              hugeIcon: isItemSaved ? Icons.bookmark_rounded : HugeIcons.strokeRoundedBookmark02,
+              hugeIcon: isItemSaved ? HugeIcons.strokeRoundedBookmark01 : HugeIcons.strokeRoundedBookmark02,
               iconColor: isItemSaved ? const Color(0xFFFBBF24) : Colors.white,
               label: '$savesCount',
               isCompact: isShortPhone,
@@ -3480,11 +3480,11 @@ class _MiniCommentPostStageState extends State<_MiniCommentPostStage> {
                         imageUrl: thumbUrl,
                         fit: BoxFit.contain,
                         errorWidget: (_, __, ___) => const Center(
-                          child: Icon(Icons.play_circle_outline_rounded, color: Colors.white54, size: 32),
+                          child: HugeIcon(icon: HugeIcons.strokeRoundedPlayCircle, color: Colors.white54, size: 32),
                         ),
                       )
                     : const Center(
-                        child: Icon(Icons.play_circle_outline_rounded, color: Colors.white54, size: 32),
+                        child: HugeIcon(icon: HugeIcons.strokeRoundedPlayCircle, color: Colors.white54, size: 32),
                       )),
           ),
         ),
@@ -4273,7 +4273,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white24),
                 ),
-                child: const Icon(Icons.close_rounded, color: Colors.white, size: 22),
+                child: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: Colors.white, size: 22),
               ),
             ),
           ),
@@ -4880,7 +4880,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
     required String text,
     required Color color,
     required Color bgColor,
-    IconData? icon,
+    List<List<dynamic>>? icon,
   }) {
     return Container(
       margin: const EdgeInsets.only(left: 6),
@@ -4894,7 +4894,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 10, color: color),
+            HugeIcon(icon: icon, size: 10, color: color),
             const SizedBox(width: 3),
           ],
           Text(
@@ -4992,8 +4992,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                     if (replyToUser.isNotEmpty) ...[
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 3),
-                        child: Icon(
-                          Icons.play_arrow_rounded,
+                        child: HugeIcon(icon: HugeIcons.strokeRoundedPlay,
                           size: 13,
                           color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
                         ),
@@ -5040,7 +5039,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                             width: 110,
                             height: 80,
                             color: isDark ? Colors.white10 : Colors.black12,
-                            child: const Icon(Icons.broken_image_outlined, size: 22),
+                            child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, size: 22),
                           ),
                         ),
                       ),
@@ -5104,10 +5103,8 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              isReplyLiked
-                                  ? Icons.favorite_rounded
-                                  : Icons.favorite_border_rounded,
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedFavourite,
                               size: 16,
                               color: isReplyLiked
                                   ? const Color(0xFFFE2C55)
@@ -5144,8 +5141,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                         child: Transform(
                           alignment: Alignment.center,
                           transform: Matrix4.rotationY(math.pi),
-                          child: Icon(
-                            Icons.reply_rounded,
+                          child: HugeIcon(icon: HugeIcons.strokeRoundedArrowTurnBackward,
                             size: 17,
                             color: isDark ? Colors.white54 : const Color(0xFF64748B),
                           ),
@@ -5226,7 +5222,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Icon(Icons.verified_rounded,
+                          const HugeIcon(icon: HugeIcons.strokeRoundedCheckmarkBadge01,
                               size: 14, color: Color(0xFF00E5FF)),
                         ],
                       ),
@@ -5326,8 +5322,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                         message: _sortByTop
                             ? 'feed_comments.sort_top'.tr()
                             : 'feed_comments.sort_newest'.tr(),
-                        child: Icon(
-                          Icons.filter_list_rounded,
+                        child: HugeIcon(icon: HugeIcons.strokeRoundedFilterHorizontal,
                           size: 17,
                           color: _sortByTop
                               ? const Color(0xFF00E5FF)
@@ -5352,8 +5347,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                               : Colors.black.withValues(alpha: 0.06),
                           shape: BoxShape.circle,
                         ),
-                        child: Icon(
-                          Icons.close_rounded,
+                        child: HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
                           color: isDark ? Colors.white70 : const Color(0xFF475569),
                           size: 17,
                         ),
@@ -5763,8 +5757,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                                                   alignment: Alignment.center,
                                                   transform:
                                                       Matrix4.rotationY(math.pi),
-                                                  child: Icon(
-                                                    Icons.reply_rounded,
+                                                  child: HugeIcon(icon: HugeIcons.strokeRoundedArrowTurnBackward,
                                                     size: 17.5,
                                                     color: isDark
                                                         ? Colors.white54
@@ -6041,8 +6034,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                         ),
                         child: Row(
                           children: [
-                            const Icon(
-                              Icons.subdirectory_arrow_right_rounded,
+                            const HugeIcon(icon: HugeIcons.strokeRoundedArrowMoveDownRight,
                               size: 14,
                               color: Color(0xFF00E5FF),
                             ),
@@ -6076,8 +6068,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                                   _replyingToUser = null;
                                 });
                               },
-                              child: Icon(
-                                Icons.close_rounded,
+                              child: HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
                                 size: 16,
                                 color: isDark
                                     ? Colors.white54
@@ -6138,8 +6129,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                                           color: Colors.black87,
                                           shape: BoxShape.circle,
                                         ),
-                                        child: const Icon(
-                                          Icons.close_rounded,
+                                        child: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
                                           color: Colors.white,
                                           size: 13,
                                         ),
@@ -6324,8 +6314,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                                           color: Colors.white,
                                         ),
                                       )
-                                    : const Icon(
-                                        Icons.arrow_upward_rounded,
+                                    : const HugeIcon(icon: HugeIcons.strokeRoundedArrowUp01,
                                         color: Colors.white,
                                         size: 19,
                                       ),
@@ -6420,17 +6409,9 @@ class _FloatingHeartState extends State<_FloatingHeart>
             ),
           );
         },
-        child: Icon(
-          Icons.favorite,
+        child: HugeIcon(icon: HugeIcons.strokeRoundedFavourite,
           color: const Color(0xFFFE2C55),
           size: 96,
-          shadows: [
-            Shadow(
-              color: Colors.black.withValues(alpha: 0.45),
-              blurRadius: 18,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
       ),
     );
@@ -7171,10 +7152,10 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
                       padding: EdgeInsets.only(
                         left: (!_controller.value.isPlaying) ? 4.0 : 0.0,
                       ),
-                      child: Icon(
-                        _controller.value.isPlaying
-                            ? Icons.pause_rounded
-                            : Icons.play_arrow_rounded,
+                      child: HugeIcon(
+                        icon: _controller.value.isPlaying
+                            ? HugeIcons.strokeRoundedPause
+                            : HugeIcons.strokeRoundedPlay,
                         color: Colors.white,
                         size: 52,
                       ),
@@ -7973,7 +7954,7 @@ class _FeedCarouselMediaViewState extends State<_FeedCarouselMediaView> {
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white24),
                     ),
-                    child: const Icon(Icons.chevron_left_rounded, color: Colors.white, size: 22),
+                    child: const HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, color: Colors.white, size: 22),
                   ),
                 ),
               ),
@@ -7993,7 +7974,7 @@ class _FeedCarouselMediaViewState extends State<_FeedCarouselMediaView> {
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white24),
                     ),
-                    child: const Icon(Icons.chevron_right_rounded, color: Colors.white, size: 22),
+                    child: const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, color: Colors.white, size: 22),
                   ),
                 ),
               ),

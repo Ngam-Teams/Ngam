@@ -655,14 +655,14 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     }
 
     final message = '''
-Hai ${widget.shopName}! 👋
+Hai ${widget.shopName}! 
 Saya ada tempahan melalui aplikasi *Ngam*:
-📋 *No. Tempahan:* ${widget.bookingId}
-✂️ *Perkhidmatan:* ${widget.category}
-👤 *Pakar/Staf:* ${widget.providerName}
-📅 *Tarikh:* ${widget.date}
+ *No. Tempahan:* ${widget.bookingId}
+ *Perkhidmatan:* ${widget.category}
+ *Pakar/Staf:* ${widget.providerName}
+ *Tarikh:* ${widget.date}
 ⏰ *Masa:* ${widget.time}
-💰 *Jumlah:* RM ${widget.totalPrice}
+ *Jumlah:* RM ${widget.totalPrice}
 
 Boleh saya sahkan slot tempahan saya? Terima kasih!
 ''';
@@ -751,7 +751,7 @@ Boleh saya sahkan slot tempahan saya? Terima kasih!
                   ),
                 ),
                 subtitle: Text('booking.send_to_whatsapp'.tr()),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                trailing: const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, size: 14),
                 onTap: () {
                   Navigator.pop(context);
                   _openWhatsAppToShop();
@@ -780,7 +780,7 @@ Boleh saya sahkan slot tempahan saya? Terima kasih!
                   ),
                 ),
                 subtitle: Text(rawPhone),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                trailing: const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, size: 14),
                 onTap: () async {
                   Navigator.pop(context);
                   final Uri phoneUri = Uri(scheme: 'tel', path: rawPhone.replaceAll(RegExp(r'\s+'), ''));

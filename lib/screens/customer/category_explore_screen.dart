@@ -179,8 +179,7 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
                                 _searchCtrl.clear();
                                 setState(() => _query = '');
                               },
-                              icon: Icon(
-                                Icons.close_rounded,
+                              icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
                                 color: textSecondary,
                                 size: 18,
                               ),
@@ -327,8 +326,7 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
                                                 ),
                                               ),
                                               const SizedBox(width: 2),
-                                              Icon(
-                                                Icons.chevron_right_rounded,
+                                              HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01,
                                                 size: 15,
                                                 color: g.color,
                                               ),

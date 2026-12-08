@@ -384,8 +384,7 @@ class _SavedScreenState extends State<SavedScreen> {
                               : Colors.black.withValues(alpha: 0.04),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
-                          Icons.bookmark_rounded,
+                        child: const HugeIcon(icon: HugeIcons.strokeRoundedBookmark01,
                           color: Color(0xFFFBBF24),
                           size: 16,
                         ),
@@ -683,8 +682,7 @@ class _SavedScreenState extends State<SavedScreen> {
                           width: 0.5,
                         ),
                       ),
-                      child: const Icon(
-                        Icons.bookmark_rounded,
+                      child: const HugeIcon(icon: HugeIcons.strokeRoundedBookmark01,
                         color: Color(0xFFFBBF24),
                         size: 13,
                       ),
@@ -1124,7 +1122,7 @@ class _SavedPostViewerModalState extends State<_SavedPostViewerModal> {
                       color: Colors.black.withValues(alpha: 0.65),
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 48),
+                    child: const HugeIcon(icon: HugeIcons.strokeRoundedPlay, color: Colors.white, size: 48),
                   ),
                 ),
 
@@ -1144,7 +1142,7 @@ class _SavedPostViewerModalState extends State<_SavedPostViewerModal> {
                           color: Colors.black.withValues(alpha: 0.55),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(Icons.close_rounded, color: Colors.white, size: 20),
+                        child: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: Colors.white, size: 20),
                       ),
                     ),
                     if (isVideo && _isInitialized)
@@ -1156,8 +1154,7 @@ class _SavedPostViewerModalState extends State<_SavedPostViewerModal> {
                             color: Colors.black.withValues(alpha: 0.55),
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(
-                            _isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                          child: HugeIcon(icon: _isMuted ? HugeIcons.strokeRoundedVolumeOff : HugeIcons.strokeRoundedVolumeHigh,
                             color: Colors.white,
                             size: 20,
                           ),

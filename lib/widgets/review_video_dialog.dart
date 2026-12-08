@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:video_player/video_player.dart';
 
 /// Dialog interaktif untuk memainkan video ulasan pelanggan dengan kawalan play/pause & scrubbing.
@@ -90,7 +91,7 @@ class _ReviewVideoDialogState extends State<ReviewVideoDialog> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                      icon: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: Colors.white70),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -116,7 +117,7 @@ class _ReviewVideoDialogState extends State<ReviewVideoDialog> {
                       const Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.videocam_off_rounded, color: Colors.white54, size: 48),
+                          HugeIcon(icon: HugeIcons.strokeRoundedVideoOff, color: Colors.white54, size: 48),
                           SizedBox(height: 8),
                           Text('Tidak dapat memainkan video', style: TextStyle(color: Colors.white70, fontSize: 12)),
                         ],
@@ -132,7 +133,7 @@ class _ReviewVideoDialogState extends State<ReviewVideoDialog> {
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white30),
                         ),
-                        child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 38),
+                        child: const HugeIcon(icon: HugeIcons.strokeRoundedPlay, color: Colors.white, size: 38),
                       ),
                   ],
                 ),

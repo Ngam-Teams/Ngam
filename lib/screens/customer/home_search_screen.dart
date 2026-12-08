@@ -2153,14 +2153,14 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
                               if (sync || frame != null) return child;
                               return _buildImageShimmer(isDark, 60);
                             },
-                            errorBuilder: (_, __, ___) => const Icon(Icons.storefront_rounded),
+                            errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01),
                           )
                         : CachedNetworkImage(
                             imageUrl: imgUrl,
                             fit: BoxFit.cover,
                             memCacheWidth: 200,
                             placeholder: (_, __) => _buildImageShimmer(isDark, 60),
-                            errorWidget: (_, __, ___) => const Icon(Icons.storefront_rounded),
+                            errorWidget: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01),
                           )),
               ),
             ),

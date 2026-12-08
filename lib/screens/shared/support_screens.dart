@@ -399,8 +399,7 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
                                   },
                                   child: Padding(
                                     padding: const EdgeInsets.all(4),
-                                    child: Icon(
-                                      Icons.close_rounded,
+                                    child: HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
                                       size: 16,
                                       color: isDark ? Colors.white54 : Colors.black45,
                                     ),
@@ -1103,7 +1102,7 @@ class ContactUsScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: Colors.grey),
+              const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, size: 14, color: Colors.grey),
             ],
           ),
         ),

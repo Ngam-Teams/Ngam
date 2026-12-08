@@ -364,8 +364,7 @@ class _GlobalCartScreenState extends State<GlobalCartScreen> {
                                 IconButton(
                                   onPressed: () =>
                                       _confirmClearShop(shopId, shopName, isDark),
-                                  icon: Icon(
-                                    Icons.delete_outline_rounded,
+                                  icon: HugeIcon(icon: HugeIcons.strokeRoundedDelete02,
                                     color: textSecondary,
                                     size: 19,
                                   ),
@@ -490,10 +489,10 @@ class _GlobalCartScreenState extends State<GlobalCartScreen> {
                                                         horizontal: 9,
                                                         vertical: 5,
                                                       ),
-                                                      child: Icon(
-                                                        item.quantity <= 1
-                                                            ? Icons.delete_outline_rounded
-                                                            : Icons.remove_rounded,
+                                                      child: HugeIcon(
+                                                        icon: item.quantity <= 1
+                                                            ? HugeIcons.strokeRoundedDelete02
+                                                            : HugeIcons.strokeRoundedRemove01,
                                                         size: 15,
                                                         color: item.quantity <= 1
                                                             ? Colors.redAccent
@@ -528,8 +527,7 @@ class _GlobalCartScreenState extends State<GlobalCartScreen> {
                                                         horizontal: 9,
                                                         vertical: 5,
                                                       ),
-                                                      child: Icon(
-                                                        Icons.add_rounded,
+                                                      child: HugeIcon(icon: HugeIcons.strokeRoundedAdd01,
                                                         size: 15,
                                                         color: textPrimary,
                                                       ),
