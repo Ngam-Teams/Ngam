@@ -74,13 +74,14 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           .toList();
 
       final Map<String, String> bizNames = {};
+      final Map<String, Map<String, dynamic>> bizSettings = {};
       final Map<String, Map<String, dynamic>> progByBiz = {};
 
       if (bizIds.isNotEmpty) {
         await Future.wait([
           _supabase
               .from('businesses')
-              .select('id, business_name')
+              .select('id, business_name, operating_hours')
               .inFilter('id', bizIds)
               .timeout(const Duration(seconds: 5))
               .then((res) {
@@ -88,6 +89,9 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                   final id = b['id']?.toString() ?? '';
                   final name = b['business_name']?.toString().trim() ?? '';
                   if (id.isNotEmpty && name.isNotEmpty) bizNames[id] = name;
+                  if (id.isNotEmpty && b['operating_hours'] is Map) {
+                    bizSettings[id] = Map<String, dynamic>.from(b['operating_hours'] as Map);
+                  }
                 }
               })
               .catchError((_) {}),
@@ -112,6 +116,13 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
       for (int i = 0; i < cardRows.length; i++) {
         final r = cardRows[i];
         final bid = r['business_id']?.toString() ?? '';
+        final settings = bizSettings[bid];
+        final mode = settings?['membership_mode']?.toString();
+        // Hanya papar kedai yang mengaktifkan mod Kad Cop (stamps) pada skrin Kad Cop Digital Saya
+        if (settings != null && settings['enable_membership'] == false) continue;
+        if (mode != null && mode != 'stamps') continue;
+        if (mode == null && !progByBiz.containsKey(bid)) continue;
+
         final prog = progByBiz[bid];
         final totalStamps = ((prog?['stamps_required'] as num?)?.toInt() ?? 5).clamp(1, 20);
         final currentStamps = ((r['current_stamps'] as num?)?.toInt() ?? 0).clamp(0, totalStamps);
@@ -127,7 +138,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           'rewardTitle': (prog?['reward_description']?.toString().trim().isNotEmpty == true)
               ? prog!['reward_description'].toString().trim()
               : 'stamp.default_reward'.tr(),
-          'accentColor': _cardAccents[i % _cardAccents.length],
+          'accentColor': _cardAccents[mapped.length % _cardAccents.length],
         });
       }
 

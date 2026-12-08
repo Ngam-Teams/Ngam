@@ -1,8 +1,8 @@
 {
-  "version": "1.0.255",
-  "build_number": 228,
-  "released_at": "2026-12-08T15:14:36Z",
+  "version": "1.0.256",
+  "build_number": 229,
+  "released_at": "2026-12-08T15:42:36Z",
   "changelog": [
-    "Gunakan RPC SECURITY DEFINER (join_store_membership) untuk pendaftaran Keahlian Kedai 1-klik yang kalis sekatan RLS & ralat skema"
+    "Hanya papar butang Sertai Ahli pada halaman kedai yang mengaktifkan Keahlian Kedai, dan tapis skrin Kad Cop Digital Saya supaya hanya memaparkan kedai mod Kad Cop (stamps)"
   ]
 }

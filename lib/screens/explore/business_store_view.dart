@@ -912,6 +912,12 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     return true;
   }
 
+  bool get _enableMembership {
+    final oh = _effectiveOperatingHours;
+    if (oh == null) return false;
+    return oh['enable_membership'] == true;
+  }
+
   void _openWalkInQueue() {
     Navigator.push(
       context,
@@ -2179,7 +2185,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   // Quick Action Buttons (Walk-In, Booking & Membership)
                   if (!_isSettingsLoaded)
                     _buildQuickActionShimmer(isDark)
-                  else
+                  else if (_enableWalkIn || _enableBooking || _enableMembership)
                     Row(
                       children: [
                         if (_enableWalkIn) ...[
@@ -2193,7 +2199,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                               textPrimary: textPrimary,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          if (_enableBooking || _enableMembership) const SizedBox(width: 8),
                         ],
                         if (_enableBooking) ...[
                           Expanded(
@@ -2211,24 +2217,25 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                               textPrimary: textPrimary,
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          if (_enableMembership) const SizedBox(width: 8),
                         ],
-                        Expanded(
-                          child: _buildQuickActionButton(
-                            icon: _isStoreMember
-                                ? HugeIcons.strokeRoundedCheckmarkCircle02
-                                : HugeIcons.strokeRoundedCrown02,
-                            label: _isStoreMember
-                                ? 'Ahli Kedai'
-                                : (_isJoiningMember ? 'Mendaftar...' : 'Sertai Ahli'),
-                            color: _isStoreMember
-                                ? const Color(0xFF10B981)
-                                : const Color(0xFFF59E0B),
-                            onTap: _handleJoinStoreMembership,
-                            isDark: isDark,
-                            textPrimary: textPrimary,
+                        if (_enableMembership)
+                          Expanded(
+                            child: _buildQuickActionButton(
+                              icon: _isStoreMember
+                                  ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                  : HugeIcons.strokeRoundedCrown02,
+                              label: _isStoreMember
+                                  ? 'Ahli Kedai'
+                                  : (_isJoiningMember ? 'Mendaftar...' : 'Sertai Ahli'),
+                              color: _isStoreMember
+                                  ? const Color(0xFF10B981)
+                                  : const Color(0xFFF59E0B),
+                              onTap: _handleJoinStoreMembership,
+                              isDark: isDark,
+                              textPrimary: textPrimary,
+                            ),
                           ),
-                        ),
                       ],
                     ),
 
@@ -2522,7 +2529,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                 if (!_isSettingsLoaded) ...[
                   _buildQuickActionShimmer(isDark),
                   const SizedBox(height: 16),
-                ] else ...[
+                ] else if (_enableWalkIn || _enableBooking || _enableMembership) ...[
                   Row(
                     children: [
                       if (_enableWalkIn) ...[
@@ -2536,7 +2543,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             textPrimary: textPrimary,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        if (_enableBooking || _enableMembership) const SizedBox(width: 8),
                       ],
                       if (_enableBooking) ...[
                         Expanded(
@@ -2554,28 +2561,30 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             textPrimary: textPrimary,
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        if (_enableMembership) const SizedBox(width: 8),
                       ],
-                      Expanded(
-                        child: _buildQuickActionButton(
-                          icon: _isStoreMember
-                              ? HugeIcons.strokeRoundedCheckmarkCircle02
-                              : HugeIcons.strokeRoundedCrown02,
-                          label: _isStoreMember
-                              ? 'Ahli Kedai'
-                              : (_isJoiningMember ? 'Mendaftar...' : 'Sertai Ahli'),
-                          color: _isStoreMember
-                              ? const Color(0xFF10B981)
-                              : const Color(0xFFF59E0B),
-                          onTap: _handleJoinStoreMembership,
-                          isDark: isDark,
-                          textPrimary: textPrimary,
+                      if (_enableMembership)
+                        Expanded(
+                          child: _buildQuickActionButton(
+                            icon: _isStoreMember
+                                ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                : HugeIcons.strokeRoundedCrown02,
+                            label: _isStoreMember
+                                ? 'Ahli Kedai'
+                                : (_isJoiningMember ? 'Mendaftar...' : 'Sertai Ahli'),
+                            color: _isStoreMember
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFF59E0B),
+                            onTap: _handleJoinStoreMembership,
+                            isDark: isDark,
+                            textPrimary: textPrimary,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                ],
+                ] else
+                  const SizedBox(height: 4),
                 if (_isSettingsLoaded && (_allProducts.isNotEmpty || _enableOrder)) ...[
                   // Search Bar
                   _buildSearchBar(isDark, textPrimary),
