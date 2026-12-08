@@ -1,9 +1,8 @@
 {
-  "version": "1.0.247",
-  "build_number": 220,
-  "released_at": "2026-12-07T15:26:56Z",
+  "version": "1.0.248",
+  "build_number": 221,
+  "released_at": "2026-12-08T01:10:21Z",
   "changelog": [
-    "Semak keahlian (membership) kedai dalam customer_loyalty_cards bagi baucar sasaran Ahli Sahaja semasa checkout",
-    "Kuatkuasakan semakan Kelayakan Sasaran Pelanggan baucar (Pelanggan Baru & Ahli Sahaja) semasa checkout pelanggan"
+    "Laraskan saiz butang gabungan Bahasa & Tema di skrin Log Masuk supaya selaras 1:1 (tinggi 42px, lebar 36px/ikon) dengan butang atas halaman Butiran Produk"
   ]
 }

@@ -235,37 +235,50 @@ class _LoginScreenState extends State<LoginScreen>
               top: 24,
               right: 28,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(50),
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
+                    height: 42.0,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(50),
                       border: Border.all(
                         color: Colors.white.withValues(alpha: 0.15),
                         width: 1,
                       ),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         // Language button
-                        IconButton(
-                          tooltip: 'auth.tooltip_language'.tr(),
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedTranslate,
-                            color: textPrimary,
-                            size: 18,
+                        Tooltip(
+                          message: 'auth.tooltip_language'.tr(),
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(50),
+                              onTap: () {
+                                if (context.locale.languageCode == 'en') {
+                                  context.setLocale(const Locale('ms'));
+                                } else {
+                                  context.setLocale(const Locale('en'));
+                                }
+                              },
+                              child: SizedBox(
+                                width: 36.0,
+                                height: 42.0,
+                                child: Center(
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedTranslate,
+                                    color: textPrimary,
+                                    size: 19,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                          onPressed: () {
-                            if (context.locale.languageCode == 'en') {
-                              context.setLocale(const Locale('ms'));
-                            } else {
-                              context.setLocale(const Locale('en'));
-                            }
-                          },
                         ),
                         Container(
                           width: 1,
@@ -273,18 +286,30 @@ class _LoginScreenState extends State<LoginScreen>
                           color: Colors.white.withValues(alpha: 0.2),
                         ),
                         // Theme button
-                        IconButton(
-                          tooltip: 'auth.tooltip_theme'.tr(),
-                          icon: HugeIcon(
-                            icon: isDark
-                                ? HugeIcons.strokeRoundedSun01
-                                : HugeIcons.strokeRoundedMoon02,
-                            color: textPrimary,
-                            size: 18,
+                        Tooltip(
+                          message: 'auth.tooltip_theme'.tr(),
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(50),
+                              onTap: () {
+                                themeProvider.toggleTheme();
+                              },
+                              child: SizedBox(
+                                width: 36.0,
+                                height: 42.0,
+                                child: Center(
+                                  child: HugeIcon(
+                                    icon: isDark
+                                        ? HugeIcons.strokeRoundedSun01
+                                        : HugeIcons.strokeRoundedMoon02,
+                                    color: textPrimary,
+                                    size: 19,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                          onPressed: () {
-                            themeProvider.toggleTheme();
-                          },
                         ),
                       ],
                     ),
