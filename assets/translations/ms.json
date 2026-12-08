@@ -1271,6 +1271,8 @@
     "cashier_scan_desc": "Juruwang akan imbas QR ini atau masukkan nombor telefon untuk memberikan cop ganjaran.",
     "loyal_customer": "Pelanggan Setia",
     "ngam_customer": "Pelanggan Ngam",
+    "default_program": "Kad Keahlian Kedai",
+    "default_reward": "Ganjaran Eksklusif Ahli",
     "ready_to_redeem": "SEDIA DITEBUS",
     "congrats_redeem": "Tahniah! Anda boleh tebus: {}"
   },

@@ -1271,6 +1271,8 @@
     "cashier_scan_desc": "Cashier will scan this QR or enter phone number to award stamps.",
     "loyal_customer": "Loyal Customer",
     "ngam_customer": "Ngam Customer",
+    "default_program": "Store Loyalty Card",
+    "default_reward": "Exclusive Member Reward",
     "ready_to_redeem": "READY TO REDEEM",
     "congrats_redeem": "Congratulations! You can redeem: {}"
   },
