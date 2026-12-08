@@ -1634,8 +1634,10 @@ class _StoreCartViewState extends State<StoreCartView> {
           'status': 'pending',
           'source': source,
           'notes': finalNotes,
-          'payment_method': _selectedPaymentMethod,
-          'payment_status': _selectedPaymentMethod == 'cash' ? 'unpaid' : 'pending',
+          'payment_method': _total <= 0 ? 'voucher' : _selectedPaymentMethod,
+          'payment_status': _total <= 0
+              ? 'paid'
+              : (_selectedPaymentMethod == 'cash' ? 'unpaid' : 'pending'),
         };
 
         Map<String, dynamic> orderRes;
@@ -1747,7 +1749,7 @@ class _StoreCartViewState extends State<StoreCartView> {
       // Kekalkan _checkoutInFlight = true sepanjang modal pembayaran dibuka supaya tidak boleh dicetus dua kali!
       setState(() => _isProcessing = false);
 
-      String resolvedPaymentMethod = _selectedPaymentMethod;
+      String resolvedPaymentMethod = _total <= 0 ? 'voucher' : _selectedPaymentMethod;
 
       // Jika Bayar di Kaunter (Tunai), terus hantar pesanan ke kedai tanpa buka modal pembayaran kedua!
       if (_selectedPaymentMethod != 'cash' && _total > 0) {
@@ -1850,7 +1852,7 @@ class _StoreCartViewState extends State<StoreCartView> {
       _activeDraftSignature = null;
 
       // Rekod penebusan baucar supaya kuota tidak boleh diguna tanpa had
-      if (_voucherApplied && _voucher != null && _discountAmount > 0) {
+      if (_voucherApplied && _voucher != null) {
         await VoucherService.recordVoucherRedemption(
           voucher: _voucher!,
           discountAmount: _discountAmount,
@@ -3702,6 +3704,46 @@ class _StoreCartViewState extends State<StoreCartView> {
     final bool isFpxEligible = _total >= 10.0;
     if (!isFpxEligible && _selectedPaymentMethod == 'fpx_card') {
       _selectedPaymentMethod = 'duitnow';
+    }
+    if (_total <= 0) {
+      return _liquidGlassBox(
+        isDark: isDark,
+        radius: 20,
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const HugeIcon(
+                icon: HugeIcons.strokeRoundedTicket02,
+                color: Color(0xFF10B981),
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Percuma (Ditanggung Baucar)',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Tiada bayaran diperlukan. Pesanan akan terus disahkan ke kedai.',
+                    style: TextStyle(fontSize: 12, color: textSecondary),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
     }
     return _liquidGlassBox(
       isDark: isDark,

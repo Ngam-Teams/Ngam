@@ -1,8 +1,8 @@
 {
-  "version": "1.0.248",
-  "build_number": 221,
-  "released_at": "2026-12-08T01:10:21Z",
+  "version": "1.0.249",
+  "build_number": 222,
+  "released_at": "2026-12-08T02:22:03Z",
   "changelog": [
-    "Laraskan saiz butang gabungan Bahasa & Tema di skrin Log Masuk supaya selaras 1:1 (tinggi 42px, lebar 36px/ikon) dengan butang atas halaman Butiran Produk"
+    "Auto-sahkan pesanan RM 0.00 (100% ditanggung baucar) sebagai 'paid' tanpa lalu payment gateway, dan betulkan kiraan baucar points_multiplier/free_item supaya tidak menolak subtotal RM"
   ]
 }

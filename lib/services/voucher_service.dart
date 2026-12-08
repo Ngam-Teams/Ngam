@@ -318,6 +318,7 @@ class VoucherService {
   }
 
   /// Kira jumlah diskaun berdasarkan jenis (peratusan atau nilai tetap)
+  /// Baucar jenis points_multiplier, free_item, buy_x_get_y & free_shipping tidak menolak subtotal RM.
   static double computeDiscount(Map<String, dynamic> voucher, double subtotal) {
     if (subtotal <= 0) return 0.0;
     final type = (voucher['discount_type'] ?? 'fixed').toString().toLowerCase();
@@ -330,8 +331,11 @@ class VoucherService {
       if (cap != null && cap > 0 && d > cap) {
         d = cap;
       }
-    } else {
+    } else if (type == 'fixed' || type == 'fixed_amount') {
       d = value;
+    } else {
+      // points_multiplier, free_item, buy_x_get_y, free_shipping
+      return 0.0;
     }
 
     if (d > subtotal) d = subtotal;
