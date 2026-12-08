@@ -33,9 +33,10 @@ class StoreMembershipService {
     final user = _supabase.auth.currentUser;
     if (user == null || businessId.trim().isEmpty) return false;
 
+    final cleanBizId = businessId.trim();
     try {
       // Elak rekod berganda jika sudah menjadi ahli
-      final already = await isMember(businessId);
+      final already = await isMember(cleanBizId);
       if (already) return true;
 
       String customerName = (user.userMetadata?['full_name'] ??
@@ -62,12 +63,31 @@ class StoreMembershipService {
         }
       } catch (_) {}
 
+      // Cuba dapatkan program kesetiaan aktif kedai (jika ada) untuk `program_id`
+      String? programId;
+      int totalStampsRequired = 5;
+      try {
+        final prog = await _supabase
+            .from('loyalty_programs')
+            .select('id, stamps_required')
+            .eq('business_id', cleanBizId)
+            .limit(1)
+            .maybeSingle()
+            .timeout(const Duration(seconds: 4));
+        if (prog != null) {
+          programId = prog['id']?.toString();
+          totalStampsRequired = (prog['stamps_required'] as num?)?.toInt() ?? 5;
+        }
+      } catch (_) {}
+
       await _supabase.from('customer_loyalty_cards').insert({
-        'business_id': businessId.trim(),
+        if (programId != null && programId.isNotEmpty) 'program_id': programId,
+        'business_id': cleanBizId,
         'user_id': user.id,
         'customer_name': customerName,
         'customer_phone': customerPhone,
         'current_stamps': 0,
+        'total_stamps_required': totalStampsRequired,
       }).timeout(const Duration(seconds: 8));
 
       return true;
