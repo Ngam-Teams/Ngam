@@ -173,7 +173,7 @@ class ShopDetailScreen extends StatelessWidget {
                             final String shopId = (shop['id'] ?? shop['shopId'] ?? '').toString();
                             final bool isSaved = SavedService.isShopSaved(shopId);
                             return GlassNavButton(
-                              icon: isSaved ? HugeIcons.strokeRoundedBookmark01 : HugeIcons.strokeRoundedBookmark02,
+                              icon: isSaved ? Icons.bookmark_rounded : HugeIcons.strokeRoundedBookmark02,
                               iconColor: isSaved ? const Color(0xFFFBBF24) : null,
                               isDark: isDark,
                               size: 44,

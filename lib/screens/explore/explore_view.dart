@@ -3809,8 +3809,8 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                             const SizedBox(height: 4),
                             Row(
                               children: List.generate(5, (index) {
-                                return HugeIcon(
-                                  icon: index < rating.floor() ? HugeIcons.strokeRoundedStar : (index < rating ? HugeIcons.strokeRoundedStarHalf : HugeIcons.strokeRoundedStar),
+                                return Icon(
+                                  index < rating.floor() ? Icons.star_rounded : (index < rating ? Icons.star_half_rounded : Icons.star_outline_rounded),
                                   size: 15,
                                   color: Colors.amber,
                                 );
@@ -3935,10 +3935,10 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                   ),
                                   Row(
                                     children: List.generate(5, (sIdx) {
-                                      return HugeIcon(
-                                        icon: HugeIcons.strokeRoundedStar,
+                                      return Icon(
+                                        sIdx < revRating.floor() ? Icons.star_rounded : Icons.star_outline_rounded,
                                         size: 13,
-                                        color: sIdx < revRating.floor() ? Colors.amber : Colors.white24,
+                                        color: Colors.amber,
                                       );
                                     }),
                                   ),
@@ -4129,7 +4129,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
           ),
         ),
         const SizedBox(width: 3),
-        const HugeIcon(icon: HugeIcons.strokeRoundedStar, size: 10, color: Colors.amber),
+        const Icon(Icons.star_rounded, size: 10, color: Colors.amber),
         const SizedBox(width: 5),
         Expanded(
           child: ClipRRect(

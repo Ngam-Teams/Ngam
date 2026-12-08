@@ -490,7 +490,8 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
                           shape: BoxShape.circle,
                           border: Border.all(color: Colors.white24, width: 0.8),
                         ),
-                        child: HugeIcon(icon: isSaved ? HugeIcons.strokeRoundedBookmark01 : HugeIcons.strokeRoundedBookmark01,
+                        child: Icon(
+                          isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
                           color: isSaved ? const Color(0xFFFBBF24) : Colors.white,
                           size: 24,
                         ),

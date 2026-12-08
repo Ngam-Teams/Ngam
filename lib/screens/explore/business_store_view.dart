@@ -2944,7 +2944,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                                 transitionBuilder: (child, anim) =>
                                     ScaleTransition(scale: anim, child: child),
                                 child: isSaved
-                                    ? const HugeIcon(icon: HugeIcons.strokeRoundedBookmark01,
+                                    ? const Icon(
+                                        Icons.bookmark_rounded,
                                         key: ValueKey(true),
                                         color: Color(0xFFFBBF24),
                                         size: 20,

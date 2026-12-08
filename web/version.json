@@ -1,8 +1,8 @@
 {
-  "version": "1.0.252",
-  "build_number": 225,
-  "released_at": "2026-12-08T10:00:51Z",
+  "version": "1.0.253",
+  "build_number": 226,
+  "released_at": "2026-12-08T10:08:11Z",
   "changelog": [
-    "Semakan menyeluruh UI Ngam: tukar kesemua ikon Material/Cupertino kepada HugeIcons (stroke-rounded) serta buang emoji daripada teks UI (kecuali bahagian komen Ngam Feed)."
+    "Kekalkan ikon solid (suka/hati, simpan/bookmark & bintang penarafan) sebagai ikon penuh yang jelas merentasi Ngam Feed, halaman kedai, produk, dan ulasan sambil mengekalkan HugeIcons untuk semua ikon lain."
   ]
 }

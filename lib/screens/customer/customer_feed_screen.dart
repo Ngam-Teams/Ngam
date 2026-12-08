@@ -3131,7 +3131,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
         // Like (Hati) Action (TikTok Style: Solid #FE2C55 heart with bounce when liked)
         _buildRightActionButton(
-          hugeIcon: isLiked ? HugeIcons.strokeRoundedFavourite : HugeIcons.strokeRoundedFavourite,
+          hugeIcon: isLiked ? Icons.favorite : HugeIcons.strokeRoundedFavourite,
           iconColor: isLiked ? const Color(0xFFFE2C55) : Colors.white,
           label: '$likes',
           isCompact: isShortPhone,
@@ -3163,7 +3163,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             final bool isItemSaved = post['isSaved'] == true;
             final int savesCount = (post['saves'] as num?)?.toInt() ?? 0;
             return _buildRightActionButton(
-              hugeIcon: isItemSaved ? HugeIcons.strokeRoundedBookmark01 : HugeIcons.strokeRoundedBookmark02,
+              hugeIcon: isItemSaved ? Icons.bookmark_rounded : HugeIcons.strokeRoundedBookmark02,
               iconColor: isItemSaved ? const Color(0xFFFBBF24) : Colors.white,
               label: '$savesCount',
               isCompact: isShortPhone,
@@ -5103,8 +5103,8 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedFavourite,
+                            Icon(
+                              isReplyLiked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
                               size: 16,
                               color: isReplyLiked
                                   ? const Color(0xFFFE2C55)
@@ -6409,9 +6409,17 @@ class _FloatingHeartState extends State<_FloatingHeart>
             ),
           );
         },
-        child: HugeIcon(icon: HugeIcons.strokeRoundedFavourite,
+        child: Icon(
+          Icons.favorite,
           color: const Color(0xFFFE2C55),
           size: 96,
+          shadows: [
+            Shadow(
+              color: Colors.black.withValues(alpha: 0.45),
+              blurRadius: 18,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
       ),
     );

@@ -3042,7 +3042,8 @@ class _BookingsViewState extends State<BookingsView> {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (!showPricePill) ...[
-                                  const HugeIcon(icon: HugeIcons.strokeRoundedStar,
+                                  const Icon(
+                                    Icons.star_rounded,
                                     color: Color(0xFFFBBF24),
                                     size: 13,
                                   ),

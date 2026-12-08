@@ -903,7 +903,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       final starNum = i + 1;
                       return IconButton(
                         iconSize: 32,
-                        icon: HugeIcon(icon: starNum <= rating ? HugeIcons.strokeRoundedStar : HugeIcons.strokeRoundedStar,
+                        icon: Icon(
+                          starNum <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
                           color: Colors.amber,
                         ),
                         onPressed: () {
@@ -2062,7 +2063,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     _buildNavbarGlassIconTap(
                       useWhiteIcon: useWhiteIcons,
                       width: 36.0,
-                      icon: _isSaved ? HugeIcons.strokeRoundedFavourite : HugeIcons.strokeRoundedFavourite,
+                      icon: _isSaved ? Icons.favorite : HugeIcons.strokeRoundedFavourite,
                       iconColor: _isSaved ? const Color(0xFFFE2C55) : null,
                       onTap: _toggleSave,
                     ),
@@ -2274,7 +2275,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           Row(
             children: [
               // Rating
-              const HugeIcon(icon: HugeIcons.strokeRoundedStar, color: Colors.amber, size: 18),
+              const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
               const SizedBox(width: 3),
               Text(
                 (_product.rating ?? 5.0).toStringAsFixed(1),
@@ -4090,7 +4091,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     children: [
                       Row(
                         children: List.generate(5, (starIdx) {
-                          return HugeIcon(icon: starIdx < rating ? HugeIcons.strokeRoundedStar : HugeIcons.strokeRoundedStar,
+                          return Icon(
+                            starIdx < rating ? Icons.star_rounded : Icons.star_outline_rounded,
                             size: 13,
                             color: Colors.amber,
                           );

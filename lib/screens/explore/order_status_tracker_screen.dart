@@ -1465,7 +1465,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                 color: const Color(0xFFFFB300).withValues(alpha: 0.35),
                               ),
                             ),
-                            child: const HugeIcon(icon: HugeIcons.strokeRoundedStar,
+                            child: const Icon(Icons.star_rounded,
                               color: Color(0xFFFFB300),
                               size: 24,
                             ),
@@ -1544,8 +1544,8 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                     child: AnimatedScale(
                                       scale: active ? 1.08 : 0.94,
                                       duration: const Duration(milliseconds: 150),
-                                      child: HugeIcon(
-                                        icon: HugeIcons.strokeRoundedStar,
+                                      child: Icon(
+                                        active ? Icons.star_rounded : Icons.star_outline_rounded,
                                         color: active
                                             ? const Color(0xFFFFB300)
                                             : (isDark ? Colors.white24 : Colors.black26),
@@ -3090,7 +3090,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    const HugeIcon(icon: HugeIcons.strokeRoundedStar,
+                                    const Icon(Icons.star_rounded,
                                       color: Color(0xFFFFB300),
                                       size: 22,
                                     ),
