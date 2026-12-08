@@ -1,8 +1,8 @@
 {
-  "version": "1.0.249",
-  "build_number": 222,
-  "released_at": "2026-12-08T02:22:03Z",
+  "version": "1.0.250",
+  "build_number": 223,
+  "released_at": "2026-12-08T02:32:39Z",
   "changelog": [
-    "Auto-sahkan pesanan RM 0.00 (100% ditanggung baucar) sebagai 'paid' tanpa lalu payment gateway, dan betulkan kiraan baucar points_multiplier/free_item supaya tidak menolak subtotal RM"
+    "Tambah pendaftaran Keahlian Kedai (Membership) 1-klik secara dalam talian pada halaman kedai (butang Sertai Ahli) dan popup 1-klik Daftar Ahli & Guna bila menebus baucar Ahli Sahaja di Cart"
   ]
 }

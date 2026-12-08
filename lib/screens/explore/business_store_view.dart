@@ -21,6 +21,7 @@ import 'store_cart_view.dart';
 import 'store_info_view.dart';
 import '../shared/my_queue_ticket_screen.dart';
 import '../../services/chat_service.dart';
+import '../../services/store_membership_service.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/promo_claim_sheet.dart';
 import '../shared/chat_screen.dart';
@@ -516,6 +517,48 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
   // ── Lifecycle ────────────────────────────────────────────────
 
+  bool _isStoreMember = false;
+  bool _isJoiningMember = false;
+
+  Future<void> _checkStoreMembership() async {
+    final bizId = widget.shop['id']?.toString() ?? '';
+    if (bizId.isEmpty) return;
+    final member = await StoreMembershipService.isMember(bizId);
+    if (mounted) {
+      setState(() => _isStoreMember = member);
+    }
+  }
+
+  Future<void> _handleJoinStoreMembership() async {
+    if (_isJoiningMember) return;
+    if (_isStoreMember) {
+      showGlassToast(context, 'Anda sudah menjadi ahli $_shopName!');
+      return;
+    }
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      showGlassToast(context, 'Sila log masuk terlebih dahulu untuk sertai ahli.', isError: true);
+      return;
+    }
+    final bizId = widget.shop['id']?.toString() ?? '';
+    if (bizId.isEmpty) return;
+    setState(() => _isJoiningMember = true);
+    final ok = await StoreMembershipService.joinMembership(
+      businessId: bizId,
+      businessName: _shopName,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isJoiningMember = false;
+      if (ok) _isStoreMember = true;
+    });
+    if (ok) {
+      showGlassToast(context, 'Tahniah! Anda kini ahli $_shopName.');
+    } else {
+      showGlassToast(context, 'Gagal mendaftar keahlian. Sila cuba lagi.', isError: true);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -524,6 +567,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
     _initStream();
     _startStatusTicker();
+    _checkStoreMembership();
     final promo = widget.promoCode?.trim() ?? '';
     if (promo.isNotEmpty && widget.autoShowPromoPopup) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2173,13 +2217,13 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   Divider(color: isDark ? Colors.white12 : Colors.black12, height: 1),
                   const SizedBox(height: 16),
 
-                  // Quick Action Buttons (Walk-In & Booking only — Chat is in top bar, Hours in status badge)
+                  // Quick Action Buttons (Walk-In, Booking & Membership)
                   if (!_isSettingsLoaded)
                     _buildQuickActionShimmer(isDark)
-                  else if (_enableWalkIn || _enableBooking)
+                  else
                     Row(
                       children: [
-                        if (_enableWalkIn)
+                        if (_enableWalkIn) ...[
                           Expanded(
                             child: _buildQuickActionButton(
                               icon: HugeIcons.strokeRoundedTicket01,
@@ -2190,8 +2234,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                               textPrimary: textPrimary,
                             ),
                           ),
-                        if (_enableWalkIn && _enableBooking) const SizedBox(width: 8),
-                        if (_enableBooking)
+                          const SizedBox(width: 8),
+                        ],
+                        if (_enableBooking) ...[
                           Expanded(
                             child: _buildQuickActionButton(
                               icon: _isFutsalStore
@@ -2207,6 +2252,24 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                               textPrimary: textPrimary,
                             ),
                           ),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(
+                          child: _buildQuickActionButton(
+                            icon: _isStoreMember
+                                ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                : HugeIcons.strokeRoundedCrown02,
+                            label: _isStoreMember
+                                ? 'Ahli Kedai'
+                                : (_isJoiningMember ? 'Mendaftar...' : 'Sertai Ahli'),
+                            color: _isStoreMember
+                                ? const Color(0xFF10B981)
+                                : const Color(0xFFF59E0B),
+                            onTap: _handleJoinStoreMembership,
+                            isDark: isDark,
+                            textPrimary: textPrimary,
+                          ),
+                        ),
                       ],
                     ),
 
@@ -2496,14 +2559,14 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               children: [
                 _buildMobileHeroHeader(isDark, textPrimary, textSecondary),
                 const SizedBox(height: 16),
-                // Quick action buttons (Walk-In & Booking only — Chat is in top bar, Hours in status badge)
+                // Quick action buttons (Walk-In, Booking & Membership)
                 if (!_isSettingsLoaded) ...[
                   _buildQuickActionShimmer(isDark),
                   const SizedBox(height: 16),
-                ] else if (_enableWalkIn || _enableBooking) ...[
+                ] else ...[
                   Row(
                     children: [
-                      if (_enableWalkIn)
+                      if (_enableWalkIn) ...[
                         Expanded(
                           child: _buildQuickActionButton(
                             icon: HugeIcons.strokeRoundedTicket01,
@@ -2514,8 +2577,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             textPrimary: textPrimary,
                           ),
                         ),
-                      if (_enableWalkIn && _enableBooking) const SizedBox(width: 8),
-                      if (_enableBooking)
+                        const SizedBox(width: 8),
+                      ],
+                      if (_enableBooking) ...[
                         Expanded(
                           child: _buildQuickActionButton(
                             icon: _isFutsalStore
@@ -2531,11 +2595,28 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             textPrimary: textPrimary,
                           ),
                         ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: _buildQuickActionButton(
+                          icon: _isStoreMember
+                              ? HugeIcons.strokeRoundedCheckmarkCircle02
+                              : HugeIcons.strokeRoundedCrown02,
+                          label: _isStoreMember
+                              ? 'Ahli Kedai'
+                              : (_isJoiningMember ? 'Mendaftar...' : 'Sertai Ahli'),
+                          color: _isStoreMember
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFFF59E0B),
+                          onTap: _handleJoinStoreMembership,
+                          isDark: isDark,
+                          textPrimary: textPrimary,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 16),
-                ] else
-                  const SizedBox(height: 4),
+                ],
                 if (_isSettingsLoaded && (_allProducts.isNotEmpty || _enableOrder)) ...[
                   // Search Bar
                   _buildSearchBar(isDark, textPrimary),

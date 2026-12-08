@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
@@ -11,6 +12,7 @@ import 'package:ngam/widgets/glass_box.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/product_model.dart';
 import '../../services/easyparcel_customer_service.dart';
+import '../../services/store_membership_service.dart';
 import '../../services/voucher_service.dart';
 import '../../utils/business_industry_helper.dart';
 import '../../utils/ngam_ref.dart';
@@ -1302,7 +1304,134 @@ class _StoreCartViewState extends State<StoreCartView> {
         _voucherApplied = false;
         _discountAmount = 0.0;
       });
-      showGlassToast(context, res['message'] ?? 'Kod promo tidak sah.', isError: true);
+      final errMsg = (res['message'] ?? 'Kod promo tidak sah.').toString();
+      if (errMsg.toLowerCase().contains('ahli') &&
+          Supabase.instance.client.auth.currentUser != null &&
+          (widget.shop['id']?.toString().isNotEmpty ?? false)) {
+        _showJoinMemberForVoucherDialog();
+      } else {
+        showGlassToast(context, errMsg, isError: true);
+      }
+    }
+  }
+
+  Future<void> _showJoinMemberForVoucherDialog() async {
+    final bizId = widget.shop['id']?.toString() ?? '';
+    if (bizId.isEmpty) return;
+    final joined = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      barrierColor: Colors.black.withValues(alpha: 0.25),
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(28.0),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0B0E1A).withValues(alpha: 0.40),
+                    borderRadius: BorderRadius.circular(28.0),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.20), width: 1.0),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.30),
+                        blurRadius: 28,
+                        offset: const Offset(0, 12),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(9),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.35)),
+                            ),
+                            child: const HugeIcon(
+                              icon: HugeIcons.strokeRoundedCrown02,
+                              color: Color(0xFFF59E0B),
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Text(
+                              'Baucar Eksklusif Ahli',
+                              style: TextStyle(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Baucar ini khas untuk ahli $_shopName. Daftar ahli secara percuma dengan 1 klik untuk terus gunakan baucar ini!',
+                        style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.45),
+                      ),
+                      const SizedBox(height: 18),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => Navigator.of(ctx).pop(false),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white70,
+                                side: BorderSide(color: Colors.white.withValues(alpha: 0.16)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                              ),
+                              child: const Text('Batal', style: TextStyle(fontWeight: FontWeight.w600)),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            flex: 2,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFF59E0B),
+                                foregroundColor: Colors.black,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                padding: const EdgeInsets.symmetric(vertical: 12),
+                              ),
+                              onPressed: () => Navigator.of(ctx).pop(true),
+                              child: const Text('Daftar Ahli & Guna', style: TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (joined != true || !mounted) return;
+    final ok = await StoreMembershipService.joinMembership(
+      businessId: bizId,
+      businessName: _shopName,
+    );
+    if (!mounted) return;
+    if (ok) {
+      showGlassToast(context, 'Tahniah! Anda kini ahli $_shopName.');
+      await _applyVoucher();
+    } else {
+      showGlassToast(context, 'Gagal mendaftar keahlian. Sila cuba lagi.', isError: true);
     }
   }
 
