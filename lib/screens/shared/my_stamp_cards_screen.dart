@@ -230,9 +230,8 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = Provider.of<AuthProvider>(context).user;
     final phone = (user?.userPhone ?? '').trim();
-    final name = (user?.userName ?? '').trim().isNotEmpty
-        ? user!.userName.trim()
-        : 'stamp.loyal_customer'.tr();
+    final rawName = (user?.userName ?? '').trim();
+    final name = rawName.isNotEmpty ? rawName : 'stamp.loyal_customer'.tr();
 
     return PopScope(
       canPop: false,
