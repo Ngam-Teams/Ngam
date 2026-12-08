@@ -1,8 +1,10 @@
 {
-  "version": "1.0.253",
-  "build_number": 226,
-  "released_at": "2026-12-08T10:08:11Z",
+  "version": "1.0.254",
+  "build_number": 227,
+  "released_at": "2026-12-08T15:06:55Z",
   "changelog": [
-    "Kekalkan ikon solid (suka/hati, simpan/bookmark & bintang penarafan) sebagai ikon penuh yang jelas merentasi Ngam Feed, halaman kedai, produk, dan ulasan sambil mengekalkan HugeIcons untuk semua ikon lain."
+    "Reka bentuk semula kad Stay Unit (gaya Airbnb/Booking) dengan halaman Butiran Bilik baharu & sembunyikan ikon Troli pada kedai penginapan",
+    "Buang kad cop demo hardcoded pada Kad Cop Digital Saya & muat data sebenar dari Supabase",
+    "Baiki pendaftaran Keahlian Kedai 1-klik (sertakan program_id) & lajukan pembukaan semula (resume) PWA"
   ]
 }
