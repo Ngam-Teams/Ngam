@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// Perkhidmatan keahlian (membership) kedai pelanggan menggunakan jadual `customer_loyalty_cards`.
 class StoreMembershipService {
   static final _supabase = Supabase.instance.client;
+  static String? lastError;
 
   /// Semak sama ada pengguna semasa sudah menjadi ahli kedai [businessId].
   static Future<bool> isMember(String businessId) async {
@@ -30,12 +31,28 @@ class StoreMembershipService {
     required String businessId,
     String? businessName,
   }) async {
+    lastError = null;
     final user = _supabase.auth.currentUser;
-    if (user == null || businessId.trim().isEmpty) return false;
+    if (user == null || businessId.trim().isEmpty) {
+      lastError = 'Sila log masuk terlebih dahulu.';
+      return false;
+    }
 
     final cleanBizId = businessId.trim();
+
+    // 1. Cuba guna RPC SECURITY DEFINER (paling kalis ralat RLS & constraint)
     try {
-      // Elak rekod berganda jika sudah menjadi ahli
+      await _supabase.rpc(
+        'join_store_membership',
+        params: {'p_business_id': cleanBizId},
+      ).timeout(const Duration(seconds: 8));
+      return true;
+    } catch (rpcErr) {
+      debugPrint('[StoreMembershipService] RPC fallback ($rpcErr), trying direct insert...');
+    }
+
+    // 2. Fallback: direct insert jika RPC belum dipasang
+    try {
       final already = await isMember(cleanBizId);
       if (already) return true;
 
@@ -47,7 +64,6 @@ class StoreMembershipService {
           .trim();
       String customerPhone = (user.userMetadata?['phone'] ?? '').toString().trim();
 
-      // Cuba ambil nama & telefon terkini daripada jadual `users` jika ada
       try {
         final profile = await _supabase
             .from('users')
@@ -63,7 +79,6 @@ class StoreMembershipService {
         }
       } catch (_) {}
 
-      // Cuba dapatkan program kesetiaan aktif kedai (jika ada) untuk `program_id`
       String? programId;
       int totalStampsRequired = 5;
       try {
@@ -93,6 +108,7 @@ class StoreMembershipService {
       return true;
     } catch (e) {
       debugPrint('[StoreMembershipService] joinMembership error: $e');
+      lastError = e.toString();
       return false;
     }
   }

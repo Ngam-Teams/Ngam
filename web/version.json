@@ -1,10 +1,8 @@
 {
-  "version": "1.0.254",
-  "build_number": 227,
-  "released_at": "2026-12-08T15:06:55Z",
+  "version": "1.0.255",
+  "build_number": 228,
+  "released_at": "2026-12-08T15:14:36Z",
   "changelog": [
-    "Reka bentuk semula kad Stay Unit (gaya Airbnb/Booking) dengan halaman Butiran Bilik baharu & sembunyikan ikon Troli pada kedai penginapan",
-    "Buang kad cop demo hardcoded pada Kad Cop Digital Saya & muat data sebenar dari Supabase",
-    "Baiki pendaftaran Keahlian Kedai 1-klik (sertakan program_id) & lajukan pembukaan semula (resume) PWA"
+    "Gunakan RPC SECURITY DEFINER (join_store_membership) untuk pendaftaran Keahlian Kedai 1-klik yang kalis sekatan RLS & ralat skema"
   ]
 }

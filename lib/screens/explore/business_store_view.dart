@@ -522,7 +522,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
   bool _isJoiningMember = false;
 
   Future<void> _checkStoreMembership() async {
-    final bizId = widget.shop['id']?.toString() ?? '';
+    final bizId = _shopId.trim();
     if (bizId.isEmpty) return;
     final member = await StoreMembershipService.isMember(bizId);
     if (mounted) {
@@ -541,7 +541,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
       showGlassToast(context, 'Sila log masuk terlebih dahulu untuk sertai ahli.', isError: true);
       return;
     }
-    final bizId = widget.shop['id']?.toString() ?? '';
+    final bizId = _shopId.trim();
     if (bizId.isEmpty) return;
     setState(() => _isJoiningMember = true);
     final ok = await StoreMembershipService.joinMembership(
@@ -556,7 +556,14 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     if (ok) {
       showGlassToast(context, 'Tahniah! Anda kini ahli $_shopName.');
     } else {
-      showGlassToast(context, 'Gagal mendaftar keahlian. Sila cuba lagi.', isError: true);
+      final err = StoreMembershipService.lastError;
+      showGlassToast(
+        context,
+        err != null && err.isNotEmpty
+            ? 'Gagal mendaftar keahlian: $err'
+            : 'Gagal mendaftar keahlian. Sila cuba lagi.',
+        isError: true,
+      );
     }
   }
 
