@@ -4158,87 +4158,311 @@ class _BookingsViewState extends State<BookingsView> {
         // 2 & 3. Unified Select Date Calendar Card (matches Match Duration card template)
         _buildGlassBox(
           isDark: isDark,
-          radius: 20,
-          padding: const EdgeInsets.all(14),
+          radius: 22,
+          padding: const EdgeInsets.fromLTRB(14, 16, 14, 16),
           child: Column(
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7),
-                    decoration: BoxDecoration(
-                      color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: HugeIcon(
-                      icon: HugeIcons.strokeRoundedCalendar03,
-                      size: 16,
-                      color: _accentPrimary,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+              // Header: Interactive Check-in / Check-out bar (Overnight) OR Standard Date Header
+              if (_isOvernightBooking) ...[
+                Builder(
+                  builder: (context) {
+                    final bool isAvail = _staffs.isEmpty || _isOvernightRangeAvailable();
+                    final Color statusColor =
+                        isAvail ? const Color(0xFF10B981) : const Color(0xFFEF4444);
+                    final Color softAccent = isDark
+                        ? (_stayProfile?.accentSoft ?? _accentPrimary)
+                        : _accentSecondary;
+                    return Column(
                       children: [
-                        Text(
-                          _isOvernightBooking
-                              ? 'booking.stay_dates_title'.tr()
-                              : l10n.bkApptDate,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          ),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(6.5),
+                                  decoration: BoxDecoration(
+                                    color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedCalendar03,
+                                    size: 15,
+                                    color: _accentPrimary,
+                                  ),
+                                ),
+                                const SizedBox(width: 9),
+                                Text(
+                                  'booking.stay_dates_title'.tr(),
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w800,
+                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (_staffs.isNotEmpty)
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: statusColor.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(100),
+                                  border: Border.all(
+                                    color: statusColor.withValues(alpha: 0.4),
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    HugeIcon(
+                                      icon: isAvail
+                                          ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                          : HugeIcons.strokeRoundedCancelCircle,
+                                      size: 12,
+                                      color: statusColor,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      isAvail
+                                          ? 'booking.stay_dates_available'.tr()
+                                          : 'booking.stay_dates_full_badge'.tr(),
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: statusColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: 1),
-                        Text(
-                          _isOvernightBooking
-                              ? (_awaitingCheckOutTap
-                                  ? 'booking.stay_tap_checkout_hint'.tr()
-                                  : 'booking.stay_date_range_sub'.tr())
-                              : 'booking.select_date_sub'.tr(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                          ),
+                        const SizedBox(height: 12),
+                        // Interactive Check-in -> Nights Pill -> Check-out Selector
+                        Row(
+                          children: [
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _awaitingCheckOutTap = false);
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: !_awaitingCheckOutTap
+                                        ? _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.10)
+                                        : (isDark
+                                            ? Colors.white.withValues(alpha: 0.04)
+                                            : Colors.black.withValues(alpha: 0.03)),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: !_awaitingCheckOutTap
+                                          ? _accentPrimary
+                                          : (isDark ? Colors.white12 : Colors.black12),
+                                      width: !_awaitingCheckOutTap ? 1.4 : 1.0,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'booking.stay_checkin_label'.tr(),
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: softAccent,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _fmtDayShortDate(_selectedCalendarDate),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        _stayCheckInTime,
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: _accentPrimary.withValues(alpha: isDark ? 0.22 : 0.12),
+                                  borderRadius: BorderRadius.circular(100),
+                                ),
+                                child: Text(
+                                  _awaitingCheckOutTap
+                                      ? '...'
+                                      : 'booking.nights_unit'.tr(args: ['$_nightsCount']),
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: softAccent,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _awaitingCheckOutTap = true);
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 200),
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+                                  decoration: BoxDecoration(
+                                    color: _awaitingCheckOutTap
+                                        ? _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.10)
+                                        : (isDark
+                                            ? Colors.white.withValues(alpha: 0.04)
+                                            : Colors.black.withValues(alpha: 0.03)),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: _awaitingCheckOutTap
+                                          ? _accentPrimary
+                                          : (isDark ? Colors.white12 : Colors.black12),
+                                      width: _awaitingCheckOutTap ? 1.4 : 1.0,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'booking.stay_checkout_label'.tr(),
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: softAccent,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        _awaitingCheckOutTap
+                                            ? 'booking.stay_tap_checkout_hint'.tr()
+                                            : _fmtDayShortDate(_checkOutDate),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: _awaitingCheckOutTap ? 11.5 : 13.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: _awaitingCheckOutTap
+                                              ? softAccent
+                                              : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        _stayCheckOutTime,
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: _accentPrimary.withValues(alpha: isDark ? 0.2 : 0.13),
-                      borderRadius: BorderRadius.circular(100),
-                      border: Border.all(
-                        color: _accentPrimary.withValues(alpha: 0.45),
-                        width: 0.9,
+                    );
+                  },
+                ),
+              ] else ...[
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7),
+                      decoration: BoxDecoration(
+                        color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedCalendar03,
+                        size: 16,
+                        color: _accentPrimary,
                       ),
                     ),
-                    child: Text(
-                      _isOvernightBooking
-                          ? '${_fmtShortDate(_selectedCalendarDate)} → ${_fmtShortDate(_checkOutDate)}'
-                          : "$selDay, $selDate $selMonth",
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: isDark
-                            ? (_isFacilityBooking
-                                ? const Color(0xFF34D399)
-                                : (_stayProfile?.accentSoft ?? _accentPrimary))
-                            : _accentSecondary,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.bkApptDate,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            ),
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            'booking.select_date_sub'.tr(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: _accentPrimary.withValues(alpha: isDark ? 0.2 : 0.13),
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(
+                          color: _accentPrimary.withValues(alpha: 0.45),
+                          width: 0.9,
+                        ),
+                      ),
+                      child: Text(
+                        "$selDay, $selDate $selMonth",
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                          color: isDark
+                              ? (_isFacilityBooking
+                                  ? const Color(0xFF34D399)
+                                  : _accentPrimary)
+                              : _accentSecondary,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              // Month Navigation Bar
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -4330,7 +4554,8 @@ class _BookingsViewState extends State<BookingsView> {
                     )
                     .toList(),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
+              // Seamless Airbnb / Agoda Continuous Range Calendar Grid
               GridView.builder(
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
@@ -4338,13 +4563,14 @@ class _BookingsViewState extends State<BookingsView> {
                 gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 7,
                   mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  childAspectRatio: 1.05,
+                  crossAxisSpacing: 0,
+                  childAspectRatio: 1.08,
                 ),
                 itemBuilder: (context, index) {
                   if (index < firstWeekday - 1) return const SizedBox.shrink();
 
                   final int day = index - (firstWeekday - 1) + 1;
+                  final int colIndex = index % 7; // 0 = Mon, 6 = Sun
                   final DateTime thisDate = DateTime(
                       _displayedMonth.year, _displayedMonth.month, day);
 
@@ -4361,10 +4587,11 @@ class _BookingsViewState extends State<BookingsView> {
                       _checkOutDate.month,
                       _checkOutDate.day);
 
+                  final bool hasCompleteRange =
+                      _isOvernightBooking && !_awaitingCheckOutTap && _nightsCount >= 1;
                   final bool isCheckIn = pureSelected == pureThis;
-                  final bool isCheckOut =
-                      _isOvernightBooking && pureCheckOut == pureThis;
-                  final bool isInStayRange = _isOvernightBooking &&
+                  final bool isCheckOut = hasCompleteRange && pureCheckOut == pureThis;
+                  final bool isInStayRange = hasCompleteRange &&
                       pureThis.isAfter(pureSelected) &&
                       pureThis.isBefore(pureCheckOut);
                   final bool isSelected = isCheckIn || isCheckOut;
@@ -4372,7 +4599,11 @@ class _BookingsViewState extends State<BookingsView> {
                   final bool isPast =
                       pureThis.isBefore(pureNow) || pureThis.isAfter(maxDate);
 
+                  final Color rangeBandColor =
+                      _accentPrimary.withValues(alpha: isDark ? 0.24 : 0.14);
+
                   return GestureDetector(
+                    behavior: HitTestBehavior.opaque,
                     onTap: isPast
                         ? null
                         : () {
@@ -4416,64 +4647,111 @@ class _BookingsViewState extends State<BookingsView> {
                               _refreshBookingVoucher();
                             }
                           },
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      decoration: BoxDecoration(
-                        gradient: isSelected
-                            ? LinearGradient(
-                                colors: [_accentPrimary, _accentSecondary],
-                              )
-                            : null,
-                        color: !isSelected && isInStayRange
-                            ? _accentPrimary.withValues(alpha: isDark ? 0.24 : 0.16)
-                            : (!isSelected && isToday
-                                ? _accentPrimary.withValues(alpha: 0.12)
-                                : Colors.transparent),
-                        shape: isInStayRange ? BoxShape.rectangle : BoxShape.circle,
-                        borderRadius:
-                            isInStayRange ? BorderRadius.circular(10) : null,
-                        border: !isSelected && isToday
-                            ? Border.all(
-                                color: _accentPrimary.withValues(alpha: 0.45),
-                                width: 1.2,
-                              )
-                            : null,
-                        boxShadow: isSelected
-                            ? [
-                                BoxShadow(
-                                  color: _accentSecondary.withValues(alpha: 0.45),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        // Continuous range ribbon layer
+                        if (isInStayRange)
+                          Positioned.fill(
+                            top: 3,
+                            bottom: 3,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: rangeBandColor,
+                                borderRadius: BorderRadius.horizontal(
+                                  left: colIndex == 0
+                                      ? const Radius.circular(20)
+                                      : Radius.zero,
+                                  right: colIndex == 6
+                                      ? const Radius.circular(20)
+                                      : Radius.zero,
                                 ),
-                              ]
-                            : null,
-                      ),
-                      child: Center(
-                        child: Text(
-                          day.toString(),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: isSelected || isInStayRange || isToday
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            color: isSelected
-                                ? Colors.white
-                                : (isInStayRange
-                                    ? (isDark
-                                        ? (_stayProfile?.accentSoft ?? Colors.white)
-                                        : _accentSecondary)
-                                    : (isPast
+                              ),
+                            ),
+                          )
+                        else if (hasCompleteRange && isCheckIn && colIndex < 6)
+                          Positioned(
+                            top: 3,
+                            bottom: 3,
+                            right: 0,
+                            left: 22,
+                            child: Container(color: rangeBandColor),
+                          )
+                        else if (hasCompleteRange && isCheckOut && colIndex > 0)
+                          Positioned(
+                            top: 3,
+                            bottom: 3,
+                            left: 0,
+                            right: 22,
+                            child: Container(color: rangeBandColor),
+                          ),
+
+                        // Crisp circle cap for selected Check-in / Check-out / Today
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            gradient: isSelected
+                                ? LinearGradient(
+                                    colors: [_accentPrimary, _accentSecondary],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  )
+                                : null,
+                            color: !isSelected && isToday
+                                ? _accentPrimary.withValues(alpha: 0.12)
+                                : Colors.transparent,
+                            shape: BoxShape.circle,
+                            border: isSelected && _awaitingCheckOutTap && isCheckIn
+                                ? Border.all(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    width: 2.0,
+                                  )
+                                : (!isSelected && isToday
+                                    ? Border.all(
+                                        color: _accentPrimary.withValues(alpha: 0.5),
+                                        width: 1.2,
+                                      )
+                                    : null),
+                            boxShadow: isSelected
+                                ? [
+                                    BoxShadow(
+                                      color: _accentPrimary.withValues(alpha: 0.32),
+                                      blurRadius: 6,
+                                      offset: const Offset(0, 2),
+                                    ),
+                                  ]
+                                : null,
+                          ),
+                          child: Center(
+                            child: Text(
+                              day.toString(),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: isSelected || isInStayRange || isToday
+                                    ? FontWeight.w800
+                                    : FontWeight.w600,
+                                color: isSelected
+                                    ? Colors.white
+                                    : (isInStayRange
                                         ? (isDark
-                                            ? Colors.white24
-                                            : Colors.black26)
-                                        : (isToday
-                                            ? _accentPrimary
-                                            : (isDark
-                                                ? Colors.white
-                                                : const Color(0xFF0F172A))))),
+                                            ? (_stayProfile?.accentSoft ?? Colors.white)
+                                            : _accentSecondary)
+                                        : (isPast
+                                            ? (isDark
+                                                ? Colors.white24
+                                                : Colors.black26)
+                                            : (isToday
+                                                ? _accentPrimary
+                                                : (isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF0F172A))))),
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   );
                 },
@@ -4482,7 +4760,7 @@ class _BookingsViewState extends State<BookingsView> {
           ),
         ),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 18),
 
         // 3b. Match Duration Selector (1-4 Hours) for Futsal & Sports Courts
         if (_isFacilityBooking) ...[
@@ -4490,203 +4768,8 @@ class _BookingsViewState extends State<BookingsView> {
           const SizedBox(height: 18),
         ],
 
-        // 4. Overnight Check-in / Check-out Schedule Card OR Hourly Time Slot Picker
-        if (_isOvernightBooking) ...[
-          Builder(
-            builder: (context) {
-              final bool isAvail = _staffs.isEmpty || _isOvernightRangeAvailable();
-              final Color statusColor =
-                  isAvail ? const Color(0xFF10B981) : const Color(0xFFEF4444);
-              return _buildGlassBox(
-                isDark: isDark,
-                radius: 20,
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _accentPrimary.withValues(
-                                alpha: isDark ? 0.14 : 0.08,
-                              ),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: _accentPrimary.withValues(alpha: 0.30),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'booking.stay_checkin_label'.tr(),
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark
-                                        ? (_stayProfile?.accentSoft ?? _accentPrimary)
-                                        : _accentSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  _fmtDayShortDate(_selectedCalendarDate),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _stayCheckInTime,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark
-                                        ? Colors.white60
-                                        : const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
-                          child: HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01,
-                            size: 18,
-                            color: _accentPrimary,
-                          ),
-                        ),
-                        Expanded(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _accentPrimary.withValues(
-                                alpha: isDark ? 0.14 : 0.08,
-                              ),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: _accentPrimary.withValues(alpha: 0.30),
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'booking.stay_checkout_label'.tr(),
-                                  style: TextStyle(
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    color: isDark
-                                        ? (_stayProfile?.accentSoft ?? _accentPrimary)
-                                        : _accentSecondary,
-                                  ),
-                                ),
-                                const SizedBox(height: 3),
-                                Text(
-                                  _fmtDayShortDate(_checkOutDate),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w800,
-                                    color: isDark
-                                        ? Colors.white
-                                        : const Color(0xFF0F172A),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  _stayCheckOutTime,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: isDark
-                                        ? Colors.white60
-                                        : const Color(0xFF64748B),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_staffs.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'booking.nights_unit'.tr(args: ['$_nightsCount']),
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: isDark
-                                  ? Colors.white70
-                                  : const Color(0xFF475569),
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: statusColor.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(100),
-                              border: Border.all(
-                                color: statusColor.withValues(alpha: 0.4),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                HugeIcon(
-                                  icon: isAvail
-                                      ? HugeIcons.strokeRoundedCheckmarkCircle02
-                                      : HugeIcons.strokeRoundedCancelCircle,
-                                  size: 12,
-                                  color: statusColor,
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  isAvail
-                                      ? 'booking.stay_dates_available'.tr()
-                                      : 'booking.stay_dates_full_badge'.tr(),
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: statusColor,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              );
-            },
-          ),
-        ] else
+        // 4. Hourly Time Slot Picker (non-overnight only; overnight check-in/out is integrated in the calendar card above)
+        if (!_isOvernightBooking)
         // 4. Unified Available Time Card (matches Match Duration card template)
         _buildGlassBox(
           isDark: isDark,
@@ -4986,111 +5069,6 @@ class _BookingsViewState extends State<BookingsView> {
                     ),
                   ],
                 ),
-                if (_isOvernightBooking) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Divider(
-                      height: 1,
-                      color: isDark
-                          ? Colors.white12
-                          : Colors.black.withValues(alpha: 0.06),
-                    ),
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'booking.nights_title'.tr(),
-                            style: TextStyle(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A),
-                            ),
-                          ),
-                          Text(
-                            '${'booking.stay_checkout_label'.tr()}: ${_fmtDayShortDate(_checkOutDate)}',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: _accentPrimary,
-                            ),
-                          ),
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          GestureDetector(
-                            onTap: () {
-                              if (_nightsCount > 1) {
-                                setState(() {
-                                  _nightsCount--;
-                                  _awaitingCheckOutTap = false;
-                                });
-                                _refreshBookingVoucher();
-                              }
-                            },
-                            child: Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? Colors.white10
-                                    : Colors.black.withValues(alpha: 0.06),
-                                shape: BoxShape.circle,
-                              ),
-                              child: HugeIcon(icon: HugeIcons.strokeRoundedRemove01,
-                                size: 16,
-                                color: isDark ? Colors.white : Colors.black87,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12),
-                            child: Text(
-                              'booking.nights_unit'
-                                  .tr(args: [_nightsCount.toString()]),
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w900,
-                                color: isDark
-                                    ? Colors.white
-                                    : const Color(0xFF0F172A),
-                              ),
-                            ),
-                          ),
-                          GestureDetector(
-                            onTap: () {
-                              if (_nightsCount < 30) {
-                                setState(() {
-                                  _nightsCount++;
-                                  _awaitingCheckOutTap = false;
-                                });
-                                _refreshBookingVoucher();
-                              }
-                            },
-                            child: Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                color: _accentPrimary,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const HugeIcon(icon: HugeIcons.strokeRoundedAdd01,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
               ],
             ),
           ),
