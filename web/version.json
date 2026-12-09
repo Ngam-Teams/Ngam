@@ -1,8 +1,8 @@
 {
-  "version": "1.0.256",
-  "build_number": 229,
-  "released_at": "2026-12-08T15:42:36Z",
+  "version": "1.0.257",
+  "build_number": 230,
+  "released_at": "2026-12-09T14:23:07Z",
   "changelog": [
-    "Hanya papar butang Sertai Ahli pada halaman kedai yang mengaktifkan Keahlian Kedai, dan tapis skrin Kad Cop Digital Saya supaya hanya memaparkan kedai mod Kad Cop (stamps)"
+    "Naik taraf rekaan halaman butiran bilik/penginapan (StayRoomDetailScreen) dengan palet warna hospitaliti berjiwa, pil hero kaca berfros, kad spesifikasi berwarna, garis masa Daftar Masuk/Keluar, ikon kemudahan khusus & butang tempahan gradien"
   ]
 }

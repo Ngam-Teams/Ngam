@@ -6,9 +6,9 @@ import '../../utils/stay_profile_config.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/ngam_network_image.dart';
 
-/// Airbnb / Booking.com style Stay Unit Detail Screen.
-/// Memaparkan foto penuh, spesifikasi bilik, waktu daftar masuk/keluar, kemudahan,
-/// serta bar bawah kekal untuk meneruskan tempahan.
+/// Boutique Hospitality Stay Unit Detail Screen.
+/// Memaparkan foto hero penuh dengan overlay kaca berfros, kad spesifikasi berwarna,
+/// garis masa daftar masuk/keluar, kemudahan berikon khusus, serta bar tempahan gradien.
 class StayRoomDetailScreen extends StatelessWidget {
   final Map<String, dynamic> room;
   final String shopName;
@@ -26,16 +26,61 @@ class StayRoomDetailScreen extends StatelessWidget {
   String _fmtMoney(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
+  (List<List<dynamic>>, Color) _amenityVisual(String key) {
+    switch (key.toLowerCase()) {
+      case 'wifi':
+        return (HugeIcons.strokeRoundedWifi01, const Color(0xFF38BDF8));
+      case 'ac':
+        return (HugeIcons.strokeRoundedSnow, const Color(0xFF22D3EE));
+      case 'water_heater':
+        return (HugeIcons.strokeRoundedFire, const Color(0xFFFB923C));
+      case 'tv':
+        return (HugeIcons.strokeRoundedTv01, const Color(0xFFA78BFA));
+      case 'parking':
+        return (HugeIcons.strokeRoundedCar01, const Color(0xFF60A5FA));
+      case 'breakfast':
+        return (HugeIcons.strokeRoundedCoffee02, const Color(0xFFFBBF24));
+      case 'kitchen':
+        return (HugeIcons.strokeRoundedRestaurant01, const Color(0xFF34D399));
+      case 'pool':
+        return (HugeIcons.strokeRoundedSwimming, const Color(0xFF2DD4BF));
+      case 'bbq':
+        return (HugeIcons.strokeRoundedFirePit, const Color(0xFFF97316));
+      case 'balcony':
+        return (HugeIcons.strokeRoundedSun03, const Color(0xFFC084FC));
+      case 'pet_cctv':
+        return (HugeIcons.strokeRoundedCamera01, const Color(0xFF38BDF8));
+      case 'pet_litter':
+        return (HugeIcons.strokeRoundedSparkles, const Color(0xFF34D399));
+      case 'pet_cat_tree':
+        return (HugeIcons.strokeRoundedHome01, const Color(0xFFFBBF24));
+      case 'pet_food':
+        return (HugeIcons.strokeRoundedRestaurant01, const Color(0xFFFB923C));
+      case 'pet_playtime':
+        return (HugeIcons.strokeRoundedFavourite, const Color(0xFFF472B6));
+      case 'pet_filtered_water':
+        return (HugeIcons.strokeRoundedDroplet, const Color(0xFF22D3EE));
+      case 'pet_daily_update':
+        return (HugeIcons.strokeRoundedSmartPhone01, const Color(0xFFA78BFA));
+      default:
+        return (HugeIcons.strokeRoundedCheckmarkCircle02, stayProfile.accentColor);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8FAFC);
-    final surface = isDark ? const Color(0xFF141722) : Colors.white;
+    final bg = isDark ? const Color(0xFF090B14) : const Color(0xFFF7F8FC);
+    final surface = isDark ? const Color(0xFF131626) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? Colors.white60 : const Color(0xFF64748B);
+    final textSecondary = isDark ? const Color(0xFFA5B0C7) : const Color(0xFF64748B);
     final borderColor = isDark
         ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.08);
+        : Colors.black.withValues(alpha: 0.07);
+
+    final accent = stayProfile.accentColor;
+    final accentSecondary = stayProfile.accentSecondary;
+    final accentSoft = stayProfile.accentSoft;
 
     final String name = (room['name'] ?? '').toString().trim();
     final String bedType = (room['bed_type'] ?? '').toString().trim();
@@ -59,13 +104,35 @@ class StayRoomDetailScreen extends StatelessWidget {
       backgroundColor: bg,
       body: Stack(
         children: [
+          // Subtle ambient radial accent glow behind top content
+          if (isDark)
+            Positioned(
+              top: 220,
+              right: -70,
+              child: IgnorePointer(
+                child: Container(
+                  width: 240,
+                  height: 240,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        accent.withValues(alpha: 0.16),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
           CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
-              // 1. Full-Bleed Hero Image
+              // 1. Full-Bleed Hero Image with Frosted Badges
               SliverToBoxAdapter(
                 child: AspectRatio(
-                  aspectRatio: 16 / 11,
+                  aspectRatio: 16 / 11.2,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -74,26 +141,37 @@ class StayRoomDetailScreen extends StatelessWidget {
                           imageUrl: roomImg,
                           cacheWidth: 1080,
                           fit: BoxFit.cover,
-                          errorBuilder: (_) => Container(
-                            color: surface,
-                            child: Center(
-                              child: HugeIcon(icon: modeIcon, color: textSecondary, size: 42),
-                            ),
-                          ),
+                          errorBuilder: (_) => _heroPlaceholder(surface, accent, modeIcon),
                         )
                       else
-                        Container(
-                          color: surface,
-                          child: Center(
-                            child: HugeIcon(icon: modeIcon, color: textSecondary, size: 42),
+                        _heroPlaceholder(surface, accent, modeIcon),
+
+                      // Soft top scrim for back button legibility
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        top: 0,
+                        height: 92,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                Colors.black.withValues(alpha: 0.45),
+                                Colors.transparent,
+                              ],
+                            ),
                           ),
                         ),
-                      // Subtle bottom fade into page bg
+                      ),
+
+                      // Cinematic bottom fade into page bg
                       Positioned(
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        height: 70,
+                        height: 110,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
@@ -101,11 +179,35 @@ class StayRoomDetailScreen extends StatelessWidget {
                               end: Alignment.bottomCenter,
                               colors: [
                                 Colors.transparent,
-                                bg.withValues(alpha: 0.9),
+                                bg.withValues(alpha: 0.78),
                                 bg,
                               ],
                             ),
                           ),
+                        ),
+                      ),
+
+                      // Floating Frosted Unit-Mode & Availability Pills on Hero
+                      Positioned(
+                        left: 18,
+                        right: 18,
+                        bottom: 14,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            _frostedHeroPill(
+                              icon: modeIcon,
+                              iconColor: accentSoft,
+                              label: stayProfile.unitModeTagKey(unitMode).tr(),
+                              borderColor: accent.withValues(alpha: 0.4),
+                            ),
+                            if (unitsCount > 0)
+                              _frostedHeroPill(
+                                dotColor: const Color(0xFF10B981),
+                                label: stayProfile.storeUnitsAvailPillKey.tr(args: ['$unitsCount']),
+                                borderColor: const Color(0xFF10B981).withValues(alpha: 0.4),
+                              ),
+                          ],
                         ),
                       ),
                     ],
@@ -113,173 +215,252 @@ class StayRoomDetailScreen extends StatelessWidget {
                 ),
               ),
 
-              // 2. Content Body
+              // 2. Soulful Content Body
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 4, 20, 120),
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 128),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    // Unit type + store name
-                    Text(
-                      '${stayProfile.unitModeTagKey(unitMode).tr()} · $shopName',
-                      style: TextStyle(
-                        color: textSecondary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    // Property Name Pill
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: accent.withValues(alpha: isDark ? 0.35 : 0.24),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              HugeIcon(
+                                icon: HugeIcons.strokeRoundedStore01,
+                                color: isDark ? accentSoft : accentSecondary,
+                                size: 13,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                shopName,
+                                style: TextStyle(
+                                  color: isDark ? accentSoft : accentSecondary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
+
+                    // Room / Unit Title
                     Text(
                       name,
                       style: TextStyle(
                         color: textPrimary,
-                        fontSize: 22,
+                        fontSize: 24,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
+                        letterSpacing: -0.5,
+                        height: 1.15,
                       ),
                     ),
-                    if (bedType.isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        bedType,
-                        style: TextStyle(color: textSecondary, fontSize: 13.5),
-                      ),
-                    ],
-                    const SizedBox(height: 18),
 
-                    // Monochrome Key Specs Strip
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-                      decoration: BoxDecoration(
-                        color: surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: Row(
+                    if (bedType.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Row(
                         children: [
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedBedDouble,
+                            color: accent,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 7),
                           Expanded(
-                            child: _specItem(
-                              icon: HugeIcons.strokeRoundedUserGroup,
-                              value: stayProfile.storeCapacityPillKey.tr(args: ['$maxGuests']),
-                              textPrimary: textPrimary,
-                              textSecondary: textSecondary,
+                            child: Text(
+                              bedType,
+                              style: TextStyle(
+                                color: textSecondary,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
                           ),
-                          if (stayProfile.showBedroomsAndBathrooms && bedrooms > 0) ...[
-                            Container(width: 1, height: 28, color: borderColor),
-                            Expanded(
-                              child: _specItem(
-                                icon: modeIcon,
-                                value: 'store.stay_bedrooms_pill'.tr(args: ['$bedrooms']),
-                                textPrimary: textPrimary,
-                                textSecondary: textSecondary,
-                              ),
-                            ),
-                          ],
-                          if (stayProfile.showBedroomsAndBathrooms && bathrooms > 0) ...[
-                            Container(width: 1, height: 28, color: borderColor),
-                            Expanded(
-                              child: _specItem(
-                                icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-                                value: 'store.stay_bathrooms_pill'.tr(args: ['$bathrooms']),
-                                textPrimary: textPrimary,
-                                textSecondary: textSecondary,
-                              ),
-                            ),
-                          ],
                         ],
                       ),
+                    ],
+                    const SizedBox(height: 20),
+
+                    // Color-Coded Hospitality Specs Cards
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _specCard(
+                            icon: HugeIcons.strokeRoundedUserGroup,
+                            value: stayProfile.storeCapacityPillKey.tr(args: ['$maxGuests']),
+                            tint: accent,
+                            surface: surface,
+                            textPrimary: textPrimary,
+                            isDark: isDark,
+                          ),
+                        ),
+                        if (stayProfile.showBedroomsAndBathrooms && bedrooms > 0) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _specCard(
+                              icon: HugeIcons.strokeRoundedBedDouble,
+                              value: 'store.stay_bedrooms_pill'.tr(args: ['$bedrooms']),
+                              tint: const Color(0xFF38BDF8),
+                              surface: surface,
+                              textPrimary: textPrimary,
+                              isDark: isDark,
+                            ),
+                          ),
+                        ],
+                        if (stayProfile.showBedroomsAndBathrooms && bathrooms > 0) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _specCard(
+                              icon: HugeIcons.strokeRoundedDroplet,
+                              value: 'store.stay_bathrooms_pill'.tr(args: ['$bathrooms']),
+                              tint: const Color(0xFF2DD4BF),
+                              surface: surface,
+                              textPrimary: textPrimary,
+                              isDark: isDark,
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                     const SizedBox(height: 14),
 
-                    // Check-in / Check-out & Units Available
+                    // Vibrant Check-In / Check-Out Timeline Card
                     Container(
-                      padding: const EdgeInsets.all(15),
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                       decoration: BoxDecoration(
-                        color: surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: borderColor),
+                        gradient: LinearGradient(
+                          colors: [
+                            accent.withValues(alpha: isDark ? 0.14 : 0.07),
+                            surface,
+                          ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: accent.withValues(alpha: isDark ? 0.26 : 0.18),
+                        ),
                       ),
                       child: Row(
                         children: [
-                          HugeIcon(icon: HugeIcons.strokeRoundedClock01, color: textSecondary, size: 18),
-                          const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
-                              'store.stay_checkin_out_pill'.tr(args: [checkIn, checkOut]),
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                              ),
+                            child: _timeBlock(
+                              icon: HugeIcons.strokeRoundedLogin03,
+                              tint: const Color(0xFF10B981),
+                              label: 'store.stay_checkin_label'.tr(),
+                              time: checkIn,
+                              textPrimary: textPrimary,
+                              textSecondary: textSecondary,
+                              isDark: isDark,
                             ),
                           ),
-                          if (unitsCount > 1)
-                            Text(
-                              stayProfile.storeUnitsAvailPillKey.tr(args: ['$unitsCount']),
-                              style: TextStyle(
-                                color: textSecondary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10),
+                            child: HugeIcon(
+                              icon: HugeIcons.strokeRoundedArrowRight02,
+                              color: textSecondary.withValues(alpha: 0.5),
+                              size: 18,
                             ),
+                          ),
+                          Expanded(
+                            child: _timeBlock(
+                              icon: HugeIcons.strokeRoundedLogout03,
+                              tint: const Color(0xFFF59E0B),
+                              label: 'store.stay_checkout_label'.tr(),
+                              time: checkOut,
+                              textPrimary: textPrimary,
+                              textSecondary: textSecondary,
+                              isDark: isDark,
+                            ),
+                          ),
                         ],
                       ),
                     ),
 
                     if (description.isNotEmpty) ...[
-                      const SizedBox(height: 22),
-                      Text(
-                        'Penerangan',
-                        style: TextStyle(
-                          color: textPrimary,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      const SizedBox(height: 24),
+                      _sectionTitle(
+                        icon: HugeIcons.strokeRoundedInformationCircle,
+                        title: 'store.stay_description_title'.tr(),
+                        accent: accent,
+                        textPrimary: textPrimary,
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        description,
-                        style: TextStyle(color: textSecondary, fontSize: 13.5, height: 1.55),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: surface,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Text(
+                          description,
+                          style: TextStyle(
+                            color: textSecondary,
+                            fontSize: 13.5,
+                            height: 1.6,
+                          ),
+                        ),
                       ),
                     ],
 
                     if (amenities.isNotEmpty) ...[
-                      const SizedBox(height: 22),
-                      Text(
-                        'Kemudahan Disediakan',
-                        style: TextStyle(
-                          color: textPrimary,
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      const SizedBox(height: 24),
+                      _sectionTitle(
+                        icon: HugeIcons.strokeRoundedSparkles,
+                        title: 'store.stay_amenities_title'.tr(),
+                        accent: accent,
+                        textPrimary: textPrimary,
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
+                        spacing: 9,
+                        runSpacing: 9,
                         children: amenities.map((ak) {
+                          final (amIcon, amColor) = _amenityVisual(ak);
                           return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                             decoration: BoxDecoration(
-                              color: surface,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: borderColor),
+                              color: amColor.withValues(alpha: isDark ? 0.12 : 0.08),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: amColor.withValues(alpha: isDark ? 0.28 : 0.22),
+                              ),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                HugeIcon(
-                                  icon: HugeIcons.strokeRoundedTick01,
-                                  color: textPrimary,
-                                  size: 14,
+                                Container(
+                                  padding: const EdgeInsets.all(5),
+                                  decoration: BoxDecoration(
+                                    color: amColor.withValues(alpha: isDark ? 0.20 : 0.15),
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: HugeIcon(
+                                    icon: amIcon,
+                                    color: amColor,
+                                    size: 13.5,
+                                  ),
                                 ),
-                                const SizedBox(width: 6),
+                                const SizedBox(width: 8),
                                 Text(
                                   stayProfile.amenityLabelKey(ak).tr(),
                                   style: TextStyle(
                                     color: textPrimary,
                                     fontSize: 12.5,
-                                    fontWeight: FontWeight.w500,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ],
@@ -306,14 +487,14 @@ class StayRoomDetailScreen extends StatelessWidget {
             ),
           ),
 
-          // 4. Sticky Bottom Booking Bar
+          // 4. Signature Gradient Sticky Bottom Booking Bar
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             child: ClipRRect(
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
                 child: Container(
                   padding: EdgeInsets.fromLTRB(
                     20,
@@ -322,8 +503,13 @@ class StayRoomDetailScreen extends StatelessWidget {
                     MediaQuery.paddingOf(context).bottom + 14,
                   ),
                   decoration: BoxDecoration(
-                    color: (isDark ? const Color(0xFF0B0E1A) : Colors.white).withValues(alpha: 0.85),
-                    border: Border(top: BorderSide(color: borderColor)),
+                    color: (isDark ? const Color(0xFF0C0F1D) : Colors.white)
+                        .withValues(alpha: 0.88),
+                    border: Border(
+                      top: BorderSide(
+                        color: accent.withValues(alpha: isDark ? 0.28 : 0.16),
+                      ),
+                    ),
                   ),
                   child: Row(
                     children: [
@@ -337,46 +523,93 @@ class StayRoomDetailScreen extends StatelessWidget {
                               textBaseline: TextBaseline.alphabetic,
                               children: [
                                 Text(
-                                  nightRate > 0 ? 'RM${_fmtMoney(nightRate)}' : 'Hubungi',
+                                  nightRate > 0
+                                      ? 'RM${_fmtMoney(nightRate)}'
+                                      : 'store.stay_contact_price'.tr(),
                                   style: TextStyle(
                                     color: textPrimary,
-                                    fontSize: 20,
+                                    fontSize: 22,
                                     fontWeight: FontWeight.w900,
+                                    letterSpacing: -0.4,
                                   ),
                                 ),
                                 if (nightRate > 0) ...[
                                   const SizedBox(width: 4),
                                   Text(
                                     'store.stay_per_night'.tr(),
-                                    style: TextStyle(color: textSecondary, fontSize: 12.5),
+                                    style: TextStyle(
+                                      color: textSecondary,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                 ],
                               ],
                             ),
-                            if (weekendRate > 0)
-                              Text(
-                                'Hujung minggu: RM${_fmtMoney(weekendRate)}',
-                                style: TextStyle(color: textSecondary, fontSize: 11),
+                            if (weekendRate > 0) ...[
+                              const SizedBox(height: 3),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'store.stay_weekend_rate_badge'.tr(args: [_fmtMoney(weekendRate)]),
+                                  style: const TextStyle(
+                                    color: Color(0xFFFBBF24),
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
+                            ],
                           ],
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      ElevatedButton(
-                        onPressed: () {
+                      const SizedBox(width: 14),
+                      GestureDetector(
+                        onTap: () {
                           Navigator.of(context).pop();
                           onBookNow();
                         },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isDark ? Colors.white : const Color(0xFF0F172A),
-                          foregroundColor: isDark ? const Color(0xFF0F172A) : Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        child: Text(
-                          stayProfile.storeBookBtnKey.tr(),
-                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [accent, accentSecondary],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: [
+                              BoxShadow(
+                                color: accent.withValues(alpha: 0.38),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const HugeIcon(
+                                icon: HugeIcons.strokeRoundedCalendarCheckIn01,
+                                color: Colors.white,
+                                size: 17,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                stayProfile.storeBookBtnKey.tr(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.1,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ],
@@ -390,26 +623,189 @@ class StayRoomDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _specItem({
-    required dynamic icon,
+  Widget _heroPlaceholder(Color surface, Color accent, List<List<dynamic>> modeIcon) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            accent.withValues(alpha: 0.24),
+            surface,
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+      ),
+      child: Center(
+        child: HugeIcon(icon: modeIcon, color: accent, size: 46),
+      ),
+    );
+  }
+
+  Widget _frostedHeroPill({
+    List<List<dynamic>>? icon,
+    Color? iconColor,
+    Color? dotColor,
+    required String label,
+    required Color borderColor,
+  }) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0A0D18).withValues(alpha: 0.62),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                HugeIcon(icon: icon, color: iconColor ?? Colors.white, size: 13.5),
+                const SizedBox(width: 6),
+              ] else if (dotColor != null) ...[
+                Container(
+                  width: 7,
+                  height: 7,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(color: dotColor.withValues(alpha: 0.6), blurRadius: 6),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ],
+              Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _specCard({
+    required List<List<dynamic>> icon,
     required String value,
+    required Color tint,
+    required Color surface,
+    required Color textPrimary,
+    required bool isDark,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 10),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: tint.withValues(alpha: isDark ? 0.24 : 0.18),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: tint.withValues(alpha: isDark ? 0.16 : 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: HugeIcon(icon: icon, color: tint, size: 18),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: textPrimary,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _timeBlock({
+    required List<List<dynamic>> icon,
+    required Color tint,
+    required String label,
+    required String time,
     required Color textPrimary,
     required Color textSecondary,
+    required bool isDark,
   }) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
+    return Row(
       children: [
-        HugeIcon(icon: icon, color: textSecondary, size: 18),
-        const SizedBox(height: 5),
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: tint.withValues(alpha: isDark ? 0.18 : 0.12),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: HugeIcon(icon: icon, color: tint, size: 17),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                time,
+                style: TextStyle(
+                  color: textPrimary,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionTitle({
+    required List<List<dynamic>> icon,
+    required String title,
+    required Color accent,
+    required Color textPrimary,
+  }) {
+    return Row(
+      children: [
+        HugeIcon(icon: icon, color: accent, size: 18),
+        const SizedBox(width: 8),
         Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
+          title,
           style: TextStyle(
             color: textPrimary,
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.2,
           ),
         ),
       ],

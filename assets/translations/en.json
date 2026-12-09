@@ -1471,7 +1471,13 @@
     "stay_amenity_pet_food": "Meals Incl.",
     "stay_amenity_pet_playtime": "Playtime",
     "stay_amenity_pet_filtered_water": "Filtered Water",
-    "stay_amenity_pet_daily_update": "Daily Update"
+    "stay_amenity_pet_daily_update": "Daily Update",
+    "stay_description_title": "About This Space",
+    "stay_amenities_title": "What This Place Offers",
+    "stay_checkin_label": "Check-in",
+    "stay_checkout_label": "Check-out",
+    "stay_contact_price": "Contact Host",
+    "stay_weekend_rate_badge": "Weekend: RM{}"
   },
   "feed": {
     "title": "Ngam Feed",

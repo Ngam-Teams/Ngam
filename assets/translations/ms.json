@@ -1471,7 +1471,13 @@
     "stay_amenity_pet_food": "Termasuk Makan",
     "stay_amenity_pet_playtime": "Masa Bermain",
     "stay_amenity_pet_filtered_water": "Air Bertapis",
-    "stay_amenity_pet_daily_update": "Update Harian"
+    "stay_amenity_pet_daily_update": "Update Harian",
+    "stay_description_title": "Tentang Penginapan Ini",
+    "stay_amenities_title": "Kemudahan Disediakan",
+    "stay_checkin_label": "Daftar Masuk",
+    "stay_checkout_label": "Daftar Keluar",
+    "stay_contact_price": "Hubungi Tuan Rumah",
+    "stay_weekend_rate_badge": "Hujung minggu: RM{}"
   },
   "feed": {
     "title": "Ngam Feed",
