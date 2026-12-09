@@ -4154,35 +4154,29 @@ class _BookingsViewState extends State<BookingsView> {
           const SizedBox(height: 20),
         ],
 
-        // 2 & 3. Overnight: Sleek Tappable Stay Dates Card -> Opens Full Multi-Month Range Sheet
+        // 2 & 3. Overnight: Airbnb-style Compact Scrollable Multi-Month Calendar Card (Ngam Glass)
         // Non-Overnight: Standard Inline Single-Date Calendar Card
         if (_isOvernightBooking)
           Builder(
             builder: (context) {
+              final r = _selectedRoomMap;
+              final double wkday = double.tryParse(r?['night_rate'] ?? '') ?? 0.0;
+              final double wkend = double.tryParse(r?['weekend_rate'] ?? '') ?? 0.0;
               final bool isAvail = _staffs.isEmpty || _isOvernightRangeAvailable();
-              final Color statusColor =
-                  isAvail ? const Color(0xFF10B981) : const Color(0xFFEF4444);
-              final Color softAccent = isDark
-                  ? (_stayProfile?.accentSoft ?? _accentPrimary)
-                  : _accentSecondary;
 
-              Future<void> openRangeSheet() async {
-                final r = _selectedRoomMap;
-                final double wkday = double.tryParse(r?['night_rate'] ?? '') ?? 0.0;
-                final double wkend = double.tryParse(r?['weekend_rate'] ?? '') ?? 0.0;
-                final result = await StayDateRangePickerSheet.show(
-                  context,
-                  initialCheckIn: _selectedCalendarDate,
-                  initialCheckOut: _checkOutDate,
-                  weekdayRate: wkday,
-                  weekendRate: wkend,
-                  checkInTime: _stayCheckInTime,
-                  checkOutTime: _stayCheckOutTime,
-                  accentColor: _accentPrimary,
-                  accentSecondary: _accentSecondary,
-                  accentSoft: _stayProfile?.accentSoft ?? _accentPrimary,
-                );
-                if (result != null && mounted) {
+              return StayScrollableCalendarCard(
+                checkIn: _selectedCalendarDate,
+                checkOut: _checkOutDate,
+                weekdayRate: wkday,
+                weekendRate: wkend,
+                checkInTime: _stayCheckInTime,
+                checkOutTime: _stayCheckOutTime,
+                accentColor: _accentPrimary,
+                accentSecondary: _accentSecondary,
+                accentSoft: _stayProfile?.accentSoft ?? _accentPrimary,
+                showAvailabilityBadge: _staffs.isNotEmpty,
+                isAvailable: isAvail,
+                onRangeChanged: (result) {
                   setState(() {
                     _selectedCalendarDate = result.checkIn;
                     _displayedMonth = DateTime(result.checkIn.year, result.checkIn.month, 1);
@@ -4195,229 +4189,7 @@ class _BookingsViewState extends State<BookingsView> {
                     if (_selectedDateIndex == -1) _selectedDateIndex = 0;
                   });
                   _refreshBookingVoucher();
-                }
-              }
-
-              return GestureDetector(
-                onTap: openRangeSheet,
-                child: _buildGlassBox(
-                  isDark: isDark,
-                  radius: 22,
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(7),
-                                decoration: BoxDecoration(
-                                  color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
-                                  borderRadius: BorderRadius.circular(11),
-                                ),
-                                child: HugeIcon(
-                                  icon: HugeIcons.strokeRoundedCalendar03,
-                                  size: 16,
-                                  color: _accentPrimary,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                'booking.stay_dates_title'.tr(),
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (_staffs.isNotEmpty)
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: statusColor.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(100),
-                                border: Border.all(
-                                  color: statusColor.withValues(alpha: 0.4),
-                                  width: 0.8,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  HugeIcon(
-                                    icon: isAvail
-                                        ? HugeIcons.strokeRoundedCheckmarkCircle02
-                                        : HugeIcons.strokeRoundedCancelCircle,
-                                    size: 12,
-                                    color: statusColor,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    isAvail
-                                        ? 'booking.stay_dates_available'.tr()
-                                        : 'booking.stay_dates_full_badge'.tr(),
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: statusColor,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                              decoration: BoxDecoration(
-                                color: _accentPrimary.withValues(alpha: isDark ? 0.12 : 0.07),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: _accentPrimary.withValues(alpha: 0.28),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'booking.stay_checkin_label'.tr(),
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: softAccent,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    _fmtDayShortDate(_selectedCalendarDate),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _stayCheckInTime,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 7),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: _accentPrimary.withValues(alpha: isDark ? 0.22 : 0.12),
-                                borderRadius: BorderRadius.circular(100),
-                              ),
-                              child: Text(
-                                'booking.nights_unit'.tr(args: ['$_nightsCount']),
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: softAccent,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Expanded(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                              decoration: BoxDecoration(
-                                color: _accentPrimary.withValues(alpha: isDark ? 0.12 : 0.07),
-                                borderRadius: BorderRadius.circular(14),
-                                border: Border.all(
-                                  color: _accentPrimary.withValues(alpha: 0.28),
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'booking.stay_checkout_label'.tr(),
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: softAccent,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    _fmtDayShortDate(_checkOutDate),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 14.5,
-                                      fontWeight: FontWeight.w800,
-                                      color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    _stayCheckOutTime,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
-                                      color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 11),
-                        decoration: BoxDecoration(
-                          color: _accentPrimary.withValues(alpha: isDark ? 0.16 : 0.10),
-                          borderRadius: BorderRadius.circular(13),
-                          border: Border.all(
-                            color: _accentPrimary.withValues(alpha: 0.35),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedCalendar03,
-                              size: 15,
-                              color: softAccent,
-                            ),
-                            const SizedBox(width: 7),
-                            Text(
-                              'booking.stay_change_dates'.tr(),
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: softAccent,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                },
               );
             },
           )

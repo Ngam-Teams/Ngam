@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 
-/// Result returned when the user confirms a check-in / check-out date range.
+/// Result returned when the user selects a check-in / check-out date range.
 class StayDateRangeResult {
   final DateTime checkIn;
   final DateTime checkOut;
@@ -16,15 +16,16 @@ class StayDateRangeResult {
   });
 }
 
-/// Trivago Dark Mode + Trip.com Nightly Price Multi-Month Stay Date Range Picker.
-/// - Clean edge-to-edge canvas with sticky weekday bar (`Mon .. Sun`).
-/// - Vertical multi-month scroll (6 months) so cross-month stays take 2 taps.
-/// - Seamless continuous range ribbon with crisp flat end caps (zero fuzzy glow).
-/// - Clean faded past/unavailable dates (no strikethrough).
-/// - Optional nightly rate displayed cleanly under each available date (Trip.com style).
-class StayDateRangePickerSheet extends StatefulWidget {
-  final DateTime initialCheckIn;
-  final DateTime initialCheckOut;
+/// Airbnb-style Compact Scrollable Multi-Month Calendar Card (Ngam Glass Edition).
+/// - Fits ~1 month neatly inside a sleek rounded card, with smooth vertical scroll
+///   across 6 months right inside the card.
+/// - Sticky weekday header (`Mon .. Sun` / `Isn .. Aha`).
+/// - Seamless continuous range ribbon with crisp circular end caps (zero neon blur).
+/// - Clean faded past dates (no strikethrough) + Trip.com nightly rate under each date.
+/// - Integrated Check-in -> Nights -> Check-out footer strip inside the card.
+class StayScrollableCalendarCard extends StatefulWidget {
+  final DateTime checkIn;
+  final DateTime checkOut;
   final double weekdayRate;
   final double weekendRate;
   final String checkInTime;
@@ -32,13 +33,16 @@ class StayDateRangePickerSheet extends StatefulWidget {
   final Color accentColor;
   final Color accentSecondary;
   final Color accentSoft;
+  final bool showAvailabilityBadge;
+  final bool isAvailable;
   final int monthsToShow;
   final int maxNights;
+  final ValueChanged<StayDateRangeResult> onRangeChanged;
 
-  const StayDateRangePickerSheet({
+  const StayScrollableCalendarCard({
     super.key,
-    required this.initialCheckIn,
-    required this.initialCheckOut,
+    required this.checkIn,
+    required this.checkOut,
     required this.weekdayRate,
     required this.weekendRate,
     required this.checkInTime,
@@ -46,46 +50,19 @@ class StayDateRangePickerSheet extends StatefulWidget {
     required this.accentColor,
     required this.accentSecondary,
     required this.accentSoft,
+    required this.onRangeChanged,
+    this.showAvailabilityBadge = false,
+    this.isAvailable = true,
     this.monthsToShow = 6,
     this.maxNights = 30,
   });
 
-  static Future<StayDateRangeResult?> show(
-    BuildContext context, {
-    required DateTime initialCheckIn,
-    required DateTime initialCheckOut,
-    required double weekdayRate,
-    required double weekendRate,
-    required String checkInTime,
-    required String checkOutTime,
-    required Color accentColor,
-    required Color accentSecondary,
-    required Color accentSoft,
-  }) {
-    return showModalBottomSheet<StayDateRangeResult>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.65),
-      builder: (_) => StayDateRangePickerSheet(
-        initialCheckIn: initialCheckIn,
-        initialCheckOut: initialCheckOut,
-        weekdayRate: weekdayRate,
-        weekendRate: weekendRate,
-        checkInTime: checkInTime,
-        checkOutTime: checkOutTime,
-        accentColor: accentColor,
-        accentSecondary: accentSecondary,
-        accentSoft: accentSoft,
-      ),
-    );
-  }
-
   @override
-  State<StayDateRangePickerSheet> createState() => _StayDateRangePickerSheetState();
+  State<StayScrollableCalendarCard> createState() =>
+      _StayScrollableCalendarCardState();
 }
 
-class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
+class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard> {
   late DateTime _today;
   late DateTime _startDate;
   DateTime? _endDate;
@@ -96,26 +73,39 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
     super.initState();
     final now = DateTime.now();
     _today = DateTime(now.year, now.month, now.day);
-    _startDate = DateTime(
-      widget.initialCheckIn.year,
-      widget.initialCheckIn.month,
-      widget.initialCheckIn.day,
-    );
-    if (_startDate.isBefore(_today)) _startDate = _today;
-
-    final initOut = DateTime(
-      widget.initialCheckOut.year,
-      widget.initialCheckOut.month,
-      widget.initialCheckOut.day,
-    );
-    _endDate = initOut.isAfter(_startDate)
-        ? initOut
-        : _startDate.add(const Duration(days: 1));
-
+    _syncFromWidget();
     _months = List.generate(
       widget.monthsToShow,
       (i) => DateTime(_today.year, _today.month + i, 1),
     );
+  }
+
+  @override
+  void didUpdateWidget(covariant StayScrollableCalendarCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.checkIn != widget.checkIn ||
+        oldWidget.checkOut != widget.checkOut) {
+      if (_endDate != null) {
+        _syncFromWidget();
+      }
+    }
+  }
+
+  void _syncFromWidget() {
+    _startDate = DateTime(
+      widget.checkIn.year,
+      widget.checkIn.month,
+      widget.checkIn.day,
+    );
+    if (_startDate.isBefore(_today)) _startDate = _today;
+    final out = DateTime(
+      widget.checkOut.year,
+      widget.checkOut.month,
+      widget.checkOut.day,
+    );
+    _endDate = out.isAfter(_startDate)
+        ? out
+        : _startDate.add(const Duration(days: 1));
   }
 
   int get _nightsCount {
@@ -137,15 +127,20 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
     HapticFeedback.selectionClick();
     setState(() {
       if (_endDate != null) {
-        // Start a fresh selection from tapped date
         _startDate = date;
         _endDate = null;
       } else {
         final diff = date.difference(_startDate).inDays;
         if (diff >= 1 && diff <= widget.maxNights) {
           _endDate = date;
+          widget.onRangeChanged(
+            StayDateRangeResult(
+              checkIn: _startDate,
+              checkOut: _endDate!,
+              nights: diff,
+            ),
+          );
         } else {
-          // Tapped earlier or same day -> reset start date
           _startDate = date;
           _endDate = null;
         }
@@ -155,103 +150,156 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
 
   void _resetSelection() {
     HapticFeedback.lightImpact();
+    final nextDay = _today.add(const Duration(days: 1));
     setState(() {
       _startDate = _today;
-      _endDate = _today.add(const Duration(days: 1));
+      _endDate = nextDay;
     });
+    widget.onRangeChanged(
+      StayDateRangeResult(checkIn: _today, checkOut: nextDay, nights: 1),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final sheetBg = isDark ? const Color(0xFF0A0C14) : Colors.white;
-    final headerBg = isDark ? const Color(0xFF0E111D) : const Color(0xFFF8FAFC);
+    final cardBg = isDark ? const Color(0xFF131624) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final dividerColor = isDark
-        ? Colors.white.withValues(alpha: 0.08)
+    final borderColor = isDark
+        ? Colors.white.withValues(alpha: 0.09)
         : Colors.black.withValues(alpha: 0.08);
+    final softAccent = isDark ? widget.accentSoft : widget.accentSecondary;
 
     final locale = context.locale.languageCode;
     final weekdays = locale == 'ms'
-        ? const ['Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab', 'Aha']
-        : const ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        ? const ['I', 'S', 'R', 'K', 'J', 'S', 'A']
+        : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final bool showPrices = widget.weekdayRate > 0;
-    final bool canConfirm = _endDate != null && _nightsCount >= 1;
-    final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final Color statusColor =
+        widget.isAvailable ? const Color(0xFF10B981) : const Color(0xFFEF4444);
 
     return Container(
-      height: MediaQuery.sizeOf(context).height * 0.90,
       decoration: BoxDecoration(
-        color: sheetBg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        border: Border(top: BorderSide(color: dividerColor)),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: borderColor),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.07),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // Drag handle
+          // 1. Card Header: Title + Availability + Reset
           Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 4),
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: isDark ? Colors.white24 : Colors.black12,
-                borderRadius: BorderRadius.circular(100),
-              ),
-            ),
-          ),
-
-          // Top Bar: Close | Select Dates | Reset
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 6, 14, 10),
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 10),
             child: Row(
               children: [
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: HugeIcon(
-                    icon: HugeIcons.strokeRoundedCancel01,
-                    color: textPrimary,
-                    size: 21,
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: widget.accentColor.withValues(alpha: isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedCalendar03,
+                    size: 16,
+                    color: widget.accentColor,
                   ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
-                    'booking.stay_dates_title'.tr(),
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.3,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'booking.stay_dates_title'.tr(),
+                        style: TextStyle(
+                          color: textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                      const SizedBox(height: 1),
+                      Text(
+                        _endDate == null
+                            ? 'booking.stay_tap_checkout_hint'.tr()
+                            : 'booking.stay_date_range_sub'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _endDate == null ? softAccent : textSecondary,
+                          fontSize: 11,
+                          fontWeight:
+                              _endDate == null ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (widget.showAvailabilityBadge) ...[
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+                    decoration: BoxDecoration(
+                      color: statusColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(
+                        color: statusColor.withValues(alpha: 0.35),
+                        width: 0.8,
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        HugeIcon(
+                          icon: widget.isAvailable
+                              ? HugeIcons.strokeRoundedCheckmarkCircle02
+                              : HugeIcons.strokeRoundedCancelCircle,
+                          size: 11.5,
+                          color: statusColor,
+                        ),
+                        const SizedBox(width: 3.5),
+                        Text(
+                          widget.isAvailable
+                              ? 'booking.stay_dates_available'.tr()
+                              : 'booking.stay_dates_full_badge'.tr(),
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: statusColor,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ),
+                  const SizedBox(width: 4),
+                ],
                 TextButton(
                   onPressed: _resetSelection,
                   style: TextButton.styleFrom(
-                    foregroundColor: isDark ? widget.accentSoft : widget.accentSecondary,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    foregroundColor: softAccent,
+                    minimumSize: Size.zero,
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   child: Text(
                     'booking.stay_reset_dates'.tr(),
-                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
             ),
           ),
 
-          // Sticky Weekday Header (Trivago / Agoda / Trip.com style)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: headerBg,
-              border: Border(
-                top: BorderSide(color: dividerColor),
-                bottom: BorderSide(color: dividerColor),
-              ),
-            ),
+          // 2. Sticky Weekday Strip inside card (Airbnb style)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: Row(
               children: List.generate(7, (i) {
                 final isWeekendCol = i == 5 || i == 6;
@@ -260,11 +308,9 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
                     child: Text(
                       weekdays[i],
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: FontWeight.w700,
-                        color: isWeekendCol
-                            ? (isDark ? widget.accentSoft : widget.accentColor)
-                            : textSecondary,
+                        color: isWeekendCol ? softAccent : textSecondary,
                       ),
                     ),
                   ),
@@ -272,12 +318,14 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
               }),
             ),
           ),
+          Divider(height: 1, color: borderColor),
 
-          // Multi-Month Vertical Scrollable Calendar
-          Expanded(
+          // 3. Compact Scrollable Multi-Month Viewport (fits ~1 month cleanly, scroll smoothly for next months)
+          SizedBox(
+            height: showPrices ? 316 : 292,
             child: ListView.builder(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(14, 18, 14, 24),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
               itemCount: _months.length,
               itemBuilder: (ctx, monthIdx) {
                 return _buildMonthSection(
@@ -291,142 +339,87 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
             ),
           ),
 
-          // Price note strip (Trip.com style)
-          if (showPrices)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 7),
-              decoration: BoxDecoration(
-                color: headerBg,
-                border: Border(top: BorderSide(color: dividerColor)),
-              ),
-              child: Text(
-                'booking.stay_approx_prices_note'.tr(),
-                style: TextStyle(
-                  color: textSecondary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-
-          // Sticky Footer (Trivago + Agoda + Trip.com hybrid)
+          // 4. Compact Check-in -> Nights -> Check-out Footer Strip inside card
           Container(
-            padding: EdgeInsets.fromLTRB(18, 14, 18, bottomPad > 0 ? bottomPad + 10 : 16),
+            padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF0E111D) : Colors.white,
-              border: Border(top: BorderSide(color: dividerColor)),
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.03)
+                  : const Color(0xFFF8FAFC),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(25)),
+              border: Border(top: BorderSide(color: borderColor)),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    // Check-in summary
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'booking.stay_checkin_label'.tr(),
-                            style: TextStyle(
-                              color: textSecondary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            DateFormat('EEE, d MMM').format(_startDate),
-                            style: TextStyle(
-                              color: textPrimary,
-                              fontSize: 14.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${'booking.stay_checkin_label'.tr()} • ${widget.checkInTime}',
+                        style: TextStyle(
+                          color: textSecondary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      child: HugeIcon(
-                        icon: HugeIcons.strokeRoundedArrowRight02,
-                        color: textSecondary,
-                        size: 18,
+                      const SizedBox(height: 2),
+                      Text(
+                        DateFormat('EEE, d MMM').format(_startDate),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: textPrimary,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
-                    ),
-                    // Check-out summary
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            'booking.stay_checkout_label'.tr(),
-                            style: TextStyle(
-                              color: textSecondary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            _endDate != null
-                                ? DateFormat('EEE, d MMM').format(_endDate!)
-                                : 'booking.stay_tap_checkout_hint'.tr(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _endDate != null
-                                  ? textPrimary
-                                  : (isDark ? widget.accentSoft : widget.accentColor),
-                              fontSize: _endDate != null ? 14.5 : 12.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton(
-                    onPressed: canConfirm
-                        ? () {
-                            Navigator.of(context).pop(
-                              StayDateRangeResult(
-                                checkIn: _startDate,
-                                checkOut: _endDate!,
-                                nights: _nightsCount,
-                              ),
-                            );
-                          }
-                        : null,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: widget.accentColor,
-                      disabledBackgroundColor: isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : Colors.black.withValues(alpha: 0.08),
-                      foregroundColor: Colors.white,
-                      disabledForegroundColor: textSecondary,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                  decoration: BoxDecoration(
+                    color: widget.accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                  child: Text(
+                    _endDate != null
+                        ? 'booking.nights_unit'.tr(args: ['$_nightsCount'])
+                        : '...',
+                    style: TextStyle(
+                      color: softAccent,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
                     ),
-                    child: Text(
-                      canConfirm
-                          ? 'booking.stay_confirm_nights'.tr(
-                              args: ['booking.nights_unit'.tr(args: ['$_nightsCount'])],
-                            )
-                          : 'booking.stay_tap_checkout_hint'.tr(),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        '${'booking.stay_checkout_label'.tr()} • ${widget.checkOutTime}',
+                        style: TextStyle(
+                          color: textSecondary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 2),
+                      Text(
+                        _endDate != null
+                            ? DateFormat('EEE, d MMM').format(_endDate!)
+                            : 'booking.stay_tap_checkout_hint'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _endDate != null ? textPrimary : softAccent,
+                          fontSize: _endDate != null ? 13.5 : 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -445,23 +438,23 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
     required bool showPrices,
   }) {
     final daysInMonth = DateUtils.getDaysInMonth(monthDate.year, monthDate.month);
-    final firstWeekday = DateTime(monthDate.year, monthDate.month, 1).weekday; // 1=Mon..7=Sun
+    final firstWeekday = DateTime(monthDate.year, monthDate.month, 1).weekday;
     final totalCells = daysInMonth + firstWeekday - 1;
     final monthTitle = DateFormat('MMMM yyyy').format(monthDate);
     final rangeBandColor = widget.accentColor.withValues(alpha: isDark ? 0.24 : 0.14);
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 26),
+      padding: const EdgeInsets.only(bottom: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 6, bottom: 12),
+            padding: const EdgeInsets.only(left: 6, bottom: 10),
             child: Text(
               monthTitle,
               style: TextStyle(
                 color: textPrimary,
-                fontSize: 16,
+                fontSize: 14.5,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.2,
               ),
@@ -473,14 +466,14 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
             itemCount: totalCells,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
-              mainAxisSpacing: 8,
+              mainAxisSpacing: 6,
               crossAxisSpacing: 0,
-              childAspectRatio: showPrices ? 0.90 : 1.08,
+              childAspectRatio: showPrices ? 0.94 : 1.12,
             ),
             itemBuilder: (ctx, idx) {
               if (idx < firstWeekday - 1) return const SizedBox.shrink();
               final day = idx - (firstWeekday - 1) + 1;
-              final col = idx % 7; // 0 = Mon, 6 = Sun
+              final col = idx % 7;
               final date = DateTime(monthDate.year, monthDate.month, day);
               final isPast = date.isBefore(_today);
               final isToday = date == _today;
@@ -490,8 +483,6 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
               final isInRange =
                   hasRange && date.isAfter(_startDate) && date.isBefore(_endDate!);
               final isEndpoint = isStart || isEnd;
-              final isWeekendDay = col == 5 || col == 6;
-
               final rate = showPrices ? _rateForDate(date) : 0.0;
 
               return GestureDetector(
@@ -500,7 +491,7 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    // Seamless continuous range ribbon (zero gap, crisp flat style)
+                    // Seamless continuous range ribbon
                     if (isInRange)
                       Positioned.fill(
                         top: 2,
@@ -509,8 +500,8 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
                           decoration: BoxDecoration(
                             color: rangeBandColor,
                             borderRadius: BorderRadius.horizontal(
-                              left: col == 0 ? const Radius.circular(12) : Radius.zero,
-                              right: col == 6 ? const Radius.circular(12) : Radius.zero,
+                              left: col == 0 ? const Radius.circular(20) : Radius.zero,
+                              right: col == 6 ? const Radius.circular(20) : Radius.zero,
                             ),
                           ),
                         ),
@@ -520,7 +511,7 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
                         top: 2,
                         bottom: 2,
                         right: 0,
-                        left: 16,
+                        left: 18,
                         child: Container(color: rangeBandColor),
                       )
                     else if (hasRange && isEnd && col > 0)
@@ -528,18 +519,17 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
                         top: 2,
                         bottom: 2,
                         left: 0,
-                        right: 16,
+                        right: 18,
                         child: Container(color: rangeBandColor),
                       ),
 
-                    // Crisp solid endpoint cap (Trivago / Trip.com style — zero neon blur)
+                    // Crisp solid circular/pill endpoint (Airbnb style — zero neon blur)
                     Container(
-                      margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+                      width: 38,
+                      height: 38,
                       decoration: BoxDecoration(
-                        color: isEndpoint
-                            ? widget.accentColor
-                            : Colors.transparent,
-                        borderRadius: BorderRadius.circular(12),
+                        color: isEndpoint ? widget.accentColor : Colors.transparent,
+                        shape: BoxShape.circle,
                         border: !isEndpoint && isToday
                             ? Border.all(
                                 color: widget.accentColor.withValues(alpha: 0.55),
@@ -554,7 +544,7 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
                             Text(
                               '$day',
                               style: TextStyle(
-                                fontSize: 14,
+                                fontSize: 13,
                                 fontWeight: isEndpoint || isInRange || isToday
                                     ? FontWeight.w800
                                     : FontWeight.w600,
@@ -564,25 +554,22 @@ class _StayDateRangePickerSheetState extends State<StayDateRangePickerSheet> {
                                         ? (isDark ? Colors.white24 : Colors.black26)
                                         : (isInRange
                                             ? (isDark ? widget.accentSoft : widget.accentSecondary)
-                                            : (isWeekendDay
-                                                ? (isDark ? widget.accentSoft : widget.accentColor)
-                                                : textPrimary))),
+                                            : textPrimary)),
                               ),
                             ),
-                            if (showPrices && !isPast && rate > 0) ...[
-                              const SizedBox(height: 1),
+                            if (showPrices && !isPast && rate > 0)
                               Text(
                                 _fmtCompactPrice(rate),
                                 maxLines: 1,
                                 style: TextStyle(
-                                  fontSize: 9.5,
+                                  fontSize: 8.5,
+                                  height: 1.05,
                                   fontWeight: isEndpoint ? FontWeight.w700 : FontWeight.w500,
                                   color: isEndpoint
-                                      ? Colors.white.withValues(alpha: 0.9)
+                                      ? Colors.white.withValues(alpha: 0.88)
                                       : textSecondary,
                                 ),
                               ),
-                            ],
                           ],
                         ),
                       ),

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.259",
-  "build_number": 232,
-  "released_at": "2026-12-09T14:50:54Z",
+  "version": "1.0.260",
+  "build_number": 233,
+  "released_at": "2026-12-09T14:59:34Z",
   "changelog": [
-    "Bina pemilih tarikh penginapan helaian penuh berbilang bulan (gaya Trivago Dark Mode + kadar semalam Trip.com) dengan jalur julat berterusan tajam, tarikh lepas pudar kemas & bar bawah tanpa teks terpotong"
+    "Tukar pemilih tarikh penginapan ke kad kaca boleh skrol padat gaya Airbnb (muat 1 bulan kemas, skrol lancar merentas 6 bulan terus dalam kad) dengan jalur julat berterusan & kadar semalam"
   ]
 }
