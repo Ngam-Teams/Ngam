@@ -224,7 +224,9 @@
     "badge_glamping": "Glamping",
     "badge_pet_hotel": "Cat Hotel",
     "pet_cabins_count_badge": "{} Cabins",
-    "pet_capacity_badge": "{} Pets"
+    "pet_capacity_badge": "{} Pets",
+    "cat_stay": "Stays",
+    "cat_sports": "Sports"
   },
   "post_task": {
     "title_runner": "Post a Service",
@@ -2267,5 +2269,50 @@
     "notif_filter_promo": "Promos",
     "notif_just_now": "Just now",
     "notif_login_prompt": "Sign in to receive live updates for your orders and bookings"
+  },
+  "stay_hub": {
+    "title": "Stays & Getaways",
+    "subtitle": "Search by location, dates & guests",
+    "where_hint": "Where are you going? (City, state or stay name)",
+    "all_locations": "All Locations",
+    "filter_all": "All Stays",
+    "filter_homestay": "Homestay",
+    "filter_hotel": "Hotel & Rooms",
+    "filter_resort": "Resort & Chalet",
+    "filter_pet_hotel": "Pet Hotel",
+    "guests_label": "Guests",
+    "search_btn": "Search Availability",
+    "available_count": "{} stays available",
+    "total_for_nights": "RM{} total for {}",
+    "per_night_short": "RM{}/night",
+    "available_badge": "Available",
+    "full_badge": "Booked Out",
+    "book_now": "View & Book",
+    "empty_title": "No Stays Match Your Search",
+    "empty_desc": "Try adjusting your dates, guest count, or location filter.",
+    "tap_to_change_dates": "Tap to pick dates"
+  },
+  "sports_hub": {
+    "title": "Sports & Courts",
+    "subtitle": "Find open courts by sport, date & time",
+    "where_hint": "Search venue, court or city...",
+    "filter_all": "All Sports",
+    "filter_futsal": "Futsal",
+    "filter_badminton": "Badminton",
+    "filter_pickleball": "Pickleball",
+    "filter_padel": "Padel",
+    "filter_football": "Football",
+    "time_slot_label": "Start Time",
+    "duration_label": "Duration",
+    "available_count": "{} courts open",
+    "available_badge": "Slot Open",
+    "booked_badge": "Booked",
+    "indoor_badge": "Indoor",
+    "outdoor_badge": "Outdoor",
+    "led_badge": "LED",
+    "total_for_hours": "RM{} for {}",
+    "book_court": "Book Court",
+    "empty_title": "No Courts Available",
+    "empty_desc": "Try picking another time slot, sport type, or date."
   }
 }

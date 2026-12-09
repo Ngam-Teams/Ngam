@@ -17,6 +17,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:shimmer/shimmer.dart';
 
 import 'category_explore_screen.dart';
+import 'stay_discovery_hub_screen.dart';
+import 'sports_discovery_hub_screen.dart';
 import 'home_search_screen.dart';
 import 'notifications_sheet.dart';
 import '../../models/notification_data.dart';
@@ -90,46 +92,58 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
 
   final List<Map<String, dynamic>> _quickIntents = [
     {
-      'titleKey': 'customer.cat_haircut',
-      'categoryKey': 'barbershop',
-      'icon': HugeIcons.strokeRoundedScissor,
-      'color': Color(0xFF3B82F6),
-    },
-    {
       'titleKey': 'customer.cat_fnb',
       'categoryKey': 'fnb',
-      'icon': HugeIcons.strokeRoundedCoffee02,
-      'color': Color(0xFFF59E0B),
+      'clayAsset': 'assets/icons/clay/fnb.png',
+      'color': const Color(0xFFF59E0B),
+    },
+    {
+      'titleKey': 'customer.cat_stay',
+      'categoryKey': 'stay',
+      'clayAsset': 'assets/icons/clay/stay.png',
+      'color': const Color(0xFF8B5CF6),
+    },
+    {
+      'titleKey': 'customer.cat_sports',
+      'categoryKey': 'sports',
+      'clayAsset': 'assets/icons/clay/sports.png',
+      'color': const Color(0xFF10B981),
+    },
+    {
+      'titleKey': 'customer.cat_haircut',
+      'categoryKey': 'barbershop',
+      'clayAsset': 'assets/icons/clay/barbershop.png',
+      'color': const Color(0xFF3B82F6),
     },
     {
       'titleKey': 'customer.cat_carwash',
       'categoryKey': 'carwash',
-      'icon': HugeIcons.strokeRoundedCar01,
-      'color': Color(0xFF06B6D4),
+      'clayAsset': 'assets/icons/clay/carwash.png',
+      'color': const Color(0xFF06B6D4),
     },
     {
       'titleKey': 'customer.cat_workshop',
       'categoryKey': 'workshop',
-      'icon': HugeIcons.strokeRoundedWrench01,
-      'color': Color(0xFF0EA5E9),
+      'clayAsset': 'assets/icons/clay/workshop.png',
+      'color': const Color(0xFFEF4444),
     },
     {
       'titleKey': 'customer.cat_salon',
       'categoryKey': 'beauty',
-      'icon': HugeIcons.strokeRoundedSparkles,
-      'color': Color(0xFF8B5CF6),
+      'clayAsset': 'assets/icons/clay/beauty.png',
+      'color': const Color(0xFFA855F7),
     },
     {
       'titleKey': 'customer.cat_clinic',
       'categoryKey': 'health',
-      'icon': HugeIcons.strokeRoundedFirstAidKit,
-      'color': Color(0xFF10B981),
+      'clayAsset': 'assets/icons/clay/health.png',
+      'color': const Color(0xFF10B981),
     },
     {
       'titleKey': 'customer.cat_more',
       'categoryKey': '__all__',
-      'icon': HugeIcons.strokeRoundedGridView,
-      'color': Color(0xFF64748B),
+      'clayAsset': 'assets/icons/clay/more.png',
+      'color': const Color(0xFF64748B),
     },
   ];
 
@@ -507,7 +521,9 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             .where((p) =>
                 p.name.trim().isNotEmpty &&
                 !p.isOutOfStock &&
-                !p.id.startsWith('court::'))
+                !p.id.startsWith('court::') &&
+                !p.id.startsWith('venue_court::') &&
+                !p.id.startsWith('venue_stay::'))
             .toList();
         if (list.isNotEmpty) {
           cachedProducts = list;
@@ -1124,12 +1140,15 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       }
 
       final nonStayParsedProducts = parsedProducts
-          .where((p) => !(stayShopIds.contains(p.shopId) && p.isService))
+          .where((p) =>
+              !(stayShopIds.contains(p.shopId) && p.isService) &&
+              !p.id.startsWith('venue_court::') &&
+              !p.id.startsWith('venue_stay::'))
           .toList();
 
+      // Option A: Home Masonry Feed stays clean for F&B, Retail & Services.
+      // Stays & Sports Courts live in their dedicated Availability-First Hubs.
       final combinedProducts = <ProductModel>[
-        ...venueCourtItems,
-        ...venueStayItems,
         ...nonStayParsedProducts,
       ];
 
@@ -1978,18 +1997,19 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                height: 74,
+                height: 84,
                 child: ListView.separated(
                   controller: _categoryScrollController,
-                  padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   itemCount: _quickIntents.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 6),
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (context, index) {
                     final cat = _quickIntents[index];
                     final Color catColor = cat['color'] as Color;
                     final String catKey = cat['categoryKey'] as String;
+                    final String clayAsset = cat['clayAsset'] as String;
                     final int count = catKey == '__all__'
                         ? 0
                         : _getCategoryShopCount(catKey);
@@ -2015,6 +2035,24 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                           unawaited(
                             HomePersonalizationService.instance.recordCategoryTap(catKey),
                           );
+                          if (catKey == 'stay') {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const StayDiscoveryHubScreen(),
+                              ),
+                            );
+                            return;
+                          }
+                          if (catKey == 'sports') {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const SportsDiscoveryHubScreen(),
+                              ),
+                            );
+                            return;
+                          }
                           Navigator.push(
                             context,
                             MaterialPageRoute(
@@ -2031,40 +2069,30 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                         },
                         behavior: HitTestBehavior.opaque,
                         child: SizedBox(
-                          width: 64,
+                          width: 68,
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.start,
                             children: [
                               Stack(
                                 clipBehavior: Clip.none,
                                 children: [
-                                  Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(14),
-                                      color: isDark
-                                          ? catColor.withValues(alpha: 0.16)
-                                          : catColor.withValues(alpha: 0.11),
-                                      border: Border.all(
-                                        color: catColor.withValues(
-                                          alpha: isDark ? 0.34 : 0.24,
-                                        ),
-                                        width: 1.0,
-                                      ),
-                                    ),
+                                  SizedBox(
+                                    width: 48,
+                                    height: 48,
                                     child: Center(
-                                      child: HugeIcon(
-                                        icon: cat['icon'],
-                                        color: catColor,
-                                        size: 19,
+                                      child: Image.asset(
+                                        clayAsset,
+                                        width: 46,
+                                        height: 46,
+                                        fit: BoxFit.contain,
+                                        filterQuality: FilterQuality.medium,
                                       ),
                                     ),
                                   ),
                                   if (count > 0)
                                     Positioned(
-                                      top: -4,
-                                      right: -6,
+                                      top: -2,
+                                      right: -4,
                                       child: Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 4.5,

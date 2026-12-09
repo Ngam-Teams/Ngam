@@ -5,6 +5,8 @@ import 'package:hugeicons/hugeicons.dart';
 import '../../models/product_model.dart';
 import '../../utils/ngam_category_catalog.dart';
 import 'home_search_screen.dart';
+import 'stay_discovery_hub_screen.dart';
+import 'sports_discovery_hub_screen.dart';
 
 /// Dedicated "Explore Categories" directory page showing all Main Categories
 /// (Kategori Besar) and their Sub-Categories (Anak-Anak) with live store counts.
@@ -44,6 +46,55 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
   }
 
   void _openCategoryResults(String catId, String displayLabel) {
+    final low = catId.toLowerCase().trim();
+    const stayCats = {
+      'stay',
+      'hospitality',
+      'homestay',
+      'hotel',
+      'resort',
+      'chalet',
+      'roomstay',
+      'glamping',
+      'pet_hotel',
+    };
+    const sportsCats = {
+      'sports',
+      'futsal',
+      'badminton',
+      'pickleball',
+      'padel',
+      'football',
+      'tennis',
+      'sports_complex',
+    };
+
+    if (stayCats.contains(low)) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => StayDiscoveryHubScreen(
+            initialCategoryFilter: low == 'pet_hotel' ? 'pet_hotel' : 'all',
+          ),
+        ),
+      );
+      return;
+    }
+    if (sportsCats.contains(low)) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SportsDiscoveryHubScreen(
+            initialSportFilter:
+                {'futsal', 'badminton', 'pickleball', 'padel', 'football'}.contains(low)
+                    ? low
+                    : 'all',
+          ),
+        ),
+      );
+      return;
+    }
+
     Navigator.push(
       context,
       MaterialPageRoute(

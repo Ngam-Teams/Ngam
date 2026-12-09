@@ -224,7 +224,9 @@
     "badge_glamping": "Glamping",
     "badge_pet_hotel": "Hotel Kucing",
     "pet_cabins_count_badge": "{} Kabin",
-    "pet_capacity_badge": "{} Ekor"
+    "pet_capacity_badge": "{} Ekor",
+    "cat_stay": "Penginapan",
+    "cat_sports": "Sukan"
   },
   "post_task": {
     "title_runner": "Tawar Servis",
@@ -2267,5 +2269,50 @@
     "notif_filter_promo": "Promo",
     "notif_just_now": "Baru sebentar tadi",
     "notif_login_prompt": "Log masuk untuk terima kemas kini langsung pesanan & tempahan anda"
+  },
+  "stay_hub": {
+    "title": "Penginapan & Percutian",
+    "subtitle": "Cari ikut lokasi, tarikh & tetamu",
+    "where_hint": "Ke mana destinasi anda? (Bandar, negeri atau nama premis)",
+    "all_locations": "Semua Lokasi",
+    "filter_all": "Semua",
+    "filter_homestay": "Homestay",
+    "filter_hotel": "Hotel & Bilik",
+    "filter_resort": "Resort & Chalet",
+    "filter_pet_hotel": "Hotel Haiwan",
+    "guests_label": "Tetamu",
+    "search_btn": "Semak Ketersediaan",
+    "available_count": "{} penginapan tersedia",
+    "total_for_nights": "Jumlah RM{} untuk {}",
+    "per_night_short": "RM{}/malam",
+    "available_badge": "Tersedia",
+    "full_badge": "Penuh",
+    "book_now": "Lihat & Tempah",
+    "empty_title": "Tiada Penginapan Sepadan",
+    "empty_desc": "Cuba ubah tarikh, bilangan tetamu, atau penapis lokasi anda.",
+    "tap_to_change_dates": "Ketik untuk pilih tarikh"
+  },
+  "sports_hub": {
+    "title": "Sukan & Gelanggang",
+    "subtitle": "Cari gelanggang kosong ikut sukan, tarikh & masa",
+    "where_hint": "Cari lokasi, nama gelanggang atau bandar...",
+    "filter_all": "Semua Sukan",
+    "filter_futsal": "Futsal",
+    "filter_badminton": "Badminton",
+    "filter_pickleball": "Pickleball",
+    "filter_padel": "Padel",
+    "filter_football": "Bola Sepak",
+    "time_slot_label": "Masa Mula",
+    "duration_label": "Tempoh",
+    "available_count": "{} gelanggang kosong",
+    "available_badge": "Slot Kosong",
+    "booked_badge": "Penuh",
+    "indoor_badge": "Tertutup",
+    "outdoor_badge": "Terbuka",
+    "led_badge": "LED",
+    "total_for_hours": "RM{} untuk {}",
+    "book_court": "Tempah Gelanggang",
+    "empty_title": "Tiada Gelanggang Kosong",
+    "empty_desc": "Cuba pilih slot masa, jenis sukan atau tarikh lain."
   }
 }

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.260",
-  "build_number": 233,
-  "released_at": "2026-12-09T14:59:34Z",
+  "version": "1.0.261",
+  "build_number": 234,
+  "released_at": "2026-12-09T15:38:10Z",
   "changelog": [
-    "Tukar pemilih tarikh penginapan ke kad kaca boleh skrol padat gaya Airbnb (muat 1 bulan kemas, skrol lancar merentas 6 bulan terus dalam kad) dengan jalur julat berterusan & kadar semalam"
+    "Seni bina Super-App berasaskan kategori: ikon 3D Clay moden gaya Grab/Airbnb di Home, kategori Penginapan & Sukan berasingan dengan Hab Carian Universal (Lokasi, Tarikh/Masa, Tetamu/Tempoh & semakan ketersediaan sebenar), pre-fill terus ke tempahan & Home Feed dibersihkan"
   ]
 }

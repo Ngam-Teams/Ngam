@@ -46,6 +46,11 @@ class BookingsView extends StatefulWidget {
   final String? initialServiceName;
   final String? initialCourtId;
   final String? initialRoomId;
+  final DateTime? initialCheckIn;
+  final int? initialNights;
+  final int? initialPax;
+  final String? initialTimeSlot;
+  final int? initialDurationHours;
 
   const BookingsView({
     super.key,
@@ -57,6 +62,11 @@ class BookingsView extends StatefulWidget {
     this.initialServiceName,
     this.initialCourtId,
     this.initialRoomId,
+    this.initialCheckIn,
+    this.initialNights,
+    this.initialPax,
+    this.initialTimeSlot,
+    this.initialDurationHours,
   });
 
   @override
@@ -2385,7 +2395,40 @@ class _BookingsViewState extends State<BookingsView> {
 
     _initCategoryTemplate();
     _generateUpcomingDates();
-    _selectFirstAvailableSlot();
+    if (widget.initialCheckIn != null) {
+      final d = DateTime(
+        widget.initialCheckIn!.year,
+        widget.initialCheckIn!.month,
+        widget.initialCheckIn!.day,
+      );
+      _selectedCalendarDate = d;
+      _displayedMonth = DateTime(d.year, d.month, 1);
+      final targetStr = d.toIso8601String().substring(0, 10);
+      final idx = _dates.indexWhere(
+        (m) => (m['fullDate'] ?? '').startsWith(targetStr),
+      );
+      if (idx >= 0) _selectedDateIndex = idx;
+    }
+    if (widget.initialNights != null && widget.initialNights! >= 1) {
+      _nightsCount = widget.initialNights!.clamp(1, 30);
+    }
+    if (widget.initialPax != null && widget.initialPax! >= 1) {
+      _paxCount = widget.initialPax!.clamp(1, 30);
+    }
+    if (widget.initialDurationHours != null && widget.initialDurationHours! >= 1) {
+      _facilityDurationHours = widget.initialDurationHours!.clamp(1, 4);
+    }
+    if (widget.initialTimeSlot != null && widget.initialTimeSlot!.trim().isNotEmpty) {
+      final tIdx = _times.indexOf(widget.initialTimeSlot!.trim());
+      if (tIdx >= 0) {
+        _selectedTimeIndex = tIdx;
+        _selectedTime = _times[tIdx];
+      } else {
+        _selectFirstAvailableSlot();
+      }
+    } else {
+      _selectFirstAvailableSlot();
+    }
     _recoverLostDraft();
     _prefillCustomerPhoneFromDb();
     _listenToRealtimeBookings();
