@@ -1,8 +1,8 @@
 {
-  "version": "1.0.258",
-  "build_number": 231,
-  "released_at": "2026-12-09T14:30:55Z",
+  "version": "1.0.259",
+  "build_number": 232,
+  "released_at": "2026-12-09T14:50:54Z",
   "changelog": [
-    "Naik taraf pemilih tarikh penginapan ke gaya Airbnb/Agoda dengan jalur julat berterusan lancar, bar Daftar Masuk/Keluar interaktif terus di atas kalendar & buang pemilih tempoh malam berlebihan"
+    "Bina pemilih tarikh penginapan helaian penuh berbilang bulan (gaya Trivago Dark Mode + kadar semalam Trip.com) dengan jalur julat berterusan tajam, tarikh lepas pudar kemas & bar bawah tanpa teks terpotong"
   ]
 }

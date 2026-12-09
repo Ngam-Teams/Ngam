@@ -1208,7 +1208,11 @@
     "stay_ready_addons_title": "Your Stay Is Ready",
     "stay_ready_addons_desc": "No extra add-ons listed for this property. Add any special requests below or continue to confirm your booking.",
     "stay_guests_summary_label": "Guests",
-    "stay_pets_summary_label": "Pets"
+    "stay_pets_summary_label": "Pets",
+    "stay_reset_dates": "Reset",
+    "stay_confirm_nights": "Confirm ({})",
+    "stay_change_dates": "Change Dates",
+    "stay_approx_prices_note": "Nightly rates shown in RM (weekend rates applied on Fri & Sat)"
   },
   "queue": {
     "title": "My Queue Ticket",

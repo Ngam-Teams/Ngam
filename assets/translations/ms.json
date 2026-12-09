@@ -1208,7 +1208,11 @@
     "stay_ready_addons_title": "Penginapan Anda Sedia",
     "stay_ready_addons_desc": "Tiada servis tambahan disenaraikan untuk premis ini. Anda boleh nyatakan permintaan khas di bawah atau teruskan ke pengesahan.",
     "stay_guests_summary_label": "Tetamu",
-    "stay_pets_summary_label": "Haiwan"
+    "stay_pets_summary_label": "Haiwan",
+    "stay_reset_dates": "Set Semula",
+    "stay_confirm_nights": "Sahkan ({})",
+    "stay_change_dates": "Tukar Tarikh",
+    "stay_approx_prices_note": "Kadar semalam dipaparkan dalam RM (kadar hujung minggu pada Jum & Sab)"
   },
   "queue": {
     "title": "Tiket Giliran Saya",
