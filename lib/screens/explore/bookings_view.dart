@@ -1136,11 +1136,11 @@ class _BookingsViewState extends State<BookingsView> {
     if (_isSubmitted) return "Booking complete!";
     switch (_bookingType) {
       case BookingType.dining:
-        if (_currentStep == 0) return "Pilih saiz meja:";
+        if (_currentStep == 0) return 'booking.select_table'.tr();
         if (_currentStep == 1) return "Pakej & keperluan meja:";
         return "Sahkan tempahan meja:";
       case BookingType.hospitality:
-        if (_currentStep == 0) return "Pilih jenis bilik / suite:";
+        if (_currentStep == 0) return 'booking.select_room'.tr();
         if (_currentStep == 1) return "Pakej penginapan & tambahan:";
         return "Sahkan tempahan penginapan:";
       case BookingType.petHotel:
@@ -1152,15 +1152,15 @@ class _BookingsViewState extends State<BookingsView> {
         if (_currentStep == 1) return "booking.pet_service_step_1".tr();
         return "booking.pet_service_step_2".tr();
       case BookingType.barber:
-        if (_currentStep == 0) return "Pilih tukang gunting / barber:";
+        if (_currentStep == 0) return 'booking.select_barber'.tr();
         if (_currentStep == 1) return "Pilih gaya potongan & rawatan:";
         return "Sahkan tempahan barber:";
       case BookingType.automotive:
-        if (_currentStep == 0) return "Pilih stesen servis:";
+        if (_currentStep == 0) return 'booking.select_station'.tr();
         if (_currentStep == 1) return "Pilih pakej kenderaan:";
         return "Sahkan servis kenderaan:";
       case BookingType.health:
-        if (_currentStep == 0) return "Pilih doktor / pakar:";
+        if (_currentStep == 0) return 'booking.select_doctor'.tr();
         if (_currentStep == 1) return "Pilih rawatan & ujian:";
         return "Sahkan janji temu klinik:";
       case BookingType.facility:
@@ -1169,19 +1169,19 @@ class _BookingsViewState extends State<BookingsView> {
           if (_currentStep == 1) return "booking.futsal_step_1".tr();
           return "booking.futsal_step_2".tr();
         }
-        if (_currentStep == 0) return "Pilih gelanggang / court:";
+        if (_currentStep == 0) return 'booking.select_court'.tr();
         if (_currentStep == 1) return "Pilih tempoh & peralatan:";
         return "Sahkan tempahan court:";
       case BookingType.beauty:
-        if (_currentStep == 0) return "Pilih terapis / juruestetik:";
+        if (_currentStep == 0) return 'booking.select_therapist'.tr();
         if (_currentStep == 1) return "Pilih rawatan spa & estetika:";
         return "Sahkan tempahan spa & salun:";
       case BookingType.retail:
-        if (_currentStep == 0) return "Pilih jenis sesi / bantuan:";
+        if (_currentStep == 0) return 'booking.select_session'.tr();
         if (_currentStep == 1) return "Pakej & keperluan lawatan:";
         return "Sahkan janji temu butik:";
       case BookingType.service:
-        if (_currentStep == 0) return "Pilih juruteknik / pakar:";
+        if (_currentStep == 0) return 'booking.select_specialist'.tr();
         if (_currentStep == 1) return "Pilih servis & tambahan:";
         return "Sahkan tempahan servis:";
     }
@@ -1738,7 +1738,6 @@ class _BookingsViewState extends State<BookingsView> {
             _selectedVoucher = best;
             _voucherDiscount = d;
           });
-         showGlassToast(context,'Baucar ${best['code']} (Jimat RM ${_fmtMoney(d)}) auto-digunakan!');
         }
       }
     } catch (e) {
@@ -2648,8 +2647,6 @@ class _BookingsViewState extends State<BookingsView> {
                             : Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  _buildModernStepper(isDark),
-                                  const SizedBox(height: 16),
                                   if (widget.initialServiceName != null &&
                                       widget.initialServiceName!
                                           .trim()
@@ -2657,25 +2654,81 @@ class _BookingsViewState extends State<BookingsView> {
                                     _buildPreselectedServicePill(isDark),
                                     const SizedBox(height: 14),
                                   ],
-                                  AnimatedSwitcher(
-                                    duration:
-                                        const Duration(milliseconds: 280),
-                                    switchInCurve: Curves.easeOutCubic,
-                                    switchOutCurve: Curves.easeInCubic,
-                                    child: Text(
-                                      _pageTitle,
-                                      key: ValueKey<String>(_pageTitle),
-                                      style: TextStyle(
-                                        fontSize: 22,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: -0.4,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A),
-                                      ),
-                                    ),
+                                  Builder(
+                                    builder: (context) {
+                                      final int? maxCap = _currentStep == 0
+                                          ? (_isOvernightBooking
+                                              ? int.tryParse(activeStaff['max_guests'] ?? '')
+                                              : (_isFacilityBooking
+                                                  ? int.tryParse(activeStaff['max_players'] ?? '')
+                                                  : null))
+                                          : null;
+                                      return Row(
+                                        children: [
+                                          Container(
+                                            width: 32,
+                                            height: 32,
+                                            decoration: BoxDecoration(
+                                              color: _accentPrimary.withValues(alpha: 0.14),
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Center(
+                                              child: HugeIcon(
+                                                icon: _providerSummaryIcon,
+                                                size: 16,
+                                                color: _accentPrimary,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: AnimatedSwitcher(
+                                              duration: const Duration(milliseconds: 240),
+                                              child: Align(
+                                                key: ValueKey<String>(_pageTitle),
+                                                alignment: Alignment.centerLeft,
+                                                child: Text(
+                                                  _pageTitle,
+                                                  maxLines: 1,
+                                                  overflow: TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w800,
+                                                    letterSpacing: -0.2,
+                                                    color: isDark
+                                                        ? Colors.white
+                                                        : const Color(0xFF0F172A),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          if (maxCap != null && maxCap > 0) ...[
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: _accentPrimary.withValues(alpha: 0.14),
+                                                borderRadius: BorderRadius.circular(99),
+                                                border: Border.all(
+                                                  color: _accentPrimary.withValues(alpha: 0.30),
+                                                ),
+                                              ),
+                                              child: Text(
+                                                'booking.max_capacity'.tr(args: ['$maxCap']),
+                                                style: TextStyle(
+                                                  color: _accentPrimary,
+                                                  fontSize: 11.5,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                      );
+                                    },
                                   ),
-                                  const SizedBox(height: 14),
+                                  const SizedBox(height: 12),
                                   AnimatedSwitcher(
                                     duration:
                                         const Duration(milliseconds: 300),
@@ -2697,14 +2750,27 @@ class _BookingsViewState extends State<BookingsView> {
                         child: _buildStickyBottomBar(isDark, activeStaff),
                       ),
 
-                    // Top Floating Glass Bar (standardized with Discover & Business)
-                    FloatingTopBar(
-                      isDark: isDark,
-                      fallbackRoute: '/customer-home',
-                      onBack: _handleBack,
-                      title: _resolvedShopName,
-                      subtitle: _resolvedCategoryLabel,
-                      actions: const [],
+                    // Top Floating Glass Breadcrumb Header (44px): Back + Stay > Add-ons > Confirm
+                    Positioned(
+                      top: 10,
+                      left: 16,
+                      right: 16,
+                      child: Row(
+                        children: [
+                          GlassNavButton.back(
+                            context: context,
+                            isDark: isDark,
+                            onBack: _handleBack,
+                            fallbackRoute: '/customer-home',
+                            size: 44,
+                            iconSize: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _buildTopBreadcrumbPill(isDark),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
@@ -2757,6 +2823,97 @@ class _BookingsViewState extends State<BookingsView> {
             ],
           ),
           child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopBreadcrumbPill(bool isDark) {
+    final labels = _isOvernightBooking
+        ? [
+            'booking.step_stay'.tr(),
+            'booking.step_addons'.tr(),
+            'booking.step_confirm'.tr(),
+          ]
+        : [
+            'booking.step_slot'.tr(),
+            'booking.step_service'.tr(),
+            'booking.step_confirm'.tr(),
+          ];
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(100),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          height: 44.0,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(100),
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.white.withValues(alpha: 0.78),
+            border: Border.all(
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.15)
+                  : Colors.black.withValues(alpha: 0.08),
+              width: 1.0,
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(labels.length * 2 - 1, (idx) {
+              if (idx.isOdd) {
+                final nextStepIdx = (idx + 1) ~/ 2;
+                final bool unlocked = _currentStep >= nextStepIdx;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 220),
+                    opacity: unlocked ? 0.75 : 0.25,
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedArrowRight01,
+                      size: 13,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                );
+              }
+              final stepIdx = idx ~/ 2;
+              final bool isUnlocked = _currentStep >= stepIdx;
+              final bool isActive = _currentStep == stepIdx;
+              final bool canTapBack = stepIdx < _currentStep;
+              return Flexible(
+                child: GestureDetector(
+                  onTap: canTapBack
+                      ? () async {
+                          if (_currentStep == 1 && _holdingRecordId != null) {
+                            await _releaseHold();
+                          }
+                          if (mounted) setState(() => _currentStep = stepIdx);
+                        }
+                      : null,
+                  behavior: HitTestBehavior.opaque,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 220),
+                    opacity: isUnlocked ? 1.0 : 0.32,
+                    child: Text(
+                      labels[stepIdx],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
+                        color: isActive
+                            ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                            : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
         ),
       ),
     );
