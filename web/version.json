@@ -1,8 +1,8 @@
 {
-  "version": "1.0.267",
-  "build_number": 240,
-  "released_at": "2026-12-10T02:48:40Z",
+  "version": "1.0.268",
+  "build_number": 241,
+  "released_at": "2026-12-10T03:28:24Z",
   "changelog": [
-    "Seragamkan ketinggian semua butang navigasi atas, kapsul header GlassTitlePill (subjudul dirapatkan), dan butang Product Details kepada 44px"
+    "Jadikan header atas Stays & Sports kekal melekat (sticky), tambah pil carian lipat-lekat bila skrol, dan himpunkan keputusan mengikut nama premis/kedai (1 kad setiap premis)"
   ]
 }

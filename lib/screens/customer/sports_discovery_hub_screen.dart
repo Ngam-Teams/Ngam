@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,6 +26,7 @@ class SportsDiscoveryHubScreen extends StatefulWidget {
 
 class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
+  final ScrollController _scrollCtrl = ScrollController();
 
   late DateTime _selectedDate;
   late List<DateTime> _upcomingDates;
@@ -32,6 +34,7 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
   String _selectedTimeSlot = '20:00';
   int _durationHours = 1;
   bool _isLoading = true;
+  bool _isSearchCollapsed = false;
 
   static const List<String> _timeSlots = [
     '8:00',
@@ -66,11 +69,21 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
     final nextHour = (now.hour + 1).clamp(8, 22);
     final candidateSlot = '$nextHour:00';
     _selectedTimeSlot = _timeSlots.contains(candidateSlot) ? candidateSlot : '20:00';
+    _scrollCtrl.addListener(_onScroll);
     _loadCourtsInventory();
+  }
+
+  void _onScroll() {
+    final shouldCollapse = _scrollCtrl.hasClients && _scrollCtrl.offset > 72;
+    if (shouldCollapse != _isSearchCollapsed && mounted) {
+      setState(() => _isSearchCollapsed = shouldCollapse);
+    }
   }
 
   @override
   void dispose() {
+    _scrollCtrl.removeListener(_onScroll);
+    _scrollCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
   }
@@ -291,19 +304,38 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
       out.add((item, _isCourtOpenForSlot(item)));
     }
 
-    out.sort((a, b) {
+    // Group by business/venue ID (1 card per premise, showing open status & lowest price)
+    final Map<String, (_CourtCandidate, bool)> byBiz = {};
+    for (final entry in out) {
+      final bid = entry.$1.business['id'].toString();
+      final existing = byBiz[bid];
+      if (existing == null) {
+        byBiz[bid] = entry;
+      } else {
+        final betterOpen = entry.$2 && !existing.$2;
+        final sameOpenCheaper = entry.$2 == existing.$2 &&
+            _calculateSlotTotal(entry.$1.court) < _calculateSlotTotal(existing.$1.court);
+        if (betterOpen || sameOpenCheaper) {
+          byBiz[bid] = entry;
+        }
+      }
+    }
+
+    final grouped = byBiz.values.toList();
+    grouped.sort((a, b) {
       if (a.$2 != b.$2) return a.$2 ? -1 : 1;
       return _calculateSlotTotal(a.$1.court).compareTo(_calculateSlotTotal(b.$1.court));
     });
-    return out;
+    return grouped;
   }
 
   void _bookCourt(_CourtCandidate item) {
     final biz = item.business;
-    final courtId = (item.court['id'] ?? '').toString();
-    final shopImg = (item.court['image_url']?.toString().trim().isNotEmpty == true)
-        ? item.court['image_url'].toString().trim()
-        : (biz['business_cover_url'] ?? biz['business_logo_url'] ?? '').toString();
+    final shopImg = (biz['business_cover_url']?.toString().trim().isNotEmpty == true)
+        ? biz['business_cover_url'].toString().trim()
+        : ((item.court['image_url']?.toString().trim().isNotEmpty == true)
+            ? item.court['image_url'].toString().trim()
+            : (biz['business_logo_url'] ?? '').toString());
 
     Navigator.push(
       context,
@@ -313,7 +345,6 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
           shopName: (biz['business_name'] ?? 'Ngam Sports').toString(),
           category: (biz['business_type'] ?? biz['business_industry'] ?? 'sports').toString(),
           shopImage: shopImg,
-          initialCourtId: courtId.startsWith('default_') ? null : courtId,
           initialCheckIn: _selectedDate,
           initialTimeSlot: _selectedTimeSlot,
           initialDurationHours: _durationHours,
@@ -351,46 +382,19 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _loadCourtsInventory,
-          color: accent,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            slivers: [
-              // Top Header with 3D Clay Sports Icon inside GlassTitlePill
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                  child: Row(
-                    children: [
-                      GlassNavButton.back(
-                        context: context,
-                        isDark: isDark,
-                        size: 44,
-                        iconSize: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: GlassTitlePill(
-                          title: 'sports_hub.title'.tr(),
-                          subtitle: 'sports_hub.subtitle'.tr(),
-                          isDark: isDark,
-                          centerTitle: false,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          leading: Image.asset(
-                            'assets/icons/clay/sports.png',
-                            width: 30,
-                            height: 30,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+        child: Stack(
+          children: [
+            RefreshIndicator(
+              onRefresh: _loadCourtsInventory,
+              color: accent,
+              child: CustomScrollView(
+                controller: _scrollCtrl,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
-              ),
+                slivers: [
+                  // Top spacing below floating sticky header
+                  const SliverToBoxAdapter(child: SizedBox(height: 64)),
 
               // Universal Sports Search Capsule (Venue + Date Strip + Time + Duration)
               SliverToBoxAdapter(
@@ -737,8 +741,115 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
                     ),
                   ),
                 ),
-            ],
-          ),
+                ],
+              ),
+            ),
+            // Sticky Floating Top Header + Collapsible Sticky Search Pill
+            Positioned(
+              top: 10,
+              left: 16,
+              right: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      GlassNavButton.back(
+                        context: context,
+                        isDark: isDark,
+                        size: 44,
+                        iconSize: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GlassTitlePill(
+                          title: 'sports_hub.title'.tr(),
+                          subtitle: 'sports_hub.subtitle'.tr(),
+                          isDark: isDark,
+                          centerTitle: false,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          leading: Image.asset(
+                            'assets/icons/clay/sports.png',
+                            width: 30,
+                            height: 30,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    child: _isSearchCollapsed
+                        ? Padding(
+                            key: const ValueKey('sports_collapsed_search'),
+                            padding: const EdgeInsets.only(top: 8),
+                            child: GestureDetector(
+                              onTap: () {
+                                _scrollCtrl.animateTo(
+                                  0,
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: Curves.easeOutCubic,
+                                );
+                              },
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(100),
+                                child: BackdropFilter(
+                                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                                  child: Container(
+                                    height: 40,
+                                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? const Color(0xFF0B0E1A).withValues(alpha: 0.80)
+                                          : Colors.white.withValues(alpha: 0.90),
+                                      borderRadius: BorderRadius.circular(100),
+                                      border: Border.all(
+                                        color: isDark
+                                            ? Colors.white.withValues(alpha: 0.14)
+                                            : Colors.black.withValues(alpha: 0.08),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const HugeIcon(
+                                          icon: HugeIcons.strokeRoundedSearch01,
+                                          color: accent,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            '${_searchCtrl.text.trim().isEmpty ? 'sports_hub.filter_all'.tr() : _searchCtrl.text.trim()} • ${DateFormat('d MMM').format(_selectedDate)} $_selectedTimeSlot • ${_durationHours}h',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: textPrimary,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        HugeIcon(
+                                          icon: HugeIcons.strokeRoundedArrowDown01,
+                                          color: textSecondary,
+                                          size: 16,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(key: ValueKey('sports_expanded_search')),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -757,12 +868,16 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
   }) {
     final biz = item.business;
     final court = item.court;
-    final String courtName = (court['name'] ?? biz['business_name'] ?? 'Court').toString();
-    final String shopName = (biz['business_name'] ?? '').toString();
+    final String shopName = (biz['business_name'] ?? '').toString().trim();
+    final String courtName = shopName.isNotEmpty
+        ? shopName
+        : (court['name'] ?? 'Court').toString();
     final String city = (biz['business_city'] ?? '').toString().trim();
-    final String img = (court['image_url']?.toString().trim().isNotEmpty == true)
-        ? court['image_url'].toString().trim()
-        : (biz['business_cover_url'] ?? biz['business_logo_url'] ?? '').toString().trim();
+    final String img = (biz['business_cover_url']?.toString().trim().isNotEmpty == true)
+        ? biz['business_cover_url'].toString().trim()
+        : ((court['image_url']?.toString().trim().isNotEmpty == true)
+            ? court['image_url'].toString().trim()
+            : (biz['business_logo_url'] ?? '').toString().trim());
     final bool isIndoor = court['is_indoor'] == true;
     final bool hasLed = court['has_led'] != false;
     final double total = _calculateSlotTotal(court);

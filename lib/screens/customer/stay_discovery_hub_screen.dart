@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -28,6 +29,7 @@ class StayDiscoveryHubScreen extends StatefulWidget {
 
 class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   final TextEditingController _locationCtrl = TextEditingController();
+  final ScrollController _scrollCtrl = ScrollController();
 
   late DateTime _checkIn;
   late int _nights;
@@ -35,6 +37,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   String _selectedType = 'all'; // all, homestay, hotel, resort, pet_hotel
   bool _showCalendar = false;
   bool _isLoading = true;
+  bool _isSearchCollapsed = false;
 
   List<_StayUnitCandidate> _allUnits = [];
   List<Map<String, dynamic>> _activeBookings = [];
@@ -50,11 +53,21 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     if (widget.initialCategoryFilter == 'pet_hotel') {
       _selectedType = 'pet_hotel';
     }
+    _scrollCtrl.addListener(_onScroll);
     _loadStayInventory();
+  }
+
+  void _onScroll() {
+    final shouldCollapse = _scrollCtrl.hasClients && _scrollCtrl.offset > 72;
+    if (shouldCollapse != _isSearchCollapsed && mounted) {
+      setState(() => _isSearchCollapsed = shouldCollapse);
+    }
   }
 
   @override
   void dispose() {
+    _scrollCtrl.removeListener(_onScroll);
+    _scrollCtrl.dispose();
     _locationCtrl.dispose();
     super.dispose();
   }
@@ -298,51 +311,56 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
       out.add((item, _isUnitAvailable(item)));
     }
 
-    // Available units first, then lowest price
-    out.sort((a, b) {
+    // Group by business/premise ID (1 card per premise, showing best available unit & lowest price)
+    final Map<String, (_StayUnitCandidate, bool)> byBiz = {};
+    for (final entry in out) {
+      final bid = entry.$1.business['id'].toString();
+      final existing = byBiz[bid];
+      if (existing == null) {
+        byBiz[bid] = entry;
+      } else {
+        // Prefer available unit, then lower price
+        final betterAvail = entry.$2 && !existing.$2;
+        final sameAvailCheaper = entry.$2 == existing.$2 &&
+            _totalPriceForStay(entry.$1.room) < _totalPriceForStay(existing.$1.room);
+        if (betterAvail || sameAvailCheaper) {
+          byBiz[bid] = entry;
+        }
+      }
+    }
+
+    final grouped = byBiz.values.toList();
+    // Available premises first, then lowest price
+    grouped.sort((a, b) {
       if (a.$2 != b.$2) return a.$2 ? -1 : 1;
       return _totalPriceForStay(a.$1.room).compareTo(_totalPriceForStay(b.$1.room));
     });
-    return out;
+    return grouped;
   }
 
   void _openUnit(_StayUnitCandidate item) {
     final biz = item.business;
-    final roomId = (item.room['id'] ?? '').toString();
     final shopId = biz['id'].toString();
     final shopName = (biz['business_name'] ?? 'Ngam Stay').toString();
     final shopCat =
         (biz['business_type'] ?? biz['business_industry'] ?? 'homestay').toString();
-    final shopImg = (item.room['image_url']?.toString().isNotEmpty == true)
-        ? item.room['image_url'].toString()
-        : (biz['business_cover_url'] ?? biz['business_logo_url'] ?? '').toString();
-
-    void launchBooking() {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => BookingsView(
-            shopId: shopId,
-            shopName: shopName,
-            category: shopCat,
-            shopImage: shopImg,
-            initialRoomId: roomId.startsWith('default_') ? null : roomId,
-            initialCheckIn: _checkIn,
-            initialNights: _nights,
-            initialPax: _guests,
-          ),
-        ),
-      );
-    }
+    final shopImg = (biz['business_cover_url']?.toString().trim().isNotEmpty == true)
+        ? biz['business_cover_url'].toString().trim()
+        : ((item.room['image_url']?.toString().trim().isNotEmpty == true)
+            ? item.room['image_url'].toString().trim()
+            : (biz['business_logo_url'] ?? '').toString());
 
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => StayRoomDetailScreen(
-          room: item.room,
+        builder: (_) => BookingsView(
+          shopId: shopId,
           shopName: shopName,
-          stayProfile: item.profile,
-          onBookNow: launchBooking,
+          category: shopCat,
+          shopImage: shopImg,
+          initialCheckIn: _checkIn,
+          initialNights: _nights,
+          initialPax: _guests,
         ),
       ),
     );
@@ -377,46 +395,19 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
-        child: RefreshIndicator(
-          onRefresh: _loadStayInventory,
-          color: accent,
-          child: CustomScrollView(
-            physics: const AlwaysScrollableScrollPhysics(
-              parent: BouncingScrollPhysics(),
-            ),
-            slivers: [
-              // Top App Header with 3D Clay Stay Icon inside GlassTitlePill
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                  child: Row(
-                    children: [
-                      GlassNavButton.back(
-                        context: context,
-                        isDark: isDark,
-                        size: 44,
-                        iconSize: 20,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: GlassTitlePill(
-                          title: 'stay_hub.title'.tr(),
-                          subtitle: 'stay_hub.subtitle'.tr(),
-                          isDark: isDark,
-                          centerTitle: false,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          leading: Image.asset(
-                            'assets/icons/clay/stay.png',
-                            width: 30,
-                            height: 30,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+        child: Stack(
+          children: [
+            RefreshIndicator(
+              onRefresh: _loadStayInventory,
+              color: accent,
+              child: CustomScrollView(
+                controller: _scrollCtrl,
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: BouncingScrollPhysics(),
                 ),
-              ),
+                slivers: [
+                  // Top spacing below floating sticky header
+                  const SliverToBoxAdapter(child: SizedBox(height: 64)),
 
               // Universal Search Card (Where + When + Guests)
               SliverToBoxAdapter(
@@ -812,8 +803,115 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                     ),
                   ),
                 ),
-            ],
-          ),
+                ],
+              ),
+            ),
+            // Sticky Floating Top Header + Collapsible Sticky Search Pill
+            Positioned(
+              top: 10,
+              left: 16,
+              right: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      GlassNavButton.back(
+                        context: context,
+                        isDark: isDark,
+                        size: 44,
+                        iconSize: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GlassTitlePill(
+                          title: 'stay_hub.title'.tr(),
+                          subtitle: 'stay_hub.subtitle'.tr(),
+                          isDark: isDark,
+                          centerTitle: false,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          leading: Image.asset(
+                            'assets/icons/clay/stay.png',
+                            width: 30,
+                            height: 30,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    child: _isSearchCollapsed
+                        ? Padding(
+                            key: const ValueKey('stay_collapsed_search'),
+                            padding: const EdgeInsets.only(top: 8),
+                            child: GestureDetector(
+                              onTap: () {
+                                _scrollCtrl.animateTo(
+                                  0,
+                                  duration: const Duration(milliseconds: 280),
+                                  curve: Curves.easeOutCubic,
+                                );
+                              },
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(100),
+                                child: BackdropFilter(
+                                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                                  child: Container(
+                                    height: 40,
+                                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                                    decoration: BoxDecoration(
+                                      color: isDark
+                                          ? const Color(0xFF0B0E1A).withValues(alpha: 0.80)
+                                          : Colors.white.withValues(alpha: 0.90),
+                                      borderRadius: BorderRadius.circular(100),
+                                      border: Border.all(
+                                        color: isDark
+                                            ? Colors.white.withValues(alpha: 0.14)
+                                            : Colors.black.withValues(alpha: 0.08),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        const HugeIcon(
+                                          icon: HugeIcons.strokeRoundedSearch01,
+                                          color: accent,
+                                          size: 16,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            '${_locationCtrl.text.trim().isEmpty ? 'stay_hub.filter_all'.tr() : _locationCtrl.text.trim()} • ${DateFormat('d MMM').format(_checkIn)} → ${DateFormat('d MMM').format(_checkOut)} • $_guests',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: textPrimary,
+                                              fontSize: 12.5,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        HugeIcon(
+                                          icon: HugeIcons.strokeRoundedArrowDown01,
+                                          color: textSecondary,
+                                          size: 16,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(key: ValueKey('stay_expanded_search')),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -833,14 +931,18 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     final profile = item.profile;
     final accent = profile.accentColor;
 
-    final String roomName = (room['name'] ?? biz['business_name'] ?? '').toString().trim();
     final String shopName = (biz['business_name'] ?? '').toString().trim();
+    final String roomName = shopName.isNotEmpty
+        ? shopName
+        : (room['name'] ?? 'Penginapan').toString().trim();
     final String city = (biz['business_city'] ?? '').toString().trim();
     final String state = (biz['state'] ?? '').toString().trim();
     final String loc = [city, state].where((e) => e.isNotEmpty).join(', ');
-    final String img = (room['image_url']?.toString().trim().isNotEmpty == true)
-        ? room['image_url'].toString().trim()
-        : (biz['business_cover_url'] ?? biz['business_logo_url'] ?? '').toString().trim();
+    final String img = (biz['business_cover_url']?.toString().trim().isNotEmpty == true)
+        ? biz['business_cover_url'].toString().trim()
+        : ((room['image_url']?.toString().trim().isNotEmpty == true)
+            ? room['image_url'].toString().trim()
+            : (biz['business_logo_url'] ?? '').toString().trim());
     final int maxGuests = (room['max_guests'] as num?)?.toInt() ?? 2;
     final double nightRate = (room['night_rate'] as num?)?.toDouble() ?? 0.0;
     final double totalRate = _totalPriceForStay(room);
