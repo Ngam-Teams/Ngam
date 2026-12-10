@@ -1,8 +1,8 @@
 {
-  "version": "1.0.288",
-  "build_number": 261,
-  "released_at": "2026-12-10T17:20:42Z",
+  "version": "1.0.289",
+  "build_number": 262,
+  "released_at": "2026-12-10T17:36:22Z",
   "changelog": [
-    "Kemaskan kalendar & kad tempahan penginapan: kosongkan harga/tempoh lama di bar bawah sementara tarikh keluar belum dipilih, guna waktu daftar masuk/keluar sebenar premis, tukar bulatan (...) kepada ikon anak panah, alih tajuk Stay Dates & Guests & Rooms ke luar kad, dan ringkaskan tajuk kepada Select Unit"
+    "Skalakan lencana Max tetamu secara dinamik ikut jumlah bilik (Max 2 -> Max 4) dan tingkatkan keselamatan paparan kod PIN/Lockbox (lebih besar, di tengah, auto-sorok *****, suis mata, tanpa butang salin)"
   ]
 }

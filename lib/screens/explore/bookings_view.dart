@@ -7085,7 +7085,7 @@ class _BookingsViewState extends State<BookingsView> {
                 ),
               ),
               child: Text(
-                'booking.max_capacity'.tr(args: ['$maxGuestsPerUnit']),
+                'booking.max_capacity'.tr(args: ['$maxTotalGuests']),
                 style: TextStyle(
                   color: _accentPrimary,
                   fontSize: 11.5,
