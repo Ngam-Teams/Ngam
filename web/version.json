@@ -3,6 +3,6 @@
   "build_number": 245,
   "released_at": "2026-12-10T06:01:30Z",
   "changelog": [
-    "Kemaskan kad Tempahan dalam Bookings & Orders (lencana status ringkas, butang Lihat Butiran, ketik kad buka butiran & ketik logo buka kedai)"
+    "Tambah kotak shimmer skeleton tetap (118px) semasa memuatkan senarai bilik & gelanggang dalam halaman tempahan supaya kad tarikh tidak melompat ke bawah"
   ]
 }

@@ -2924,6 +2924,90 @@ class _BookingsViewState extends State<BookingsView> {
     );
   }
 
+  Widget _buildSelectorSkeleton(bool isDark) {
+    final baseColor = isDark
+        ? Colors.white.withValues(alpha: 0.06)
+        : Colors.black.withValues(alpha: 0.06);
+    final highlightColor = isDark
+        ? Colors.white.withValues(alpha: 0.13)
+        : Colors.black.withValues(alpha: 0.11);
+
+    return SizedBox(
+      height: 118,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0.0, end: 1.0),
+        duration: const Duration(milliseconds: 900),
+        builder: (context, value, _) {
+          final pulse = Color.lerp(baseColor, highlightColor, value)!;
+          return ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const NeverScrollableScrollPhysics(),
+            clipBehavior: Clip.none,
+            itemCount: 2,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, __) => SizedBox(
+              width: 228,
+              child: _buildGlassBox(
+                isDark: isDark,
+                radius: 18,
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 38,
+                          decoration: BoxDecoration(
+                            color: pulse,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        Container(
+                          width: 78,
+                          height: 22,
+                          decoration: BoxDecoration(
+                            color: pulse,
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 132,
+                          height: 13,
+                          decoration: BoxDecoration(
+                            color: pulse,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Container(
+                          width: 176,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: baseColor,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   Widget _buildStaffSelector(bool isDark) {
     if (_staffs.isEmpty) {
       if ((_isFacilityBooking && _dbCourtsLoaded) ||
@@ -2981,6 +3065,10 @@ class _BookingsViewState extends State<BookingsView> {
             ],
           ),
         );
+      }
+      if ((_isFacilityBooking && !_dbCourtsLoaded) ||
+          (_isOvernightBooking && !_dbRoomsLoaded)) {
+        return _buildSelectorSkeleton(isDark);
       }
       return const SizedBox.shrink();
     }
