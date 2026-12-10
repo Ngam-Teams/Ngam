@@ -1562,6 +1562,36 @@ class _BookingsViewState extends State<BookingsView> {
     return overlappingCount < roomUnits;
   }
 
+  /// Returns true if a specific calendar night [date] is fully booked for the
+  /// currently selected stay room/unit so the calendar can fade & disable it.
+  bool _isOvernightNightBooked(DateTime date) {
+    if (!_isOvernightBooking || _staffs.isEmpty) return false;
+    final int targetIdx = _frontCardIndex.clamp(0, _staffs.length - 1);
+    final staff = _staffs[targetIdx];
+    final String selectedId = (staff['id'] ?? '').trim();
+    final String selectedName = (staff['name'] ?? '').trim();
+    final int roomUnits = (int.tryParse(staff['units_count'] ?? '1') ?? 1).clamp(1, 99);
+    final String targetDate =
+        "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
+    final String targetTime = _stayCheckInTime;
+
+    final int overlappingCount = _slotRows.where((b) {
+      if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
+        return false;
+      }
+      return _rowTakesSlot(
+        b,
+        targetDate,
+        targetTime,
+        true,
+        selectedId,
+        selectedName,
+      );
+    }).length;
+
+    return overlappingCount >= roomUnits;
+  }
+
   /// Checks whether a booking starting at [timeStr] on [dateIndex] can fit
   /// [durationHours] consecutive open & unbooked hourly slots without exceeding
   /// the venue's closing time.
@@ -4205,8 +4235,6 @@ class _BookingsViewState extends State<BookingsView> {
               final r = _selectedRoomMap;
               final double wkday = double.tryParse(r?['night_rate'] ?? '') ?? 0.0;
               final double wkend = double.tryParse(r?['weekend_rate'] ?? '') ?? 0.0;
-              final bool isAvail = _staffs.isEmpty || _isOvernightRangeAvailable();
-
               return StayScrollableCalendarCard(
                 checkIn: _selectedCalendarDate,
                 checkOut: _checkOutDate,
@@ -4217,8 +4245,7 @@ class _BookingsViewState extends State<BookingsView> {
                 accentColor: _accentPrimary,
                 accentSecondary: _accentSecondary,
                 accentSoft: _stayProfile?.accentSoft ?? _accentPrimary,
-                showAvailabilityBadge: _staffs.isNotEmpty,
-                isAvailable: isAvail,
+                isDateDisabled: _isOvernightNightBooked,
                 onRangeChanged: (result) {
                   setState(() {
                     _selectedCalendarDate = result.checkIn;

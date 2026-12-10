@@ -35,6 +35,7 @@ class StayScrollableCalendarCard extends StatefulWidget {
   final Color accentSoft;
   final bool showAvailabilityBadge;
   final bool isAvailable;
+  final bool Function(DateTime date)? isDateDisabled;
   final int monthsToShow;
   final int maxNights;
   final ValueChanged<StayDateRangeResult> onRangeChanged;
@@ -53,6 +54,7 @@ class StayScrollableCalendarCard extends StatefulWidget {
     required this.onRangeChanged,
     this.showAvailabilityBadge = false,
     this.isAvailable = true,
+    this.isDateDisabled,
     this.monthsToShow = 6,
     this.maxNights = 30,
   });
@@ -123,29 +125,55 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
   String _fmtCompactPrice(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(0);
 
+  bool _isNightUnavailable(DateTime date) =>
+      widget.isDateDisabled?.call(date) ?? false;
+
+  bool _hasUnavailableNightInRange(DateTime start, DateTime end) {
+    DateTime cursor = start;
+    while (cursor.isBefore(end)) {
+      if (_isNightUnavailable(cursor)) return true;
+      cursor = cursor.add(const Duration(days: 1));
+    }
+    return false;
+  }
+
   void _onTapDate(DateTime date) {
-    HapticFeedback.selectionClick();
-    setState(() {
-      if (_endDate != null) {
+    final bool unavailable = _isNightUnavailable(date);
+    if (_endDate != null) {
+      // Starting a new selection: cannot check in on an unavailable night
+      if (unavailable) return;
+      HapticFeedback.selectionClick();
+      setState(() {
         _startDate = date;
         _endDate = null;
-      } else {
-        final diff = date.difference(_startDate).inDays;
-        if (diff >= 1 && diff <= widget.maxNights) {
-          _endDate = date;
-          widget.onRangeChanged(
-            StayDateRangeResult(
-              checkIn: _startDate,
-              checkOut: _endDate!,
-              nights: diff,
-            ),
-          );
-        } else {
-          _startDate = date;
-          _endDate = null;
-        }
-      }
-    });
+      });
+      return;
+    }
+
+    // Picking check-out date: check-out day itself may be booked for the next guest,
+    // as long as every night in [_startDate, date) is available.
+    final diff = date.difference(_startDate).inDays;
+    if (diff >= 1 &&
+        diff <= widget.maxNights &&
+        !_hasUnavailableNightInRange(_startDate, date)) {
+      HapticFeedback.selectionClick();
+      setState(() {
+        _endDate = date;
+      });
+      widget.onRangeChanged(
+        StayDateRangeResult(
+          checkIn: _startDate,
+          checkOut: _endDate!,
+          nights: diff,
+        ),
+      );
+    } else if (!unavailable) {
+      HapticFeedback.selectionClick();
+      setState(() {
+        _startDate = date;
+        _endDate = null;
+      });
+    }
   }
 
   void _resetSelection() {
@@ -176,8 +204,6 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
         ? const ['I', 'S', 'R', 'K', 'J', 'S', 'A']
         : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final bool showPrices = widget.weekdayRate > 0;
-    final Color statusColor =
-        widget.isAvailable ? const Color(0xFF10B981) : const Color(0xFFEF4444);
 
     return Container(
       decoration: BoxDecoration(
@@ -195,7 +221,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // 1. Card Header: Title + Availability + Reset
+          // 1. Card Header: Title + Reset
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 16, 12, 10),
             child: Row(
@@ -243,43 +269,6 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
                     ],
                   ),
                 ),
-                if (widget.showAvailabilityBadge) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(100),
-                      border: Border.all(
-                        color: statusColor.withValues(alpha: 0.35),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        HugeIcon(
-                          icon: widget.isAvailable
-                              ? HugeIcons.strokeRoundedCheckmarkCircle02
-                              : HugeIcons.strokeRoundedCancelCircle,
-                          size: 11.5,
-                          color: statusColor,
-                        ),
-                        const SizedBox(width: 3.5),
-                        Text(
-                          widget.isAvailable
-                              ? 'booking.stay_dates_available'.tr()
-                              : 'booking.stay_dates_full_badge'.tr(),
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: statusColor,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                ],
                 TextButton(
                   onPressed: _resetSelection,
                   style: TextButton.styleFrom(
@@ -476,19 +465,31 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
               final col = idx % 7;
               final date = DateTime(monthDate.year, monthDate.month, day);
               final isPast = date.isBefore(_today);
+              final isUnavailable = !isPast && _isNightUnavailable(date);
               final isToday = date == _today;
               final hasRange = _endDate != null && _nightsCount >= 1;
-              final isStart = date == _startDate;
-              final isEnd = hasRange && date == _endDate;
-              final isInRange =
-                  hasRange && date.isAfter(_startDate) && date.isBefore(_endDate!);
+              final isStart = date == _startDate && !isUnavailable;
+              final isEnd = hasRange && date == _endDate && !_isNightUnavailable(_startDate);
+              final isInRange = hasRange &&
+                  !isUnavailable &&
+                  !_isNightUnavailable(_startDate) &&
+                  date.isAfter(_startDate) &&
+                  date.isBefore(_endDate!);
               final isEndpoint = isStart || isEnd;
+              final bool canBeCheckoutOnly = _endDate == null &&
+                  isUnavailable &&
+                  date.isAfter(_startDate) &&
+                  date.difference(_startDate).inDays <= widget.maxNights &&
+                  !_hasUnavailableNightInRange(_startDate, date);
+              final bool isFaded = isPast || (isUnavailable && !isEnd && !canBeCheckoutOnly);
               final rate = showPrices ? _rateForDate(date) : 0.0;
               final double pillSize = showPrices ? 36 : 34;
 
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: isPast ? null : () => _onTapDate(date),
+                onTap: (isPast || (isUnavailable && !canBeCheckoutOnly))
+                    ? null
+                    : () => _onTapDate(date),
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
@@ -534,7 +535,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
                       decoration: BoxDecoration(
                         color: isEndpoint ? widget.accentColor : Colors.transparent,
                         shape: BoxShape.circle,
-                        border: !isEndpoint && isToday
+                        border: !isEndpoint && isToday && !isFaded
                             ? Border.all(
                                 color: widget.accentColor.withValues(alpha: 0.55),
                                 width: 1.2,
@@ -549,19 +550,19 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
                               '$day',
                               style: TextStyle(
                                 fontSize: 13,
-                                fontWeight: isEndpoint || isInRange || isToday
+                                fontWeight: isEndpoint || isInRange || (isToday && !isFaded)
                                     ? FontWeight.w800
                                     : FontWeight.w600,
                                 color: isEndpoint
                                     ? Colors.white
-                                    : (isPast
+                                    : (isFaded
                                         ? (isDark ? Colors.white24 : Colors.black26)
                                         : (isInRange
                                             ? (isDark ? widget.accentSoft : widget.accentSecondary)
                                             : textPrimary)),
                               ),
                             ),
-                            if (showPrices && !isPast && rate > 0)
+                            if (showPrices && !isFaded && !isUnavailable && rate > 0)
                               Text(
                                 _fmtCompactPrice(rate),
                                 maxLines: 1,
