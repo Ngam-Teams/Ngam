@@ -1,8 +1,8 @@
 {
-  "version": "1.0.283",
-  "build_number": 256,
-  "released_at": "2026-12-10T12:20:18Z",
+  "version": "1.0.284",
+  "build_number": 257,
+  "released_at": "2026-12-10T12:22:52Z",
   "changelog": [
-    "Tambah pil penunjuk ikon spesifikasi penuh (Bilangan Bilik, Jenis Katil, Tandas Dalam Bilik/Kongsi, Aircond, WiFi & Parkir) pada kad penginapan dalam Stay Discovery Hub"
+    "Fasa 2 Penginapan: Tambah kad Pemilih Tetamu & Bilangan Bilik, Pecahan Harga Hari Biasa vs Hujung Minggu, serta Permintaan Khas & Anggaran Waktu Tiba (ETA) dalam aliran tempahan"
   ]
 }
