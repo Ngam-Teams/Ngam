@@ -99,10 +99,8 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
       final client = Supabase.instance.client;
       final bizRows = await client
           .from('businesses')
-          .select(
-            'id, business_name, business_industry, business_type, category_group, business_city, state, address_line, business_cover_url, business_logo_url, is_active',
-          )
-          .neq('is_active', false);
+          .select('*')
+          .eq('status', 'active');
 
       final sportsBusinesses = (bizRows as List)
           .whereType<Map>()
@@ -122,23 +120,26 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
       }
 
       final bizIds = sportsBusinesses.map((b) => b['id'].toString()).toList();
-      final settingsRows = await client
-          .from('business_settings')
-          .select('business_id, operating_hours')
-          .inFilter('business_id', bizIds);
-
       final Map<String, Map<String, dynamic>> settingsByBiz = {};
-      for (final row in (settingsRows as List).whereType<Map>()) {
-        final bid = row['business_id']?.toString() ?? '';
-        if (bid.isNotEmpty) {
-          settingsByBiz[bid] = Map<String, dynamic>.from(row);
+      try {
+        final settingsRows = await client
+            .from('business_settings')
+            .select('business_id, operating_hours')
+            .inFilter('business_id', bizIds);
+        for (final row in (settingsRows as List).whereType<Map>()) {
+          final bid = row['business_id']?.toString() ?? '';
+          if (bid.isNotEmpty) {
+            settingsByBiz[bid] = Map<String, dynamic>.from(row);
+          }
         }
+      } catch (e) {
+        debugPrint('[SportsHub] business_settings fallback: $e');
       }
 
       final List<_CourtCandidate> courts = [];
       for (final biz in sportsBusinesses) {
         final bid = biz['id'].toString();
-        final oh = settingsByBiz[bid]?['operating_hours'];
+        final oh = settingsByBiz[bid]?['operating_hours'] ?? biz['operating_hours'];
         final rawCourts =
             (oh is Map && oh['courts'] is List) ? (oh['courts'] as List) : const [];
 
@@ -380,8 +381,8 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           leading: Image.asset(
                             'assets/icons/clay/sports.png',
-                            width: 26,
-                            height: 26,
+                            width: 34,
+                            height: 34,
                             fit: BoxFit.contain,
                           ),
                         ),

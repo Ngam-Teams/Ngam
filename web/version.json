@@ -1,8 +1,8 @@
 {
-  "version": "1.0.265",
-  "build_number": 238,
-  "released_at": "2026-12-10T02:23:08Z",
+  "version": "1.0.266",
+  "build_number": 239,
+  "released_at": "2026-12-10T02:30:38Z",
   "changelog": [
-    "Seragamkan header halaman Sports & Courts serta Stays & Getaways dengan kapsul GlassTitlePill (ikon 3D Clay diikuti tajuk & subjudul) mengikut gaya halaman lain"
+    "Baiki query Supabase halaman Sports & Courts serta Stays & Getaways (guna status = active & select * dengan fallback operating_hours) supaya gelanggang & penginapan dipaparkan, serta besarkan sedikit ikon 3D Clay header kepada 34x34"
   ]
 }

@@ -86,10 +86,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
       final client = Supabase.instance.client;
       final bizRows = await client
           .from('businesses')
-          .select(
-            'id, business_name, business_industry, business_type, category_group, booking_mode, business_city, state, address_line, business_cover_url, business_logo_url, is_active',
-          )
-          .neq('is_active', false);
+          .select('*')
+          .eq('status', 'active');
 
       final stayBusinesses = (bizRows as List)
           .whereType<Map>()
@@ -109,17 +107,20 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
       }
 
       final bizIds = stayBusinesses.map((b) => b['id'].toString()).toList();
-      final settingsRows = await client
-          .from('business_settings')
-          .select('business_id, operating_hours')
-          .inFilter('business_id', bizIds);
-
       final Map<String, Map<String, dynamic>> settingsByBiz = {};
-      for (final row in (settingsRows as List).whereType<Map>()) {
-        final bid = row['business_id']?.toString() ?? '';
-        if (bid.isNotEmpty) {
-          settingsByBiz[bid] = Map<String, dynamic>.from(row);
+      try {
+        final settingsRows = await client
+            .from('business_settings')
+            .select('business_id, operating_hours')
+            .inFilter('business_id', bizIds);
+        for (final row in (settingsRows as List).whereType<Map>()) {
+          final bid = row['business_id']?.toString() ?? '';
+          if (bid.isNotEmpty) {
+            settingsByBiz[bid] = Map<String, dynamic>.from(row);
+          }
         }
+      } catch (e) {
+        debugPrint('[StayHub] business_settings fallback: $e');
       }
 
       // Fetch upcoming/active bookings for overlap checking
@@ -154,7 +155,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
             ) ??
             StayProfileConfig.homestay;
 
-        final oh = settingsByBiz[bid]?['operating_hours'];
+        final oh = settingsByBiz[bid]?['operating_hours'] ?? biz['operating_hours'];
         final rawRooms = (oh is Map && oh['rooms'] is List) ? (oh['rooms'] as List) : const [];
 
         if (rawRooms.isNotEmpty) {
@@ -406,8 +407,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           leading: Image.asset(
                             'assets/icons/clay/stay.png',
-                            width: 26,
-                            height: 26,
+                            width: 34,
+                            height: 34,
                             fit: BoxFit.contain,
                           ),
                         ),
