@@ -1,8 +1,8 @@
 {
-  "version": "1.0.273",
-  "build_number": 246,
-  "released_at": "2026-12-10T08:21:00Z",
+  "version": "1.0.274",
+  "build_number": 247,
+  "released_at": "2026-12-10T09:07:24Z",
   "changelog": [
-    "Tambah kotak shimmer skeleton tetap (118px) semasa memuatkan senarai bilik & gelanggang dalam halaman tempahan supaya kad tarikh tidak melompat ke bawah"
+    "Seragamkan pil bahasa & tema di skrin Log Masuk kepada tinggi 44px tanpa garisan pemisah tengah mengikut gaya butang bar atas Ngam"
   ]
 }

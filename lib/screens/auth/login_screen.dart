@@ -239,7 +239,7 @@ class _LoginScreenState extends State<LoginScreen>
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
-                    height: 42.0,
+                    height: 44.0,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(50),
@@ -268,7 +268,7 @@ class _LoginScreenState extends State<LoginScreen>
                               },
                               child: SizedBox(
                                 width: 36.0,
-                                height: 42.0,
+                                height: 44.0,
                                 child: Center(
                                   child: HugeIcon(
                                     icon: HugeIcons.strokeRoundedTranslate,
@@ -279,11 +279,6 @@ class _LoginScreenState extends State<LoginScreen>
                               ),
                             ),
                           ),
-                        ),
-                        Container(
-                          width: 1,
-                          height: 16,
-                          color: Colors.white.withValues(alpha: 0.2),
                         ),
                         // Theme button
                         Tooltip(
@@ -297,7 +292,7 @@ class _LoginScreenState extends State<LoginScreen>
                               },
                               child: SizedBox(
                                 width: 36.0,
-                                height: 42.0,
+                                height: 44.0,
                                 child: Center(
                                   child: HugeIcon(
                                     icon: isDark
