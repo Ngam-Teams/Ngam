@@ -1,8 +1,8 @@
 {
-  "version": "1.0.262",
-  "build_number": 235,
-  "released_at": "2026-12-10T01:25:46Z",
+  "version": "1.0.263",
+  "build_number": 236,
+  "released_at": "2026-12-10T01:53:27Z",
   "changelog": [
-    "Kemas kini ikon 3D Clay kategori Penginapan (Stays) kepada rekaan katil & lampu tidur yang lebih ringkas, jelas & seimbang saiznya dengan ikon kategori lain"
+    "Potong semula kesemua 9 ikon 3D Clay menggunakan AI neural matting (ISNet) supaya sifar lubang bantal/bola, sifar bayang lantai putih & tepi lut sinar licin pada mod gelap dan cerah"
   ]
 }
