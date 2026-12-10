@@ -1517,12 +1517,24 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
     return GestureDetector(
       onTap: () {
+        final oh = _syncedOperatingHours ?? widget.shop['operating_hours'];
+        final gallery = (oh is Map && oh['property_gallery'] is List)
+            ? (oh['property_gallery'] as List)
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+            : const <Map<String, dynamic>>[];
+        final policies = (oh is Map && oh['stay_policies'] is Map)
+            ? Map<String, dynamic>.from(oh['stay_policies'] as Map)
+            : null;
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => StayRoomDetailScreen(
               room: room,
               shopName: _shopName,
               stayProfile: stayProfile,
+              propertyGallery: gallery,
+              stayPolicies: policies,
               onBookNow: () => _openBookings(initialRoomId: roomId),
             ),
           ),

@@ -5,6 +5,7 @@ import 'package:hugeicons/hugeicons.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/ngam_network_image.dart';
+import '../../widgets/stay_photo_tour_gallery.dart';
 
 /// Boutique Hospitality Stay Unit Detail Screen.
 /// Memaparkan foto hero penuh dengan overlay kaca berfros, kad spesifikasi berwarna,
@@ -14,6 +15,8 @@ class StayRoomDetailScreen extends StatelessWidget {
   final String shopName;
   final StayProfileConfig stayProfile;
   final VoidCallback onBookNow;
+  final List<Map<String, dynamic>> propertyGallery;
+  final Map<String, dynamic>? stayPolicies;
 
   const StayRoomDetailScreen({
     super.key,
@@ -21,6 +24,8 @@ class StayRoomDetailScreen extends StatelessWidget {
     required this.shopName,
     required this.stayProfile,
     required this.onBookNow,
+    this.propertyGallery = const [],
+    this.stayPolicies,
   });
 
   String _fmtMoney(double v) =>
@@ -413,6 +418,88 @@ class StayRoomDetailScreen extends StatelessWidget {
                             height: 1.6,
                           ),
                         ),
+                      ),
+                    ],
+
+                    if (propertyGallery.isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      StayPhotoTourSection(
+                        photos: propertyGallery,
+                        accentColor: accent,
+                        propertyName: shopName,
+                      ),
+                    ],
+
+                    if (stayPolicies != null) ...[
+                      const SizedBox(height: 20),
+                      Builder(
+                        builder: (_) {
+                          final cancel =
+                              (stayPolicies!['cancellation'] ?? 'flexible').toString();
+                          final num dep = (stayPolicies!['security_deposit'] is num)
+                              ? stayPolicies!['security_deposit'] as num
+                              : (num.tryParse(
+                                      (stayPolicies!['security_deposit'] ?? '0').toString()) ??
+                                  0);
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.04)
+                                  : Colors.black.withValues(alpha: 0.03),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.08)
+                                    : Colors.black.withValues(alpha: 0.06),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    HugeIcon(
+                                      icon: HugeIcons.strokeRoundedShield01,
+                                      color: accent,
+                                      size: 16,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'stay_booking_extra.policy_title'.tr(),
+                                      style: TextStyle(
+                                        color: textPrimary,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'stay_booking_extra.policy_$cancel'.tr(),
+                                  style: TextStyle(
+                                    color: textSecondary,
+                                    fontSize: 12.5,
+                                    height: 1.4,
+                                  ),
+                                ),
+                                if (dep > 0) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'stay_booking_extra.deposit_notice'
+                                        .tr(args: [dep.toStringAsFixed(0)]),
+                                    style: TextStyle(
+                                      color: accent,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
                       ),
                     ],
 

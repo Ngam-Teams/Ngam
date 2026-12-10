@@ -2774,6 +2774,74 @@ Disahkan melalui aplikasi *Ngam*.
             value: parkingInfo,
           ),
         ],
+        if ((_shopAddress ?? '').trim().isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    final q = Uri.encodeComponent(_shopAddress!.trim());
+                    launchUrl(
+                      Uri.parse('https://www.google.com/maps/search/?api=1&query=$q'),
+                      mode: LaunchMode.externalApplication,
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF00E5FF),
+                    side: BorderSide(
+                      color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  icon: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedMapsLocation01,
+                    color: Color(0xFF00E5FF),
+                    size: 16,
+                  ),
+                  label: Text(
+                    'stay_booking_extra.open_maps'.tr(),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    final q = Uri.encodeComponent(_shopAddress!.trim());
+                    launchUrl(
+                      Uri.parse('https://waze.com/ul?q=$q&navigate=yes'),
+                      mode: LaunchMode.externalApplication,
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF38BDF8),
+                    side: BorderSide(
+                      color: const Color(0xFF38BDF8).withValues(alpha: 0.35),
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    padding: const EdgeInsets.symmetric(vertical: 10),
+                  ),
+                  icon: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedNavigation03,
+                    color: Color(0xFF38BDF8),
+                    size: 16,
+                  ),
+                  label: Text(
+                    'stay_booking_extra.open_waze'.tr(),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ],
     );
   }

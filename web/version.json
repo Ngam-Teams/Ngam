@@ -1,8 +1,8 @@
 {
-  "version": "1.0.281",
-  "build_number": 254,
-  "released_at": "2026-12-10T11:56:24Z",
+  "version": "1.0.282",
+  "build_number": 255,
+  "released_at": "2026-12-10T12:18:40Z",
   "changelog": [
-    "Tapis kedai yang belum lengkap setup untuk SEMUA kategori (Stays tanpa bilik, Sports tanpa gelanggang, dan F&B/Runcit/Servis tanpa produk atau servis aktif) daripada kiraan badge Home Hub & Explore Categories"
+    "Tambah Galeri Foto Premis berlabel (Photo Tour + paparan skrin penuh ikut ruang/kawasan), kad Polisi Pembatalan & Deposit dalam butiran bilik, serta butang arah Google Maps & Waze dalam panduan daftar masuk"
   ]
 }
