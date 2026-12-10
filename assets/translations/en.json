@@ -2334,6 +2334,8 @@
     "reception_default_hint": "Please present your Check-in QR Code or Booking ID at the reception desk to collect your room key/card.",
     "meet_host_default_hint": "Please message or call the host when you arrive for key handover.",
     "scheduled_title": "Auto-Unlocks Before Check-in",
-    "scheduled_desc": "Your door PIN, lockbox & WiFi details will unlock automatically on {}."
+    "scheduled_desc": "Your door PIN, lockbox & WiFi details will unlock automatically on {}.",
+    "main_entrance_code_label": "Main Entrance / Lobby PIN",
+    "lockbox_code_label": "Lockbox / Keybox PIN"
   }
 }

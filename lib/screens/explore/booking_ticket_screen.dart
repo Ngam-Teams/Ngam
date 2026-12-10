@@ -2606,9 +2606,11 @@ Disahkan melalui aplikasi *Ngam*.
       );
     }
 
+    final String mainEntranceCode = (_checkinConfig['main_entrance_code'] ?? '').toString().trim();
     final String overridePin = (_rawBookingMeta['checkin_access_code'] ?? '').toString().trim();
     final String defaultPin = (_checkinConfig['access_code'] ?? '').toString().trim();
     final String accessCode = overridePin.isNotEmpty ? overridePin : defaultPin;
+    final String lockboxCode = (_checkinConfig['lockbox_code'] ?? '').toString().trim();
     final String roomNo = (_rawBookingMeta['checkin_room_no'] ?? '').toString().trim();
     final String lockboxLocation = (_checkinConfig['lockbox_location'] ?? '').toString().trim();
     final String instructions = (_checkinConfig['instructions'] ?? '').toString().trim();
@@ -2698,68 +2700,28 @@ Disahkan melalui aplikasi *Ngam*.
             ),
           ),
         ],
+        if (mainEntranceCode.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _buildCheckinCodeBox(
+            isDark: isDark,
+            label: 'checkin_guide.main_entrance_code_label'.tr(),
+            code: mainEntranceCode,
+          ),
+        ],
         if (accessCode.isNotEmpty) ...[
           const SizedBox(height: 10),
-          GestureDetector(
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: accessCode));
-              showGlassToast(
-                context,
-                'checkin_guide.copied_toast'.tr(),
-                icon: HugeIcons.strokeRoundedCopy01,
-              );
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.12 : 0.08),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'checkin_guide.access_code_label'.tr(),
-                          style: TextStyle(
-                            color: isDark ? Colors.white60 : Colors.black54,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          accessCode,
-                          style: TextStyle(
-                            color: isDark ? Colors.white : Colors.black87,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 20,
-                            letterSpacing: 2.2,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF00E5FF).withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedCopy01,
-                      color: Color(0xFF00E5FF),
-                      size: 16,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          _buildCheckinCodeBox(
+            isDark: isDark,
+            label: 'checkin_guide.access_code_label'.tr(),
+            code: accessCode,
+          ),
+        ],
+        if (lockboxCode.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _buildCheckinCodeBox(
+            isDark: isDark,
+            label: 'checkin_guide.lockbox_code_label'.tr(),
+            code: lockboxCode,
           ),
         ],
         if (lockboxLocation.isNotEmpty) ...[
@@ -2813,6 +2775,74 @@ Disahkan melalui aplikasi *Ngam*.
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildCheckinCodeBox({
+    required bool isDark,
+    required String label,
+    required String code,
+  }) {
+    return GestureDetector(
+      onTap: () {
+        Clipboard.setData(ClipboardData(text: code));
+        showGlassToast(
+          context,
+          'checkin_guide.copied_toast'.tr(),
+          icon: HugeIcons.strokeRoundedCopy01,
+        );
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.12 : 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: isDark ? Colors.white60 : Colors.black54,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    code,
+                    style: TextStyle(
+                      color: isDark ? Colors.white : Colors.black87,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 20,
+                      letterSpacing: 2.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF00E5FF).withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const HugeIcon(
+                icon: HugeIcons.strokeRoundedCopy01,
+                color: Color(0xFF00E5FF),
+                size: 16,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
