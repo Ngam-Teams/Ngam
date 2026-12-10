@@ -110,34 +110,28 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       'color': const Color(0xFF10B981),
     },
     {
-      'titleKey': 'customer.cat_haircut',
-      'categoryKey': 'barbershop',
-      'clayAsset': 'assets/icons/clay/barbershop.png',
-      'color': const Color(0xFF3B82F6),
-    },
-    {
-      'titleKey': 'customer.cat_carwash',
-      'categoryKey': 'carwash',
-      'clayAsset': 'assets/icons/clay/carwash.png',
-      'color': const Color(0xFF06B6D4),
-    },
-    {
-      'titleKey': 'customer.cat_workshop',
-      'categoryKey': 'workshop',
-      'clayAsset': 'assets/icons/clay/workshop.png',
-      'color': const Color(0xFFEF4444),
-    },
-    {
-      'titleKey': 'customer.cat_salon',
+      'titleKey': 'category_explore.groups.beauty',
       'categoryKey': 'beauty',
       'clayAsset': 'assets/icons/clay/beauty.png',
       'color': const Color(0xFFA855F7),
+    },
+    {
+      'titleKey': 'category_explore.groups.automotive',
+      'categoryKey': 'automotive',
+      'clayAsset': 'assets/icons/clay/automotive.png',
+      'color': const Color(0xFF06B6D4),
     },
     {
       'titleKey': 'customer.cat_clinic',
       'categoryKey': 'health',
       'clayAsset': 'assets/icons/clay/health.png',
       'color': const Color(0xFF10B981),
+    },
+    {
+      'titleKey': 'category_explore.groups.retail',
+      'categoryKey': 'retail',
+      'clayAsset': 'assets/icons/clay/retail.png',
+      'color': const Color(0xFF3B82F6),
     },
     {
       'titleKey': 'customer.cat_more',

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.274",
-  "build_number": 247,
-  "released_at": "2026-12-10T09:07:24Z",
+  "version": "1.0.275",
+  "build_number": 248,
+  "released_at": "2026-12-10T09:53:03Z",
   "changelog": [
-    "Seragamkan pil bahasa & tema di skrin Log Masuk kepada tinggi 44px tanpa garisan pemisah tengah mengikut gaya butang bar atas Ngam"
+    "Seragamkan Home Category Hub 1:1 dengan 7 Kategori Utama + Lagi (termasuk Automotif & Kecantikan/Dandanan) serta jana ikon 3D Clay gabungan baharu untuk Automotif (kereta + sepana/buih) dan Kecantikan & Dandanan (gunting + serum/kompak)"
   ]
 }

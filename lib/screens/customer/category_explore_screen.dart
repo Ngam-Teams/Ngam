@@ -45,7 +45,7 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
       case 'beauty':
         return 'assets/icons/clay/beauty.png';
       case 'automotive':
-        return 'assets/icons/clay/carwash.png';
+        return 'assets/icons/clay/automotive.png';
       case 'retail':
         return 'assets/icons/clay/retail.png';
       case 'health':
