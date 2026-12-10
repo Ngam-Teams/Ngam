@@ -12,6 +12,7 @@ import '../../utils/payment_method_formatter.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
 import 'booking_ticket_screen.dart';
+import 'store_route_loader.dart';
 import 'order_status_tracker_screen.dart';
 
 class MyBookingsView extends StatefulWidget {
@@ -2550,26 +2551,64 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                     ? 'my_bookings.dispute_in_progress'.tr()
                     : 'my_bookings.status_pending'.tr());
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isAwaitingPayment
-              ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
-              : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05)),
+    Future<void> openBookingDetails() async {
+      await Navigator.of(context, rootNavigator: true).push(
+        MaterialPageRoute(
+          builder: (_) => BookingTicketScreen(
+            shopId: item['shopId'],
+            shopName: item['title'],
+            category: item['category'],
+            shopImage: item['img'],
+            providerName: item['providerName'],
+            date: item['date'],
+            time: item['time'],
+            totalPrice: item['totalPrice'],
+            bookingId: item['id'],
+            status: status,
+            bookingDbId: item['db_id']?.toString(),
+            paymentMethod: item['paymentMethod']?.toString(),
+            paymentStatus: item['paymentStatus']?.toString(),
+          ),
         ),
-        boxShadow: isDark ? [] : [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10, offset: const Offset(0, 4))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16.0),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildStoreLogo(item['img'], item['title'] ?? 'my_bookings.default_store'.tr(), size: 60),
+      );
+      if (mounted) _scheduleSilentRefresh();
+    }
+
+    return GestureDetector(
+      onTap: openBookingDetails,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        decoration: BoxDecoration(
+          color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: isAwaitingPayment
+                ? const Color(0xFFF59E0B).withValues(alpha: 0.35)
+                : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.05)),
+          ),
+          boxShadow: isDark ? [] : [BoxShadow(color: Colors.black.withValues(alpha: 0.03), blurRadius: 10, offset: const Offset(0, 4))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  GestureDetector(
+                    onTap: () {
+                      final sid = item['shopId']?.toString().trim() ?? '';
+                      if (sid.isEmpty) return;
+                      Navigator.of(context, rootNavigator: true).push(
+                        MaterialPageRoute(
+                          builder: (_) => StoreRouteLoader(businessId: sid),
+                        ),
+                      );
+                    },
+                    behavior: HitTestBehavior.opaque,
+                    child: _buildStoreLogo(item['img'], item['title'] ?? 'my_bookings.default_store'.tr(), size: 60),
+                  ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
@@ -2911,6 +2950,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
             ),
           )
         ],
+      ),
       ),
     );
   }

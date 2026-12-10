@@ -1625,7 +1625,7 @@
     "action_track_order": "Track Order",
     "action_track_delivery": "Track Order",
     "action_view_receipt": "View Receipt & Details",
-    "action_view_ticket": "View Ticket & QR",
+    "action_view_ticket": "View Details",
     "action_reschedule": "Reschedule",
     "cancel_order_title": "Cancel Order?",
     "cancel_order_desc": "This order is still pending store confirmation. Are you sure you want to cancel?",
