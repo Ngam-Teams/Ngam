@@ -1,8 +1,8 @@
 {
-  "version": "1.0.289",
-  "build_number": 262,
-  "released_at": "2026-12-10T17:36:22Z",
+  "version": "1.0.290",
+  "build_number": 263,
+  "released_at": "2026-12-10T18:12:38Z",
   "changelog": [
-    "Skalakan lencana Max tetamu secara dinamik ikut jumlah bilik (Max 2 -> Max 4) dan tingkatkan keselamatan paparan kod PIN/Lockbox (lebih besar, di tengah, auto-sorok *****, suis mata, tanpa butang salin)"
+    "Baiki pepijat jadual masa buka kod akses (PIN/Lockbox) supaya kod kekal berkunci sehingga masa yang ditetapkan (30 minit / 1 jam / 2 jam / 24 jam sebelum daftar masuk)"
   ]
 }

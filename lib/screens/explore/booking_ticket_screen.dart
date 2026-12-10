@@ -78,6 +78,8 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   int _paymentRemainingSeconds = 600;
   double _totalPriceNum = 0.0;
   Map<String, dynamic> _rawBookingMeta = {};
+  String? _rawBookingDate;
+  String? _rawBookingTime;
   bool _isExpiringPayment = false;
   bool _isPayingNow = false;
   StreamSubscription<List<Map<String, dynamic>>>? _statusSubscription;
@@ -105,6 +107,28 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
         s == 'completed';
   }
 
+  DateTime? _parseBookingDate(String raw) {
+    final cleaned = raw.trim();
+    if (cleaned.isEmpty) return null;
+    final iso = DateTime.tryParse(cleaned.length >= 10 ? cleaned.substring(0, 10) : cleaned);
+    if (iso != null) return iso;
+    for (final pattern in ['EEE, d MMM yyyy', 'd MMM yyyy', 'EEE, d MMM', 'd MMM']) {
+      try {
+        final parsed = DateFormat(pattern, 'en_US').parseStrict(cleaned);
+        if (!pattern.contains('yyyy')) {
+          final now = DateTime.now();
+          var candidate = DateTime(now.year, parsed.month, parsed.day);
+          if (candidate.isBefore(now.subtract(const Duration(days: 180)))) {
+            candidate = DateTime(now.year + 1, parsed.month, parsed.day);
+          }
+          return candidate;
+        }
+        return parsed;
+      } catch (_) {}
+    }
+    return null;
+  }
+
   DateTime? get _checkinUnlockDateTime {
     final rawMinutes = _checkinConfig['unlock_before_minutes'];
     final method = (_checkinConfig['method'] ?? 'reception').toString();
@@ -113,11 +137,23 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
         : ((method == 'smart_lock' || method == 'lockbox') ? 30 : 0);
     if (unlockBeforeMinutes <= 0) return null;
 
-    final rawDate = (_rawBookingMeta['booking_date'] ?? widget.date ?? '').toString().trim();
-    final parsedDate = DateTime.tryParse(rawDate.length >= 10 ? rawDate.substring(0, 10) : rawDate);
+    final rawDate = (_rawBookingDate ??
+            _rawBookingMeta['booking_date'] ??
+            _rawBookingMeta['check_in_date'] ??
+            widget.date ??
+            '')
+        .toString()
+        .trim();
+    final parsedDate = _parseBookingDate(rawDate);
     if (parsedDate == null) return null;
 
-    final rawTime = (_rawBookingMeta['booking_time'] ?? widget.time ?? '15:00').toString().trim();
+    final rawTime = (_rawBookingTime ??
+            _rawBookingMeta['booking_time'] ??
+            _rawBookingMeta['check_in_time'] ??
+            widget.time ??
+            '15:00')
+        .toString()
+        .trim();
     int hour = 15;
     int minute = 0;
     final match = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(rawTime);
@@ -423,6 +459,8 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     }
     final dbDate = row['booking_date']?.toString().trim() ?? '';
     final dbTime = row['booking_time']?.toString().trim() ?? '';
+    if (dbDate.isNotEmpty) _rawBookingDate = dbDate;
+    if (dbTime.isNotEmpty) _rawBookingTime = dbTime;
     final dbService = row['service_name']?.toString().trim() ?? '';
     final dbTotal = (row['total_price'] as num?)?.toDouble();
     final meta = row['booking_metadata'] is Map
