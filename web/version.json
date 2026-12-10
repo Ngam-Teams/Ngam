@@ -1,8 +1,8 @@
 {
-  "version": "1.0.284",
-  "build_number": 257,
-  "released_at": "2026-12-10T12:22:52Z",
+  "version": "1.0.285",
+  "build_number": 258,
+  "released_at": "2026-12-10T12:24:10Z",
   "changelog": [
-    "Fasa 2 Penginapan: Tambah kad Pemilih Tetamu & Bilangan Bilik, Pecahan Harga Hari Biasa vs Hujung Minggu, serta Permintaan Khas & Anggaran Waktu Tiba (ETA) dalam aliran tempahan"
+    "Baiki race-condition pemuatan metadata kesediaan kedai supaya nombor badge Stays, Sports & semua kategori lain sentiasa muncul tepat selepas stream kedai dikemas kini"
   ]
 }

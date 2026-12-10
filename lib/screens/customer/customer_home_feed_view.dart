@@ -63,6 +63,21 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   // ignore: unused_field
   String _userName = 'Pelanggan';
   List<Map<String, dynamic>> _nearbyShops = [];
+  final Map<String, Map<String, dynamic>> _opHoursByBiz = {};
+  final Set<String> _readyCatalogBizIds = {};
+  bool _hasLoadedReadinessMeta = false;
+
+  void _enrichShopsWithReadiness() {
+    if (!_hasLoadedReadinessMeta) return;
+    for (final shop in _nearbyShops) {
+      final sid = shop['id']?.toString() ?? '';
+      if (sid.isEmpty) continue;
+      if (_opHoursByBiz.containsKey(sid)) {
+        shop['operating_hours'] = _opHoursByBiz[sid];
+      }
+      shop['has_active_catalog'] = _readyCatalogBizIds.contains(sid);
+    }
+  }
   List<ProductModel> _discoveryProducts = [];
   final Map<String, Map<String, dynamic>> _courtMetaById = {};
   final Map<String, Map<String, dynamic>> _venueCardMetaById = {};
@@ -695,6 +710,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       _saveShopsToCache(loaded);
       setState(() {
         _nearbyShops = loaded;
+        _enrichShopsWithReadiness();
         if (_discoveryProducts.isNotEmpty) {
           _discoveryProducts = _rankDiscoveryProducts(
             _discoveryProducts,
@@ -928,28 +944,24 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         }
       }
 
-      // Build set of businesses that have at least 1 active product or service
-      final Set<String> readyCatalogBizIds = {};
+      _opHoursByBiz
+        ..clear()
+        ..addAll(opHoursByBiz);
+      _readyCatalogBizIds.clear();
       if (results.length > 4 && results[4] is List) {
         for (final row in (results[4] as List).whereType<Map>()) {
           final bid = row['business_id']?.toString() ?? '';
-          if (bid.isNotEmpty) readyCatalogBizIds.add(bid);
+          if (bid.isNotEmpty) _readyCatalogBizIds.add(bid);
         }
       }
       if (results.length > 5 && results[5] is List) {
         for (final row in (results[5] as List).whereType<Map>()) {
           final bid = row['business_id']?.toString() ?? '';
-          if (bid.isNotEmpty) readyCatalogBizIds.add(bid);
+          if (bid.isNotEmpty) _readyCatalogBizIds.add(bid);
         }
       }
-      for (final shop in _nearbyShops) {
-        final sid = shop['id']?.toString() ?? '';
-        if (sid.isEmpty) continue;
-        if (opHoursByBiz.containsKey(sid)) {
-          shop['operating_hours'] = opHoursByBiz[sid];
-        }
-        shop['has_active_catalog'] = readyCatalogBizIds.contains(sid);
-      }
+      _hasLoadedReadinessMeta = true;
+      _enrichShopsWithReadiness();
 
       // 1. Aggregate active Sports / Futsal Courts into 1 Smart Venue Card per venue
       final List<ProductModel> venueCourtItems = [];
