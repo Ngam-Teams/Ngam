@@ -1,8 +1,8 @@
 {
-  "version": "1.0.263",
-  "build_number": 236,
-  "released_at": "2026-12-10T01:53:27Z",
+  "version": "1.0.264",
+  "build_number": 237,
+  "released_at": "2026-12-10T02:17:43Z",
   "changelog": [
-    "Potong semula kesemua 9 ikon 3D Clay menggunakan AI neural matting (ISNet) supaya sifar lubang bantal/bola, sifar bayang lantai putih & tepi lut sinar licin pada mod gelap dan cerah"
+    "Tukar semua 11 ikon kategori utama dalam halaman Terokai Kategori (Explore Categories) kepada ikon 3D Clay lut sinar termasuk 5 ikon baharu (Runcit, Haiwan Peliharaan, Servis Rumah, Pendidikan & Profesional)"
   ]
 }

@@ -38,6 +38,35 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
     super.dispose();
   }
 
+  String? _clayAssetForGroup(String groupId) {
+    switch (groupId) {
+      case 'fnb':
+        return 'assets/icons/clay/fnb.png';
+      case 'beauty':
+        return 'assets/icons/clay/beauty.png';
+      case 'automotive':
+        return 'assets/icons/clay/carwash.png';
+      case 'retail':
+        return 'assets/icons/clay/retail.png';
+      case 'health':
+        return 'assets/icons/clay/health.png';
+      case 'pets':
+        return 'assets/icons/clay/pets.png';
+      case 'stay':
+        return 'assets/icons/clay/stay.png';
+      case 'home_services':
+        return 'assets/icons/clay/home_services.png';
+      case 'sports':
+        return 'assets/icons/clay/sports.png';
+      case 'education':
+        return 'assets/icons/clay/education.png';
+      case 'professional':
+        return 'assets/icons/clay/professional.png';
+      default:
+        return null;
+    }
+  }
+
   int _countShops(String catId) {
     if (widget.shops.isEmpty) return 0;
     return widget.shops
@@ -307,25 +336,45 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
                                     borderRadius: BorderRadius.circular(12),
                                     child: Row(
                                       children: [
-                                        Container(
-                                          width: 38,
-                                          height: 38,
-                                          decoration: BoxDecoration(
-                                            color: g.color.withValues(
-                                              alpha: isDark ? 0.16 : 0.12,
-                                            ),
-                                            borderRadius: BorderRadius.circular(12),
-                                            border: Border.all(
-                                              color: g.color.withValues(alpha: 0.35),
-                                            ),
-                                          ),
-                                          child: Center(
-                                            child: HugeIcon(
-                                              icon: g.icon,
-                                              color: g.color,
-                                              size: 19,
-                                            ),
-                                          ),
+                                        Builder(
+                                          builder: (_) {
+                                            final clayPath = _clayAssetForGroup(g.id);
+                                            if (clayPath != null) {
+                                              return SizedBox(
+                                                width: 44,
+                                                height: 44,
+                                                child: Center(
+                                                  child: Image.asset(
+                                                    clayPath,
+                                                    width: 42,
+                                                    height: 42,
+                                                    fit: BoxFit.contain,
+                                                    filterQuality: FilterQuality.medium,
+                                                  ),
+                                                ),
+                                              );
+                                            }
+                                            return Container(
+                                              width: 40,
+                                              height: 40,
+                                              decoration: BoxDecoration(
+                                                color: g.color.withValues(
+                                                  alpha: isDark ? 0.16 : 0.12,
+                                                ),
+                                                borderRadius: BorderRadius.circular(12),
+                                                border: Border.all(
+                                                  color: g.color.withValues(alpha: 0.35),
+                                                ),
+                                              ),
+                                              child: Center(
+                                                child: HugeIcon(
+                                                  icon: g.icon,
+                                                  color: g.color,
+                                                  size: 19,
+                                                ),
+                                              ),
+                                            );
+                                          },
                                         ),
                                         const SizedBox(width: 11),
                                         Expanded(
