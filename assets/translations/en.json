@@ -1574,6 +1574,7 @@
     "status_disputed": "Disputed",
     "status_cancelled": "Cancelled",
     "status_confirmed": "Confirmed",
+    "status_checked_in": "Checked-in",
     "dispute_notice": "Dispute claim is being investigated by Ngam Support",
     "dispute_in_progress": "In Dispute",
     "reschedule_title": "Change Booking Date & Time",

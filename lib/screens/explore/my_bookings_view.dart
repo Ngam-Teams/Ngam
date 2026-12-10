@@ -2528,7 +2528,27 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
         (status == 'holding' && (item['paymentStatus']?.toString().toLowerCase() == 'pending'));
     final String serviceName = item['serviceName']?.toString() ?? 'my_bookings.default_service'.tr();
     final String providerName = item['providerName']?.toString() ?? 'my_bookings.default_staff'.tr();
-    final String? specialRequest = item['specialRequest']?.toString();
+    final String provLower = providerName.trim().toLowerCase();
+    final String svcLower = serviceName.trim().toLowerCase();
+    final bool showProviderRow = provLower.isNotEmpty &&
+        !svcLower.contains(provLower) &&
+        provLower != 'my_bookings.default_staff'.tr().toLowerCase();
+
+    final String statusLower = status.toLowerCase();
+    final Color statusBadgeColor = isAwaitingPayment
+        ? const Color(0xFFF59E0B)
+        : (statusLower == 'confirmed' || statusLower == 'accepted' || statusLower == 'checked_in' || statusLower == 'in_progress')
+            ? const Color(0xFF10B981)
+            : (statusLower == 'disputed' ? const Color(0xFFEF4444) : const Color(0xFF2196F3));
+    final String statusBadgeLabel = isAwaitingPayment
+        ? 'my_bookings.status_pending'.tr()
+        : (statusLower == 'confirmed' || statusLower == 'accepted')
+            ? 'my_bookings.status_confirmed'.tr()
+            : (statusLower == 'checked_in' || statusLower == 'in_progress')
+                ? 'my_bookings.status_checked_in'.tr()
+                : (statusLower == 'disputed'
+                    ? 'my_bookings.dispute_in_progress'.tr()
+                    : 'my_bookings.status_pending'.tr());
 
     return Container(
       decoration: BoxDecoration(
@@ -2574,6 +2594,23 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                                   fontSize: 10,
                                   fontWeight: FontWeight.w900,
                                 ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: statusBadgeColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(color: statusBadgeColor.withValues(alpha: 0.32)),
+                            ),
+                            child: Text(
+                              statusBadgeLabel,
+                              style: TextStyle(
+                                color: statusBadgeColor,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
@@ -2636,89 +2673,68 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
               children: [
                 Row(
                   children: [
-                    HugeIcon(icon: HugeIcons.strokeRoundedScissor, size: 13, color: const Color(0xFF2196F3)),
+                    const HugeIcon(icon: HugeIcons.strokeRoundedTicket01, size: 14, color: Color(0xFF2196F3)),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'my_bookings.service_booked'.tr(args: [serviceName]),
+                        serviceName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white.withValues(alpha: 0.9) : Colors.black87,
+                          color: isDark ? Colors.white.withValues(alpha: 0.92) : Colors.black87,
                         ),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    const HugeIcon(icon: HugeIcons.strokeRoundedUser, size: 13, color: Colors.grey),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'my_bookings.provider_assigned'.tr(args: [providerName]),
+                    if (!showProviderRow) ...[
+                      const SizedBox(width: 8),
+                      Text(
+                        item['totalPrice'] ?? '',
                         style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w500,
-                          color: isDark ? Colors.white60 : Colors.grey[700],
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0097A7),
                         ),
                       ),
-                    ),
-                    Text(
-                      item['totalPrice'] ?? '',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0097A7),
-                      ),
-                    ),
+                    ],
                   ],
                 ),
+                if (showProviderRow) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const HugeIcon(icon: HugeIcons.strokeRoundedUser, size: 13, color: Colors.grey),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'my_bookings.provider_assigned'.tr(args: [providerName]),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: isDark ? Colors.white60 : Colors.grey[700],
+                          ),
+                        ),
+                      ),
+                      Text(
+                        item['totalPrice'] ?? '',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0097A7),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
 
-          // --- SPECIAL REQUEST (IF ANY) ---
-          if (specialRequest != null && specialRequest.trim().isNotEmpty) ...[
+          // Awaiting Payment banner (only shown when unpaid)
+          if (isAwaitingPayment) ...[
             Container(
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.amber.withValues(alpha: isDark ? 0.08 : 0.06),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.amber.withValues(alpha: isDark ? 0.2 : 0.15),
-                ),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  HugeIcon(
-                    icon: HugeIcons.strokeRoundedNote,
-                    size: 13,
-                    color: Colors.amber[700] ?? Colors.amber,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'my_bookings.special_request'.tr(args: [specialRequest]),
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: isDark ? Colors.amber.shade200 : Colors.amber.shade900,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-
-          // Reactive Step Progress Tracker (or Awaiting Payment banner)
-          if (isAwaitingPayment)
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 16.0),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
                 color: const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.14 : 0.10),
@@ -2747,13 +2763,8 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                   ),
                 ],
               ),
-            )
-          else
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0),
-              child: _buildMiniProgressTracker(status, isDark),
             ),
-          const SizedBox(height: 12),
+          ],
           Divider(height: 1, color: isDark ? Colors.white10 : Colors.grey[200]),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),

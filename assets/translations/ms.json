@@ -1574,6 +1574,7 @@
     "status_disputed": "Pertikaian",
     "status_cancelled": "Dibatalkan",
     "status_confirmed": "Disahkan",
+    "status_checked_in": "Daftar Masuk",
     "dispute_notice": "Aduan pertikaian sedang disiasat oleh Sokongan Ngam",
     "dispute_in_progress": "Dalam Pertikaian",
     "reschedule_title": "Ubah Tarikh & Masa Tempahan",
