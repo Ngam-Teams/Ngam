@@ -2171,7 +2171,9 @@
       "hardware_store": "Perkakasan & Bahan Binaan",
       "furniture_decor": "Perabot & Hiasan Rumah",
       "baby_toy_shop": "Bayi & Mainan",
-      "cosmetics_store": "Kosmetik & Penjagaan Kulit"
+      "cosmetics_store": "Kosmetik & Penjagaan Kulit",
+      "sports_complex": "Kompleks Sukan",
+      "event_hall": "Dewan Majlis"
     }
   },
   "global_cart": {

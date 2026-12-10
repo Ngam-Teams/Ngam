@@ -2171,7 +2171,9 @@
       "hardware_store": "Hardware & Building",
       "furniture_decor": "Furniture & Decor",
       "baby_toy_shop": "Baby & Toys",
-      "cosmetics_store": "Cosmetics & Skincare"
+      "cosmetics_store": "Cosmetics & Skincare",
+      "sports_complex": "Sports Complex",
+      "event_hall": "Event Hall"
     }
   },
   "global_cart": {

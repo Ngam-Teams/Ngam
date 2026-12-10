@@ -1,8 +1,8 @@
 {
-  "version": "1.0.277",
-  "build_number": 250,
-  "released_at": "2026-12-10T11:18:12Z",
+  "version": "1.0.278",
+  "build_number": 251,
+  "released_at": "2026-12-10T11:28:22Z",
   "changelog": [
-    "Besarkan dan pangkas ketat ikon 3D Clay Automotif & Kecantikan supaya saiz visual 1:1 sama besar dengan ikon clay lain"
+    "Tambah sub-kategori Kompleks Sukan (sports_complex) & Dewan Majlis (event_hall) dalam Explore Categories supaya 100% sama (70/70) dengan Ngam Business"
   ]
 }

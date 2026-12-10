@@ -551,6 +551,13 @@ class NgamCategoryCatalog {
           synonyms: ['pickleball_court', 'pickleball', 'tenis', 'tennis', 'padel'],
         ),
         NgamSubCategory(
+          id: 'sports_complex',
+          groupId: 'sports',
+          titleKey: 'category_explore.items.sports_complex',
+          icon: HugeIcons.strokeRoundedChampion,
+          synonyms: ['sports_complex', 'sports', 'complex', 'kompleks', 'arena', 'sukan', 'futsal', 'badminton', 'padang', 'field'],
+        ),
+        NgamSubCategory(
           id: 'fitness_gym',
           groupId: 'sports',
           titleKey: 'category_explore.items.fitness_gym',
@@ -659,6 +666,13 @@ class NgamCategoryCatalog {
           titleKey: 'category_explore.items.coworking_space',
           icon: HugeIcons.strokeRoundedHome01,
           synonyms: ['coworking_space', 'coworking', 'ruang kerja', 'office'],
+        ),
+        NgamSubCategory(
+          id: 'event_hall',
+          groupId: 'professional',
+          titleKey: 'category_explore.items.event_hall',
+          icon: HugeIcons.strokeRoundedBuilding03,
+          synonyms: ['event_hall', 'dewan', 'hall', 'majlis', 'kahwin', 'event', 'wedding', 'kanopi', 'pelamin'],
         ),
       ],
     ),
