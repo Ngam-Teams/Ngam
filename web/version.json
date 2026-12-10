@@ -1,8 +1,8 @@
 {
-  "version": "1.0.286",
-  "build_number": 259,
-  "released_at": "2026-12-10T15:26:30Z",
+  "version": "1.0.287",
+  "build_number": 260,
+  "released_at": "2026-12-10T16:56:33Z",
   "changelog": [
-    "Ganti tab switcher tempahan dengan header breadcrumb atas (Stay > Add-ons > Confirm) berfasa pudar, matikan popup toast baucar automatik, dan kemaskan tajuk pemilih bilik/gelanggang dengan ikon + lencana Maks + l10n penuh"
+    "Kemaskan aliran tempahan penginapan: buang kad Tetamu berulang & subjudul kalendar/tetamu, alih lencana Max ke kad Guests & Rooms, ganti teks panjang tarikh keluar dengan dash (—), alih Special Requests ke Add-ons serta Price Breakdown & Arrival Time ke Confirm"
   ]
 }

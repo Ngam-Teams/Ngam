@@ -2654,79 +2654,47 @@ class _BookingsViewState extends State<BookingsView> {
                                     _buildPreselectedServicePill(isDark),
                                     const SizedBox(height: 14),
                                   ],
-                                  Builder(
-                                    builder: (context) {
-                                      final int? maxCap = _currentStep == 0
-                                          ? (_isOvernightBooking
-                                              ? int.tryParse(activeStaff['max_guests'] ?? '')
-                                              : (_isFacilityBooking
-                                                  ? int.tryParse(activeStaff['max_players'] ?? '')
-                                                  : null))
-                                          : null;
-                                      return Row(
-                                        children: [
-                                          Container(
-                                            width: 32,
-                                            height: 32,
-                                            decoration: BoxDecoration(
-                                              color: _accentPrimary.withValues(alpha: 0.14),
-                                              borderRadius: BorderRadius.circular(10),
-                                            ),
-                                            child: Center(
-                                              child: HugeIcon(
-                                                icon: _providerSummaryIcon,
-                                                size: 16,
-                                                color: _accentPrimary,
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 32,
+                                        height: 32,
+                                        decoration: BoxDecoration(
+                                          color: _accentPrimary.withValues(alpha: 0.14),
+                                          borderRadius: BorderRadius.circular(10),
+                                        ),
+                                        child: Center(
+                                          child: HugeIcon(
+                                            icon: _providerSummaryIcon,
+                                            size: 16,
+                                            color: _accentPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: AnimatedSwitcher(
+                                          duration: const Duration(milliseconds: 240),
+                                          child: Align(
+                                            key: ValueKey<String>(_pageTitle),
+                                            alignment: Alignment.centerLeft,
+                                            child: Text(
+                                              _pageTitle,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: -0.2,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF0F172A),
                                               ),
                                             ),
                                           ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: AnimatedSwitcher(
-                                              duration: const Duration(milliseconds: 240),
-                                              child: Align(
-                                                key: ValueKey<String>(_pageTitle),
-                                                alignment: Alignment.centerLeft,
-                                                child: Text(
-                                                  _pageTitle,
-                                                  maxLines: 1,
-                                                  overflow: TextOverflow.ellipsis,
-                                                  style: TextStyle(
-                                                    fontSize: 16,
-                                                    fontWeight: FontWeight.w800,
-                                                    letterSpacing: -0.2,
-                                                    color: isDark
-                                                        ? Colors.white
-                                                        : const Color(0xFF0F172A),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          if (maxCap != null && maxCap > 0) ...[
-                                            const SizedBox(width: 8),
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                              decoration: BoxDecoration(
-                                                color: _accentPrimary.withValues(alpha: 0.14),
-                                                borderRadius: BorderRadius.circular(99),
-                                                border: Border.all(
-                                                  color: _accentPrimary.withValues(alpha: 0.30),
-                                                ),
-                                              ),
-                                              child: Text(
-                                                'booking.max_capacity'.tr(args: ['$maxCap']),
-                                                style: TextStyle(
-                                                  color: _accentPrimary,
-                                                  fontSize: 11.5,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ],
-                                      );
-                                    },
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                   const SizedBox(height: 12),
                                   AnimatedSwitcher(
@@ -4527,16 +4495,6 @@ class _BookingsViewState extends State<BookingsView> {
                     maxGuestsPerUnit: maxGuestsPerUnit,
                     maxUnits: maxUnits,
                   ),
-                  if (wkday > 0) ...[
-                    const SizedBox(height: 14),
-                    _buildStayPriceBreakdownCard(
-                      isDark: isDark,
-                      weekdayRate: wkday,
-                      weekendRate: wkend,
-                    ),
-                  ],
-                  const SizedBox(height: 14),
-                  _buildStaySpecialRequestsCard(isDark: isDark),
                 ],
               );
             },
@@ -4983,9 +4941,8 @@ class _BookingsViewState extends State<BookingsView> {
           _buildTimeFirstCourtSelector(isDark),
         ],
 
-        // 5. Pax / Pets & Nights section for Hospitality, Pet Hotel, Dining & Facility
-        if (_isOvernightBooking ||
-            _bookingType == BookingType.dining ||
+        // 5. Pax / Pets section for Dining & Facility (Overnight uses dedicated Guests & Rooms card)
+        if (_bookingType == BookingType.dining ||
             _bookingType == BookingType.facility) ...[
           const SizedBox(height: 18),
           _buildGlassBox(
@@ -5874,15 +5831,42 @@ class _BookingsViewState extends State<BookingsView> {
             ],
           ),
         ),
+        if (_isOvernightBooking) ...[
+          const SizedBox(height: 14),
+          _buildStaySpecialRequestsCard(
+            isDark: isDark,
+            showArrivalTime: false,
+            showRequests: true,
+          ),
+        ],
       ],
     );
   }
 
   Widget _buildStepThreeCheckout(bool isDark, Map<String, String> staff) {
+    final r = _selectedRoomMap;
+    final double wkday = double.tryParse(r?['night_rate'] ?? '') ?? 0.0;
+    final double wkend = double.tryParse(r?['weekend_rate'] ?? '') ?? 0.0;
     return Column(
       key: const ValueKey(2),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_isOvernightBooking) ...[
+          if (wkday > 0) ...[
+            _buildStayPriceBreakdownCard(
+              isDark: isDark,
+              weekdayRate: wkday,
+              weekendRate: wkend,
+            ),
+            const SizedBox(height: 12),
+          ],
+          _buildStaySpecialRequestsCard(
+            isDark: isDark,
+            showArrivalTime: true,
+            showRequests: false,
+          ),
+          const SizedBox(height: 16),
+        ],
         Text(
           "booking.summary".tr(),
           style: TextStyle(
@@ -7067,22 +7051,31 @@ class _BookingsViewState extends State<BookingsView> {
               ),
               const SizedBox(width: 10),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'stay_booking_extra.guests_rooms_title'.tr(),
-                      style: TextStyle(
-                        color: textPrimary,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    Text(
-                      'stay_booking_extra.max_guests_hint'.tr(args: ['$maxGuestsPerUnit']),
-                      style: TextStyle(color: textSecondary, fontSize: 11),
-                    ),
-                  ],
+                child: Text(
+                  'stay_booking_extra.guests_rooms_title'.tr(),
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _accentPrimary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(
+                    color: _accentPrimary.withValues(alpha: 0.30),
+                  ),
+                ),
+                child: Text(
+                  'booking.max_capacity'.tr(args: ['$maxGuestsPerUnit']),
+                  style: TextStyle(
+                    color: _accentPrimary,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ],
@@ -7326,7 +7319,11 @@ class _BookingsViewState extends State<BookingsView> {
     );
   }
 
-  Widget _buildStaySpecialRequestsCard({required bool isDark}) {
+  Widget _buildStaySpecialRequestsCard({
+    required bool isDark,
+    bool showArrivalTime = true,
+    bool showRequests = true,
+  }) {
     final Color textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final Color textSecondary = isDark ? Colors.white60 : Colors.black54;
     const reqKeys = [
@@ -7348,13 +7345,17 @@ class _BookingsViewState extends State<BookingsView> {
           Row(
             children: [
               HugeIcon(
-                icon: HugeIcons.strokeRoundedNoteEdit,
+                icon: showArrivalTime && !showRequests
+                    ? HugeIcons.strokeRoundedClock01
+                    : HugeIcons.strokeRoundedNoteEdit,
                 size: 16,
                 color: _accentPrimary,
               ),
               const SizedBox(width: 8),
               Text(
-                'stay_booking_extra.special_requests_title'.tr(),
+                showArrivalTime && !showRequests
+                    ? 'stay_booking_extra.eta_label'.tr()
+                    : 'stay_booking_extra.special_requests_title'.tr(),
                 style: TextStyle(
                   color: textPrimary,
                   fontSize: 13.5,
@@ -7363,83 +7364,89 @@ class _BookingsViewState extends State<BookingsView> {
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            'stay_booking_extra.eta_label'.tr(),
-            style: TextStyle(color: textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600),
-          ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: etaOptions.map((eta) {
-              final active = _stayEta == eta;
-              return GestureDetector(
-                onTap: () => setState(() => _stayEta = eta),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: active
-                        ? _accentPrimary.withValues(alpha: 0.22)
-                        : (isDark
-                            ? Colors.white.withValues(alpha: 0.05)
-                            : Colors.black.withValues(alpha: 0.04)),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: active ? _accentPrimary : (isDark ? Colors.white12 : Colors.black12),
+          if (showArrivalTime) ...[
+            if (showRequests) ...[
+              const SizedBox(height: 10),
+              Text(
+                'stay_booking_extra.eta_label'.tr(),
+                style: TextStyle(color: textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600),
+              ),
+            ],
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: etaOptions.map((eta) {
+                final active = _stayEta == eta;
+                return GestureDetector(
+                  onTap: () => setState(() => _stayEta = eta),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? _accentPrimary.withValues(alpha: 0.22)
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.black.withValues(alpha: 0.04)),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: active ? _accentPrimary : (isDark ? Colors.white12 : Colors.black12),
+                      ),
+                    ),
+                    child: Text(
+                      eta,
+                      style: TextStyle(
+                        color: active ? _accentPrimary : textSecondary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                  child: Text(
-                    eta,
-                    style: TextStyle(
-                      color: active ? _accentPrimary : textSecondary,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
+                );
+              }).toList(),
+            ),
+          ],
+          if (showRequests) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: reqKeys.map((k) {
+                final active = _staySpecialRequests.contains(k);
+                return GestureDetector(
+                  onTap: () => setState(() {
+                    if (active) {
+                      _staySpecialRequests.remove(k);
+                    } else {
+                      _staySpecialRequests.add(k);
+                    }
+                  }),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? _accentPrimary.withValues(alpha: 0.22)
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.05)
+                              : Colors.black.withValues(alpha: 0.04)),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: active ? _accentPrimary : (isDark ? Colors.white12 : Colors.black12),
+                      ),
+                    ),
+                    child: Text(
+                      'stay_booking_extra.$k'.tr(),
+                      style: TextStyle(
+                        color: active ? _accentPrimary : textSecondary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: reqKeys.map((k) {
-              final active = _staySpecialRequests.contains(k);
-              return GestureDetector(
-                onTap: () => setState(() {
-                  if (active) {
-                    _staySpecialRequests.remove(k);
-                  } else {
-                    _staySpecialRequests.add(k);
-                  }
-                }),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: active
-                        ? _accentPrimary.withValues(alpha: 0.22)
-                        : (isDark
-                            ? Colors.white.withValues(alpha: 0.05)
-                            : Colors.black.withValues(alpha: 0.04)),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: active ? _accentPrimary : (isDark ? Colors.white12 : Colors.black12),
-                    ),
-                  ),
-                  child: Text(
-                    'stay_booking_extra.$k'.tr(),
-                    style: TextStyle(
-                      color: active ? _accentPrimary : textSecondary,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
+                );
+              }).toList(),
+            ),
+          ],
         ],
       ),
     );

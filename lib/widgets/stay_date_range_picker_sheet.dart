@@ -240,33 +240,14 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'booking.stay_dates_title'.tr(),
-                        style: TextStyle(
-                          color: textPrimary,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.2,
-                        ),
-                      ),
-                      const SizedBox(height: 1),
-                      Text(
-                        _endDate == null
-                            ? 'booking.stay_tap_checkout_hint'.tr()
-                            : 'booking.stay_date_range_sub'.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: _endDate == null ? softAccent : textSecondary,
-                          fontSize: 11,
-                          fontWeight:
-                              _endDate == null ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    'booking.stay_dates_title'.tr(),
+                    style: TextStyle(
+                      color: textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                    ),
                   ),
                 ),
                 TextButton(
@@ -399,12 +380,12 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
                       Text(
                         _endDate != null
                             ? DateFormat('EEE, d MMM').format(_endDate!)
-                            : 'booking.stay_tap_checkout_hint'.tr(),
+                            : '—',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: _endDate != null ? textPrimary : softAccent,
-                          fontSize: _endDate != null ? 13.5 : 11.5,
+                          color: _endDate != null ? textPrimary : textSecondary,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
