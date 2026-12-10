@@ -1,8 +1,8 @@
 {
-  "version": "1.0.287",
-  "build_number": 260,
-  "released_at": "2026-12-10T16:56:33Z",
+  "version": "1.0.288",
+  "build_number": 261,
+  "released_at": "2026-12-10T17:20:42Z",
   "changelog": [
-    "Kemaskan aliran tempahan penginapan: buang kad Tetamu berulang & subjudul kalendar/tetamu, alih lencana Max ke kad Guests & Rooms, ganti teks panjang tarikh keluar dengan dash (—), alih Special Requests ke Add-ons serta Price Breakdown & Arrival Time ke Confirm"
+    "Kemaskan kalendar & kad tempahan penginapan: kosongkan harga/tempoh lama di bar bawah sementara tarikh keluar belum dipilih, guna waktu daftar masuk/keluar sebenar premis, tukar bulatan (...) kepada ikon anak panah, alih tajuk Stay Dates & Guests & Rooms ke luar kad, dan ringkaskan tajuk kepada Select Unit"
   ]
 }

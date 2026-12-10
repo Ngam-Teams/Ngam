@@ -39,6 +39,7 @@ class StayScrollableCalendarCard extends StatefulWidget {
   final int monthsToShow;
   final int maxNights;
   final ValueChanged<StayDateRangeResult> onRangeChanged;
+  final ValueChanged<DateTime?>? onIncompleteStartSelected;
 
   const StayScrollableCalendarCard({
     super.key,
@@ -52,6 +53,7 @@ class StayScrollableCalendarCard extends StatefulWidget {
     required this.accentSecondary,
     required this.accentSoft,
     required this.onRangeChanged,
+    this.onIncompleteStartSelected,
     this.showAvailabilityBadge = false,
     this.isAvailable = true,
     this.isDateDisabled,
@@ -147,6 +149,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
         _startDate = date;
         _endDate = null;
       });
+      widget.onIncompleteStartSelected?.call(_startDate);
       return;
     }
 
@@ -160,6 +163,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
       setState(() {
         _endDate = date;
       });
+      widget.onIncompleteStartSelected?.call(null);
       widget.onRangeChanged(
         StayDateRangeResult(
           checkIn: _startDate,
@@ -173,6 +177,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
         _startDate = date;
         _endDate = null;
       });
+      widget.onIncompleteStartSelected?.call(_startDate);
     }
   }
 
@@ -183,6 +188,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
       _startDate = _today;
       _endDate = nextDay;
     });
+    widget.onIncompleteStartSelected?.call(null);
     widget.onRangeChanged(
       StayDateRangeResult(checkIn: _today, checkOut: nextDay, nights: 1),
     );
@@ -205,69 +211,75 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
         : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
     final bool showPrices = widget.weekdayRate > 0;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: borderColor),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.07),
-            blurRadius: 22,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // 1. Card Header: Title + Reset
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 12, 10),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: widget.accentColor.withValues(alpha: isDark ? 0.18 : 0.12),
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedCalendar03,
-                    size: 16,
-                    color: widget.accentColor,
-                  ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // 1. Outside Section Header: Icon + Stay Dates + Reset (matches Select Unit)
+        Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: widget.accentColor.withValues(alpha: isDark ? 0.18 : 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedCalendar03,
+                  size: 16,
+                  color: widget.accentColor,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'booking.stay_dates_title'.tr(),
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: -0.2,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _resetSelection,
-                  style: TextButton.styleFrom(
-                    foregroundColor: softAccent,
-                    minimumSize: Size.zero,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                  child: Text(
-                    'booking.stay_reset_dates'.tr(),
-                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
+              ),
             ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'booking.stay_dates_title'.tr(),
+                style: TextStyle(
+                  color: textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ),
+            TextButton(
+              onPressed: _resetSelection,
+              style: TextButton.styleFrom(
+                foregroundColor: softAccent,
+                minimumSize: Size.zero,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              child: Text(
+                'booking.stay_reset_dates'.tr(),
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: borderColor),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.07),
+                blurRadius: 22,
+                offset: const Offset(0, 8),
+              ),
+            ],
           ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 12),
 
-          // 2. Sticky Weekday Strip inside card (Airbnb style)
+              // 2. Sticky Weekday Strip inside card (Airbnb style)
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             child: Row(
@@ -353,16 +365,20 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
                     color: widget.accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
                     borderRadius: BorderRadius.circular(100),
                   ),
-                  child: Text(
-                    _endDate != null
-                        ? 'booking.nights_unit'.tr(args: ['$_nightsCount'])
-                        : '...',
-                    style: TextStyle(
-                      color: softAccent,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                  child: _endDate != null
+                      ? Text(
+                          'booking.nights_unit'.tr(args: ['$_nightsCount']),
+                          style: TextStyle(
+                            color: softAccent,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        )
+                      : HugeIcon(
+                          icon: HugeIcons.strokeRoundedArrowRight01,
+                          size: 14,
+                          color: softAccent,
+                        ),
                 ),
                 Expanded(
                   child: Column(
@@ -397,6 +413,8 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
           ),
         ],
       ),
+        ),
+      ],
     );
   }
 

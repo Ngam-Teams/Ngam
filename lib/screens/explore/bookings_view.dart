@@ -1060,6 +1060,7 @@ class _BookingsViewState extends State<BookingsView> {
   String _lastPaymentMethod = 'Bayar di Kedai (Tunai)';
   int _paxCount = 2;
   int _nightsCount = 1;
+  DateTime? _incompleteStayStart;
   int _stayAdults = 2;
   int _stayChildren = 0;
   int _stayRoomsCount = 1;
@@ -3413,8 +3414,11 @@ class _BookingsViewState extends State<BookingsView> {
 
   Widget _buildStickyBottomBar(bool isDark, Map<String, String> staff) {
     final double bottomPad = MediaQuery.of(context).padding.bottom;
+    final bool isStayRangePending = _isOvernightBooking && _incompleteStayStart != null;
     final String summaryText = _isOvernightBooking
-        ? '${_fmtShortDate(_selectedCalendarDate)} → ${_fmtShortDate(_checkOutDate)}'
+        ? (isStayRangePending
+            ? '${_fmtShortDate(_incompleteStayStart!)} → —'
+            : '${_fmtShortDate(_selectedCalendarDate)} → ${_fmtShortDate(_checkOutDate)}')
         : (_selectedTimeIndex >= 0 &&
                 _selectedTimeIndex < _times.length &&
                 _selectedDateIndex >= 0 &&
@@ -3423,7 +3427,9 @@ class _BookingsViewState extends State<BookingsView> {
             : 'booking.select_slot_hint'.tr());
 
     final String priceSummaryLine = _isOvernightBooking
-        ? 'RM$_totalPriceLabel • ${'booking.nights_unit'.tr(args: ['$_nightsCount'])}'
+        ? (isStayRangePending
+            ? '—'
+            : 'RM$_totalPriceLabel • ${'booking.nights_unit'.tr(args: ['$_nightsCount'])}')
         : (_isFacilityBooking
             ? 'RM$_totalPriceLabel • ${'booking.hours_unit'.tr(args: ['$_facilityDurationHours'])}'
             : 'RM$_totalPriceLabel • ~${_totalTime}m');
@@ -4466,14 +4472,22 @@ class _BookingsViewState extends State<BookingsView> {
                     checkOut: _checkOutDate,
                     weekdayRate: wkday,
                     weekendRate: wkend,
-                    checkInTime: _stayCheckInTime,
-                    checkOutTime: _stayCheckOutTime,
+                    checkInTime: (r?['check_in_time']?.toString().trim().isNotEmpty == true)
+                        ? r!['check_in_time'].toString().trim()
+                        : _stayCheckInTime,
+                    checkOutTime: (r?['check_out_time']?.toString().trim().isNotEmpty == true)
+                        ? r!['check_out_time'].toString().trim()
+                        : _stayCheckOutTime,
                     accentColor: _accentPrimary,
                     accentSecondary: _accentSecondary,
                     accentSoft: _stayProfile?.accentSoft ?? _accentPrimary,
                     isDateDisabled: _isOvernightNightBooked,
+                    onIncompleteStartSelected: (dt) {
+                      if (mounted) setState(() => _incompleteStayStart = dt);
+                    },
                     onRangeChanged: (result) {
                       setState(() {
+                        _incompleteStayStart = null;
                         _selectedCalendarDate = result.checkIn;
                         _displayedMonth =
                             DateTime(result.checkIn.year, result.checkIn.month, 1);
@@ -7028,59 +7042,67 @@ class _BookingsViewState extends State<BookingsView> {
     final Color textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final Color textSecondary = isDark ? Colors.white60 : Colors.black54;
 
-    return _buildGlassBox(
-      isDark: isDark,
-      radius: 22,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                  color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
-                  borderRadius: BorderRadius.circular(11),
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
                 child: HugeIcon(
                   icon: HugeIcons.strokeRoundedUserGroup,
                   size: 16,
                   color: _accentPrimary,
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'stay_booking_extra.guests_rooms_title'.tr(),
-                  style: TextStyle(
-                    color: textPrimary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'stay_booking_extra.guests_rooms_title'.tr(),
+                style: TextStyle(
+                  color: textPrimary,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: _accentPrimary.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(99),
-                  border: Border.all(
-                    color: _accentPrimary.withValues(alpha: 0.30),
-                  ),
-                ),
-                child: Text(
-                  'booking.max_capacity'.tr(args: ['$maxGuestsPerUnit']),
-                  style: TextStyle(
-                    color: _accentPrimary,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                  ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: _accentPrimary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(
+                  color: _accentPrimary.withValues(alpha: 0.30),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
+              child: Text(
+                'booking.max_capacity'.tr(args: ['$maxGuestsPerUnit']),
+                style: TextStyle(
+                  color: _accentPrimary,
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        _buildGlassBox(
+          isDark: isDark,
+          radius: 22,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           _buildStayCounterRow(
             isDark: isDark,
             label: 'stay_booking_extra.adults'.tr(),
@@ -7136,6 +7158,8 @@ class _BookingsViewState extends State<BookingsView> {
           ],
         ],
       ),
+        ),
+      ],
     );
   }
 
