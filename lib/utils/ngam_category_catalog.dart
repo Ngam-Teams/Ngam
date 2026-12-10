@@ -867,13 +867,16 @@ class NgamCategoryCatalog {
         .join(' ');
   }
 
-  /// Returns false for Stay properties with 0 active rooms or Court venues with
-  /// 0 active courts so unconfigured businesses are never counted or shown.
+  /// Returns false for unconfigured businesses across ALL categories:
+  /// - Stay properties with 0 active rooms
+  /// - Court venues with 0 active courts
+  /// - All other businesses (F&B, Retail, Beauty, Automotive, Health, Pets,
+  ///   Home Services, Education, Professional, etc.) with 0 active products/services.
   static bool isShopReadyForDiscovery(Map<String, dynamic> shop) {
     final oh = shop['operating_hours'];
-    if (oh is! Map) return true;
 
     if (matchesShop(shop, 'stay')) {
+      if (oh is! Map) return false;
       final rawRooms = oh['rooms'];
       if (rawRooms is! List || rawRooms.isEmpty) return false;
       return rawRooms.whereType<Map>().any((r) => r['is_active'] != false);
@@ -884,9 +887,14 @@ class NgamCategoryCatalog {
         bType == 'badminton_court' ||
         bType == 'pickleball_court' ||
         bType == 'sports_complex') {
+      if (oh is! Map) return false;
       final rawCourts = oh['courts'];
       if (rawCourts is! List || rawCourts.isEmpty) return false;
       return rawCourts.whereType<Map>().any((c) => c['is_active'] != false);
+    }
+
+    if (shop.containsKey('has_active_catalog')) {
+      return shop['has_active_catalog'] == true;
     }
 
     return true;

@@ -872,6 +872,18 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             .eq('status', 'active')
             .limit(120)
             .catchError((_) => <dynamic>[]),
+        client
+            .from('products')
+            .select('business_id')
+            .eq('is_active', true)
+            .limit(500)
+            .catchError((_) => <dynamic>[]),
+        client
+            .from('services')
+            .select('business_id')
+            .eq('is_active', true)
+            .limit(500)
+            .catchError((_) => <dynamic>[]),
       ]).timeout(const Duration(seconds: 7));
 
       final rawProducts = results[0] as List;
@@ -914,6 +926,29 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         if (bizId.isNotEmpty && op is Map) {
           opHoursByBiz[bizId] = Map<String, dynamic>.from(op);
         }
+      }
+
+      // Build set of businesses that have at least 1 active product or service
+      final Set<String> readyCatalogBizIds = {};
+      if (results.length > 4 && results[4] is List) {
+        for (final row in (results[4] as List).whereType<Map>()) {
+          final bid = row['business_id']?.toString() ?? '';
+          if (bid.isNotEmpty) readyCatalogBizIds.add(bid);
+        }
+      }
+      if (results.length > 5 && results[5] is List) {
+        for (final row in (results[5] as List).whereType<Map>()) {
+          final bid = row['business_id']?.toString() ?? '';
+          if (bid.isNotEmpty) readyCatalogBizIds.add(bid);
+        }
+      }
+      for (final shop in _nearbyShops) {
+        final sid = shop['id']?.toString() ?? '';
+        if (sid.isEmpty) continue;
+        if (opHoursByBiz.containsKey(sid)) {
+          shop['operating_hours'] = opHoursByBiz[sid];
+        }
+        shop['has_active_catalog'] = readyCatalogBizIds.contains(sid);
       }
 
       // 1. Aggregate active Sports / Futsal Courts into 1 Smart Venue Card per venue

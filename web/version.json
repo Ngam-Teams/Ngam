@@ -1,8 +1,8 @@
 {
-  "version": "1.0.280",
-  "build_number": 253,
-  "released_at": "2026-12-10T11:38:37Z",
+  "version": "1.0.281",
+  "build_number": 254,
+  "released_at": "2026-12-10T11:56:24Z",
   "changelog": [
-    "Baiki kiraan badge bilangan kedai pada Home Category Hub & Explore Categories supaya hanya mengira premis yang sudah siap setup bilik/gelanggang aktif"
+    "Tapis kedai yang belum lengkap setup untuk SEMUA kategori (Stays tanpa bilik, Sports tanpa gelanggang, dan F&B/Runcit/Servis tanpa produk atau servis aktif) daripada kiraan badge Home Hub & Explore Categories"
   ]
 }
