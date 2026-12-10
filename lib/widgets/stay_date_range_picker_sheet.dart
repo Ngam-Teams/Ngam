@@ -466,9 +466,9 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
             itemCount: totalCells,
             gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: 7,
-              mainAxisSpacing: 6,
+              mainAxisSpacing: 3,
               crossAxisSpacing: 0,
-              childAspectRatio: showPrices ? 0.94 : 1.12,
+              mainAxisExtent: showPrices ? 40 : 36,
             ),
             itemBuilder: (ctx, idx) {
               if (idx < firstWeekday - 1) return const SizedBox.shrink();
@@ -484,6 +484,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
                   hasRange && date.isAfter(_startDate) && date.isBefore(_endDate!);
               final isEndpoint = isStart || isEnd;
               final rate = showPrices ? _rateForDate(date) : 0.0;
+              final double pillSize = showPrices ? 36 : 34;
 
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -491,42 +492,45 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    // Seamless continuous range ribbon
+                    // Seamless continuous range ribbon (exact same height as endpoint circle)
                     if (isInRange)
-                      Positioned.fill(
-                        top: 2,
-                        bottom: 2,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: rangeBandColor,
-                            borderRadius: BorderRadius.horizontal(
-                              left: col == 0 ? const Radius.circular(20) : Radius.zero,
-                              right: col == 6 ? const Radius.circular(20) : Radius.zero,
-                            ),
+                      Container(
+                        height: pillSize,
+                        decoration: BoxDecoration(
+                          color: rangeBandColor,
+                          borderRadius: BorderRadius.horizontal(
+                            left: col == 0 ? Radius.circular(pillSize / 2) : Radius.zero,
+                            right: col == 6 ? Radius.circular(pillSize / 2) : Radius.zero,
                           ),
                         ),
                       )
                     else if (hasRange && isStart && col < 6)
-                      Positioned(
-                        top: 2,
-                        bottom: 2,
-                        right: 0,
-                        left: 18,
-                        child: Container(color: rangeBandColor),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: FractionallySizedBox(
+                          widthFactor: 0.5,
+                          child: Container(
+                            height: pillSize,
+                            color: rangeBandColor,
+                          ),
+                        ),
                       )
                     else if (hasRange && isEnd && col > 0)
-                      Positioned(
-                        top: 2,
-                        bottom: 2,
-                        left: 0,
-                        right: 18,
-                        child: Container(color: rangeBandColor),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: 0.5,
+                          child: Container(
+                            height: pillSize,
+                            color: rangeBandColor,
+                          ),
+                        ),
                       ),
 
                     // Crisp solid circular/pill endpoint (Airbnb style — zero neon blur)
                     Container(
-                      width: 38,
-                      height: 38,
+                      width: pillSize,
+                      height: pillSize,
                       decoration: BoxDecoration(
                         color: isEndpoint ? widget.accentColor : Colors.transparent,
                         shape: BoxShape.circle,

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.268",
-  "build_number": 241,
-  "released_at": "2026-12-10T03:28:24Z",
+  "version": "1.0.269",
+  "build_number": 242,
+  "released_at": "2026-12-10T03:40:12Z",
   "changelog": [
-    "Jadikan header atas Stays & Sports kekal melekat (sticky), tambah pil carian lipat-lekat bila skrol, dan himpunkan keputusan mengikut nama premis/kedai (1 kad setiap premis)"
+    "Baiki ketinggian jalur julat tarikh kalendar penginapan supaya sejajar 1:1 dengan bulatan tarikh (36px) dan rapatkan jarak antara baris tarikh supaya lebih padat"
   ]
 }
