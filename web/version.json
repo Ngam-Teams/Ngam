@@ -1,8 +1,8 @@
 {
-  "version": "1.0.271",
-  "build_number": 244,
-  "released_at": "2026-12-10T05:17:52Z",
+  "version": "1.0.272",
+  "build_number": 245,
+  "released_at": "2026-12-10T06:01:30Z",
   "changelog": [
-    "Papar berbilang kod PIN daftar masuk mengikut turutan ketibaan (Pintu Masuk Utama/Lobi, Pintu Bilik/Unit & Peti Kunci/Lockbox) dengan butang salinan 1-ketik masing-masing"
+    "Kemaskan kad Tempahan dalam Bookings & Orders (lencana status ringkas, butang Lihat Butiran, ketik kad buka butiran & ketik logo buka kedai)"
   ]
 }
