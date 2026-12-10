@@ -84,10 +84,45 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   String? _shopPhoneNumber;
   String? _shopAddress;
   DateTime? _bookingCreatedAt;
+  Map<String, dynamic> _checkinConfig = {};
+  int _checkinCardTab = 1; // 0 = Guide & Access, 1 = QR Code
 
   bool get _isAwaitingPayment =>
       _currentStatus.toLowerCase() == 'holding' &&
       (_displayPaymentStatus ?? '').toLowerCase() == 'pending';
+
+  bool get _isCheckinUnlocked {
+    final s = _currentStatus.toLowerCase().trim();
+    return s == 'confirmed' ||
+        s == 'ready' ||
+        s == 'checked_in' ||
+        s == 'in_progress' ||
+        s == 'completed';
+  }
+
+  Future<void> _loadCheckinConfig() async {
+    final sid = (widget.shopId ?? '').trim();
+    if (sid.isEmpty) return;
+    try {
+      final row = await Supabase.instance.client
+          .from('business_settings')
+          .select('operating_hours')
+          .eq('business_id', sid)
+          .maybeSingle();
+      final oh = row?['operating_hours'];
+      if (oh is Map && oh['checkin_config'] is Map) {
+        final cfg = Map<String, dynamic>.from(oh['checkin_config'] as Map);
+        final method = (cfg['method'] ?? '').toString().toLowerCase();
+        if (mounted && method.isNotEmpty) {
+          setState(() {
+            _checkinConfig = cfg;
+            // Auto-open Guide & Access tab for Self Check-in / Meet Host; QR for Reception
+            _checkinCardTab = (method == 'reception') ? 1 : 0;
+          });
+        }
+      }
+    } catch (_) {}
+  }
 
   double _parsePriceDouble(String raw) {
     final cleaned = raw.replaceAll(RegExp(r'[^0-9.]'), '');
@@ -108,6 +143,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     _displayPaymentMethod = widget.paymentMethod;
     _displayPaymentStatus = widget.paymentStatus;
     _fetchShopPhone();
+    _loadCheckinConfig();
 
     //  Realtime Supabase status sync with merchant
     _initRealtimeBookingStatusSync();
@@ -1347,6 +1383,9 @@ Disahkan melalui aplikasi *Ngam*.
                         final displayRef = NgamRef.isValid(widget.bookingId)
                             ? widget.bookingId.replaceAll('#', '').toUpperCase()
                             : NgamRef.booking(_resolvedBookingDbId ?? widget.bookingDbId ?? widget.bookingId);
+                        final hasGuide = _checkinConfig.isNotEmpty;
+                        final showGuideTab = hasGuide && _checkinCardTab == 0;
+
                         return Container(
                           width: double.infinity,
                           padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
@@ -1369,65 +1408,162 @@ Disahkan melalui aplikasi *Ngam*.
                           ),
                           child: Column(
                             children: [
-                              Text(
-                                'booking.checkin_qr_title'.tr(),
-                                style: TextStyle(
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'booking.checkin_qr_desc'.tr(),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                                ),
-                              ),
-                              const SizedBox(height: 14),
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.08),
-                                      blurRadius: 12,
-                                      offset: const Offset(0, 4),
-                                    ),
-                                  ],
-                                ),
-                                child: QrImageView(
-                                  data: qrData,
-                                  version: QrVersions.auto,
-                                  size: 160.0,
-                                  backgroundColor: Colors.white,
-                                  eyeStyle: const QrEyeStyle(
-                                    eyeShape: QrEyeShape.square,
-                                    color: Colors.black87,
-                                  ),
-                                  dataModuleStyle: const QrDataModuleStyle(
-                                    dataModuleShape: QrDataModuleShape.square,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              GestureDetector(
-                                onTap: () {
-                                  Clipboard.setData(ClipboardData(text: displayRef));
-                                  showGlassToast(
-                                    context,
-                                    'order_status.copy_ref_success'.tr(),
-                                    icon: HugeIcons.strokeRoundedCopy01,
-                                  );
-                                },
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                              // Combined 2-Tab Pill Switcher (Panduan & Akses | Kod QR)
+                              if (hasGuide) ...[
+                                Container(
+                                  padding: const EdgeInsets.all(4),
                                   decoration: BoxDecoration(
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.06)
+                                        : const Color(0xFFF1F5F9),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () => setState(() => _checkinCardTab = 0),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 180),
+                                            padding: const EdgeInsets.symmetric(vertical: 9),
+                                            decoration: BoxDecoration(
+                                              color: _checkinCardTab == 0
+                                                  ? (isDark ? const Color(0xFF8B5CF6) : const Color(0xFF7C3AED))
+                                                  : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                HugeIcon(
+                                                  icon: HugeIcons.strokeRoundedKey01,
+                                                  size: 14,
+                                                  color: _checkinCardTab == 0
+                                                      ? Colors.white
+                                                      : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  'checkin_guide.tab_guide'.tr(),
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: _checkinCardTab == 0
+                                                        ? Colors.white
+                                                        : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      Expanded(
+                                        child: GestureDetector(
+                                          onTap: () => setState(() => _checkinCardTab = 1),
+                                          child: AnimatedContainer(
+                                            duration: const Duration(milliseconds: 180),
+                                            padding: const EdgeInsets.symmetric(vertical: 9),
+                                            decoration: BoxDecoration(
+                                              color: _checkinCardTab == 1
+                                                  ? (isDark ? const Color(0xFF8B5CF6) : const Color(0xFF7C3AED))
+                                                  : Colors.transparent,
+                                              borderRadius: BorderRadius.circular(10),
+                                            ),
+                                            child: Row(
+                                              mainAxisAlignment: MainAxisAlignment.center,
+                                              children: [
+                                                HugeIcon(
+                                                  icon: HugeIcons.strokeRoundedQrCode,
+                                                  size: 14,
+                                                  color: _checkinCardTab == 1
+                                                      ? Colors.white
+                                                      : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                                                ),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  'checkin_guide.tab_qr'.tr(),
+                                                  style: TextStyle(
+                                                    fontSize: 12.5,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: _checkinCardTab == 1
+                                                        ? Colors.white
+                                                        : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+
+                              if (showGuideTab)
+                                _buildCheckinGuideContent(isDark)
+                              else ...[
+                                Text(
+                                  'booking.checkin_qr_title'.tr(),
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'booking.checkin_qr_desc'.tr(),
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(16),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(alpha: 0.08),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: QrImageView(
+                                    data: qrData,
+                                    version: QrVersions.auto,
+                                    size: 160.0,
+                                    backgroundColor: Colors.white,
+                                    eyeStyle: const QrEyeStyle(
+                                      eyeShape: QrEyeShape.square,
+                                      color: Colors.black87,
+                                    ),
+                                    dataModuleStyle: const QrDataModuleStyle(
+                                      dataModuleShape: QrDataModuleShape.square,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                GestureDetector(
+                                  onTap: () {
+                                    Clipboard.setData(ClipboardData(text: displayRef));
+                                    showGlassToast(
+                                      context,
+                                      'order_status.copy_ref_success'.tr(),
+                                      icon: HugeIcons.strokeRoundedCopy01,
+                                    );
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
                                     color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
@@ -1454,10 +1590,11 @@ Disahkan melalui aplikasi *Ngam*.
                                 ),
                               ),
                             ],
-                          ),
-                        );
-                      },
-                    ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                   ],
 
                   // 2. UNIVERSAL BOOKING & PAYMENT DETAILS CARD (1:1 OrderStatusTrackerScreen Template)
@@ -2335,6 +2472,351 @@ Disahkan melalui aplikasi *Ngam*.
               );
             }),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCheckinGuideContent(bool isDark) {
+    final String method = (_checkinConfig['method'] ?? 'reception').toString();
+    final String methodLabel = switch (method) {
+      'smart_lock' => 'checkin_guide.method_smart_lock'.tr(),
+      'lockbox' => 'checkin_guide.method_lockbox'.tr(),
+      'meet_host' => 'checkin_guide.method_meet_host'.tr(),
+      _ => 'checkin_guide.method_reception'.tr(),
+    };
+    final dynamic methodIcon = switch (method) {
+      'smart_lock' => HugeIcons.strokeRoundedLockPassword,
+      'lockbox' => HugeIcons.strokeRoundedKey01,
+      'meet_host' => HugeIcons.strokeRoundedUserCheck01,
+      _ => HugeIcons.strokeRoundedBuilding06,
+    };
+
+    if (!_isCheckinUnlocked) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFB300).withValues(alpha: isDark ? 0.10 : 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: const Color(0xFFFFB300).withValues(alpha: 0.30),
+          ),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFB300).withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+              ),
+              child: const Center(
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedLockPassword,
+                  color: Color(0xFFFFB300),
+                  size: 22,
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'checkin_guide.locked_title'.tr(),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isDark ? Colors.white : Colors.black87,
+                fontWeight: FontWeight.w800,
+                fontSize: 13.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'checkin_guide.locked_desc'.tr(),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isDark ? Colors.white60 : Colors.black54,
+                fontSize: 12,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final String overridePin = (_rawBookingMeta['checkin_access_code'] ?? '').toString().trim();
+    final String defaultPin = (_checkinConfig['access_code'] ?? '').toString().trim();
+    final String accessCode = overridePin.isNotEmpty ? overridePin : defaultPin;
+    final String roomNo = (_rawBookingMeta['checkin_room_no'] ?? '').toString().trim();
+    final String lockboxLocation = (_checkinConfig['lockbox_location'] ?? '').toString().trim();
+    final String instructions = (_checkinConfig['instructions'] ?? '').toString().trim();
+    final String wifiName = (_checkinConfig['wifi_name'] ?? '').toString().trim();
+    final String wifiPass = (_checkinConfig['wifi_password'] ?? '').toString().trim();
+    final String parkingInfo = (_checkinConfig['parking_info'] ?? '').toString().trim();
+
+    final String effectiveInstructions = instructions.isNotEmpty
+        ? instructions
+        : (method == 'meet_host'
+            ? 'checkin_guide.meet_host_default_hint'.tr()
+            : 'checkin_guide.reception_default_hint'.tr());
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Method badge
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.14 : 0.10),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: const Color(0xFF00E5FF).withValues(alpha: 0.28),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              HugeIcon(
+                icon: methodIcon,
+                color: const Color(0xFF00E5FF),
+                size: 15,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  methodLabel,
+                  style: const TextStyle(
+                    color: Color(0xFF00E5FF),
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (roomNo.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
+              ),
+            ),
+            child: Row(
+              children: [
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedDoor01,
+                  color: Color(0xFF00E5FF),
+                  size: 16,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  'checkin_guide.room_unit_label'.tr(),
+                  style: TextStyle(
+                    color: isDark ? Colors.white60 : Colors.black54,
+                    fontSize: 12,
+                  ),
+                ),
+                const Spacer(),
+                Text(
+                  roomNo,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black87,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (accessCode.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: accessCode));
+              showGlassToast(
+                context,
+                'checkin_guide.copied_toast'.tr(),
+                icon: HugeIcons.strokeRoundedCopy01,
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.12 : 0.08),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'checkin_guide.access_code_label'.tr(),
+                          style: TextStyle(
+                            color: isDark ? Colors.white60 : Colors.black54,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          accessCode,
+                          style: TextStyle(
+                            color: isDark ? Colors.white : Colors.black87,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 20,
+                            letterSpacing: 2.2,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF00E5FF).withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedCopy01,
+                      color: Color(0xFF00E5FF),
+                      size: 16,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        if (lockboxLocation.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _buildCheckinInfoRow(
+            isDark: isDark,
+            icon: HugeIcons.strokeRoundedKey01,
+            label: 'checkin_guide.lockbox_loc_label'.tr(),
+            value: lockboxLocation,
+          ),
+        ],
+        const SizedBox(height: 10),
+        _buildCheckinInfoRow(
+          isDark: isDark,
+          icon: HugeIcons.strokeRoundedInformationCircle,
+          label: 'checkin_guide.steps_label'.tr(),
+          value: effectiveInstructions,
+        ),
+        if (wifiName.isNotEmpty || wifiPass.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: wifiPass.isNotEmpty
+                ? () {
+                    Clipboard.setData(ClipboardData(text: wifiPass));
+                    showGlassToast(
+                      context,
+                      'checkin_guide.copied_toast'.tr(),
+                      icon: HugeIcons.strokeRoundedCopy01,
+                    );
+                  }
+                : null,
+            child: _buildCheckinInfoRow(
+              isDark: isDark,
+              icon: HugeIcons.strokeRoundedWifi01,
+              label: 'checkin_guide.wifi_label'.tr(),
+              value: [
+                if (wifiName.isNotEmpty) wifiName,
+                if (wifiPass.isNotEmpty) wifiPass,
+              ].join(' • '),
+              showCopyIcon: wifiPass.isNotEmpty,
+            ),
+          ),
+        ],
+        if (parkingInfo.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _buildCheckinInfoRow(
+            isDark: isDark,
+            icon: HugeIcons.strokeRoundedCar01,
+            label: 'checkin_guide.parking_label'.tr(),
+            value: parkingInfo,
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCheckinInfoRow({
+    required bool isDark,
+    required dynamic icon,
+    required String label,
+    required String value,
+    bool showCopyIcon = false,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: HugeIcon(
+              icon: icon,
+              color: const Color(0xFF00E5FF),
+              size: 16,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: isDark ? Colors.white54 : Colors.black54,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black87,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (showCopyIcon)
+            Padding(
+              padding: const EdgeInsets.only(left: 8, top: 2),
+              child: HugeIcon(
+                icon: HugeIcons.strokeRoundedCopy01,
+                color: isDark ? Colors.white54 : Colors.black45,
+                size: 15,
+              ),
+            ),
         ],
       ),
     );

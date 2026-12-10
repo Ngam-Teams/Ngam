@@ -2314,5 +2314,24 @@
     "book_court": "Tempah Gelanggang",
     "empty_title": "Tiada Gelanggang Kosong",
     "empty_desc": "Cuba pilih slot masa, jenis sukan atau tarikh lain."
+  },
+  "checkin_guide": {
+    "tab_guide": "Panduan & Akses",
+    "tab_qr": "Kod QR",
+    "method_reception": "Kaunter Resepsionis",
+    "method_smart_lock": "Self Check-in • Kunci Pintar",
+    "method_lockbox": "Self Check-in • Peti Kunci",
+    "method_meet_host": "Jumpa Hos Semasa Tiba",
+    "locked_title": "Panduan & Kod Akses Dikunci",
+    "locked_desc": "Demi keselamatan, kod PIN pintu, kod lockbox dan kata laluan WiFi akan dibuka secara automatik selepas hos mengesahkan tempahan anda.",
+    "access_code_label": "Kod PIN Pintu / Akses",
+    "room_unit_label": "No. Unit / Bilik Anda",
+    "lockbox_loc_label": "Lokasi Peti Kunci / Peti Surat",
+    "steps_label": "Langkah Daftar Masuk",
+    "wifi_label": "Akses WiFi",
+    "parking_label": "Parkir",
+    "copied_toast": "Berjaya disalin!",
+    "reception_default_hint": "Sila tunjukkan Kod QR Daftar Masuk atau ID Tempahan anda di kaunter resepsionis untuk mengambil kunci/kad bilik.",
+    "meet_host_default_hint": "Sila hubungi atau WhatsApp hos apabila anda tiba untuk serahan kunci."
   }
 }

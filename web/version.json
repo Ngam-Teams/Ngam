@@ -1,8 +1,8 @@
 {
-  "version": "1.0.269",
-  "build_number": 242,
-  "released_at": "2026-12-10T03:40:12Z",
+  "version": "1.0.270",
+  "build_number": 243,
+  "released_at": "2026-12-10T04:06:00Z",
   "changelog": [
-    "Baiki ketinggian jalur julat tarikh kalendar penginapan supaya sejajar 1:1 dengan bulatan tarikh (36px) dan rapatkan jarak antara baris tarikh supaya lebih padat"
+    "Tambah Kad Daftar Masuk 2-Tab (Panduan & Akses + Kod QR) untuk tempahan penginapan dengan kunci keselamatan automatik sebelum disahkan, salinan 1-ketik Kod PIN/Lockbox, WiFi, parkir & arahan tiba"
   ]
 }

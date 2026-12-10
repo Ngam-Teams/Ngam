@@ -2314,5 +2314,24 @@
     "book_court": "Book Court",
     "empty_title": "No Courts Available",
     "empty_desc": "Try picking another time slot, sport type, or date."
+  },
+  "checkin_guide": {
+    "tab_guide": "Check-in Guide",
+    "tab_qr": "QR Code",
+    "method_reception": "Reception Desk",
+    "method_smart_lock": "Self Check-in • Smart Lock",
+    "method_lockbox": "Self Check-in • Lockbox",
+    "method_meet_host": "Meet Host on Arrival",
+    "locked_title": "Check-in Guide & Access Code Locked",
+    "locked_desc": "For security, your door PIN, lockbox code, and WiFi details will unlock automatically once the host confirms your booking.",
+    "access_code_label": "Door PIN / Access Code",
+    "room_unit_label": "Assigned Unit / Room",
+    "lockbox_loc_label": "Lockbox / Mailbox Location",
+    "steps_label": "Arrival Instructions",
+    "wifi_label": "WiFi Access",
+    "parking_label": "Parking",
+    "copied_toast": "Copied to clipboard!",
+    "reception_default_hint": "Please present your Check-in QR Code or Booking ID at the reception desk to collect your room key/card.",
+    "meet_host_default_hint": "Please message or call the host when you arrive for key handover."
   }
 }
