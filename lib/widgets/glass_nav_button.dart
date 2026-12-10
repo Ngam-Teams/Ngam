@@ -402,6 +402,7 @@ class GlassNavButton extends StatelessWidget {
 class GlassTitlePill extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final Widget? leading;
   final bool? isDark;
   final bool centerTitle;
   final double height;
@@ -412,6 +413,7 @@ class GlassTitlePill extends StatelessWidget {
     super.key,
     required this.title,
     this.subtitle,
+    this.leading,
     this.isDark,
     this.centerTitle = true,
     this.height = 44.0,
@@ -429,6 +431,40 @@ class GlassTitlePill extends StatelessWidget {
         effectiveDark ? Colors.white70 : const Color(0xFF64748B);
     final bool hasSubtitle = subtitle != null && subtitle!.trim().isNotEmpty;
     final double effectiveHeight = hasSubtitle ? (height < 48.0 ? 48.0 : height) : height;
+
+    final textColumn = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: (centerTitle && leading == null)
+          ? CrossAxisAlignment.center
+          : CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: textPrimary,
+            fontSize: hasSubtitle ? 13.5 : 15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.2,
+          ),
+        ),
+        if (hasSubtitle) ...[
+          const SizedBox(height: 1),
+          Text(
+            subtitle!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: textSecondary,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ],
+    );
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(100),
@@ -457,39 +493,17 @@ class GlassTitlePill extends StatelessWidget {
               ),
             ],
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: centerTitle
-                ? CrossAxisAlignment.center
-                : CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: textPrimary,
-                  fontSize: hasSubtitle ? 13.5 : 15,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.2,
+          child: leading == null
+              ? textColumn
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    leading!,
+                    const SizedBox(width: 10),
+                    Flexible(child: textColumn),
+                  ],
                 ),
-              ),
-              if (hasSubtitle) ...[
-                const SizedBox(height: 1),
-                Text(
-                  subtitle!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ],
-          ),
         ),
       ),
     );

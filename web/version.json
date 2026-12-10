@@ -1,8 +1,8 @@
 {
-  "version": "1.0.264",
-  "build_number": 237,
-  "released_at": "2026-12-10T02:17:43Z",
+  "version": "1.0.265",
+  "build_number": 238,
+  "released_at": "2026-12-10T02:23:08Z",
   "changelog": [
-    "Tukar semua 11 ikon kategori utama dalam halaman Terokai Kategori (Explore Categories) kepada ikon 3D Clay lut sinar termasuk 5 ikon baharu (Runcit, Haiwan Peliharaan, Servis Rumah, Pendidikan & Profesional)"
+    "Seragamkan header halaman Sports & Courts serta Stays & Getaways dengan kapsul GlassTitlePill (ikon 3D Clay diikuti tajuk & subjudul) mengikut gaya halaman lain"
   ]
 }

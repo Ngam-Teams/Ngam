@@ -358,7 +358,7 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
               parent: BouncingScrollPhysics(),
             ),
             slivers: [
-              // Top Header with 3D Clay Sports Icon
+              // Top Header with 3D Clay Sports Icon inside GlassTitlePill
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
@@ -367,38 +367,23 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
                       GlassNavButton.back(
                         context: context,
                         isDark: isDark,
-                        size: 40,
-                        iconSize: 19,
-                      ),
-                      const SizedBox(width: 12),
-                      Image.asset(
-                        'assets/icons/clay/sports.png',
-                        width: 36,
-                        height: 36,
-                        fit: BoxFit.contain,
+                        size: 44,
+                        iconSize: 20,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'sports_hub.title'.tr(),
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
-                              ),
-                            ),
-                            Text(
-                              'sports_hub.subtitle'.tr(),
-                              style: TextStyle(
-                                color: textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
+                        child: GlassTitlePill(
+                          title: 'sports_hub.title'.tr(),
+                          subtitle: 'sports_hub.subtitle'.tr(),
+                          isDark: isDark,
+                          centerTitle: false,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                          leading: Image.asset(
+                            'assets/icons/clay/sports.png',
+                            width: 26,
+                            height: 26,
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       ),
                     ],
