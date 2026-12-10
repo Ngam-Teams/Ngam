@@ -1,7 +1,7 @@
 {
-  "version": "1.0.272",
-  "build_number": 245,
-  "released_at": "2026-12-10T06:01:30Z",
+  "version": "1.0.273",
+  "build_number": 246,
+  "released_at": "2026-12-10T08:21:00Z",
   "changelog": [
     "Tambah kotak shimmer skeleton tetap (118px) semasa memuatkan senarai bilik & gelanggang dalam halaman tempahan supaya kad tarikh tidak melompat ke bawah"
   ]
