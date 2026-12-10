@@ -181,25 +181,6 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
               profile: profile,
             ));
           }
-        } else {
-          // Fallback: represent business as a single stay unit if rooms not yet configured
-          units.add(_StayUnitCandidate(
-            business: biz,
-            room: {
-              'id': 'default_$bid',
-              'name': (biz['business_name'] ?? 'Penginapan').toString(),
-              'unit_mode': profile.prefersWholeUnit ? 'whole_unit' : 'room',
-              'max_guests': 4,
-              'units_count': 1,
-              'night_rate': 0,
-              'weekend_rate': 0,
-              'check_in_time': '15:00',
-              'check_out_time': '12:00',
-              'image_url': biz['business_cover_url'] ?? biz['business_logo_url'] ?? '',
-              'amenities': const <String>[],
-            },
-            profile: profile,
-          ));
         }
       }
 

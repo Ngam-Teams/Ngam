@@ -1,8 +1,8 @@
 {
-  "version": "1.0.278",
-  "build_number": 251,
-  "released_at": "2026-12-10T11:28:22Z",
+  "version": "1.0.279",
+  "build_number": 252,
+  "released_at": "2026-12-10T11:30:09Z",
   "changelog": [
-    "Tambah sub-kategori Kompleks Sukan (sports_complex) & Dewan Majlis (event_hall) dalam Explore Categories supaya 100% sama (70/70) dengan Ngam Business"
+    "Sembunyikan premis penginapan (Stays) & gelanggang sukan (Sports) yang belum menetapkan sebarang bilik/unit atau gelanggang daripada senarai carian supaya pelanggan tidak nampak kedai yang belum sedia"
   ]
 }

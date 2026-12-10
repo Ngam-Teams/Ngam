@@ -162,20 +162,6 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
             if (court['is_active'] == false) continue;
             courts.add(_CourtCandidate(business: biz, court: court));
           }
-        } else {
-          courts.add(_CourtCandidate(
-            business: biz,
-            court: {
-              'id': 'default_$bid',
-              'name': (biz['business_name'] ?? 'Court').toString(),
-              'hourly_rate': 0,
-              'night_rate': 0,
-              'night_start_hour': 19,
-              'is_indoor': true,
-              'has_led': true,
-              'image_url': biz['business_cover_url'] ?? biz['business_logo_url'] ?? '',
-            },
-          ));
         }
       }
 
