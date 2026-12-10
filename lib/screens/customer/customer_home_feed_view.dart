@@ -664,7 +664,9 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   int _getCategoryShopCount(String catKey) {
     if (_nearbyShops.isEmpty) return 0;
     return _nearbyShops
-        .where((shop) => NgamCategoryCatalog.matchesShop(shop, catKey))
+        .where((shop) =>
+            NgamCategoryCatalog.isShopReadyForDiscovery(shop) &&
+            NgamCategoryCatalog.matchesShop(shop, catKey))
         .length;
   }
 

@@ -70,7 +70,9 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
   int _countShops(String catId) {
     if (widget.shops.isEmpty) return 0;
     return widget.shops
-        .where((s) => NgamCategoryCatalog.matchesShop(s, catId))
+        .where((s) =>
+            NgamCategoryCatalog.isShopReadyForDiscovery(s) &&
+            NgamCategoryCatalog.matchesShop(s, catId))
         .length;
   }
 
