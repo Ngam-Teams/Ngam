@@ -3,6 +3,6 @@
   "build_number": 243,
   "released_at": "2026-12-10T04:06:00Z",
   "changelog": [
-    "Buang label merah/hijau Fully Booked & Available pada kalendar penginapan dan pudarkan terus tarikh yang sudah ditempah penuh supaya tidak boleh dipilih (gaya Airbnb)"
+    "Kod PIN, peti kunci & WiFi daftar masuk penginapan kini dibuka secara automatik mengikut masa yang ditetapkan hos (cth. 30 minit sebelum waktu daftar masuk) tanpa perlu tunggu sahkan manual"
   ]
 }

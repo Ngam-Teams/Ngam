@@ -91,13 +91,59 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
       _currentStatus.toLowerCase() == 'holding' &&
       (_displayPaymentStatus ?? '').toLowerCase() == 'pending';
 
-  bool get _isCheckinUnlocked {
+  bool get _isBookingActiveForCheckin {
     final s = _currentStatus.toLowerCase().trim();
-    return s == 'confirmed' ||
+    if (s == 'cancelled' || s == 'rejected' || s == 'no_show' || _isAwaitingPayment) {
+      return false;
+    }
+    final isPaid = (_displayPaymentStatus ?? '').toLowerCase() == 'paid';
+    return isPaid ||
+        s == 'confirmed' ||
         s == 'ready' ||
         s == 'checked_in' ||
         s == 'in_progress' ||
         s == 'completed';
+  }
+
+  DateTime? get _checkinUnlockDateTime {
+    final rawMinutes = _checkinConfig['unlock_before_minutes'];
+    final method = (_checkinConfig['method'] ?? 'reception').toString();
+    final int unlockBeforeMinutes = rawMinutes != null
+        ? (int.tryParse(rawMinutes.toString()) ?? 0)
+        : ((method == 'smart_lock' || method == 'lockbox') ? 30 : 0);
+    if (unlockBeforeMinutes <= 0) return null;
+
+    final rawDate = (_rawBookingMeta['booking_date'] ?? widget.date ?? '').toString().trim();
+    final parsedDate = DateTime.tryParse(rawDate.length >= 10 ? rawDate.substring(0, 10) : rawDate);
+    if (parsedDate == null) return null;
+
+    final rawTime = (_rawBookingMeta['booking_time'] ?? widget.time ?? '15:00').toString().trim();
+    int hour = 15;
+    int minute = 0;
+    final match = RegExp(r'(\d{1,2}):(\d{2})').firstMatch(rawTime);
+    if (match != null) {
+      hour = int.tryParse(match.group(1)!) ?? 15;
+      minute = int.tryParse(match.group(2)!) ?? 0;
+      if (rawTime.toUpperCase().contains('PM') && hour < 12) hour += 12;
+      if (rawTime.toUpperCase().contains('AM') && hour == 12) hour = 0;
+    }
+    final checkInAt = DateTime(parsedDate.year, parsedDate.month, parsedDate.day, hour, minute);
+    return checkInAt.subtract(Duration(minutes: unlockBeforeMinutes));
+  }
+
+  bool get _isWaitingForScheduledUnlock {
+    final s = _currentStatus.toLowerCase().trim();
+    if (s == 'checked_in' || s == 'in_progress' || s == 'completed') return false;
+    if (!_isBookingActiveForCheckin) return false;
+    final unlockAt = _checkinUnlockDateTime;
+    return unlockAt != null && DateTime.now().isBefore(unlockAt);
+  }
+
+  bool get _isCheckinUnlocked {
+    final s = _currentStatus.toLowerCase().trim();
+    if (s == 'checked_in' || s == 'in_progress' || s == 'completed') return true;
+    if (!_isBookingActiveForCheckin) return false;
+    return !_isWaitingForScheduledUnlock;
   }
 
   Future<void> _loadCheckinConfig() async {
@@ -2493,14 +2539,23 @@ Disahkan melalui aplikasi *Ngam*.
     };
 
     if (!_isCheckinUnlocked) {
+      final bool isScheduled = _isWaitingForScheduledUnlock;
+      final DateTime? unlockAt = _checkinUnlockDateTime;
+      final String formattedUnlock = unlockAt != null
+          ? DateFormat('d MMM, h:mm a').format(unlockAt)
+          : '';
+      final Color accentLock = isScheduled
+          ? const Color(0xFF00E5FF)
+          : const Color(0xFFFFB300);
+
       return Container(
         width: double.infinity,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFB300).withValues(alpha: isDark ? 0.10 : 0.08),
+          color: accentLock.withValues(alpha: isDark ? 0.10 : 0.08),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: const Color(0xFFFFB300).withValues(alpha: 0.30),
+            color: accentLock.withValues(alpha: 0.30),
           ),
         ),
         child: Column(
@@ -2509,20 +2564,24 @@ Disahkan melalui aplikasi *Ngam*.
               width: 44,
               height: 44,
               decoration: BoxDecoration(
-                color: const Color(0xFFFFB300).withValues(alpha: 0.16),
+                color: accentLock.withValues(alpha: 0.16),
                 shape: BoxShape.circle,
               ),
-              child: const Center(
+              child: Center(
                 child: HugeIcon(
-                  icon: HugeIcons.strokeRoundedLockPassword,
-                  color: Color(0xFFFFB300),
+                  icon: isScheduled
+                      ? HugeIcons.strokeRoundedClock01
+                      : HugeIcons.strokeRoundedLockPassword,
+                  color: accentLock,
                   size: 22,
                 ),
               ),
             ),
             const SizedBox(height: 10),
             Text(
-              'checkin_guide.locked_title'.tr(),
+              isScheduled
+                  ? 'checkin_guide.scheduled_title'.tr()
+                  : 'checkin_guide.locked_title'.tr(),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white : Colors.black87,
@@ -2532,7 +2591,9 @@ Disahkan melalui aplikasi *Ngam*.
             ),
             const SizedBox(height: 6),
             Text(
-              'checkin_guide.locked_desc'.tr(),
+              isScheduled && formattedUnlock.isNotEmpty
+                  ? 'checkin_guide.scheduled_desc'.tr(args: [formattedUnlock])
+                  : 'checkin_guide.locked_desc'.tr(),
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white60 : Colors.black54,

@@ -2332,6 +2332,8 @@
     "parking_label": "Parkir",
     "copied_toast": "Berjaya disalin!",
     "reception_default_hint": "Sila tunjukkan Kod QR Daftar Masuk atau ID Tempahan anda di kaunter resepsionis untuk mengambil kunci/kad bilik.",
-    "meet_host_default_hint": "Sila hubungi atau WhatsApp hos apabila anda tiba untuk serahan kunci."
+    "meet_host_default_hint": "Sila hubungi atau WhatsApp hos apabila anda tiba untuk serahan kunci.",
+    "scheduled_title": "Dibuka Automatik Sebelum Daftar Masuk",
+    "scheduled_desc": "Kod PIN pintu, peti kunci & WiFi akan dibuka secara automatik pada {}."
   }
 }
