@@ -1,8 +1,8 @@
 {
-  "version": "1.0.282",
-  "build_number": 255,
-  "released_at": "2026-12-10T12:18:40Z",
+  "version": "1.0.283",
+  "build_number": 256,
+  "released_at": "2026-12-10T12:20:18Z",
   "changelog": [
-    "Tambah Galeri Foto Premis berlabel (Photo Tour + paparan skrin penuh ikut ruang/kawasan), kad Polisi Pembatalan & Deposit dalam butiran bilik, serta butang arah Google Maps & Waze dalam panduan daftar masuk"
+    "Tambah pil penunjuk ikon spesifikasi penuh (Bilangan Bilik, Jenis Katil, Tandas Dalam Bilik/Kongsi, Aircond, WiFi & Parkir) pada kad penginapan dalam Stay Discovery Hub"
   ]
 }

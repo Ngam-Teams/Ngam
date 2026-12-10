@@ -2380,6 +2380,13 @@
     "deposit_notice": "Refundable security deposit of RM{} collected at check-in",
     "open_maps": "Google Maps",
     "open_waze": "Waze",
-    "directions_label": "Directions to Property"
+    "directions_label": "Directions to Property",
+    "spec_bedrooms": "{} Bedrm",
+    "spec_bathrooms": "{} Bath",
+    "spec_ensuite": "Private Bath",
+    "spec_shared_bath": "Shared Bath",
+    "spec_ac": "Aircond",
+    "spec_wifi": "WiFi",
+    "spec_parking": "Parking"
   }
 }

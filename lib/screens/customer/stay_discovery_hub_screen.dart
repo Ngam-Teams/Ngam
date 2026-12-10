@@ -1054,7 +1054,83 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
+                  Builder(
+                    builder: (_) {
+                      final int bedrooms = (room['bedrooms'] as num?)?.toInt() ?? 0;
+                      final int bathrooms = (room['bathrooms'] as num?)?.toInt() ?? 0;
+                      final String bedType = (room['bed_type'] ?? '').toString().trim();
+                      final bool privateBath = room['private_bathroom'] != false;
+                      final List<String> ams = (room['amenities'] is List)
+                          ? (room['amenities'] as List).map((e) => e.toString().toLowerCase()).toList()
+                          : const [];
+                      final pills = <(dynamic, String)>[
+                        if (bedrooms > 0)
+                          (HugeIcons.strokeRoundedDoor01, 'stay_booking_extra.spec_bedrooms'.tr(args: ['$bedrooms'])),
+                        if (bedType.isNotEmpty)
+                          (HugeIcons.strokeRoundedBedDouble, bedType),
+                        if (bathrooms > 0)
+                          (
+                            HugeIcons.strokeRoundedBathtub01,
+                            bathrooms > 1
+                                ? 'stay_booking_extra.spec_bathrooms'.tr(args: ['$bathrooms'])
+                                : (privateBath
+                                    ? 'stay_booking_extra.spec_ensuite'.tr()
+                                    : 'stay_booking_extra.spec_shared_bath'.tr()),
+                          ),
+                        if (ams.contains('ac'))
+                          (HugeIcons.strokeRoundedSnow, 'stay_booking_extra.spec_ac'.tr()),
+                        if (ams.contains('wifi'))
+                          (HugeIcons.strokeRoundedWifi01, 'stay_booking_extra.spec_wifi'.tr()),
+                        if (ams.contains('parking'))
+                          (HugeIcons.strokeRoundedCar01, 'stay_booking_extra.spec_parking'.tr()),
+                      ];
+                      if (pills.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: pills.map((p) {
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.06)
+                                    : Colors.black.withValues(alpha: 0.04),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.black.withValues(alpha: 0.06),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  HugeIcon(
+                                    icon: p.$1,
+                                    size: 11.5,
+                                    color: const Color(0xFFA78BFA),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    p.$2,
+                                    style: TextStyle(
+                                      color: textSecondary,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

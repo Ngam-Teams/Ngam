@@ -2380,6 +2380,13 @@
     "deposit_notice": "Deposit keselamatan boleh pulang RM{} dikutip semasa daftar masuk",
     "open_maps": "Google Maps",
     "open_waze": "Waze",
-    "directions_label": "Arah ke Penginapan"
+    "directions_label": "Arah ke Penginapan",
+    "spec_bedrooms": "{} Bilik",
+    "spec_bathrooms": "{} Tandas",
+    "spec_ensuite": "Tandas Dalam Bilik",
+    "spec_shared_bath": "Tandas Kongsi",
+    "spec_ac": "Aircond",
+    "spec_wifi": "WiFi",
+    "spec_parking": "Parkir"
   }
 }
