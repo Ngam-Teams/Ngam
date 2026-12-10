@@ -1929,7 +1929,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
         chromaticAberration: 0.0,
       ),
       child: Container(
-        height: 42.0,
+        height: 44.0,
         padding: padding,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(50),
@@ -2042,7 +2042,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 isDark: isDark,
                 child: _buildNavbarGlassIconTap(
                   useWhiteIcon: useWhiteIcons,
-                  width: 42.0,
+                  width: 44.0,
                   icon: HugeIcons.strokeRoundedArrowLeft01,
                   onTap: () => Navigator.pop(context),
                 ),

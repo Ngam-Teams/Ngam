@@ -1,8 +1,8 @@
 {
-  "version": "1.0.266",
-  "build_number": 239,
-  "released_at": "2026-12-10T02:30:38Z",
+  "version": "1.0.267",
+  "build_number": 240,
+  "released_at": "2026-12-10T02:48:40Z",
   "changelog": [
-    "Baiki query Supabase halaman Sports & Courts serta Stays & Getaways (guna status = active & select * dengan fallback operating_hours) supaya gelanggang & penginapan dipaparkan, serta besarkan sedikit ikon 3D Clay header kepada 34x34"
+    "Seragamkan ketinggian semua butang navigasi atas, kapsul header GlassTitlePill (subjudul dirapatkan), dan butang Product Details kepada 44px"
   ]
 }

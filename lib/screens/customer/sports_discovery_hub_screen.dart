@@ -381,8 +381,8 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           leading: Image.asset(
                             'assets/icons/clay/sports.png',
-                            width: 34,
-                            height: 34,
+                            width: 30,
+                            height: 30,
                             fit: BoxFit.contain,
                           ),
                         ),

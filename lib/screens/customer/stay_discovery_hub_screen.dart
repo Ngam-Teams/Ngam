@@ -407,8 +407,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 14),
                           leading: Image.asset(
                             'assets/icons/clay/stay.png',
-                            width: 34,
-                            height: 34,
+                            width: 30,
+                            height: 30,
                             fit: BoxFit.contain,
                           ),
                         ),
