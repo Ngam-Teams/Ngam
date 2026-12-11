@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_popover_menu.dart';
+import '../../services/booking_notification_service.dart';
 import 'dart:async'; //  Needed for Timer
 import 'dart:ui';
 import 'package:flutter/material.dart';
@@ -182,7 +183,25 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     return !_isWaitingForScheduledUnlock;
   }
 
+  Timer? _unlockReminderTimer;
   List<Map<String, dynamic>> _stayRooms = [];
+
+  void _scheduleCheckinUnlockTimer() {
+    _unlockReminderTimer?.cancel();
+    if (!_isBookingActiveForCheckin) return;
+    final unlockAt = _checkinUnlockDateTime;
+    if (unlockAt == null) return;
+    final diff = unlockAt.difference(DateTime.now());
+    if (diff.isNegative || diff.inHours > 12) return;
+    _unlockReminderTimer = Timer(diff + const Duration(seconds: 1), () {
+      if (!mounted) return;
+      setState(() {});
+      BookingNotificationService.showBookingReminder(
+        shopName: widget.shopName,
+        time: _displayTime,
+      );
+    });
+  }
 
   Map<String, dynamic>? get _matchedStayRoom {
     if (_stayRooms.isEmpty) return null;
@@ -237,6 +256,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
               _checkinCardTab = (method == 'reception') ? 1 : 0;
             }
           });
+          _scheduleCheckinUnlockTimer();
         }
       }
     } catch (_) {}
@@ -634,6 +654,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     _statusSubscription?.cancel();
     _timer?.cancel();
     _paymentExpiryTimer?.cancel();
+    _unlockReminderTimer?.cancel();
     super.dispose();
   }
 
