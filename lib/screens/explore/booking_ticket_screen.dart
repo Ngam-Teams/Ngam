@@ -2895,6 +2895,74 @@ Disahkan melalui aplikasi *Ngam*.
           label: 'checkin_guide.steps_label'.tr(),
           value: effectiveInstructions,
         ),
+        ...() {
+          final depStr = (_rawBookingMeta['security_deposit'] ??
+                  matchedRoom?['security_deposit'] ??
+                  '')
+              .toString()
+              .trim();
+          final depVal = double.tryParse(depStr) ?? 0.0;
+          final now = DateTime.now();
+          final todayIso =
+              '${now.year.toString().padLeft(4, '0')}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+          final inDate = (_rawBookingDate ??
+                  _rawBookingMeta['booking_date'] ??
+                  _rawBookingMeta['check_in_date'] ??
+                  '')
+              .toString()
+              .trim();
+          final outDate = (_rawBookingMeta['check_out_date'] ?? '').toString().trim();
+          final isCheckInToday = inDate.startsWith(todayIso);
+          final isCheckOutToday = outDate.startsWith(todayIso);
+          return <Widget>[
+            if (depVal > 0) ...[
+              const SizedBox(height: 10),
+              _buildCheckinInfoRow(
+                isDark: isDark,
+                icon: HugeIcons.strokeRoundedShield01,
+                label: 'stay_booking_extra.policy_title'.tr(),
+                value: 'stay_booking_extra.security_deposit_note'
+                    .tr(args: [depStr]),
+              ),
+            ],
+            if (isCheckInToday || isCheckOutToday) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF00E5FF).withValues(alpha: isDark ? 0.12 : 0.09),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFF00E5FF).withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedNotification01,
+                      size: 16,
+                      color: Color(0xFF00E5FF),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        isCheckOutToday
+                            ? 'stay_booking_extra.checkout_today_reminder'.tr()
+                            : 'stay_booking_extra.checkin_today_reminder'.tr(),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : Colors.black87,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          height: 1.35,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ];
+        }(),
         if (wifiName.isNotEmpty || wifiPass.isNotEmpty) ...[
           const SizedBox(height: 10),
           GestureDetector(

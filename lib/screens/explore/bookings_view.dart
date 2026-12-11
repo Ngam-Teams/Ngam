@@ -1579,6 +1579,23 @@ class _BookingsViewState extends State<BookingsView> {
     final int roomUnits = (int.tryParse(staff['units_count'] ?? '1') ?? 1).clamp(1, 99);
     final String targetDate =
         "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
+    final blockedJson = (staff['blocked_dates_json'] ?? '').trim();
+    if (blockedJson.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(blockedJson);
+        if (decoded is List) {
+          for (final item in decoded) {
+            if (item is Map) {
+              final s = (item['start'] ?? '').toString().trim();
+              final e = (item['end'] ?? '').toString().trim();
+              if (s.isNotEmpty && e.isNotEmpty && targetDate.compareTo(s) >= 0 && targetDate.compareTo(e) <= 0) {
+                return true;
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
     final String targetTime = _stayCheckInTime;
 
     final int overlappingCount = _slotRows.where((b) {
@@ -2235,6 +2252,10 @@ class _BookingsViewState extends State<BookingsView> {
                 'units_count': '${unitsCount > 0 ? unitsCount : 1}',
                 if (availableUnits.isNotEmpty)
                   'unit_list_json': jsonEncode(availableUnits),
+                if (((m['security_deposit'] as num?)?.toDouble() ?? 0.0) > 0)
+                  'security_deposit': _fmtMoney((m['security_deposit'] as num).toDouble()),
+                if (m['blocked_dates'] is List && (m['blocked_dates'] as List).isNotEmpty)
+                  'blocked_dates_json': jsonEncode(m['blocked_dates']),
                 'check_in_time': checkInTime,
                 'check_out_time': checkOutTime,
                 'unit_mode': unitMode,
@@ -3997,6 +4018,8 @@ class _BookingsViewState extends State<BookingsView> {
         } catch (_) {}
         return const <String, dynamic>{};
       }(),
+      if (_isOvernightBooking && (staff['security_deposit'] ?? '').isNotEmpty)
+        'security_deposit': staff['security_deposit'],
       if (_stayProfile != null) 'stay_kind': _stayProfile!.id,
       if (staffId != null) 'staff_id': staffId,
       if (serviceId != null && serviceId.isNotEmpty) 'service_id': serviceId,

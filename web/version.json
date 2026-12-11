@@ -1,8 +1,8 @@
 {
-  "version": "1.0.292",
-  "build_number": 265,
-  "released_at": "2026-12-11T05:03:07Z",
+  "version": "1.0.293",
+  "build_number": 266,
+  "released_at": "2026-12-11T09:28:55Z",
   "changelog": [
-    "Sekat unit bilik yang sedang dalam pembersihan/selenggara daripada ditempah, auto-tetapkan No. Bilik & kod setiap unit, serta asingkan paparan Smart Lock vs Lockbox di tiket tempahan"
+    "Lumpuhkan tarikh yang disekat peniaga (Block Dates) pada kalendar penginapan, papar info Deposit Keselamatan dipulangkan dan sepanduk peringatan daftar masuk/keluar hari ini pada tiket"
   ]
 }
