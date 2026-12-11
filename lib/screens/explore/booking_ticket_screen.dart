@@ -196,7 +196,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     _unlockReminderTimer = Timer(diff + const Duration(seconds: 1), () {
       if (!mounted) return;
       setState(() {});
-      BookingNotificationService.showBookingReminder(
+      LocalNotificationService.showBookingReminder(
         shopName: widget.shopName,
         time: _displayTime,
       );
