@@ -2193,7 +2193,21 @@ class _BookingsViewState extends State<BookingsView> {
               final maxGuests = (m['max_guests'] as num?)?.toInt() ?? 2;
               final bedrooms = (m['bedrooms'] as num?)?.toInt() ?? 0;
               final bathrooms = (m['bathrooms'] as num?)?.toInt() ?? 0;
-              final unitsCount = (m['units_count'] as num?)?.toInt() ?? 1;
+              final rawUnitList = m['unit_list'] is List
+                  ? (m['unit_list'] as List)
+                      .whereType<Map>()
+                      .map((u) => Map<String, dynamic>.from(u))
+                      .toList()
+                  : const <Map<String, dynamic>>[];
+              final availableUnits = rawUnitList
+                  .where((u) => (u['status'] ?? 'available').toString() == 'available')
+                  .toList();
+              if (rawUnitList.isNotEmpty && availableUnits.isEmpty) {
+                continue; // All physical units are in cleaning/maintenance
+              }
+              final unitsCount = rawUnitList.isNotEmpty
+                  ? availableUnits.length
+                  : ((m['units_count'] as num?)?.toInt() ?? 1);
               final checkInTime = (m['check_in_time'] ?? '15:00').toString().trim();
               final checkOutTime = (m['check_out_time'] ?? '12:00').toString().trim();
               final unitMode = (m['unit_mode'] ?? 'room').toString().trim();
@@ -2219,6 +2233,8 @@ class _BookingsViewState extends State<BookingsView> {
                 'bedrooms': '$bedrooms',
                 'bathrooms': '$bathrooms',
                 'units_count': '${unitsCount > 0 ? unitsCount : 1}',
+                if (availableUnits.isNotEmpty)
+                  'unit_list_json': jsonEncode(availableUnits),
                 'check_in_time': checkInTime,
                 'check_out_time': checkOutTime,
                 'unit_mode': unitMode,
@@ -3960,6 +3976,27 @@ class _BookingsViewState extends State<BookingsView> {
       if (_isFacilityBooking && selectionId != null) 'court_id': selectionId,
       if (_isOvernightBooking) 'room_name': staff["name"],
       if (_isOvernightBooking && selectionId != null) 'room_id': selectionId,
+      if (_isOvernightBooking && (staff['unit_list_json'] ?? '').isNotEmpty) ...() {
+        try {
+          final decoded = jsonDecode(staff['unit_list_json']!);
+          if (decoded is List && decoded.isNotEmpty) {
+            final picked = decoded
+                .whereType<Map>()
+                .take(_stayRoomsCount)
+                .map((u) => Map<String, dynamic>.from(u))
+                .toList();
+            final roomNos = picked
+                .map((u) => (u['unit_no'] ?? '').toString().trim())
+                .where((s) => s.isNotEmpty)
+                .toList();
+            return <String, dynamic>{
+              'assigned_units': picked,
+              if (roomNos.isNotEmpty) 'checkin_room_no': roomNos.join(', '),
+            };
+          }
+        } catch (_) {}
+        return const <String, dynamic>{};
+      }(),
       if (_stayProfile != null) 'stay_kind': _stayProfile!.id,
       if (staffId != null) 'staff_id': staffId,
       if (serviceId != null && serviceId.isNotEmpty) 'service_id': serviceId,

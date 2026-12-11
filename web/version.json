@@ -1,8 +1,8 @@
 {
-  "version": "1.0.291",
-  "build_number": 264,
-  "released_at": "2026-12-11T04:12:37Z",
+  "version": "1.0.292",
+  "build_number": 265,
+  "released_at": "2026-12-11T05:03:07Z",
   "changelog": [
-    "Sokong paparan kod PIN & Lockbox khusus mengikut bilik yang ditempah (override kod lalai premis secara automatik)"
+    "Sekat unit bilik yang sedang dalam pembersihan/selenggara daripada ditempah, auto-tetapkan No. Bilik & kod setiap unit, serta asingkan paparan Smart Lock vs Lockbox di tiket tempahan"
   ]
 }

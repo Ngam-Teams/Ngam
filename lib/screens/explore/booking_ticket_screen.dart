@@ -2791,31 +2791,103 @@ Disahkan melalui aplikasi *Ngam*.
             code: mainEntranceCode,
           ),
         ],
-        if (accessCode.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          _buildCheckinCodeBox(
-            isDark: isDark,
-            label: 'checkin_guide.access_code_label'.tr(),
-            code: accessCode,
-          ),
-        ],
-        if (lockboxCode.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          _buildCheckinCodeBox(
-            isDark: isDark,
-            label: 'checkin_guide.lockbox_code_label'.tr(),
-            code: lockboxCode,
-          ),
-        ],
-        if (lockboxLocation.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          _buildCheckinInfoRow(
-            isDark: isDark,
-            icon: HugeIcons.strokeRoundedKey01,
-            label: 'checkin_guide.lockbox_loc_label'.tr(),
-            value: lockboxLocation,
-          ),
-        ],
+        ...() {
+          final assigned = _rawBookingMeta['assigned_units'] is List
+              ? (_rawBookingMeta['assigned_units'] as List)
+                  .whereType<Map>()
+                  .map((u) => Map<String, dynamic>.from(u))
+                  .toList()
+              : const <Map<String, dynamic>>[];
+          final widgets = <Widget>[];
+          if (method == 'smart_lock') {
+            final unitPins = assigned
+                .where((u) => (u['pin'] ?? '').toString().trim().isNotEmpty)
+                .toList();
+            if (unitPins.isNotEmpty && overridePin.isEmpty) {
+              for (final u in unitPins) {
+                final uNo = (u['unit_no'] ?? '').toString().trim();
+                final uPin = (u['pin'] ?? '').toString().trim();
+                widgets.add(const SizedBox(height: 10));
+                widgets.add(
+                  _buildCheckinCodeBox(
+                    isDark: isDark,
+                    label: uNo.isNotEmpty
+                        ? '${'checkin_guide.access_code_label'.tr()} • $uNo'
+                        : 'checkin_guide.access_code_label'.tr(),
+                    code: uPin,
+                  ),
+                );
+              }
+            } else if (accessCode.isNotEmpty) {
+              widgets.add(const SizedBox(height: 10));
+              widgets.add(
+                _buildCheckinCodeBox(
+                  isDark: isDark,
+                  label: 'checkin_guide.access_code_label'.tr(),
+                  code: accessCode,
+                ),
+              );
+            }
+          } else if (method == 'lockbox') {
+            final unitLockboxes = assigned
+                .where((u) =>
+                    (u['lockbox_code'] ?? '').toString().trim().isNotEmpty)
+                .toList();
+            if (unitLockboxes.isNotEmpty) {
+              for (final u in unitLockboxes) {
+                final uNo = (u['unit_no'] ?? '').toString().trim();
+                final uLb = (u['lockbox_code'] ?? '').toString().trim();
+                final uLoc = (u['lockbox_location'] ?? '').toString().trim();
+                widgets.add(const SizedBox(height: 10));
+                widgets.add(
+                  _buildCheckinCodeBox(
+                    isDark: isDark,
+                    label: uNo.isNotEmpty
+                        ? '${'checkin_guide.lockbox_code_label'.tr()} • $uNo'
+                        : 'checkin_guide.lockbox_code_label'.tr(),
+                    code: uLb,
+                  ),
+                );
+                if (uLoc.isNotEmpty) {
+                  widgets.add(const SizedBox(height: 8));
+                  widgets.add(
+                    _buildCheckinInfoRow(
+                      isDark: isDark,
+                      icon: HugeIcons.strokeRoundedKey01,
+                      label: uNo.isNotEmpty
+                          ? '${'checkin_guide.lockbox_loc_label'.tr()} • $uNo'
+                          : 'checkin_guide.lockbox_loc_label'.tr(),
+                      value: uLoc,
+                    ),
+                  );
+                }
+              }
+            } else {
+              if (lockboxCode.isNotEmpty) {
+                widgets.add(const SizedBox(height: 10));
+                widgets.add(
+                  _buildCheckinCodeBox(
+                    isDark: isDark,
+                    label: 'checkin_guide.lockbox_code_label'.tr(),
+                    code: lockboxCode,
+                  ),
+                );
+              }
+              if (lockboxLocation.isNotEmpty) {
+                widgets.add(const SizedBox(height: 10));
+                widgets.add(
+                  _buildCheckinInfoRow(
+                    isDark: isDark,
+                    icon: HugeIcons.strokeRoundedKey01,
+                    label: 'checkin_guide.lockbox_loc_label'.tr(),
+                    value: lockboxLocation,
+                  ),
+                );
+              }
+            }
+          }
+          return widgets;
+        }(),
         const SizedBox(height: 10),
         _buildCheckinInfoRow(
           isDark: isDark,
