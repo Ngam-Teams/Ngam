@@ -1,8 +1,6 @@
 {
-  "version": "1.0.300",
-  "build_number": 273,
-  "released_at": "2026-12-11T12:01:24Z",
-  "changelog": [
-    "Lencana Peniaga Disahkan (KYC) dan pembayaran memerlukan KYC disahkan"
-  ]
+  "version": "1.0.301",
+  "build_number": 274,
+  "released_at": "2026-12-11T16:07:14Z",
+  "changelog": "Keselamatan: kunci R2 dialih ke pelayan (presigned URL); KYC: persetujuan PDPA, lesen industri; emel wajib"
 }
