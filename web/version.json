@@ -1,8 +1,8 @@
 {
-  "version": "1.0.294",
-  "build_number": 267,
-  "released_at": "2026-12-11T09:29:28Z",
+  "version": "1.0.295",
+  "build_number": 268,
+  "released_at": "2026-12-11T09:38:24Z",
   "changelog": [
-    "Baiki ralat binaan dart:convert (jsonEncode/jsonDecode) dalam bookings_view.dart"
+    "Kira baki unit secara tepat apabila sebahagian unit disekat melalui Block Dates (hanya lumpuhkan tarikh apabila semua unit penuh)"
   ]
 }

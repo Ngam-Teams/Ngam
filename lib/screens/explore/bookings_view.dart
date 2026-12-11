@@ -1580,6 +1580,7 @@ class _BookingsViewState extends State<BookingsView> {
     final int roomUnits = (int.tryParse(staff['units_count'] ?? '1') ?? 1).clamp(1, 99);
     final String targetDate =
         "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
+    int blockedUnits = 0;
     final blockedJson = (staff['blocked_dates_json'] ?? '').trim();
     if (blockedJson.isNotEmpty) {
       try {
@@ -1590,7 +1591,7 @@ class _BookingsViewState extends State<BookingsView> {
               final s = (item['start'] ?? '').toString().trim();
               final e = (item['end'] ?? '').toString().trim();
               if (s.isNotEmpty && e.isNotEmpty && targetDate.compareTo(s) >= 0 && targetDate.compareTo(e) <= 0) {
-                return true;
+                blockedUnits += ((item['units'] as num?)?.toInt() ?? 1).clamp(1, 99);
               }
             }
           }
@@ -1613,7 +1614,7 @@ class _BookingsViewState extends State<BookingsView> {
       );
     }).length;
 
-    return overlappingCount >= roomUnits;
+    return (overlappingCount + blockedUnits) >= roomUnits;
   }
 
   /// Checks whether a booking starting at [timeStr] on [dateIndex] can fit
