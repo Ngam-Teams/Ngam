@@ -1,8 +1,8 @@
 {
-  "version": "1.0.290",
-  "build_number": 263,
-  "released_at": "2026-12-10T18:12:38Z",
+  "version": "1.0.291",
+  "build_number": 264,
+  "released_at": "2026-12-11T04:12:37Z",
   "changelog": [
-    "Baiki pepijat jadual masa buka kod akses (PIN/Lockbox) supaya kod kekal berkunci sehingga masa yang ditetapkan (30 minit / 1 jam / 2 jam / 24 jam sebelum daftar masuk)"
+    "Sokong paparan kod PIN & Lockbox khusus mengikut bilik yang ditempah (override kod lalai premis secara automatik)"
   ]
 }

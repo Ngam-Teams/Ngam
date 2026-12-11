@@ -182,6 +182,30 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     return !_isWaitingForScheduledUnlock;
   }
 
+  List<Map<String, dynamic>> _stayRooms = [];
+
+  Map<String, dynamic>? get _matchedStayRoom {
+    if (_stayRooms.isEmpty) return null;
+    final roomId = (_rawBookingMeta['room_id'] ?? '').toString().trim();
+    if (roomId.isNotEmpty) {
+      for (final r in _stayRooms) {
+        if ((r['id'] ?? '').toString().trim() == roomId) return r;
+      }
+    }
+    final roomName = (_rawBookingMeta['room_name'] ?? _displayProvider)
+        .toString()
+        .trim()
+        .toLowerCase();
+    if (roomName.isNotEmpty) {
+      for (final r in _stayRooms) {
+        if ((r['name'] ?? '').toString().trim().toLowerCase() == roomName) {
+          return r;
+        }
+      }
+    }
+    return null;
+  }
+
   Future<void> _loadCheckinConfig() async {
     final sid = (widget.shopId ?? '').trim();
     if (sid.isEmpty) return;
@@ -192,14 +216,26 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
           .eq('business_id', sid)
           .maybeSingle();
       final oh = row?['operating_hours'];
-      if (oh is Map && oh['checkin_config'] is Map) {
-        final cfg = Map<String, dynamic>.from(oh['checkin_config'] as Map);
+      if (oh is Map) {
+        final rawRooms = oh['rooms'];
+        final parsedRooms = rawRooms is List
+            ? rawRooms
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+            : <Map<String, dynamic>>[];
+        final cfg = oh['checkin_config'] is Map
+            ? Map<String, dynamic>.from(oh['checkin_config'] as Map)
+            : <String, dynamic>{};
         final method = (cfg['method'] ?? '').toString().toLowerCase();
-        if (mounted && method.isNotEmpty) {
+        if (mounted && (method.isNotEmpty || parsedRooms.isNotEmpty)) {
           setState(() {
-            _checkinConfig = cfg;
-            // Auto-open Guide & Access tab for Self Check-in / Meet Host; QR for Reception
-            _checkinCardTab = (method == 'reception') ? 1 : 0;
+            _stayRooms = parsedRooms;
+            if (method.isNotEmpty) {
+              _checkinConfig = cfg;
+              // Auto-open Guide & Access tab for Self Check-in / Meet Host; QR for Reception
+              _checkinCardTab = (method == 'reception') ? 1 : 0;
+            }
           });
         }
       }
@@ -2644,13 +2680,22 @@ Disahkan melalui aplikasi *Ngam*.
       );
     }
 
+    final matchedRoom = _matchedStayRoom;
     final String mainEntranceCode = (_checkinConfig['main_entrance_code'] ?? '').toString().trim();
     final String overridePin = (_rawBookingMeta['checkin_access_code'] ?? '').toString().trim();
+    final String roomPin = (matchedRoom?['access_code'] ?? '').toString().trim();
     final String defaultPin = (_checkinConfig['access_code'] ?? '').toString().trim();
-    final String accessCode = overridePin.isNotEmpty ? overridePin : defaultPin;
-    final String lockboxCode = (_checkinConfig['lockbox_code'] ?? '').toString().trim();
+    final String accessCode = overridePin.isNotEmpty
+        ? overridePin
+        : (roomPin.isNotEmpty ? roomPin : defaultPin);
+    final String roomLockboxCode = (matchedRoom?['lockbox_code'] ?? '').toString().trim();
+    final String defaultLockboxCode = (_checkinConfig['lockbox_code'] ?? '').toString().trim();
+    final String lockboxCode = roomLockboxCode.isNotEmpty ? roomLockboxCode : defaultLockboxCode;
     final String roomNo = (_rawBookingMeta['checkin_room_no'] ?? '').toString().trim();
-    final String lockboxLocation = (_checkinConfig['lockbox_location'] ?? '').toString().trim();
+    final String roomLockboxLocation = (matchedRoom?['lockbox_location'] ?? '').toString().trim();
+    final String defaultLockboxLocation = (_checkinConfig['lockbox_location'] ?? '').toString().trim();
+    final String lockboxLocation =
+        roomLockboxLocation.isNotEmpty ? roomLockboxLocation : defaultLockboxLocation;
     final String instructions = (_checkinConfig['instructions'] ?? '').toString().trim();
     final String wifiName = (_checkinConfig['wifi_name'] ?? '').toString().trim();
     final String wifiPass = (_checkinConfig['wifi_password'] ?? '').toString().trim();
