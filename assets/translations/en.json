@@ -1493,7 +1493,8 @@
     "stay_checkin_label": "Check-in",
     "stay_checkout_label": "Check-out",
     "stay_contact_price": "Contact Host",
-    "stay_weekend_rate_badge": "Weekend: RM{}"
+    "stay_weekend_rate_badge": "Weekend: RM{}",
+    "verified_badge": "Verified merchant"
   },
   "feed": {
     "title": "Ngam Feed",

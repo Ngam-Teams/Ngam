@@ -296,15 +296,28 @@ class _StoreInfoViewState extends State<StoreInfoView> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    shopName,
-                                    style: TextStyle(
-                                      color: textPrimary,
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          shopName,
+                                          style: TextStyle(
+                                            color: textPrimary,
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      if (shop['kyc_status'] == 'verified') ...[
+                                        const SizedBox(width: 6),
+                                        Tooltip(
+                                          message: 'store.verified_badge'.tr(),
+                                          child: const Icon(Icons.verified, color: Color(0xFF10B981), size: 18),
+                                        ),
+                                      ],
+                                    ],
                                   ),
                                   const SizedBox(height: 4),
                                   Text(

@@ -1493,7 +1493,8 @@
     "stay_checkin_label": "Daftar Masuk",
     "stay_checkout_label": "Daftar Keluar",
     "stay_contact_price": "Hubungi Tuan Rumah",
-    "stay_weekend_rate_badge": "Hujung minggu: RM{}"
+    "stay_weekend_rate_badge": "Hujung minggu: RM{}",
+    "verified_badge": "Peniaga disahkan"
   },
   "feed": {
     "title": "Ngam Feed",

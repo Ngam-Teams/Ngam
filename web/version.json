@@ -1,8 +1,8 @@
 {
-  "version": "1.0.299",
-  "build_number": 272,
-  "released_at": "2026-12-11T11:03:25Z",
+  "version": "1.0.300",
+  "build_number": 273,
+  "released_at": "2026-12-11T12:01:24Z",
   "changelog": [
-    "Baiki ralat binaan: guna LocalNotificationService dalam booking_ticket_screen.dart"
+    "Lencana Peniaga Disahkan (KYC) dan pembayaran memerlukan KYC disahkan"
   ]
 }
