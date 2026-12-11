@@ -1,8 +1,8 @@
 {
-  "version": "1.0.296",
-  "build_number": 269,
-  "released_at": "2026-12-11T10:07:00Z",
+  "version": "1.0.297",
+  "build_number": 270,
+  "released_at": "2026-12-11T10:31:30Z",
   "changelog": [
-    "Jadualkan notifikasi peringatan & buka kod PIN secara automatik tepat pada masa daftar masuk yang ditetapkan dalam tiket tempahan"
+    "Sorokkan kalendar tarikh, tetamu & butang Teruskan jika premis penginapan/sukan belum menetapkan sebarang bilik atau gelanggang"
   ]
 }

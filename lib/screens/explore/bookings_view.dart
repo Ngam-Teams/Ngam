@@ -3483,6 +3483,10 @@ class _BookingsViewState extends State<BookingsView> {
                     ? 'booking.submit_free'.tr()
                     : 'booking.submit_paid'.tr(args: [_totalPriceLabel]))));
 
+    if (_isUnconfiguredStayOrFacility) {
+      return const SizedBox.shrink();
+    }
+
     return ClipRRect(
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
@@ -4463,7 +4467,20 @@ class _BookingsViewState extends State<BookingsView> {
     );
   }
 
+  bool get _isUnconfiguredStayOrFacility =>
+      (_isOvernightBooking && _dbRoomsLoaded && _staffs.isEmpty) ||
+      (_isFacilityBooking && _dbCourtsLoaded && _staffs.isEmpty);
+
   Widget _buildStepOneTimeSelection(bool isDark) {
+    if (_isUnconfiguredStayOrFacility) {
+      return Column(
+        key: const ValueKey('unconfigured_empty'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildStaffSelector(isDark),
+        ],
+      );
+    }
     final l10n = AppLocalizations.of(context)!;
     final now = DateTime.now();
     final maxDate = now.add(const Duration(days: 89));
