@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
+import 'services/resilient_asset_loader.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -147,6 +148,7 @@ void main() async {
     EasyLocalization(
       supportedLocales: const [Locale('en'), Locale('ms')],
       path: 'assets/translations',
+      assetLoader: const ResilientAssetLoader(),
       fallbackLocale: const Locale('ms'),
       startLocale: initialLocale,
       useOnlyLangCode: true,
