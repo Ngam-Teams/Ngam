@@ -25,6 +25,7 @@ import '../shared/my_queue_ticket_screen.dart';
 import '../../services/chat_service.dart';
 import '../../services/store_membership_service.dart';
 import '../../utils/stay_profile_config.dart';
+import '../../widgets/stay_date_range_picker_sheet.dart';
 import '../../widgets/promo_claim_sheet.dart';
 import '../shared/chat_screen.dart';
 
@@ -138,7 +139,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         .map((e) => Map<String, dynamic>.from(e))
         .where((r) => r['is_active'] != false && (r['name'] ?? '').toString().trim().isNotEmpty)
         .toList();
-    if (widget.stayCheckIn != null) {
+    if (_stayCheckIn != null) {
       // Susun ikut kesesuaian: bilik tersedia pada tarikh carian dahulu (susunan asal dikekalkan)
       final avail = list.where(_isRoomAvailableForStayDates).toList();
       final unavail = list.where((r) => !_isRoomAvailableForStayDates(r)).toList();
@@ -147,12 +148,15 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     return list;
   }
 
-  // ── Ketersediaan bilik untuk tarikh carian (dibawa dari Stay Hub) ──
+  // ── Ketersediaan bilik untuk tarikh carian (dibawa dari Stay Hub atau dipilih terus) ──
   List<Map<String, dynamic>> _stayBookings = [];
+  DateTime? _stayCheckIn;
+  int _stayNights = 1;
+  int _stayGuests = 2;
 
   Future<void> _loadStayBookings() async {
     final bid = widget.shop['id']?.toString();
-    if (bid == null || widget.stayCheckIn == null) return;
+    if (bid == null || _stayCheckIn == null) return;
     try {
       final todayIso = DateTime.now().toIso8601String().substring(0, 10);
       final rows = await Supabase.instance.client
@@ -174,9 +178,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
   }
 
   bool _isRoomAvailableForStayDates(Map<String, dynamic> room) {
-    final ci = widget.stayCheckIn;
+    final ci = _stayCheckIn;
     if (ci == null) return true;
-    final nights = (widget.stayNights ?? 1).clamp(1, 30);
+    final nights = _stayNights;
     final roomId = (room['id'] ?? '').toString();
     final roomName = (room['name'] ?? '').toString().toLowerCase();
     final total = ((room['units_count'] as num?)?.toInt() ?? 1).clamp(1, 99);
@@ -224,7 +228,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
   Widget _buildAvailabilityWrapped(Map<String, dynamic> room, bool isDark, Color tp, Color ts) {
     final card = _buildStoreStayRoomCard(room, isDark, tp, ts);
-    if (widget.stayCheckIn == null || _isRoomAvailableForStayDates(room)) return card;
+    if (_stayCheckIn == null || _isRoomAvailableForStayDates(room)) return card;
     return Stack(
       children: [
         Opacity(opacity: 0.42, child: card),
@@ -247,10 +251,97 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     );
   }
 
+  void _openStayDatePicker() {
+    final profile = _stayProfile ?? StayProfileConfig.homestay;
+    final now = DateTime.now();
+    final initIn = _stayCheckIn ?? DateTime(now.year, now.month, now.day);
+    final initOut = initIn.add(Duration(days: _stayNights));
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        decoration: BoxDecoration(
+          color: Theme.of(ctx).brightness == Brightness.dark
+              ? const Color(0xFF131624)
+              : Colors.white,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: StayScrollableCalendarCard(
+            checkIn: initIn,
+            checkOut: initOut,
+            weekdayRate: 0,
+            weekendRate: 0,
+            checkInTime: '15:00',
+            checkOutTime: '12:00',
+            accentColor: profile.accentColor,
+            accentSecondary: profile.accentSecondary,
+            accentSoft: profile.accentSoft,
+            showAvailabilityBadge: false,
+            onRangeChanged: (res) {
+              Navigator.of(ctx).pop();
+              setState(() {
+                _stayCheckIn = res.checkIn;
+                _stayNights = res.nights;
+              });
+              _loadStayBookings();
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildStayDatesBanner(bool isDark, Color tp, Color ts) {
-    final ci = widget.stayCheckIn!;
-    final co = ci.add(Duration(days: (widget.stayNights ?? 1).clamp(1, 30)));
     final accent = (_stayProfile ?? StayProfileConfig.homestay).accentColor;
+    if (_stayCheckIn == null) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: isDark ? 0.12 : 0.07),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: accent.withValues(alpha: 0.30)),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.calendar_month_rounded, color: accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('stay_booking_extra.ask_dates_title'.tr(),
+                        style: TextStyle(color: tp, fontSize: 13.5, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text('stay_booking_extra.ask_dates_sub'.tr(),
+                        style: TextStyle(color: ts, fontSize: 12)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: _openStayDatePicker,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: accent,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
+                ),
+                child: Text('stay_booking_extra.pick_dates_cta'.tr(),
+                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final ci = _stayCheckIn!;
+    final co = ci.add(Duration(days: _stayNights));
     String f(DateTime d) => DateFormat('d MMM').format(d);
     final firstAvail = _activeRooms.where(_isRoomAvailableForStayDates).toList();
     return Padding(
@@ -267,9 +358,22 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             Icon(Icons.event_available_rounded, color: accent),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                'stay_booking_extra.your_dates'.tr(args: [f(ci), f(co), '${widget.stayGuests ?? 2}']),
-                style: TextStyle(color: tp, fontSize: 13, fontWeight: FontWeight.w700),
+              child: GestureDetector(
+                onTap: _openStayDatePicker,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'stay_booking_extra.your_dates'.tr(args: [f(ci), f(co), '$_stayGuests']),
+                      style: TextStyle(color: tp, fontSize: 13, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'stay_booking_extra.change_dates'.tr(),
+                      style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -731,6 +835,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     _fadeCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 600));
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
+    _stayCheckIn = widget.stayCheckIn;
+    _stayNights = (widget.stayNights ?? 1).clamp(1, 30);
+    _stayGuests = (widget.stayGuests ?? 2).clamp(1, 30);
     _initStream();
     _loadStayBookings();
     _startStatusTicker();
@@ -1123,9 +1230,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           shopImage: _coverUrl.isNotEmpty ? _coverUrl : (_logoUrl.isNotEmpty ? _logoUrl : (widget.shop['image'] ?? '')),
           initialCourtId: initialCourtId,
           initialRoomId: initialRoomId,
-          initialCheckIn: widget.stayCheckIn,
-          initialNights: widget.stayNights,
-          initialPax: widget.stayGuests,
+          initialCheckIn: _stayCheckIn,
+          initialNights: _stayNights,
+          initialPax: _stayGuests,
         ),
       ),
     );
@@ -2819,7 +2926,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           ),
 
         // 1c. Scrollable Stay Rooms / Cabins / Homestay Unit Cards (directly from database)
-        if (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty && widget.stayCheckIn != null)
+        if (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty)
           SliverToBoxAdapter(child: _buildStayDatesBanner(isDark, textPrimary, textSecondary)),
         if (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty)
           SliverPadding(

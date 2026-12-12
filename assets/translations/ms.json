@@ -2407,6 +2407,10 @@
     "view_property_gallery": "Galeri harta",
     "your_dates": "Penginapan anda: {} → {} • {} tetamu",
     "see_options_cta": "Lihat pilihan",
-    "unavailable_for_dates": "Tiada untuk tarikh anda"
+    "unavailable_for_dates": "Tiada untuk tarikh anda",
+    "ask_dates_title": "Bila nak masuk?",
+    "ask_dates_sub": "Pilih tarikh untuk lihat bilik tersedia",
+    "pick_dates_cta": "Pilih tarikh",
+    "change_dates": "Tukar tarikh"
   }
 }

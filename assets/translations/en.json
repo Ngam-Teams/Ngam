@@ -2407,6 +2407,10 @@
     "view_property_gallery": "Property gallery",
     "your_dates": "Your stay: {} → {} • {} guests",
     "see_options_cta": "See options",
-    "unavailable_for_dates": "Unavailable for your dates"
+    "unavailable_for_dates": "Unavailable for your dates",
+    "ask_dates_title": "When are you checking in?",
+    "ask_dates_sub": "Pick dates to see available rooms",
+    "pick_dates_cta": "Pick dates",
+    "change_dates": "Change dates"
   }
 }
