@@ -2402,6 +2402,8 @@
     "spec_shared_bath": "Tandas Kongsi",
     "spec_ac": "Aircond",
     "spec_wifi": "WiFi",
-    "spec_parking": "Parkir"
+    "spec_parking": "Parkir",
+    "view_room_photos": "Lihat bilik ini",
+    "view_property_gallery": "Galeri harta"
   }
 }

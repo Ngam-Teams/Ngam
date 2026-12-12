@@ -2402,6 +2402,8 @@
     "spec_shared_bath": "Shared Bath",
     "spec_ac": "Aircond",
     "spec_wifi": "WiFi",
-    "spec_parking": "Parking"
+    "spec_parking": "Parking",
+    "view_room_photos": "View this room",
+    "view_property_gallery": "Property gallery"
   }
 }

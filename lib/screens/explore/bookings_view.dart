@@ -21,6 +21,8 @@ import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/stay_date_range_picker_sheet.dart';
+import '../../widgets/stay_photo_tour_gallery.dart';
+import 'stay_room_detail_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'dart:async';
 
@@ -331,6 +333,10 @@ class _BookingsViewState extends State<BookingsView> {
     return _calculateCourtTotalForIndex(_frontCardIndex.clamp(0, _staffs.length - 1));
   }
   List<Map<String, String>> _staffs = [];
+  // Data mentah homestay untuk skrin butiran bilik & galeri harta
+  final Map<String, Map<String, dynamic>> _rawStayRooms = {};
+  List<Map<String, dynamic>> _stayPropertyGallery = [];
+  Map<String, dynamic>? _stayPoliciesRaw;
   final List<Map<String, String>> _dates = [];
   final List<String> _times = ["8:00", "9:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00", "19:00", "20:00"];
   List<Map<String, String>> _servicesList = [];
@@ -2200,6 +2206,16 @@ class _BookingsViewState extends State<BookingsView> {
           final rawRooms = opHours['rooms'];
           if (rawRooms is List) {
             final List<Map<String, String>> dbRooms = [];
+            _rawStayRooms.clear();
+            _stayPropertyGallery = (opHours['property_gallery'] is List)
+                ? (opHours['property_gallery'] as List)
+                    .whereType<Map>()
+                    .map((e) => Map<String, dynamic>.from(e))
+                    .toList()
+                : [];
+            _stayPoliciesRaw = opHours['stay_policies'] is Map
+                ? Map<String, dynamic>.from(opHours['stay_policies'] as Map)
+                : null;
             for (final item in rawRooms) {
               if (item is! Map) continue;
               final m = Map<String, dynamic>.from(item);
@@ -2241,6 +2257,7 @@ class _BookingsViewState extends State<BookingsView> {
                 stayProf.capacityUnitKey.tr(args: ['$maxGuests']),
                 ...amenities,
               ];
+              _rawStayRooms[(m['id'] ?? name).toString()] = m;
               dbRooms.add({
                 'id': (m['id'] ?? name).toString(),
                 'stay_kind': (m['stay_kind'] ?? stayProf.id).toString(),
@@ -3178,6 +3195,75 @@ class _BookingsViewState extends State<BookingsView> {
     );
   }
 
+  void _openStayRoomDetail(int index) {
+    if (index < 0 || index >= _staffs.length) return;
+    final staff = _staffs[index];
+    final id = staff['id'] ?? '';
+    final room = _rawStayRooms[id] ?? {'name': staff['name'], 'image_url': staff['image']};
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => StayRoomDetailScreen(
+        room: room,
+        shopName: widget.shopName,
+        stayProfile: _stayProfile ?? StayProfileConfig.homestay,
+        propertyGallery: _stayPropertyGallery,
+        stayPolicies: _stayPoliciesRaw,
+        onBookNow: () {
+          if (mounted) setState(() => _frontCardIndex = index);
+        },
+      ),
+    ));
+  }
+
+  void _openStayPropertyGallery() {
+    final accent = _stayProfile?.accentColor ?? const Color(0xFF8B5CF6);
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (ctx) => Scaffold(
+        backgroundColor: const Color(0xFF0B0B14),
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          title: Text('stay_gallery.section_title'.tr()),
+        ),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: StayPhotoTourSection(
+            photos: _stayPropertyGallery,
+            accentColor: accent,
+            propertyName: widget.shopName,
+          ),
+        ),
+      ),
+    ));
+  }
+
+  Widget _buildStayViewLinks(bool isDark) {
+    final hasGallery = _stayPropertyGallery.isNotEmpty;
+    final linkColor = _accentPrimary;
+    Widget link(IconData icon, String label, VoidCallback onTap) => InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 16, color: linkColor),
+              const SizedBox(width: 6),
+              Text(label,
+                  style: TextStyle(color: linkColor, fontSize: 13, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Wrap(children: [
+        link(Icons.bed_outlined, 'stay_booking_extra.view_room_photos'.tr(),
+            () => _openStayRoomDetail(_frontCardIndex)),
+        if (hasGallery)
+          link(Icons.photo_library_outlined, 'stay_booking_extra.view_property_gallery'.tr(),
+              _openStayPropertyGallery),
+      ]),
+    );
+  }
+
   Widget _buildStaffSelector(bool isDark) {
     if (_staffs.isEmpty) {
       if ((_isFacilityBooking && _dbCourtsLoaded) ||
@@ -3242,7 +3328,7 @@ class _BookingsViewState extends State<BookingsView> {
       }
       return const SizedBox.shrink();
     }
-    return SizedBox(
+    final selectorList = SizedBox(
       height: 118,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
@@ -3448,6 +3534,11 @@ class _BookingsViewState extends State<BookingsView> {
           );
         },
       ),
+    );
+    if (!_isOvernightBooking) return selectorList;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [selectorList, _buildStayViewLinks(isDark)],
     );
   }
 
