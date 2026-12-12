@@ -2404,6 +2404,9 @@
     "spec_wifi": "WiFi",
     "spec_parking": "Parkir",
     "view_room_photos": "Lihat bilik ini",
-    "view_property_gallery": "Galeri harta"
+    "view_property_gallery": "Galeri harta",
+    "your_dates": "Penginapan anda: {} → {} • {} tetamu",
+    "see_options_cta": "Lihat pilihan",
+    "unavailable_for_dates": "Tiada untuk tarikh anda"
   }
 }

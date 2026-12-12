@@ -1,8 +1,8 @@
 {
-  "version": "1.0.302",
-  "build_number": 275,
-  "released_at": "2026-12-12T06:32:53Z",
+  "version": "1.0.303",
+  "build_number": 276,
+  "released_at": "2026-12-12T07:59:37Z",
   "changelog": [
-    "Homestay: butang Lihat bilik ini & Galeri harta pada halaman tempahan"
+    "Stay: tekan kad terus buka property dengan tarikh carian, bilik tak tersedia pudar & disusun terakhir, butang Lihat pilihan"
   ]
 }

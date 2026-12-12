@@ -8,6 +8,7 @@ import 'package:ngam/widgets/glass_box.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:intl/intl.dart';
 import '../../models/product_model.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/glass_nav_button.dart';
@@ -40,6 +41,9 @@ class BusinessStoreView extends StatefulWidget {
   final String? tableNumber;
   final String? promoCode;
   final bool autoShowPromoPopup;
+  final DateTime? stayCheckIn;
+  final int? stayNights;
+  final int? stayGuests;
 
   const BusinessStoreView({
     super.key,
@@ -47,6 +51,9 @@ class BusinessStoreView extends StatefulWidget {
     this.tableNumber,
     this.promoCode,
     this.autoShowPromoPopup = true,
+    this.stayCheckIn,
+    this.stayNights,
+    this.stayGuests,
   });
 
   @override
@@ -126,11 +133,162 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
   List<Map<String, dynamic>> get _activeRooms {
     final raw = _effectiveOperatingHours?['rooms'];
     if (raw is! List) return const [];
-    return raw
+    final list = raw
         .whereType<Map>()
         .map((e) => Map<String, dynamic>.from(e))
         .where((r) => r['is_active'] != false && (r['name'] ?? '').toString().trim().isNotEmpty)
         .toList();
+    if (widget.stayCheckIn != null) {
+      // Susun ikut kesesuaian: bilik tersedia pada tarikh carian dahulu (susunan asal dikekalkan)
+      final avail = list.where(_isRoomAvailableForStayDates).toList();
+      final unavail = list.where((r) => !_isRoomAvailableForStayDates(r)).toList();
+      return [...avail, ...unavail];
+    }
+    return list;
+  }
+
+  // ── Ketersediaan bilik untuk tarikh carian (dibawa dari Stay Hub) ──
+  List<Map<String, dynamic>> _stayBookings = [];
+
+  Future<void> _loadStayBookings() async {
+    final bid = widget.shop['id']?.toString();
+    if (bid == null || widget.stayCheckIn == null) return;
+    try {
+      final todayIso = DateTime.now().toIso8601String().substring(0, 10);
+      final rows = await Supabase.instance.client
+          .from('bookings')
+          .select('staff_id, service_name, booking_date, end_date, duration_nights, status')
+          .eq('business_id', bid)
+          .gte('booking_date', todayIso);
+      final list = (rows as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((b) {
+        final st = (b['status'] ?? '').toString().toLowerCase();
+        return st != 'cancelled' && st != 'rejected' && st != 'no_show';
+      }).toList();
+      if (mounted) setState(() => _stayBookings = list);
+    } catch (e) {
+      debugPrint('[Store] stay bookings fetch failed: $e');
+    }
+  }
+
+  bool _isRoomAvailableForStayDates(Map<String, dynamic> room) {
+    final ci = widget.stayCheckIn;
+    if (ci == null) return true;
+    final nights = (widget.stayNights ?? 1).clamp(1, 30);
+    final roomId = (room['id'] ?? '').toString();
+    final roomName = (room['name'] ?? '').toString().toLowerCase();
+    final total = ((room['units_count'] as num?)?.toInt() ?? 1).clamp(1, 99);
+    final checkIn = DateTime(ci.year, ci.month, ci.day);
+    int blockedUnits(DateTime night) {
+      int n = 0;
+      final bl = room['blocked_dates'];
+      if (bl is List) {
+        for (final r in bl.whereType<Map>()) {
+          final f = DateTime.tryParse((r['from'] ?? r['start'] ?? '').toString());
+          final t = DateTime.tryParse((r['to'] ?? r['end'] ?? '').toString());
+          if (f == null || t == null) continue;
+          final fd = DateTime(f.year, f.month, f.day);
+          final td = DateTime(t.year, t.month, t.day);
+          if (!night.isBefore(fd) && !night.isAfter(td)) {
+            n += ((r['units'] as num?)?.toInt() ?? 1).clamp(1, 99);
+          }
+        }
+      }
+      return n;
+    }
+
+    int worst = 0;
+    for (int d = 0; d < nights; d++) {
+      final night = checkIn.add(Duration(days: d));
+      int booked = blockedUnits(night);
+      for (final b in _stayBookings) {
+        final bStaff = (b['staff_id'] ?? '').toString();
+        final bSvc = (b['service_name'] ?? '').toString().toLowerCase();
+        final matches = (roomId.isNotEmpty && bStaff == roomId) ||
+            (roomName.isNotEmpty && bSvc.contains(roomName));
+        if (!matches) continue;
+        final st = DateTime.tryParse((b['booking_date'] ?? '').toString());
+        if (st == null) continue;
+        final ps = DateTime(st.year, st.month, st.day);
+        final dn = ((b['duration_nights'] as num?)?.toInt() ?? 1).clamp(1, 30);
+        final en = DateTime.tryParse((b['end_date'] ?? '').toString()) ?? ps.add(Duration(days: dn));
+        final pe = DateTime(en.year, en.month, en.day);
+        if (!night.isBefore(ps) && night.isBefore(pe)) booked++;
+      }
+      if (booked > worst) worst = booked;
+    }
+    return worst < total;
+  }
+
+  Widget _buildAvailabilityWrapped(Map<String, dynamic> room, bool isDark, Color tp, Color ts) {
+    final card = _buildStoreStayRoomCard(room, isDark, tp, ts);
+    if (widget.stayCheckIn == null || _isRoomAvailableForStayDates(room)) return card;
+    return Stack(
+      children: [
+        Opacity(opacity: 0.42, child: card),
+        Positioned(
+          top: 10,
+          left: 10,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: 0.72),
+              borderRadius: BorderRadius.circular(100),
+            ),
+            child: Text(
+              'stay_booking_extra.unavailable_for_dates'.tr(),
+              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStayDatesBanner(bool isDark, Color tp, Color ts) {
+    final ci = widget.stayCheckIn!;
+    final co = ci.add(Duration(days: (widget.stayNights ?? 1).clamp(1, 30)));
+    final accent = (_stayProfile ?? StayProfileConfig.homestay).accentColor;
+    String f(DateTime d) => DateFormat('d MMM').format(d);
+    final firstAvail = _activeRooms.where(_isRoomAvailableForStayDates).toList();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: isDark ? 0.14 : 0.08),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: accent.withValues(alpha: 0.35)),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.event_available_rounded, color: accent),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'stay_booking_extra.your_dates'.tr(args: [f(ci), f(co), '${widget.stayGuests ?? 2}']),
+                style: TextStyle(color: tp, fontSize: 13, fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: 8),
+            ElevatedButton(
+              onPressed: () => _openBookings(
+                initialRoomId: firstAvail.isNotEmpty ? (firstAvail.first['id'] ?? '').toString() : null,
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: accent,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
+              ),
+              child: Text('stay_booking_extra.see_options_cta'.tr(),
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   String get _shopCategory {
@@ -574,6 +732,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         vsync: this, duration: const Duration(milliseconds: 600));
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
     _initStream();
+    _loadStayBookings();
     _startStatusTicker();
     _checkStoreMembership();
     final promo = widget.promoCode?.trim() ?? '';
@@ -964,6 +1123,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           shopImage: _coverUrl.isNotEmpty ? _coverUrl : (_logoUrl.isNotEmpty ? _logoUrl : (widget.shop['image'] ?? '')),
           initialCourtId: initialCourtId,
           initialRoomId: initialRoomId,
+          initialCheckIn: widget.stayCheckIn,
+          initialNights: widget.stayNights,
+          initialPax: widget.stayGuests,
         ),
       ),
     );
@@ -1967,7 +2129,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           padding: const EdgeInsets.only(bottom: 40),
           itemCount: _activeRooms.length,
           separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (context, index) => _buildStoreStayRoomCard(
+          itemBuilder: (context, index) => _buildAvailabilityWrapped(
             _activeRooms[index],
             isDark,
             textPrimary,
@@ -2657,6 +2819,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           ),
 
         // 1c. Scrollable Stay Rooms / Cabins / Homestay Unit Cards (directly from database)
+        if (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty && widget.stayCheckIn != null)
+          SliverToBoxAdapter(child: _buildStayDatesBanner(isDark, textPrimary, textSecondary)),
         if (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, _filteredProducts.isEmpty ? 100 : 20),
@@ -2690,7 +2854,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   final room = _activeRooms[index - 1];
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
-                    child: _buildStoreStayRoomCard(room, isDark, textPrimary, textSecondary),
+                    child: _buildAvailabilityWrapped(room, isDark, textPrimary, textSecondary),
                   );
                 },
                 childCount: _activeRooms.length + 1,

@@ -2404,6 +2404,9 @@
     "spec_wifi": "WiFi",
     "spec_parking": "Parking",
     "view_room_photos": "View this room",
-    "view_property_gallery": "Property gallery"
+    "view_property_gallery": "Property gallery",
+    "your_dates": "Your stay: {} → {} • {} guests",
+    "see_options_cta": "See options",
+    "unavailable_for_dates": "Unavailable for your dates"
   }
 }

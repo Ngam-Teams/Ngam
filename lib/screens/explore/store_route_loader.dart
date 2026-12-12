@@ -16,6 +16,9 @@ class StoreRouteLoader extends StatefulWidget {
   final String? tableNumber;
   final String? promoCode;
   final bool autoShowPromoPopup;
+  final DateTime? stayCheckIn;
+  final int? stayNights;
+  final int? stayGuests;
 
   const StoreRouteLoader({
     super.key,
@@ -23,6 +26,9 @@ class StoreRouteLoader extends StatefulWidget {
     this.tableNumber,
     this.promoCode,
     this.autoShowPromoPopup = true,
+    this.stayCheckIn,
+    this.stayNights,
+    this.stayGuests,
   });
 
   @override
@@ -340,6 +346,9 @@ class _StoreRouteLoaderState extends State<StoreRouteLoader> {
       tableNumber: widget.tableNumber,
       promoCode: widget.promoCode,
       autoShowPromoPopup: widget.autoShowPromoPopup,
+      stayCheckIn: widget.stayCheckIn,
+      stayNights: widget.stayNights,
+      stayGuests: widget.stayGuests,
     );
   }
 }

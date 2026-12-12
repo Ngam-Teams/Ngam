@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
+import '../explore/store_route_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -331,17 +332,16 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
             ? item.room['image_url'].toString().trim()
             : (biz['business_logo_url'] ?? '').toString());
 
+    // Buka halaman property dahulu (tarikh carian dibawa bersama);
+    // tempahan bermula dari butang "Lihat pilihan" di halaman property.
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => BookingsView(
-          shopId: shopId,
-          shopName: shopName,
-          category: shopCat,
-          shopImage: shopImg,
-          initialCheckIn: _checkIn,
-          initialNights: _nights,
-          initialPax: _guests,
+        builder: (_) => StoreRouteLoader(
+          businessId: shopId,
+          stayCheckIn: _checkIn,
+          stayNights: _nights,
+          stayGuests: _guests,
         ),
       ),
     );
