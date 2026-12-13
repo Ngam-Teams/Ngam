@@ -1,8 +1,8 @@
 {
-  "version": "1.0.307",
-  "build_number": 280,
-  "released_at": "2026-12-13T06:09:15Z",
+  "version": "1.0.308",
+  "build_number": 281,
+  "released_at": "2026-12-13T06:25:06Z",
   "changelog": [
-    "Stay Hub: reka bentuk baharu dengan ilustrasi 3D clay vila, kad carian biru diraja, butang Berdekatan & pemilih tetamu/bilik"
+    "Baiki ralat binaan booking_ticket_screen.dart (bookingDbId & _matchedStayRoom getter)"
   ]
 }

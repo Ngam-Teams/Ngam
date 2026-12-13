@@ -189,7 +189,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   /// Ambil PIN/kod lockbox/kata laluan Wi-Fi daripada RPC pelayan (`get_booking_checkin_secrets`).
   /// Pelayan hanya pulangkan rahsia jika pengguna sah, tempahan disahkan, & masuk tetingkap masa.
   Future<void> _fetchSecureCheckinSecrets() async {
-    final bid = (widget.dbBookingId ?? '').trim();
+    final bid = (widget.bookingDbId ?? widget.bookingId).trim();
     if (bid.isEmpty) return;
     try {
       final res = await Supabase.instance.client.rpc(
@@ -221,7 +221,6 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
             }
             return um;
           }).toList();
-          _matchedStayRoom = room;
         }
       });
     } catch (e) {
