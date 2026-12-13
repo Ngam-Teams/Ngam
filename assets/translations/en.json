@@ -2328,7 +2328,9 @@
     "only_left": "Only {} left at this price",
     "price_for_nights_guests": "{} night, {} guests",
     "per_night_word": "Night",
-    "total_price_label": "Total: {}"
+    "total_price_label": "Total: {}",
+    "filter_btn": "Filter",
+    "map_btn": "Map"
   },
   "sports_hub": {
     "title": "Sports & Courts",

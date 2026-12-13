@@ -1,8 +1,8 @@
 {
-  "version": "1.0.320",
-  "build_number": 293,
-  "released_at": "2026-12-13T16:13:31Z",
+  "version": "1.0.321",
+  "build_number": 294,
+  "released_at": "2026-12-13T16:23:58Z",
   "changelog": [
-    "Stay Results: kad keputusan diadaptasi daripada Trip.com, Booking.com & Agoda (bilangan penginapan, ringkasan bilik/katil, pembatalan percuma, baki unit, harga penuh / Malam atau / Night)"
+    "Stay Results: tambah bar 3-lajur Susun | Tapis | Peta (buka Peta Ngam sedia ada ditapis ke kategori stay)"
   ]
 }

@@ -12,6 +12,7 @@ import '../../widgets/glass_toast.dart';
 import '../../widgets/ngam_network_image.dart';
 import '../../widgets/stay_date_range_picker_sheet.dart';
 import '../explore/business_store_view.dart';
+import '../explore/explore_view.dart';
 import '../explore/my_bookings_view.dart';
 import '../shared/saved_screen.dart';
 
@@ -1295,6 +1296,139 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     );
   }
 
+  void _openFilterSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const accent = Color(0xFF8B5CF6);
+    final tp = isDark ? Colors.white : const Color(0xFF0F172A);
+    final types = [
+      ('all', 'stay_hub.filter_all'.tr()),
+      ('homestay', 'stay_hub.filter_homestay'.tr()),
+      ('hotel', 'stay_hub.filter_hotel'.tr()),
+      ('resort', 'stay_hub.filter_resort'.tr()),
+      ('pet_hotel', 'stay_hub.filter_pet_hotel'.tr()),
+    ];
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? const Color(0xFF131624).withValues(alpha: 0.86)
+                    : Colors.white.withValues(alpha: 0.92),
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.withValues(alpha: 0.4),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                    ),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      activeColor: accent,
+                      title: Text(
+                        'stay_hub.available_badge'.tr(),
+                        style: TextStyle(color: tp, fontWeight: FontWeight.w700),
+                      ),
+                      value: _availableOnly,
+                      onChanged: (v) {
+                        setState(() => _availableOnly = v);
+                        setModal(() {});
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: types.map((t) {
+                        final active = _selectedType == t.$1;
+                        return GestureDetector(
+                          onTap: () {
+                            setState(() => _selectedType = t.$1);
+                            setModal(() {});
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: active ? accent : Colors.white.withValues(alpha: 0.06),
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(
+                                color: active ? accent : Colors.white.withValues(alpha: 0.12),
+                              ),
+                            ),
+                            child: Text(
+                              t.$2,
+                              style: TextStyle(
+                                color: active ? Colors.white : tp,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 18),
+                    GestureDetector(
+                      onTap: () => Navigator.of(ctx).pop(),
+                      child: Container(
+                        width: double.infinity,
+                        height: 46,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          'stay_hub.done_btn'.tr(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openStayMap() {
+    ExploreView.pendingSearch.value = ExploreSearchRequest(
+      categoryId: 'stay',
+      query: widget.initialQuery.isNotEmpty ? widget.initialQuery : null,
+    );
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const Scaffold(body: ExploreView()),
+      ),
+    );
+  }
+
   void _openProperty(_StayUnitCandidate item) {
     Navigator.push(
       context,
@@ -1386,35 +1520,106 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
               ),
             ),
 
-            // Sort + Available Filter + Type Chips Row
+            // Booking.com-style 3-Column Action Bar: Sort | Filter | Map
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+              child: Container(
+                height: 42,
+                decoration: BoxDecoration(
+                  color: surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: borderColor),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
+                        onTap: _openSortSheet,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedSorting05,
+                              color: _sortBy != 'recommended' ? accent : textPrimary,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'stay_hub.sort_btn'.tr(),
+                              style: TextStyle(
+                                color: _sortBy != 'recommended' ? accent : textPrimary,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Container(width: 1, height: 20, color: borderColor),
+                    Expanded(
+                      child: InkWell(
+                        onTap: _openFilterSheet,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedFilterHorizontal,
+                              color: (_availableOnly || _selectedType != 'all') ? accent : textPrimary,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'stay_hub.filter_btn'.tr(),
+                              style: TextStyle(
+                                color: (_availableOnly || _selectedType != 'all') ? accent : textPrimary,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    Container(width: 1, height: 20, color: borderColor),
+                    Expanded(
+                      child: InkWell(
+                        borderRadius: const BorderRadius.horizontal(right: Radius.circular(14)),
+                        onTap: _openStayMap,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedMapsLocation01,
+                              color: textPrimary,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              'stay_hub.map_btn'.tr(),
+                              style: TextStyle(
+                                color: textPrimary,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Quick Stay Type Chips Row
             SizedBox(
-              height: 38,
+              height: 36,
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 children: [
-                  _pillBtn(
-                    icon: Icons.swap_vert_rounded,
-                    label: 'stay_hub.sort_btn'.tr(),
-                    active: _sortBy != 'recommended',
-                    accent: accent,
-                    surface: surface,
-                    textPrimary: textPrimary,
-                    borderColor: borderColor,
-                    onTap: _openSortSheet,
-                  ),
-                  const SizedBox(width: 8),
-                  _pillBtn(
-                    icon: Icons.check_circle_outline_rounded,
-                    label: 'stay_hub.available_badge'.tr(),
-                    active: _availableOnly,
-                    accent: accent,
-                    surface: surface,
-                    textPrimary: textPrimary,
-                    borderColor: borderColor,
-                    onTap: () => setState(() => _availableOnly = !_availableOnly),
-                  ),
-                  const SizedBox(width: 8),
                   for (final c in typeChips) ...[
                     _pillBtn(
                       label: c.$2,
