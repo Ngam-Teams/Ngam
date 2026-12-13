@@ -148,12 +148,10 @@ class StayRoomDetailScreen extends StatelessWidget {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      if (roomImg.isNotEmpty)
-                        NgamNetworkImage(
-                          imageUrl: roomImg,
-                          cacheWidth: 1080,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_) => _heroPlaceholder(surface, accent, modeIcon),
+                      if (heroImages.isNotEmpty)
+                        _RoomHeroCarousel(
+                          images: heroImages,
+                          fallback: _heroPlaceholder(surface, accent, modeIcon),
                         )
                       else
                         _heroPlaceholder(surface, accent, modeIcon),
@@ -184,7 +182,8 @@ class StayRoomDetailScreen extends StatelessWidget {
                         right: 0,
                         bottom: 0,
                         height: 110,
-                        child: DecoratedBox(
+                        child: IgnorePointer(
+                          child: DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
@@ -197,24 +196,10 @@ class StayRoomDetailScreen extends StatelessWidget {
                             ),
                           ),
                         ),
+                        ),
                       ),
 
-                      if (heroImages.length > 1)
-                        Positioned(
-                          right: 16,
-                          bottom: 16,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.65),
-                              borderRadius: BorderRadius.circular(100),
-                            ),
-                            child: Text(
-                              '1 / ${heroImages.length}',
-                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                            ),
-                          ),
-                        ),
+
                     ],
                   ),
                 ),
@@ -895,6 +880,69 @@ class StayRoomDetailScreen extends StatelessWidget {
             letterSpacing: -0.2,
           ),
         ),
+      ],
+    );
+  }
+}
+
+class _RoomHeroCarousel extends StatefulWidget {
+  final List<String> images;
+  final Widget fallback;
+  const _RoomHeroCarousel({required this.images, required this.fallback});
+
+  @override
+  State<_RoomHeroCarousel> createState() => _RoomHeroCarouselState();
+}
+
+class _RoomHeroCarouselState extends State<_RoomHeroCarousel> {
+  final PageController _ctrl = PageController();
+  int _page = 0;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        PageView.builder(
+          controller: _ctrl,
+          physics: const BouncingScrollPhysics(),
+          itemCount: widget.images.length,
+          onPageChanged: (i) => setState(() => _page = i),
+          itemBuilder: (_, idx) => NgamNetworkImage(
+            imageUrl: widget.images[idx],
+            fit: BoxFit.cover,
+            cacheWidth: 960,
+            errorBuilder: (_) => widget.fallback,
+          ),
+        ),
+        if (widget.images.length > 1)
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: IgnorePointer(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.65),
+                  borderRadius: BorderRadius.circular(100),
+                ),
+                child: Text(
+                  '${_page + 1} / ${widget.images.length}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
