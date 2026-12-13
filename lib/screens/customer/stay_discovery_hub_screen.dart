@@ -55,7 +55,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     try {
       final client = Supabase.instance.client;
       final bizRows = await client.from('businesses').select('*').eq('status', 'active').limit(40);
-      final stays = (bizRows as List)
+      final candidateStays = (bizRows as List)
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .where((b) => StayProfileConfig.resolve(
@@ -64,6 +64,29 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                 bookingMode: (b['booking_mode'] ?? '').toString(),
                 industry: (b['business_industry'] ?? '').toString(),
               ) != null)
+          .toList();
+      // Pastikan hanya premis yang sudah ada sekurang-kurangnya 1 bilik aktif dipaparkan
+      final Set<String> configuredIds = {};
+      if (candidateStays.isNotEmpty) {
+        try {
+          final cIds = candidateStays.map((b) => b['id'].toString()).toList();
+          final sRows = await client
+              .from('business_settings')
+              .select('business_id, operating_hours')
+              .inFilter('business_id', cIds);
+          for (final sr in (sRows as List).whereType<Map>()) {
+            final oh = sr['operating_hours'];
+            if (oh is Map && oh['rooms'] is List) {
+              final hasActive = (oh['rooms'] as List)
+                  .whereType<Map>()
+                  .any((r) => r['is_active'] != false && (r['name'] ?? '').toString().trim().isNotEmpty);
+              if (hasActive) configuredIds.add(sr['business_id'].toString());
+            }
+          }
+        } catch (_) {}
+      }
+      final stays = candidateStays
+          .where((b) => configuredIds.contains(b['id'].toString()))
           .take(8)
           .toList();
       List<Map<String, dynamic>> vouchers = [];

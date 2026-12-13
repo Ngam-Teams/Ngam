@@ -1,8 +1,8 @@
 {
-  "version": "1.0.315",
-  "build_number": 288,
-  "released_at": "2026-12-13T13:16:45Z",
+  "version": "1.0.316",
+  "build_number": 289,
+  "released_at": "2026-12-13T14:39:54Z",
   "changelog": [
-    "Stay Hub: kekalkan ikon clay vila, buang tajuk carian, tambah seksyen Baucar & Penginapan Popular; bar bawah melekat (See options / Tukar tarikh) gaya Book Stay"
+    "Stay: tapis premis belum siap dari Popular Stays, galeri hero bilik boleh leret, alih label Room & unit ke atas tajuk bilik, tukar Room/Suite ke Room"
   ]
 }
