@@ -1577,9 +1577,9 @@ class _BookingsViewState extends State<BookingsView> {
 
   /// Returns true if a specific calendar night [date] is fully booked for the
   /// currently selected stay room/unit so the calendar can fade & disable it.
-  bool _isOvernightNightBooked(DateTime date) {
+  bool _isOvernightNightBooked(DateTime date, {int? staffIndex}) {
     if (!_isOvernightBooking || _staffs.isEmpty) return false;
-    final int targetIdx = _frontCardIndex.clamp(0, _staffs.length - 1);
+    final int targetIdx = (staffIndex ?? _frontCardIndex).clamp(0, _staffs.length - 1);
     final staff = _staffs[targetIdx];
     final String selectedId = (staff['id'] ?? '').trim();
     final String selectedName = (staff['name'] ?? '').trim();

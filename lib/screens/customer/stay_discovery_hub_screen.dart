@@ -437,7 +437,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                 child: Column(
                   children: [
                     Image.asset(
-                      'assets/icons/clay/stay_clay_hero.png',
+                      'assets/icons/clay/stay.png',
                       height: 245,
                       fit: BoxFit.contain,
                     ),
