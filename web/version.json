@@ -1,8 +1,8 @@
 {
-  "version": "1.0.322",
-  "build_number": 295,
-  "released_at": "2026-12-13T16:32:49Z",
+  "version": "1.0.323",
+  "build_number": 296,
+  "released_at": "2026-12-13T16:45:02Z",
   "changelog": [
-    "Stay: sekat Continue jika belum pilih tarikh check-out, buang butang Book Now berganda pada premis stay, dan gaya pil Near me seperti butang Simpan"
+    "Stay Results: buang baris cip kategori berganda & asingkan pet hotel, jadikan header dan bar Susun/Tapis/Peta terapung glassmorphism supaya senarai mengalir di bawahnya"
   ]
 }

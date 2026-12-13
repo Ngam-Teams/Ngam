@@ -59,12 +59,15 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
       final candidateStays = (bizRows as List)
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
-          .where((b) => StayProfileConfig.resolve(
-                businessType: (b['business_type'] ?? '').toString(),
-                categoryGroup: (b['category_group'] ?? '').toString(),
-                bookingMode: (b['booking_mode'] ?? '').toString(),
-                industry: (b['business_industry'] ?? '').toString(),
-              ) != null)
+          .where((b) {
+                final p = StayProfileConfig.resolve(
+                  businessType: (b['business_type'] ?? '').toString(),
+                  categoryGroup: (b['category_group'] ?? '').toString(),
+                  bookingMode: (b['booking_mode'] ?? '').toString(),
+                  industry: (b['business_industry'] ?? '').toString(),
+                );
+                return p != null && p.kind != StayKind.petHotel;
+              })
           .toList();
       // Pastikan hanya premis yang sudah ada sekurang-kurangnya 1 bilik aktif dipaparkan
       final Set<String> configuredIds = {};
@@ -1005,7 +1008,9 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       bookingMode: (biz['booking_mode'] ?? '').toString(),
       industry: (biz['business_industry'] ?? '').toString(),
     );
-    return profile != null;
+    if (profile == null) return false;
+    if (widget.initialType != 'pet_hotel' && profile.kind == StayKind.petHotel) return false;
+    return true;
   }
 
   Future<void> _loadStayInventory() async {
@@ -1314,7 +1319,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       ('homestay', 'stay_hub.filter_homestay'.tr()),
       ('hotel', 'stay_hub.filter_hotel'.tr()),
       ('resort', 'stay_hub.filter_resort'.tr()),
-      ('pet_hotel', 'stay_hub.filter_pet_hotel'.tr()),
+      if (widget.initialType == 'pet_hotel') ('pet_hotel', 'stay_hub.filter_pet_hotel'.tr()),
     ];
     showModalBottomSheet(
       context: context,
@@ -1482,220 +1487,265 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     return Scaffold(
       backgroundColor: bg,
       body: SafeArea(
-        child: Column(
+        child: Stack(
           children: [
-            // Navbar Header: Back + Search Summary Pill + Bookings Button
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-              child: Row(
-                children: [
-                  GlassNavButton.back(
-                    context: context,
-                    isDark: isDark,
-                    size: 42,
-                    iconSize: 20,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => Navigator.of(context).pop(),
-                      child: GlassTitlePill(
-                        title: summaryTitle,
-                        subtitle: summarySub,
-                        isDark: isDark,
-                        centerTitle: false,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        leading: Image.asset(
-                          'assets/icons/clay/stay.png',
-                          width: 26,
-                          height: 26,
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  GlassNavButton(
-                    icon: HugeIcons.strokeRoundedShoppingBag01,
-                    isDark: isDark,
-                    size: 42,
-                    iconSize: 19,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MyBookingsView()),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // Booking.com-style 3-Column Action Bar: Sort | Filter | Map
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-              child: Container(
-                height: 42,
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: const BorderRadius.horizontal(left: Radius.circular(14)),
-                        onTap: _openSortSheet,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedSorting05,
-                              color: _sortBy != 'recommended' ? accent : textPrimary,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'stay_hub.sort_btn'.tr(),
-                              style: TextStyle(
-                                color: _sortBy != 'recommended' ? accent : textPrimary,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Container(width: 1, height: 20, color: borderColor),
-                    Expanded(
-                      child: InkWell(
-                        onTap: _openFilterSheet,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedFilterHorizontal,
-                              color: (_availableOnly || _selectedType != 'all') ? accent : textPrimary,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'stay_hub.filter_btn'.tr(),
-                              style: TextStyle(
-                                color: (_availableOnly || _selectedType != 'all') ? accent : textPrimary,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Container(width: 1, height: 20, color: borderColor),
-                    Expanded(
-                      child: InkWell(
-                        borderRadius: const BorderRadius.horizontal(right: Radius.circular(14)),
-                        onTap: _openStayMap,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedMapsLocation01,
-                              color: textPrimary,
-                              size: 16,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'stay_hub.map_btn'.tr(),
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Quick Stay Type Chips Row
-            SizedBox(
-              height: 36,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  for (final c in typeChips) ...[
-                    _pillBtn(
-                      label: c.$2,
-                      active: _selectedType == c.$1,
-                      accent: accent,
-                      surface: surface,
-                      textPrimary: textPrimary,
-                      borderColor: borderColor,
-                      onTap: () => setState(() => _selectedType = c.$1),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
-                ],
-              ),
-            ),
-
-            // Results List
-            Expanded(
-              child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: accent))
-                  : RefreshIndicator(
-                      onRefresh: _loadStayInventory,
-                      color: accent,
-                      child: results.isEmpty
-                          ? ListView(
-                              children: [
-                                const SizedBox(height: 120),
-                                Center(
-                                  child: Text(
-                                    'stay_hub.empty_title'.tr(),
-                                    style: TextStyle(
-                                      color: textSecondary,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+            // Scrollable Results List (flows beneath floating glass header & Sort|Filter|Map bar)
+            _isLoading
+                ? const Center(child: CircularProgressIndicator(color: accent))
+                : RefreshIndicator(
+                    onRefresh: _loadStayInventory,
+                    color: accent,
+                    edgeOffset: 112,
+                    child: results.isEmpty
+                        ? ListView(
+                            padding: const EdgeInsets.only(top: 130),
+                            children: [
+                              const SizedBox(height: 80),
+                              Center(
+                                child: Text(
+                                  'stay_hub.empty_title'.tr(),
+                                  style: TextStyle(
+                                    color: textSecondary,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                              ],
-                            )
-                          : ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
-                              itemCount: results.length + 1,
-                              separatorBuilder: (_, idx) => SizedBox(height: idx == 0 ? 8 : 12),
-                              itemBuilder: (_, i) {
-                                if (i == 0) {
-                                  return Text(
-                                    'stay_hub.properties_found'.tr(args: ['${results.length}']),
-                                    style: TextStyle(
-                                      color: textSecondary,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  );
-                                }
-                                final r = results[i - 1];
-                                return _compactCard(
-                                  r.$1,
-                                  r.$2,
-                                  surface: surface,
-                                  textPrimary: textPrimary,
-                                  textSecondary: textSecondary,
-                                  borderColor: borderColor,
-                                  accent: accent,
+                              ),
+                            ],
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 114, 16, 32),
+                            itemCount: results.length + 1,
+                            separatorBuilder: (_, idx) =>
+                                SizedBox(height: idx == 0 ? 8 : 12),
+                            itemBuilder: (_, i) {
+                              if (i == 0) {
+                                return Text(
+                                  'stay_hub.properties_found'
+                                      .tr(args: ['${results.length}']),
+                                  style: TextStyle(
+                                    color: textSecondary,
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 );
-                              },
+                              }
+                              final r = results[i - 1];
+                              return _compactCard(
+                                r.$1,
+                                r.$2,
+                                surface: surface,
+                                textPrimary: textPrimary,
+                                textSecondary: textSecondary,
+                                borderColor: borderColor,
+                                accent: accent,
+                              );
+                            },
+                          ),
+                  ),
+
+            // Floating Glassmorphism Header + Glass Sort | Filter | Map Bar
+            Positioned(
+              top: 10,
+              left: 16,
+              right: 16,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      GlassNavButton.back(
+                        context: context,
+                        isDark: isDark,
+                        size: 44,
+                        iconSize: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: GestureDetector(
+                          onTap: () => Navigator.of(context).pop(),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(100),
+                            child: BackdropFilter(
+                              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                              child: Container(
+                                height: 44,
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.white.withValues(alpha: 0.86),
+                                  borderRadius: BorderRadius.circular(100),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Image.asset(
+                                      'assets/icons/clay/stay.png',
+                                      width: 24,
+                                      height: 24,
+                                      fit: BoxFit.contain,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            summaryTitle,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: textPrimary,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w800,
+                                              height: 1.15,
+                                            ),
+                                          ),
+                                          Text(
+                                            summarySub,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: textSecondary,
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              height: 1.15,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      GlassNavButton(
+                        icon: HugeIcons.strokeRoundedShoppingBag01,
+                        isDark: isDark,
+                        size: 44,
+                        iconSize: 19,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const MyBookingsView()),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+
+                  // Frosted Glass Sort | Filter | Map Bar
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                      child: Container(
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.white.withValues(alpha: 0.86),
+                          borderRadius: BorderRadius.circular(100),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: const BorderRadius.horizontal(
+                                  left: Radius.circular(100),
+                                ),
+                                onTap: _openSortSheet,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    HugeIcon(
+                                      icon: HugeIcons.strokeRoundedSorting05,
+                                      color: _sortBy != 'recommended' ? accent : textPrimary,
+                                      size: 15,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'stay_hub.sort_btn'.tr(),
+                                      style: TextStyle(
+                                        color: _sortBy != 'recommended' ? accent : textPrimary,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Container(width: 1, height: 18, color: borderColor),
+                            Expanded(
+                              child: InkWell(
+                                onTap: _openFilterSheet,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    HugeIcon(
+                                      icon: HugeIcons.strokeRoundedFilterHorizontal,
+                                      color: (_availableOnly || _selectedType != 'all')
+                                          ? accent
+                                          : textPrimary,
+                                      size: 15,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'stay_hub.filter_btn'.tr(),
+                                      style: TextStyle(
+                                        color: (_availableOnly || _selectedType != 'all')
+                                            ? accent
+                                            : textPrimary,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Container(width: 1, height: 18, color: borderColor),
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: const BorderRadius.horizontal(
+                                  right: Radius.circular(100),
+                                ),
+                                onTap: _openStayMap,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    HugeIcon(
+                                      icon: HugeIcons.strokeRoundedMapsLocation01,
+                                      color: textPrimary,
+                                      size: 15,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'stay_hub.map_btn'.tr(),
+                                      style: TextStyle(
+                                        color: textPrimary,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
