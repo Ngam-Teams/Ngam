@@ -311,7 +311,7 @@ class StayRoomDetailScreen extends StatelessWidget {
                             isDark: isDark,
                           ),
                         ),
-                        if (stayProfile.showBedroomsAndBathrooms && bedrooms > 0) ...[
+                        if (stayProfile.showBedroomsAndBathrooms && unitMode == 'whole_unit' && bedrooms > 0) ...[
                           const SizedBox(width: 10),
                           Expanded(
                             child: _specCard(

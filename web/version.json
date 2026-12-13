@@ -1,8 +1,8 @@
 {
-  "version": "1.0.312",
-  "build_number": 285,
-  "released_at": "2026-12-13T12:23:35Z",
+  "version": "1.0.313",
+  "build_number": 286,
+  "released_at": "2026-12-13T12:50:14Z",
   "changelog": [
-    "Stay Hub: guna gambar clay baharu yang dimampatkan (68KB) & gabungkan butang Saved + Tempahan dalam satu pil kaca; seragamkan tinggi butang top bar (44px) pada skrin log masuk & daftar"
+    "Stay UI: cutout clay lutsinar lebih besar, font seragam Ngam & HugeIcons, header kompak dengan ikon clay, See options disusun bawah, View this room dalam setiap kad & bilik tak tersedia pudar di akhir"
   ]
 }

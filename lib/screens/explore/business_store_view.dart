@@ -307,32 +307,47 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: accent.withValues(alpha: 0.30)),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.calendar_month_rounded, color: accent),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('stay_booking_extra.ask_dates_title'.tr(),
-                        style: TextStyle(color: tp, fontSize: 13.5, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 2),
-                    Text('stay_booking_extra.ask_dates_sub'.tr(),
-                        style: TextStyle(color: ts, fontSize: 12)),
-                  ],
-                ),
+              Row(
+                children: [
+                  HugeIcon(icon: HugeIcons.strokeRoundedCalendar03, color: accent, size: 20),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('stay_booking_extra.ask_dates_title'.tr(),
+                            style: TextStyle(color: tp, fontSize: 13.5, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text('stay_booking_extra.ask_dates_sub'.tr(),
+                            style: TextStyle(color: ts, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: _openStayDatePicker,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: accent,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
+              const SizedBox(height: 12),
+              GestureDetector(
+                onTap: _openStayDatePicker,
+                child: Container(
+                  width: double.infinity,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const HugeIcon(icon: HugeIcons.strokeRoundedCalendar03, color: Colors.white, size: 16),
+                      const SizedBox(width: 8),
+                      Text('stay_booking_extra.pick_dates_cta'.tr(),
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                    ],
+                  ),
                 ),
-                child: Text('stay_booking_extra.pick_dates_cta'.tr(),
-                    style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
               ),
             ],
           ),
@@ -353,41 +368,50 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: accent.withValues(alpha: 0.35)),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(Icons.event_available_rounded, color: accent),
-            const SizedBox(width: 10),
-            Expanded(
-              child: GestureDetector(
-                onTap: _openStayDatePicker,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
+              children: [
+                HugeIcon(icon: HugeIcons.strokeRoundedCalendar03, color: accent, size: 20),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'stay_booking_extra.your_dates'.tr(args: [f(ci), f(co), '$_stayGuests']),
+                    style: TextStyle(color: tp, fontSize: 13, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                GestureDetector(
+                  onTap: _openStayDatePicker,
+                  child: Text(
+                    'stay_booking_extra.change_dates'.tr(),
+                    style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: () => _openBookings(
+                initialRoomId: firstAvail.isNotEmpty ? (firstAvail.first['id'] ?? '').toString() : null,
+              ),
+              child: Container(
+                width: double.infinity,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: accent,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Text(
-                      'stay_booking_extra.your_dates'.tr(args: [f(ci), f(co), '$_stayGuests']),
-                      style: TextStyle(color: tp, fontSize: 13, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'stay_booking_extra.change_dates'.tr(),
-                      style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w700),
-                    ),
+                    Text('stay_booking_extra.see_options_cta'.tr(),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                    const SizedBox(width: 6),
+                    const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, color: Colors.white, size: 16),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: () => _openBookings(
-                initialRoomId: firstAvail.isNotEmpty ? (firstAvail.first['id'] ?? '').toString() : null,
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: accent,
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(100)),
-              ),
-              child: Text('stay_booking_extra.see_options_cta'.tr(),
-                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
             ),
           ],
         ),
@@ -1777,7 +1801,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
     final List<String> metaParts = [
       stayProfile.storeCapacityPillKey.tr(args: ['$maxGuests']),
-      if (stayProfile.showBedroomsAndBathrooms && bedrooms > 0)
+      if (stayProfile.showBedroomsAndBathrooms && unitMode == 'whole_unit' && bedrooms > 0)
         'store.stay_bedrooms_pill'.tr(args: ['$bedrooms']),
       if (stayProfile.showBedroomsAndBathrooms && bathrooms > 0)
         'store.stay_bathrooms_pill'.tr(args: ['$bathrooms']),

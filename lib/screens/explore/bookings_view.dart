@@ -3252,15 +3252,11 @@ class _BookingsViewState extends State<BookingsView> {
             ]),
           ),
         );
+    if (!hasGallery) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: Wrap(children: [
-        link(Icons.bed_outlined, 'stay_booking_extra.view_room_photos'.tr(),
-            () => _openStayRoomDetail(_frontCardIndex)),
-        if (hasGallery)
-          link(Icons.photo_library_outlined, 'stay_booking_extra.view_property_gallery'.tr(),
-              _openStayPropertyGallery),
-      ]),
+      child: link(Icons.photo_library_outlined,
+          'stay_booking_extra.view_property_gallery'.tr(), _openStayPropertyGallery),
     );
   }
 
@@ -3328,15 +3324,37 @@ class _BookingsViewState extends State<BookingsView> {
       }
       return const SizedBox.shrink();
     }
+    bool isStayRoomAvail(int idx) {
+      if (!_isOvernightBooking) return true;
+      final base = _selectedCalendarDate;
+      for (int d = 0; d < _nightsCount; d++) {
+        final night = DateTime(base.year, base.month, base.day + d);
+        if (_isOvernightNightBooked(night, staffIndex: idx)) return false;
+      }
+      return true;
+    }
+
+    final List<int> orderedIndices = List.generate(_staffs.length, (i) => i);
+    if (_isOvernightBooking) {
+      final avail = orderedIndices.where(isStayRoomAvail).toList();
+      final unavail = orderedIndices.where((i) => !isStayRoomAvail(i)).toList();
+      orderedIndices
+        ..clear()
+        ..addAll(avail)
+        ..addAll(unavail);
+    }
+
     final selectorList = SizedBox(
-      height: 118,
+      height: _isOvernightBooking ? 142 : 118,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
         clipBehavior: Clip.none,
-        itemCount: _staffs.length,
+        itemCount: orderedIndices.length,
         separatorBuilder: (_, __) => const SizedBox(width: 10),
-        itemBuilder: (context, index) {
+        itemBuilder: (context, listPos) {
+          final index = orderedIndices[listPos];
+          final bool roomAvail = isStayRoomAvail(index);
           final staff = _staffs[index];
           final bool isSelected = index == _frontCardIndex;
           final String name = staff['name'] ?? '';
@@ -3373,9 +3391,11 @@ class _BookingsViewState extends State<BookingsView> {
                 }
               }
             },
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              width: 228,
+            child: Opacity(
+              opacity: roomAvail ? 1.0 : 0.45,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: 228,
               child: _buildGlassBox(
                 isDark: isDark,
                 radius: 20,
@@ -3525,11 +3545,37 @@ class _BookingsViewState extends State<BookingsView> {
                             ),
                           ),
                         ],
+                        if (_isOvernightBooking) ...[
+                          const SizedBox(height: 6),
+                          GestureDetector(
+                            onTap: () => _openStayRoomDetail(index),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                HugeIcon(
+                                  icon: HugeIcons.strokeRoundedBed,
+                                  size: 13,
+                                  color: _accentPrimary,
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  'stay_booking_extra.view_room_photos'.tr(),
+                                  style: TextStyle(
+                                    color: _accentPrimary,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
                 ),
               ),
+            ),
             ),
           );
         },

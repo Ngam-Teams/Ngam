@@ -227,22 +227,23 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                       },
                     ),
                     const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton(
-                        onPressed: () => Navigator.of(ctx).pop(),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: accent,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
+                    GestureDetector(
+                      onTap: () => Navigator.of(ctx).pop(),
+                      child: Container(
+                        width: double.infinity,
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: accent,
+                          borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
                           'stay_hub.done_btn'.tr(),
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
@@ -437,7 +438,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                   children: [
                     Image.asset(
                       'assets/icons/clay/stay_clay_hero.png',
-                      height: 200,
+                      height: 245,
                       fit: BoxFit.contain,
                     ),
                     const SizedBox(height: 16),
@@ -446,16 +447,29 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: surface,
-                        borderRadius: BorderRadius.circular(24),
+                        gradient: LinearGradient(
+                          colors: isDark
+                              ? [
+                                  const Color(0xFF1A1730),
+                                  const Color(0xFF121524),
+                                ]
+                              : [
+                                  Colors.white,
+                                  const Color(0xFFF5F3FF),
+                                ],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(26),
                         border: Border.all(
-                          color: accent.withValues(alpha: isDark ? 0.28 : 0.18),
+                          color: accent.withValues(alpha: isDark ? 0.35 : 0.22),
+                          width: 1.2,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.06),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
+                            color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                            blurRadius: 28,
+                            offset: const Offset(0, 12),
                           ),
                         ],
                       ),
@@ -646,35 +660,43 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                           ),
                           const SizedBox(height: 14),
 
-                          // 3. Find Now CTA
-                          SizedBox(
-                            width: double.infinity,
-                            height: 48,
-                            child: DecoratedBox(
+                          // 3. Find Now CTA (Ngam native font + HugeIcon)
+                          GestureDetector(
+                            onTap: _openResults,
+                            child: Container(
+                              width: double.infinity,
+                              height: 48,
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
                                   colors: [accent, accentDark],
                                 ),
                                 borderRadius: BorderRadius.circular(14),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: accent.withValues(alpha: 0.32),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ],
                               ),
-                              child: ElevatedButton.icon(
-                                onPressed: _openResults,
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.transparent,
-                                  shadowColor: Colors.transparent,
-                                  foregroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const HugeIcon(
+                                    icon: HugeIcons.strokeRoundedSearch01,
+                                    color: Colors.white,
+                                    size: 18,
                                   ),
-                                ),
-                                icon: const Icon(Icons.search_rounded, size: 19),
-                                label: Text(
-                                  'stay_hub.find_now_cta'.tr(),
-                                  style: const TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'stay_hub.find_now_cta'.tr(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
-                                ),
+                                ],
                               ),
                             ),
                           ),
@@ -1124,38 +1146,17 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                   Expanded(
                     child: GestureDetector(
                       onTap: () => Navigator.of(context).pop(),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: surface,
-                          borderRadius: BorderRadius.circular(100),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              summaryTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            Text(
-                              summarySub,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: textSecondary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                      child: GlassTitlePill(
+                        title: summaryTitle,
+                        subtitle: summarySub,
+                        isDark: isDark,
+                        centerTitle: false,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        leading: Image.asset(
+                          'assets/icons/clay/stay.png',
+                          width: 26,
+                          height: 26,
+                          fit: BoxFit.contain,
                         ),
                       ),
                     ),
