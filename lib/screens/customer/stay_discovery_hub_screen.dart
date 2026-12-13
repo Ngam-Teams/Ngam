@@ -19,7 +19,8 @@ import '../shared/saved_screen.dart';
 /// StayDiscoveryHubScreen — Clean Ngam Stay Search Landing Page
 /// ============================================================================
 class StayDiscoveryHubScreen extends StatefulWidget {
-  const StayDiscoveryHubScreen({super.key});
+  final String? initialCategoryFilter;
+  const StayDiscoveryHubScreen({super.key, this.initialCategoryFilter});
 
   @override
   State<StayDiscoveryHubScreen> createState() => _StayDiscoveryHubScreenState();
@@ -318,6 +319,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
           nearMe: _nearMeActive,
           userLat: _userLat,
           userLng: _userLng,
+          initialType: widget.initialCategoryFilter ?? 'all',
         ),
       ),
     );
@@ -653,6 +655,7 @@ class StayResultsScreen extends StatefulWidget {
   final bool nearMe;
   final double? userLat;
   final double? userLng;
+  final String initialType;
 
   const StayResultsScreen({
     super.key,
@@ -664,6 +667,7 @@ class StayResultsScreen extends StatefulWidget {
     this.nearMe = false,
     this.userLat,
     this.userLng,
+    this.initialType = 'all',
   });
 
   @override
@@ -696,6 +700,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
   @override
   void initState() {
     super.initState();
+    _selectedType = widget.initialType;
     if (widget.nearMe && widget.userLat != null && widget.userLng != null) {
       _sortBy = 'nearest';
     }
