@@ -1,8 +1,8 @@
 {
-  "version": "1.0.311",
-  "build_number": 284,
-  "released_at": "2026-12-13T12:04:22Z",
+  "version": "1.0.312",
+  "build_number": 285,
+  "released_at": "2026-12-13T12:23:35Z",
   "changelog": [
-    "Baiki ralat binaan parameter initialCategoryFilter dalam StayDiscoveryHubScreen"
+    "Stay Hub: guna gambar clay baharu yang dimampatkan (68KB) & gabungkan butang Saved + Tempahan dalam satu pil kaca; seragamkan tinggi butang top bar (44px) pada skrin log masuk & daftar"
   ]
 }

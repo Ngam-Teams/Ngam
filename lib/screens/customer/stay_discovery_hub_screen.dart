@@ -351,29 +351,78 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                   GlassNavButton.back(
                     context: context,
                     isDark: isDark,
-                    size: 42,
+                    size: 44,
                     iconSize: 20,
                   ),
                   const Spacer(),
-                  GlassNavButton(
-                    icon: HugeIcons.strokeRoundedFavourite,
-                    isDark: isDark,
-                    size: 42,
-                    iconSize: 19,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const SavedScreen()),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GlassNavButton(
-                    icon: HugeIcons.strokeRoundedShoppingBag01,
-                    isDark: isDark,
-                    size: 42,
-                    iconSize: 19,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const MyBookingsView()),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(100),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: Container(
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.white.withValues(alpha: 0.86),
+                          borderRadius: BorderRadius.circular(100),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            InkWell(
+                              borderRadius: const BorderRadius.horizontal(
+                                left: Radius.circular(100),
+                              ),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const SavedScreen(),
+                                ),
+                              ),
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Center(
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedFavourite,
+                                    color: textPrimary,
+                                    size: 19,
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 20,
+                              color: borderColor,
+                            ),
+                            InkWell(
+                              borderRadius: const BorderRadius.horizontal(
+                                right: Radius.circular(100),
+                              ),
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const MyBookingsView(),
+                                ),
+                              ),
+                              child: SizedBox(
+                                width: 44,
+                                height: 44,
+                                child: Center(
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedShoppingBag01,
+                                    color: textPrimary,
+                                    size: 19,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],

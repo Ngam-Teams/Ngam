@@ -205,15 +205,18 @@ class _RegisterScreenState extends State<RegisterScreen>
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
+                    width: 44.0,
+                    height: 44.0,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(22),
                       border: Border.all(
                         color: Colors.white.withValues(alpha: 0.15),
                         width: 1,
                       ),
                     ),
                     child: IconButton(
+                      padding: EdgeInsets.zero,
                       icon: const HugeIcon(
                         icon: HugeIcons.strokeRoundedArrowLeft01,
                         color: textPrimary,
@@ -231,10 +234,11 @@ class _RegisterScreenState extends State<RegisterScreen>
               top: 24,
               right: 28,
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
+                borderRadius: BorderRadius.circular(50),
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
+                    height: 44.0,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(24),

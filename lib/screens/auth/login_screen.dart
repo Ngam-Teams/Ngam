@@ -201,6 +201,8 @@ class _LoginScreenState extends State<LoginScreen>
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
                   child: Container(
+                    width: 44.0,
+                    height: 44.0,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(24),
@@ -209,8 +211,8 @@ class _LoginScreenState extends State<LoginScreen>
                         width: 1,
                       ),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: IconButton(
+                      padding: EdgeInsets.zero,
                       tooltip: 'auth.tooltip_home'.tr(),
                       icon: const HugeIcon(
                         icon: HugeIcons.strokeRoundedHome01,
