@@ -1,8 +1,8 @@
 {
-  "version": "1.0.309",
-  "build_number": 282,
-  "released_at": "2026-12-13T07:27:31Z",
+  "version": "1.0.310",
+  "build_number": 283,
+  "released_at": "2026-12-13T11:18:23Z",
   "changelog": [
-    "Stay Hub: cutout PNG lutsinar untuk ilustrasi 3D clay, buang header & label Staycation, tambah butang Like & Tempahan/Pesanan, gaya kad & medan teks ikut tema default Ngam"
+    "Stay Hub: cutout clay kemas, bottom sheet kaca (glassmorphism) untuk tarikh & tetamu, Berdekatan (GPS) berfungsi, halaman keputusan berasingan dengan susun/tapis & kad kompak"
   ]
 }

@@ -2311,7 +2311,15 @@
     "night_short": "N",
     "guests_rooms_summary": "{} Adults · {} Room",
     "rooms_label": "Rooms",
-    "find_cta": "Find Staycation"
+    "find_cta": "Find Staycation",
+    "done_btn": "Done",
+    "find_now_cta": "Find Now",
+    "location_denied": "Location permission is required for Near me",
+    "sort_btn": "Sort",
+    "sort_recommended": "Recommended",
+    "sort_price_low": "Price: Low to High",
+    "sort_price_high": "Price: High to Low",
+    "sort_nearest": "Nearest to me"
   },
   "sports_hub": {
     "title": "Sports & Courts",

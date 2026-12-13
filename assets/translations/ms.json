@@ -2311,7 +2311,15 @@
     "night_short": "M",
     "guests_rooms_summary": "{} Dewasa · {} Bilik",
     "rooms_label": "Bilik",
-    "find_cta": "Cari Penginapan"
+    "find_cta": "Cari Penginapan",
+    "done_btn": "Selesai",
+    "find_now_cta": "Cari Sekarang",
+    "location_denied": "Kebenaran lokasi diperlukan untuk Berdekatan",
+    "sort_btn": "Susun",
+    "sort_recommended": "Disyorkan",
+    "sort_price_low": "Harga: Rendah ke Tinggi",
+    "sort_price_high": "Harga: Tinggi ke Rendah",
+    "sort_nearest": "Paling hampir"
   },
   "sports_hub": {
     "title": "Sukan & Gelanggang",
