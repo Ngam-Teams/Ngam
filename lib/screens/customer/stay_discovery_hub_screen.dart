@@ -1,6 +1,8 @@
 import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import '../explore/business_store_view.dart';
+import '../explore/my_bookings_view.dart';
+import '../shared/saved_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -323,7 +325,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
 
   void _openGuestsRoomsSheet() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const blue = Color(0xFF1652F0);
+    const blue = Color(0xFF8B5CF6);
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
@@ -482,7 +484,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF090B14) : Colors.white;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
     final surface = isDark ? const Color(0xFF131624) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
@@ -490,9 +492,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
         ? Colors.white.withValues(alpha: 0.08)
         : Colors.black.withValues(alpha: 0.07);
 
-    const accent = Color(0xFF1652F0);
-    const accentDark = Color(0xFF1240C4);
-    const accentSoft = Color(0xFF93C5FD);
+    const accent = Color(0xFF8B5CF6);
+    const accentDark = Color(0xFF7C3AED);
+    const accentSoft = Color(0xFFC4B5FD);
 
     final results = _filteredResults;
     final availCount = results.where((e) => e.$2).length;
@@ -522,75 +524,37 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                   // Top spacing below floating sticky header
                   const SliverToBoxAdapter(child: SizedBox(height: 64)),
 
-              // 3D Clay Hero Illustration + Staycation Pill Badge
+              // 3D Clay Hero Cutout (transparent PNG, no white box, no label)
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                  padding: const EdgeInsets.fromLTRB(24, 0, 24, 10),
                   child: Center(
-                    child: Stack(
-                      alignment: Alignment.bottomCenter,
-                      clipBehavior: Clip.none,
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: Image.asset(
-                            'assets/icons/clay/stay_clay_hero.jpg',
-                            height: 205,
-                            fit: BoxFit.contain,
-                          ),
-                        ),
-                        Positioned(
-                          bottom: -10,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 18,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isDark ? const Color(0xFF1E2235) : Colors.white,
-                              borderRadius: BorderRadius.circular(100),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            child: Text(
-                              'stay_hub.hero_badge'.tr(),
-                              style: TextStyle(
-                                color: isDark ? Colors.white : const Color(0xFF334155),
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    child: Image.asset(
+                      'assets/icons/clay/stay_clay_hero.png',
+                      height: 190,
+                      fit: BoxFit.contain,
                     ),
                   ),
                 ),
               ),
 
-              // Royal Blue Search Card (matching reference design)
+              // Ngam-styled Search Card
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
                   child: Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF1A56F0), Color(0xFF1240D6)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: surface,
                       borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: accent.withValues(alpha: isDark ? 0.28 : 0.18),
+                      ),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF1652F0).withValues(alpha: 0.28),
-                          blurRadius: 22,
-                          offset: const Offset(0, 10),
+                          color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.06),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
                         ),
                       ],
                     ),
@@ -599,47 +563,54 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                       children: [
                         Text(
                           'stay_hub.search_heading'.tr(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 17.5,
+                          style: TextStyle(
+                            color: textPrimary,
+                            fontSize: 16.5,
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.2,
                           ),
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 12),
 
-                        // 1. Location Pill + Near me
+                        // 1. Location Field (Ngam style) + Near me
                         Container(
                           height: 48,
                           padding: const EdgeInsets.only(left: 14, right: 12),
                           decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(100),
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.06)
+                                : Colors.black.withValues(alpha: 0.04),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: borderColor),
                           ),
                           child: Row(
                             children: [
-                              const Icon(
-                                Icons.location_on_outlined,
-                                color: Color(0xFF334155),
-                                size: 20,
+                              HugeIcon(
+                                icon: HugeIcons.strokeRoundedLocation01,
+                                color: accent,
+                                size: 18,
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 10),
                               Expanded(
                                 child: TextField(
                                   controller: _locationCtrl,
                                   onChanged: (_) => setState(() {}),
-                                  style: const TextStyle(
-                                    color: Color(0xFF0F172A),
+                                  style: TextStyle(
+                                    color: textPrimary,
                                     fontSize: 13.5,
                                     fontWeight: FontWeight.w600,
                                   ),
                                   decoration: InputDecoration(
                                     hintText: 'stay_hub.where_hint'.tr(),
-                                    hintStyle: const TextStyle(
-                                      color: Color(0xFF64748B),
+                                    hintStyle: TextStyle(
+                                      color: textSecondary,
                                       fontSize: 13,
                                     ),
+                                    filled: false,
+                                    fillColor: Colors.transparent,
                                     border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
                                     isDense: true,
                                     contentPadding: EdgeInsets.zero,
                                   ),
@@ -654,17 +625,17 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    const Icon(
+                                    Icon(
                                       Icons.near_me_outlined,
-                                      color: Color(0xFF1652F0),
-                                      size: 16,
+                                      color: accent,
+                                      size: 15,
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
                                       'stay_hub.near_me'.tr(),
                                       style: const TextStyle(
-                                        color: Color(0xFF1652F0),
-                                        fontSize: 12.5,
+                                        color: accent,
+                                        fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -676,7 +647,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                         ),
                         const SizedBox(height: 10),
 
-                        // 2. Dates Pill + Guests/Rooms Pill
+                        // 2. Dates Pill + Guests/Rooms Pill (Ngam style)
                         Row(
                           children: [
                             Expanded(
@@ -690,24 +661,29 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                   height: 46,
                                   padding: const EdgeInsets.symmetric(horizontal: 12),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(100),
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.06)
+                                        : Colors.black.withValues(alpha: 0.04),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: _showCalendar ? accent : borderColor,
+                                    ),
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(
-                                        Icons.calendar_today_outlined,
-                                        color: Color(0xFF334155),
+                                      HugeIcon(
+                                        icon: HugeIcons.strokeRoundedCalendar03,
+                                        color: accent,
                                         size: 16,
                                       ),
                                       const SizedBox(width: 7),
                                       Expanded(
                                         child: Text(
-                                          '${DateFormat('d MMM').format(_checkIn)} - ${DateFormat('d MMM yyyy').format(_checkOut)} ($_nights${'stay_hub.night_short'.tr()})',
+                                          '${DateFormat('d MMM').format(_checkIn)} - ${DateFormat('d MMM').format(_checkOut)} ($_nights${'stay_hub.night_short'.tr()})',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Color(0xFF0F172A),
+                                          style: TextStyle(
+                                            color: textPrimary,
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
                                           ),
@@ -730,15 +706,18 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                   height: 46,
                                   padding: const EdgeInsets.symmetric(horizontal: 12),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(100),
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.06)
+                                        : Colors.black.withValues(alpha: 0.04),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(color: borderColor),
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(
-                                        Icons.people_outline_rounded,
-                                        color: Color(0xFF334155),
-                                        size: 17,
+                                      HugeIcon(
+                                        icon: HugeIcons.strokeRoundedUserGroup,
+                                        color: accent,
+                                        size: 16,
                                       ),
                                       const SizedBox(width: 6),
                                       Expanded(
@@ -747,8 +726,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                               .tr(args: ['$_guests', '$_roomsCount']),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
-                                            color: Color(0xFF0F172A),
+                                          style: TextStyle(
+                                            color: textPrimary,
                                             fontSize: 12,
                                             fontWeight: FontWeight.w700,
                                           ),
@@ -765,67 +744,68 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                         // Expandable Calendar inside card
                         if (_showCalendar) ...[
                           const SizedBox(height: 12),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(18),
-                            child: Container(
-                              color: isDark ? const Color(0xFF131624) : Colors.white,
-                              padding: const EdgeInsets.all(8),
-                              child: StayScrollableCalendarCard(
-                                checkIn: _checkIn,
-                                checkOut: _checkOut,
-                                weekdayRate: 0,
-                                weekendRate: 0,
-                                checkInTime: '15:00',
-                                checkOutTime: '12:00',
-                                accentColor: accent,
-                                accentSecondary: accentDark,
-                                accentSoft: accentSoft,
-                                onRangeChanged: (res) {
-                                  setState(() {
-                                    _checkIn = res.checkIn;
-                                    _nights = res.nights;
-                                    _showCalendar = false;
-                                  });
-                                },
-                              ),
-                            ),
+                          StayScrollableCalendarCard(
+                            checkIn: _checkIn,
+                            checkOut: _checkOut,
+                            weekdayRate: 0,
+                            weekendRate: 0,
+                            checkInTime: '15:00',
+                            checkOutTime: '12:00',
+                            accentColor: accent,
+                            accentSecondary: accentDark,
+                            accentSoft: accentSoft,
+                            onRangeChanged: (res) {
+                              setState(() {
+                                _checkIn = res.checkIn;
+                                _nights = res.nights;
+                                _showCalendar = false;
+                              });
+                            },
                           ),
                         ],
                         const SizedBox(height: 12),
 
-                        // 3. Find Staycation CTA Pill
+                        // 3. Find Staycation CTA (Ngam purple gradient)
                         SizedBox(
                           width: double.infinity,
                           height: 48,
-                          child: ElevatedButton.icon(
-                            onPressed: () {
-                              HapticFeedback.mediumImpact();
-                              FocusScope.of(context).unfocus();
-                              if (_showCalendar) {
-                                setState(() => _showCalendar = false);
-                              }
-                              if (_scrollCtrl.hasClients) {
-                                _scrollCtrl.animateTo(
-                                  430,
-                                  duration: const Duration(milliseconds: 360),
-                                  curve: Curves.easeOutCubic,
-                                );
-                              }
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.white,
-                              foregroundColor: const Color(0xFF1652F0),
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(100),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [accent, accentDark],
                               ),
+                              borderRadius: BorderRadius.circular(14),
                             ),
-                            icon: const Icon(Icons.search_rounded, size: 20),
-                            label: Text(
-                              'stay_hub.find_cta'.tr(),
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w800,
+                            child: ElevatedButton.icon(
+                              onPressed: () {
+                                HapticFeedback.mediumImpact();
+                                FocusScope.of(context).unfocus();
+                                if (_showCalendar) {
+                                  setState(() => _showCalendar = false);
+                                }
+                                if (_scrollCtrl.hasClients) {
+                                  _scrollCtrl.animateTo(
+                                    410,
+                                    duration: const Duration(milliseconds: 360),
+                                    curve: Curves.easeOutCubic,
+                                  );
+                                }
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              icon: const Icon(Icons.search_rounded, size: 19),
+                              label: Text(
+                                'stay_hub.find_cta'.tr(),
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
                             ),
                           ),
@@ -976,72 +956,32 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                 children: [
                   Row(
                     children: [
-                      GestureDetector(
-                        onTap: () => Navigator.of(context).maybePop(),
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF181C2E) : Colors.white,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            Icons.chevron_left_rounded,
-                            color: textPrimary,
-                            size: 24,
-                          ),
+                      GlassNavButton.back(
+                        context: context,
+                        isDark: isDark,
+                        size: 42,
+                        iconSize: 20,
+                      ),
+                      const Spacer(),
+                      GlassNavButton(
+                        icon: HugeIcons.strokeRoundedFavourite,
+                        isDark: isDark,
+                        size: 42,
+                        iconSize: 19,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const SavedScreen()),
                         ),
                       ),
-                      Expanded(
-                        child: Text(
-                          'stay_hub.title'.tr(),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: textPrimary,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                      ),
-                      GestureDetector(
-                        onTap: () {
-                          HapticFeedback.selectionClick();
-                          setState(() => _showCalendar = !_showCalendar);
-                          if (_scrollCtrl.hasClients) {
-                            _scrollCtrl.animateTo(
-                              0,
-                              duration: const Duration(milliseconds: 280),
-                              curve: Curves.easeOutCubic,
-                            );
-                          }
-                        },
-                        child: Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF181C2E) : Colors.white,
-                            shape: BoxShape.circle,
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Icon(
-                            Icons.event_available_outlined,
-                            color: textPrimary,
-                            size: 20,
-                          ),
+                      const SizedBox(width: 8),
+                      GlassNavButton(
+                        icon: HugeIcons.strokeRoundedShoppingBag01,
+                        isDark: isDark,
+                        size: 42,
+                        iconSize: 19,
+                        onTap: () => Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const MyBookingsView()),
                         ),
                       ),
                     ],

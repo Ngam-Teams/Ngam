@@ -1,8 +1,8 @@
 {
-  "version": "1.0.308",
-  "build_number": 281,
-  "released_at": "2026-12-13T06:25:06Z",
+  "version": "1.0.309",
+  "build_number": 282,
+  "released_at": "2026-12-13T07:27:31Z",
   "changelog": [
-    "Baiki ralat binaan booking_ticket_screen.dart (bookingDbId & _matchedStayRoom getter)"
+    "Stay Hub: cutout PNG lutsinar untuk ilustrasi 3D clay, buang header & label Staycation, tambah butang Like & Tempahan/Pesanan, gaya kad & medan teks ikut tema default Ngam"
   ]
 }
