@@ -222,27 +222,11 @@ class _StoreRouteLoaderState extends State<StoreRouteLoader> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF2196F3), Color(0xFF00E676)],
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF2196F3).withValues(alpha: 0.35),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: const HugeIcon(
-                  icon: HugeIcons.strokeRoundedStore01,
-                  color: Colors.white,
-                  size: 32,
-                ),
+              Image.asset(
+                'assets/splash.png',
+                width: 140,
+                height: 140,
+                fit: BoxFit.contain,
               ),
               const SizedBox(height: 20),
               const Text(

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.304",
-  "build_number": 277,
-  "released_at": "2026-12-12T08:09:39Z",
+  "version": "1.0.305",
+  "build_number": 278,
+  "released_at": "2026-12-13T03:59:58Z",
   "changelog": [
-    "Stay: butang Tukar tarikh pada banner dan prompt Pilih tarikh jika buka terus"
+    "Stay: buka kedai terus tanpa animasi dalam app, splash Ngam untuk QR scan, galeri masonry grid & sokongan berbilang foto bilik"
   ]
 }

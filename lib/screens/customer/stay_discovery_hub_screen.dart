@@ -1,6 +1,6 @@
 import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
-import '../explore/store_route_loader.dart';
+import '../explore/business_store_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -337,8 +337,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => StoreRouteLoader(
-          businessId: shopId,
+        builder: (_) => BusinessStoreView(
+          shop: biz,
           stayCheckIn: _checkIn,
           stayNights: _nights,
           stayGuests: _guests,

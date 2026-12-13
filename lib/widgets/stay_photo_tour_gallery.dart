@@ -1,5 +1,6 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'ngam_network_image.dart';
 
@@ -144,59 +145,60 @@ class _StayPhotoTourSectionState extends State<StayPhotoTourSection> {
           ),
         ],
         const SizedBox(height: 12),
-        SizedBox(
-          height: 132,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: visible.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (_, i) {
-              final p = visible[i];
-              final url = (p['url'] ?? '').toString();
-              final lbl = stayGalleryPhotoLabel(p);
-              return GestureDetector(
-                onTap: () => _openViewer(i),
-                child: SizedBox(
-                  width: 168,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: NgamNetworkImage(
-                          imageUrl: url,
-                          fit: BoxFit.cover,
-                          cacheWidth: 420,
+        MasonryGridView.count(
+          crossAxisCount: 2,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: visible.length,
+          itemBuilder: (_, i) {
+            final p = visible[i];
+            final url = (p['url'] ?? '').toString();
+            final lbl = stayGalleryPhotoLabel(p);
+            final aspect = i % 3 == 0 ? 1.15 : (i % 2 == 0 ? 0.85 : 1.0);
+            return GestureDetector(
+              onTap: () => _openViewer(i),
+              child: AspectRatio(
+                aspectRatio: aspect,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(16),
+                      child: NgamNetworkImage(
+                        imageUrl: url,
+                        fit: BoxFit.cover,
+                        cacheWidth: 420,
+                      ),
+                    ),
+                    Positioned(
+                      left: 8,
+                      bottom: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.68),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          lbl,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                      Positioned(
-                        left: 8,
-                        bottom: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.68),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            lbl,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ],
     );

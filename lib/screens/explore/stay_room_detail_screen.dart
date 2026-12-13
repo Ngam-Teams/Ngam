@@ -421,14 +421,30 @@ class StayRoomDetailScreen extends StatelessWidget {
                       ),
                     ],
 
-                    if (propertyGallery.isNotEmpty) ...[
-                      const SizedBox(height: 24),
-                      StayPhotoTourSection(
-                        photos: propertyGallery,
-                        accentColor: accent,
-                        propertyName: shopName,
-                      ),
-                    ],
+                    Builder(builder: (_) {
+                      final extraRoomPhotos = (room['gallery_urls'] is List)
+                          ? (room['gallery_urls'] as List)
+                              .map((e) => e.toString().trim())
+                              .where((u) => u.isNotEmpty)
+                              .map((u) => <String, dynamic>{
+                                    'url': u,
+                                    'category': 'bedroom',
+                                  })
+                              .toList()
+                          : const <Map<String, dynamic>>[];
+                      final combined = [...extraRoomPhotos, ...propertyGallery];
+                      if (combined.isEmpty) return const SizedBox.shrink();
+                      return Column(
+                        children: [
+                          const SizedBox(height: 24),
+                          StayPhotoTourSection(
+                            photos: combined,
+                            accentColor: accent,
+                            propertyName: shopName,
+                          ),
+                        ],
+                      );
+                    }),
 
                     if (stayPolicies != null) ...[
                       const SizedBox(height: 20),
