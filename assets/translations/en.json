@@ -2287,7 +2287,7 @@
   "stay_hub": {
     "title": "Stays & Getaways",
     "subtitle": "Search by location, dates & guests",
-    "where_hint": "Where are you going? (City, state or stay name)",
+    "where_hint": "Search destination or property",
     "all_locations": "All Locations",
     "filter_all": "All Stays",
     "filter_homestay": "Homestay",
@@ -2437,6 +2437,7 @@
     "ask_dates_title": "When are you checking in?",
     "ask_dates_sub": "Pick dates to see available rooms",
     "pick_dates_cta": "Pick dates",
-    "change_dates": "Change dates"
+    "change_dates": "Change dates",
+    "pick_checkout_required": "Please select a check-out date first"
   }
 }

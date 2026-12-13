@@ -532,22 +532,22 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // 1. Location Field + Near me
+                          // 1. Location Field + Near me Pill Button (matching Simpan pill style)
                           Container(
-                            height: 48,
-                            padding: const EdgeInsets.only(left: 14, right: 12),
+                            height: 50,
+                            padding: const EdgeInsets.only(left: 16, right: 5),
                             decoration: BoxDecoration(
                               color: isDark
                                   ? Colors.white.withValues(alpha: 0.06)
                                   : Colors.black.withValues(alpha: 0.04),
-                              borderRadius: BorderRadius.circular(14),
+                              borderRadius: BorderRadius.circular(100),
                               border: Border.all(
                                 color: _nearMeActive ? accent : borderColor,
                               ),
                             ),
                             child: Row(
                               children: [
-                                HugeIcon(
+                                const HugeIcon(
                                   icon: HugeIcons.strokeRoundedLocation01,
                                   color: accent,
                                   size: 18,
@@ -582,36 +582,45 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                     ),
                                   ),
                                 ),
+                                const SizedBox(width: 6),
                                 GestureDetector(
                                   onTap: _activateNearMe,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (_isLocating)
-                                        const SizedBox(
-                                          width: 14,
-                                          height: 14,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            color: accent,
+                                  child: Container(
+                                    height: 40,
+                                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                                    decoration: BoxDecoration(
+                                      color: accent,
+                                      borderRadius: BorderRadius.circular(100),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (_isLocating)
+                                          const SizedBox(
+                                            width: 14,
+                                            height: 14,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        else
+                                          const Icon(
+                                            Icons.near_me_rounded,
+                                            color: Colors.white,
+                                            size: 14,
                                           ),
-                                        )
-                                      else
-                                        const Icon(
-                                          Icons.near_me_rounded,
-                                          color: accent,
-                                          size: 15,
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          'stay_hub.near_me'.tr(),
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
                                         ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        'stay_hub.near_me'.tr(),
-                                        style: const TextStyle(
-                                          color: accent,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ],

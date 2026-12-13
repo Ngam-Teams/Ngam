@@ -3712,8 +3712,21 @@ class _BookingsViewState extends State<BookingsView> {
               ],
               Expanded(
                 flex: 6,
-                child: _AnimatedPressable(
-                  onTap: () => _onPrimaryTap(staff),
+                child: Opacity(
+                  opacity: (_currentStep == 0 && isStayRangePending) ? 0.45 : 1.0,
+                  child: _AnimatedPressable(
+                  onTap: () {
+                    if (_currentStep == 0 && isStayRangePending) {
+                      HapticFeedback.heavyImpact();
+                      showGlassToast(
+                        context,
+                        'stay_booking_extra.pick_checkout_required'.tr(),
+                        isError: true,
+                      );
+                      return;
+                    }
+                    _onPrimaryTap(staff);
+                  },
                   child: Container(
                     height: 50,
                     decoration: BoxDecoration(
@@ -3754,6 +3767,7 @@ class _BookingsViewState extends State<BookingsView> {
                             ),
                     ),
                   ),
+                ),
                 ),
               ),
             ],
