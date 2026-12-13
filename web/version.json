@@ -1,7 +1,7 @@
 {
-  "version": "1.0.316",
-  "build_number": 289,
-  "released_at": "2026-12-13T14:39:54Z",
+  "version": "1.0.317",
+  "build_number": 290,
+  "released_at": "2026-12-13T14:41:09Z",
   "changelog": [
     "Stay: tapis premis belum siap dari Popular Stays, galeri hero bilik boleh leret, alih label Room & unit ke atas tajuk bilik, tukar Room/Suite ke Room"
   ]

@@ -100,6 +100,13 @@ class StayRoomDetailScreen extends StatelessWidget {
     final String checkIn = (room['check_in_time'] ?? '15:00').toString().trim();
     final String checkOut = (room['check_out_time'] ?? '12:00').toString().trim();
     final String roomImg = (room['image_url'] ?? '').toString().trim();
+    final List<String> heroImages = [
+      if (roomImg.isNotEmpty) roomImg,
+      if (room['gallery_urls'] is List)
+        ...(room['gallery_urls'] as List)
+            .map((e) => e.toString().trim())
+            .where((u) => u.isNotEmpty && u != roomImg),
+    ];
     final List<String> amenities = (room['amenities'] is List)
         ? (room['amenities'] as List).map((e) => e.toString()).toList()
         : const [];
@@ -192,29 +199,22 @@ class StayRoomDetailScreen extends StatelessWidget {
                         ),
                       ),
 
-                      // Floating Frosted Unit-Mode & Availability Pills on Hero
-                      Positioned(
-                        left: 18,
-                        right: 18,
-                        bottom: 14,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            _frostedHeroPill(
-                              icon: modeIcon,
-                              iconColor: accentSoft,
-                              label: stayProfile.unitModeTagKey(unitMode).tr(),
-                              borderColor: accent.withValues(alpha: 0.4),
+                      if (heroImages.length > 1)
+                        Positioned(
+                          right: 16,
+                          bottom: 16,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.65),
+                              borderRadius: BorderRadius.circular(100),
                             ),
-                            if (unitsCount > 0)
-                              _frostedHeroPill(
-                                dotColor: const Color(0xFF10B981),
-                                label: stayProfile.storeUnitsAvailPillKey.tr(args: ['$unitsCount']),
-                                borderColor: const Color(0xFF10B981).withValues(alpha: 0.4),
-                              ),
-                          ],
+                            child: Text(
+                              '1 / ${heroImages.length}',
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                            ),
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
@@ -225,38 +225,22 @@ class StayRoomDetailScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 6, 20, 128),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    // Property Name Pill
+                    // Room label (left) & Units count (right) above room title
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: accent.withValues(alpha: isDark ? 0.35 : 0.24),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              HugeIcon(
-                                icon: HugeIcons.strokeRoundedStore01,
-                                color: isDark ? accentSoft : accentSecondary,
-                                size: 13,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                shopName,
-                                style: TextStyle(
-                                  color: isDark ? accentSoft : accentSecondary,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
+                        _frostedHeroPill(
+                          icon: modeIcon,
+                          iconColor: accentSoft,
+                          label: stayProfile.unitModeTagKey(unitMode).tr(),
+                          borderColor: accent.withValues(alpha: 0.4),
                         ),
+                        if (unitsCount > 0)
+                          _frostedHeroPill(
+                            dotColor: const Color(0xFF10B981),
+                            label: stayProfile.storeUnitsAvailPillKey.tr(args: ['$unitsCount']),
+                            borderColor: const Color(0xFF10B981).withValues(alpha: 0.4),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 10),

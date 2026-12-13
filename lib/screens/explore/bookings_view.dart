@@ -1594,8 +1594,8 @@ class _BookingsViewState extends State<BookingsView> {
         if (decoded is List) {
           for (final item in decoded) {
             if (item is Map) {
-              final s = (item['start'] ?? '').toString().trim();
-              final e = (item['end'] ?? '').toString().trim();
+              final s = (item['start'] ?? item['from'] ?? '').toString().trim();
+              final e = (item['end'] ?? item['to'] ?? '').toString().trim();
               if (s.isNotEmpty && e.isNotEmpty && targetDate.compareTo(s) >= 0 && targetDate.compareTo(e) <= 0) {
                 blockedUnits += ((item['units'] as num?)?.toInt() ?? 1).clamp(1, 99);
               }
