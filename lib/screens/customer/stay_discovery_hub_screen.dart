@@ -38,6 +38,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   bool _nearMeActive = false;
   double? _userLat;
   double? _userLng;
+  List<Map<String, dynamic>> _hotStays = [];
+  List<Map<String, dynamic>> _stayVouchers = [];
 
   DateTime get _checkOut => _checkIn.add(Duration(days: _nights));
 
@@ -46,6 +48,44 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     super.initState();
     final now = DateTime.now();
     _checkIn = DateTime(now.year, now.month, now.day);
+    _loadDiscoverHighlights();
+  }
+
+  Future<void> _loadDiscoverHighlights() async {
+    try {
+      final client = Supabase.instance.client;
+      final bizRows = await client.from('businesses').select('*').eq('status', 'active').limit(40);
+      final stays = (bizRows as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((b) => StayProfileConfig.resolve(
+                businessType: (b['business_type'] ?? '').toString(),
+                categoryGroup: (b['category_group'] ?? '').toString(),
+                bookingMode: (b['booking_mode'] ?? '').toString(),
+                industry: (b['business_industry'] ?? '').toString(),
+              ) != null)
+          .take(8)
+          .toList();
+      List<Map<String, dynamic>> vouchers = [];
+      if (stays.isNotEmpty) {
+        try {
+          final ids = stays.map((b) => b['id'].toString()).toList();
+          final vRows = await client
+              .from('vouchers')
+              .select('id, code, title, discount_type, discount_value, business_id')
+              .inFilter('business_id', ids)
+              .eq('is_active', true)
+              .limit(8);
+          vouchers = (vRows as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        } catch (_) {}
+      }
+      if (mounted) {
+        setState(() {
+          _hotStays = stays;
+          _stayVouchers = vouchers;
+        });
+      }
+    } catch (_) {}
   }
 
   @override
@@ -437,7 +477,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                 child: Column(
                   children: [
                     Image.asset(
-                      'assets/icons/clay/stay.png',
+                      'assets/icons/clay/stay_clay_hero.png',
                       height: 245,
                       fit: BoxFit.contain,
                     ),
@@ -476,16 +516,6 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'stay_hub.search_heading'.tr(),
-                            style: TextStyle(
-                              color: textPrimary,
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-
                           // 1. Location Field + Near me
                           Container(
                             height: 48,
@@ -703,6 +733,171 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                         ],
                       ),
                     ),
+                    if (_stayVouchers.isNotEmpty) ...[
+                      const SizedBox(height: 22),
+                      Row(
+                        children: [
+                          const HugeIcon(icon: HugeIcons.strokeRoundedTicket02, color: accent, size: 17),
+                          const SizedBox(width: 7),
+                          Text(
+                            'stay_hub.vouchers_title'.tr(),
+                            style: TextStyle(color: textPrimary, fontSize: 15, fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 82,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _stayVouchers.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 10),
+                          itemBuilder: (_, idx) {
+                            final v = _stayVouchers[idx];
+                            final code = (v['code'] ?? '').toString();
+                            final title = (v['title'] ?? code).toString();
+                            final val = (v['discount_value'] as num?)?.toDouble() ?? 0;
+                            final isPct = (v['discount_type'] ?? '').toString().toLowerCase().contains('percent');
+                            final badge = isPct ? '${val.toInt()}% OFF' : 'RM${val.toInt()} OFF';
+                            return GestureDetector(
+                              onTap: () {
+                                Clipboard.setData(ClipboardData(text: code));
+                                showGlassToast(context, 'stay_hub.voucher_copied'.tr(args: [code]));
+                              },
+                              child: Container(
+                                width: 196,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    colors: [accent.withValues(alpha: isDark ? 0.22 : 0.12), surface],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ),
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: accent.withValues(alpha: 0.35)),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: accent,
+                                            borderRadius: BorderRadius.circular(6),
+                                          ),
+                                          child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                                        ),
+                                        const Spacer(),
+                                        Text(code, style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700)),
+                                      ],
+                                    ),
+                                    Text(
+                                      title,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: textPrimary, fontSize: 12.5, fontWeight: FontWeight.w700),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
+                    if (_hotStays.isNotEmpty) ...[
+                      const SizedBox(height: 22),
+                      Row(
+                        children: [
+                          const HugeIcon(icon: HugeIcons.strokeRoundedFire, color: Color(0xFFF97316), size: 17),
+                          const SizedBox(width: 7),
+                          Text(
+                            'stay_hub.hot_stays_title'.tr(),
+                            style: TextStyle(color: textPrimary, fontSize: 15, fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 164,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: _hotStays.length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 12),
+                          itemBuilder: (_, idx) {
+                            final biz = _hotStays[idx];
+                            final name = (biz['business_name'] ?? '').toString().trim();
+                            final city = (biz['business_city'] ?? biz['state'] ?? '').toString().trim();
+                            final img = (biz['business_cover_url']?.toString().trim().isNotEmpty == true)
+                                ? biz['business_cover_url'].toString().trim()
+                                : (biz['business_logo_url'] ?? '').toString().trim();
+                            return GestureDetector(
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => BusinessStoreView(
+                                    shop: biz,
+                                    stayCheckIn: _checkIn,
+                                    stayNights: _nights,
+                                    stayGuests: _guests,
+                                  ),
+                                ),
+                              ),
+                              child: Container(
+                                width: 172,
+                                decoration: BoxDecoration(
+                                  color: surface,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    SizedBox(
+                                      height: 102,
+                                      width: double.infinity,
+                                      child: img.isNotEmpty
+                                          ? NgamNetworkImage(imageUrl: img, fit: BoxFit.cover, cacheWidth: 360)
+                                          : Container(
+                                              color: accent.withValues(alpha: 0.14),
+                                              child: const Center(child: Icon(Icons.hotel_rounded, color: Colors.white54)),
+                                            ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.w800),
+                                          ),
+                                          if (city.isNotEmpty) ...[
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              city,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(color: textSecondary, fontSize: 11),
+                                            ),
+                                          ],
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),

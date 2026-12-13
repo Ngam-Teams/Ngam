@@ -2319,7 +2319,10 @@
     "sort_recommended": "Recommended",
     "sort_price_low": "Price: Low to High",
     "sort_price_high": "Price: High to Low",
-    "sort_nearest": "Nearest to me"
+    "sort_nearest": "Nearest to me",
+    "vouchers_title": "Stay Deals & Vouchers",
+    "voucher_copied": "Voucher code {} copied!",
+    "hot_stays_title": "Popular & Hot Stays"
   },
   "sports_hub": {
     "title": "Sports & Courts",

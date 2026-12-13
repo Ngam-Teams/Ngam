@@ -2319,7 +2319,10 @@
     "sort_recommended": "Disyorkan",
     "sort_price_low": "Harga: Rendah ke Tinggi",
     "sort_price_high": "Harga: Tinggi ke Rendah",
-    "sort_nearest": "Paling hampir"
+    "sort_nearest": "Paling hampir",
+    "vouchers_title": "Baucar & Promosi Penginapan",
+    "voucher_copied": "Kod baucar {} disalin!",
+    "hot_stays_title": "Penginapan Popular & Hangat"
   },
   "sports_hub": {
     "title": "Sukan & Gelanggang",

@@ -295,6 +295,138 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     );
   }
 
+  Widget _buildStayStickyBottomBar(bool isDark, Color tp, Color ts) {
+    final profile = _stayProfile ?? StayProfileConfig.homestay;
+    final accent = profile.accentColor;
+    final accentDark = profile.accentSecondary;
+    final hasDates = _stayCheckIn != null;
+    String f(DateTime d) => DateFormat('d MMM').format(d);
+    final firstAvail = _activeRooms.where(_isRoomAvailableForStayDates).toList();
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        18,
+        12,
+        18,
+        12 + MediaQuery.of(context).padding.bottom,
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0E101C) : Colors.white,
+        border: Border(
+          top: BorderSide(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.07),
+          ),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+            blurRadius: 18,
+            offset: const Offset(0, -6),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: _openStayDatePicker,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hasDates
+                        ? '${f(_stayCheckIn!)} – ${f(_stayCheckIn!.add(Duration(days: _stayNights)))}'
+                        : 'stay_booking_extra.ask_dates_title'.tr(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: tp,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Row(
+                    children: [
+                      Text(
+                        hasDates
+                            ? '$_stayGuests • '
+                            : '',
+                        style: TextStyle(color: ts, fontSize: 12),
+                      ),
+                      Text(
+                        hasDates
+                            ? 'stay_booking_extra.change_dates'.tr()
+                            : 'stay_booking_extra.ask_dates_sub'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: hasDates ? accent : ts,
+                          fontSize: 12,
+                          fontWeight: hasDates ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          GestureDetector(
+            onTap: hasDates
+                ? () => _openBookings(
+                      initialRoomId: firstAvail.isNotEmpty
+                          ? (firstAvail.first['id'] ?? '').toString()
+                          : null,
+                    )
+                : _openStayDatePicker,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [accent, accentDark]),
+                borderRadius: BorderRadius.circular(100),
+                boxShadow: [
+                  BoxShadow(
+                    color: accent.withValues(alpha: 0.35),
+                    blurRadius: 14,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  HugeIcon(
+                    icon: hasDates
+                        ? HugeIcons.strokeRoundedCalendarCheckIn01
+                        : HugeIcons.strokeRoundedCalendar03,
+                    color: Colors.white,
+                    size: 17,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    hasDates
+                        ? 'stay_booking_extra.see_options_cta'.tr()
+                        : 'stay_booking_extra.pick_dates_cta'.tr(),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStayDatesBanner(bool isDark, Color tp, Color ts) {
     final accent = (_stayProfile ?? StayProfileConfig.homestay).accentColor;
     if (_stayCheckIn == null) {
@@ -2951,8 +3083,6 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
         // 1c. Scrollable Stay Rooms / Cabins / Homestay Unit Cards (directly from database)
         if (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty)
-          SliverToBoxAdapter(child: _buildStayDatesBanner(isDark, textPrimary, textSecondary)),
-        if (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, _filteredProducts.isEmpty ? 100 : 20),
             sliver: SliverList(
@@ -3371,6 +3501,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
       },
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        bottomNavigationBar: (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty)
+            ? _buildStayStickyBottomBar(isDark, textPrimary, textSecondary)
+            : null,
         body: SizedBox.expand(
           child: SafeArea(
             child: LayoutBuilder(

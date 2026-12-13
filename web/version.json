@@ -1,8 +1,8 @@
 {
-  "version": "1.0.314",
-  "build_number": 287,
-  "released_at": "2026-12-13T13:03:34Z",
+  "version": "1.0.315",
+  "build_number": 288,
+  "released_at": "2026-12-13T13:16:45Z",
   "changelog": [
-    "Stay: guna ikon clay katil (stay.png) pada Stay Hub & baiki parameter staffIndex pada _isOvernightNightBooked"
+    "Stay Hub: kekalkan ikon clay vila, buang tajuk carian, tambah seksyen Baucar & Penginapan Popular; bar bawah melekat (See options / Tukar tarikh) gaya Book Stay"
   ]
 }
