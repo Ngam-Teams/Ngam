@@ -1,8 +1,8 @@
 {
-  "version": "1.0.305",
-  "build_number": 278,
-  "released_at": "2026-12-13T03:59:58Z",
+  "version": "1.0.306",
+  "build_number": 279,
+  "released_at": "2026-12-13T04:20:37Z",
   "changelog": [
-    "Stay: buka kedai terus tanpa animasi dalam app, splash Ngam untuk QR scan, galeri masonry grid & sokongan berbilang foto bilik"
+    "Keselamatan: ambil PIN/lockbox/Wi-Fi melalui RPC pelayan get_booking_checkin_secrets bila tiba masa daftar masuk"
   ]
 }

@@ -186,6 +186,49 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   Timer? _unlockReminderTimer;
   List<Map<String, dynamic>> _stayRooms = [];
 
+  /// Ambil PIN/kod lockbox/kata laluan Wi-Fi daripada RPC pelayan (`get_booking_checkin_secrets`).
+  /// Pelayan hanya pulangkan rahsia jika pengguna sah, tempahan disahkan, & masuk tetingkap masa.
+  Future<void> _fetchSecureCheckinSecrets() async {
+    final bid = (widget.dbBookingId ?? '').trim();
+    if (bid.isEmpty) return;
+    try {
+      final res = await Supabase.instance.client.rpc(
+        'get_booking_checkin_secrets',
+        params: {'p_booking_id': bid},
+      );
+      if (res is! Map || res['unlocked'] != true || !mounted) return;
+      final data = Map<String, dynamic>.from(res);
+      setState(() {
+        final cfg = Map<String, dynamic>.from(_checkinConfig);
+        for (final k in const ['access_code', 'lockbox_code', 'lockbox_location', 'wifi_password']) {
+          final v = (data[k] ?? '').toString().trim();
+          if (v.isNotEmpty) cfg[k] = v;
+        }
+        _checkinConfig = cfg;
+
+        final unitSec = data['unit_secrets'];
+        if (unitSec is Map && _matchedStayRoom != null && _matchedStayRoom!['unit_list'] is List) {
+          final room = Map<String, dynamic>.from(_matchedStayRoom!);
+          room['unit_list'] = (room['unit_list'] as List).map((u) {
+            if (u is! Map) return u;
+            final um = Map<String, dynamic>.from(u);
+            final uno = (um['unit_no'] ?? '').toString().trim();
+            final us = unitSec[uno];
+            if (us is Map) {
+              for (final k in const ['pin', 'lockbox_code', 'lockbox_location']) {
+                if (us[k] != null) um[k] = us[k];
+              }
+            }
+            return um;
+          }).toList();
+          _matchedStayRoom = room;
+        }
+      });
+    } catch (e) {
+      debugPrint('[BookingTicket] secure checkin secrets notice: $e');
+    }
+  }
+
   void _scheduleCheckinUnlockTimer() {
     _unlockReminderTimer?.cancel();
     if (!_isBookingActiveForCheckin) return;
@@ -196,6 +239,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     _unlockReminderTimer = Timer(diff + const Duration(seconds: 1), () {
       if (!mounted) return;
       setState(() {});
+      _fetchSecureCheckinSecrets();
       LocalNotificationService.showBookingReminder(
         shopName: widget.shopName,
         time: _displayTime,
@@ -257,6 +301,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
             }
           });
           _scheduleCheckinUnlockTimer();
+          _fetchSecureCheckinSecrets();
         }
       }
     } catch (_) {}
