@@ -35,6 +35,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   late DateTime _checkIn;
   late int _nights;
   int _guests = 2;
+  int _roomsCount = 1;
   String _selectedType = 'all'; // all, homestay, hotel, resort, pet_hotel
   bool _showCalendar = false;
   bool _isLoading = true;
@@ -320,6 +321,137 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     return grouped;
   }
 
+  void _openGuestsRoomsSheet() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    const blue = Color(0xFF1652F0);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModal) => Container(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF131624) : Colors.white,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 38,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 16),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'stay_hub.guests_label'.tr(),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _guests > 1
+                          ? () {
+                              setState(() => _guests--);
+                              setModal(() {});
+                            }
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline),
+                      color: blue,
+                    ),
+                    Text('$_guests',
+                        style: TextStyle(
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800)),
+                    IconButton(
+                      onPressed: _guests < 20
+                          ? () {
+                              setState(() => _guests++);
+                              setModal(() {});
+                            }
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline),
+                      color: blue,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'stay_hub.rooms_label'.tr(),
+                        style: TextStyle(
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: _roomsCount > 1
+                          ? () {
+                              setState(() => _roomsCount--);
+                              setModal(() {});
+                            }
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline),
+                      color: blue,
+                    ),
+                    Text('$_roomsCount',
+                        style: TextStyle(
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800)),
+                    IconButton(
+                      onPressed: _roomsCount < 10
+                          ? () {
+                              setState(() => _roomsCount++);
+                              setModal(() {});
+                            }
+                          : null,
+                      icon: const Icon(Icons.add_circle_outline),
+                      color: blue,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  height: 46,
+                  child: ElevatedButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: blue,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(100),
+                      ),
+                    ),
+                    child: Text('common.done'.tr(),
+                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openUnit(_StayUnitCandidate item) {
     final biz = item.business;
     final shopId = biz['id'].toString();
@@ -350,7 +482,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF090B14) : const Color(0xFFF7F8FC);
+    final bg = isDark ? const Color(0xFF090B14) : Colors.white;
     final surface = isDark ? const Color(0xFF131624) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
@@ -358,9 +490,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
         ? Colors.white.withValues(alpha: 0.08)
         : Colors.black.withValues(alpha: 0.07);
 
-    const accent = Color(0xFF8B5CF6);
-    const accentDark = Color(0xFF7C3AED);
-    const accentSoft = Color(0xFFC4B5FD);
+    const accent = Color(0xFF1652F0);
+    const accentDark = Color(0xFF1240C4);
+    const accentSoft = Color(0xFF93C5FD);
 
     final results = _filteredResults;
     final availCount = results.where((e) => e.$2).length;
@@ -390,78 +522,161 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                   // Top spacing below floating sticky header
                   const SliverToBoxAdapter(child: SizedBox(height: 64)),
 
-              // Universal Search Card (Where + When + Guests)
+              // 3D Clay Hero Illustration + Staycation Pill Badge
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                  child: Center(
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      clipBehavior: Clip.none,
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(24),
+                          child: Image.asset(
+                            'assets/icons/clay/stay_clay_hero.jpg',
+                            height: 205,
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                        Positioned(
+                          bottom: -10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isDark ? const Color(0xFF1E2235) : Colors.white,
+                              borderRadius: BorderRadius.circular(100),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              'stay_hub.hero_badge'.tr(),
+                              style: TextStyle(
+                                color: isDark ? Colors.white : const Color(0xFF334155),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+
+              // Royal Blue Search Card (matching reference design)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 6),
                   child: Container(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: surface,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: accent.withValues(alpha: isDark ? 0.28 : 0.18),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF1A56F0), Color(0xFF1240D6)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
                       ),
+                      borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
+                          color: const Color(0xFF1652F0).withValues(alpha: 0.28),
+                          blurRadius: 22,
+                          offset: const Offset(0, 10),
                         ),
                       ],
                     ),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // 1. Where input
-                        TextField(
-                          controller: _locationCtrl,
-                          onChanged: (_) => setState(() {}),
-                          style: TextStyle(
-                            color: textPrimary,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
+                        Text(
+                          'stay_hub.search_heading'.tr(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 17.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
                           ),
-                          decoration: InputDecoration(
-                            hintText: 'stay_hub.where_hint'.tr(),
-                            hintStyle: TextStyle(color: textSecondary, fontSize: 13),
-                            prefixIcon: Padding(
-                              padding: const EdgeInsets.all(12),
-                              child: HugeIcon(
-                                icon: HugeIcons.strokeRoundedLocation01,
-                                color: accent,
-                                size: 18,
+                        ),
+                        const SizedBox(height: 14),
+
+                        // 1. Location Pill + Near me
+                        Container(
+                          height: 48,
+                          padding: const EdgeInsets.only(left: 14, right: 12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Icons.location_on_outlined,
+                                color: Color(0xFF334155),
+                                size: 20,
                               ),
-                            ),
-                            suffixIcon: _locationCtrl.text.isNotEmpty
-                                ? IconButton(
-                                    onPressed: () {
-                                      _locationCtrl.clear();
-                                      setState(() {});
-                                    },
-                                    icon: HugeIcon(
-                                      icon: HugeIcons.strokeRoundedCancel01,
-                                      color: textSecondary,
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: TextField(
+                                  controller: _locationCtrl,
+                                  onChanged: (_) => setState(() {}),
+                                  style: const TextStyle(
+                                    color: Color(0xFF0F172A),
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  decoration: InputDecoration(
+                                    hintText: 'stay_hub.where_hint'.tr(),
+                                    hintStyle: const TextStyle(
+                                      color: Color(0xFF64748B),
+                                      fontSize: 13,
+                                    ),
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.zero,
+                                  ),
+                                ),
+                              ),
+                              GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  _locationCtrl.clear();
+                                  setState(() {});
+                                },
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.near_me_outlined,
+                                      color: Color(0xFF1652F0),
                                       size: 16,
                                     ),
-                                  )
-                                : null,
-                            filled: true,
-                            fillColor: isDark
-                                ? Colors.white.withValues(alpha: 0.05)
-                                : const Color(0xFFF1F5F9),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
-                            ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      'stay_hub.near_me'.tr(),
+                                      style: const TextStyle(
+                                        color: Color(0xFF1652F0),
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 10),
 
-                        // 2. When (Dates Pill) + Guests Stepper
+                        // 2. Dates Pill + Guests/Rooms Pill
                         Row(
                           children: [
                             Expanded(
@@ -472,62 +687,31 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                   setState(() => _showCalendar = !_showCalendar);
                                 },
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 10,
-                                  ),
+                                  height: 46,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
                                   decoration: BoxDecoration(
-                                    color: _showCalendar
-                                        ? accent.withValues(alpha: isDark ? 0.2 : 0.12)
-                                        : (isDark
-                                            ? Colors.white.withValues(alpha: 0.05)
-                                            : const Color(0xFFF1F5F9)),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: _showCalendar
-                                          ? accent
-                                          : Colors.transparent,
-                                    ),
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(100),
                                   ),
                                   child: Row(
                                     children: [
-                                      HugeIcon(
-                                        icon: HugeIcons.strokeRoundedCalendar03,
-                                        color: accent,
-                                        size: 17,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              '${DateFormat('d MMM').format(_checkIn)} → ${DateFormat('d MMM').format(_checkOut)}',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: textPrimary,
-                                                fontSize: 12.5,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                            Text(
-                                              'booking.nights_unit'.tr(args: ['$_nights']),
-                                              style: TextStyle(
-                                                color: isDark ? accentSoft : accentDark,
-                                                fontSize: 10.5,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      HugeIcon(
-                                        icon: _showCalendar
-                                            ? HugeIcons.strokeRoundedArrowUp01
-                                            : HugeIcons.strokeRoundedArrowDown01,
-                                        color: textSecondary,
+                                      const Icon(
+                                        Icons.calendar_today_outlined,
+                                        color: Color(0xFF334155),
                                         size: 16,
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Expanded(
+                                        child: Text(
+                                          '${DateFormat('d MMM').format(_checkIn)} - ${DateFormat('d MMM yyyy').format(_checkOut)} ($_nights${'stay_hub.night_short'.tr()})',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Color(0xFF0F172A),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -535,122 +719,117 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            // Compact Guests Stepper
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.05)
-                                    : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  GestureDetector(
-                                    onTap: _guests > 1
-                                        ? () {
-                                            HapticFeedback.selectionClick();
-                                            setState(() => _guests--);
-                                          }
-                                        : null,
-                                    child: Container(
-                                      width: 26,
-                                      height: 26,
-                                      decoration: BoxDecoration(
-                                        color: isDark
-                                            ? Colors.white10
-                                            : Colors.black.withValues(alpha: 0.06),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Center(
-                                        child: HugeIcon(
-                                          icon: HugeIcons.strokeRoundedRemove01,
-                                          size: 13,
-                                          color: _guests > 1
-                                              ? textPrimary
-                                              : textSecondary.withValues(alpha: 0.4),
-                                        ),
-                                      ),
-                                    ),
+                            Expanded(
+                              flex: 5,
+                              child: GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  _openGuestsRoomsSheet();
+                                },
+                                child: Container(
+                                  height: 46,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(100),
                                   ),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                                    child: Column(
-                                      children: [
-                                        Text(
-                                          '$_guests',
-                                          style: TextStyle(
-                                            color: textPrimary,
-                                            fontSize: 13.5,
-                                            fontWeight: FontWeight.w800,
+                                  child: Row(
+                                    children: [
+                                      const Icon(
+                                        Icons.people_outline_rounded,
+                                        color: Color(0xFF334155),
+                                        size: 17,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          'stay_hub.guests_rooms_summary'
+                                              .tr(args: ['$_guests', '$_roomsCount']),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Color(0xFF0F172A),
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                        Text(
-                                          'stay_hub.guests_label'.tr(),
-                                          style: TextStyle(
-                                            color: textSecondary,
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  GestureDetector(
-                                    onTap: _guests < 20
-                                        ? () {
-                                            HapticFeedback.selectionClick();
-                                            setState(() => _guests++);
-                                          }
-                                        : null,
-                                    child: Container(
-                                      width: 26,
-                                      height: 26,
-                                      decoration: const BoxDecoration(
-                                        color: accent,
-                                        shape: BoxShape.circle,
                                       ),
-                                      child: const Center(
-                                        child: HugeIcon(
-                                          icon: HugeIcons.strokeRoundedAdd01,
-                                          size: 13,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ),
+                                    ],
                                   ),
-                                ],
+                                ),
                               ),
                             ),
                           ],
                         ),
 
-                        // Expandable Airbnb-style Scrollable Calendar Card
+                        // Expandable Calendar inside card
                         if (_showCalendar) ...[
                           const SizedBox(height: 12),
-                          StayScrollableCalendarCard(
-                            checkIn: _checkIn,
-                            checkOut: _checkOut,
-                            weekdayRate: 0,
-                            weekendRate: 0,
-                            checkInTime: '15:00',
-                            checkOutTime: '12:00',
-                            accentColor: accent,
-                            accentSecondary: accentDark,
-                            accentSoft: accentSoft,
-                            onRangeChanged: (res) {
-                              setState(() {
-                                _checkIn = res.checkIn;
-                                _nights = res.nights;
-                                _showCalendar = false;
-                              });
-                            },
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(18),
+                            child: Container(
+                              color: isDark ? const Color(0xFF131624) : Colors.white,
+                              padding: const EdgeInsets.all(8),
+                              child: StayScrollableCalendarCard(
+                                checkIn: _checkIn,
+                                checkOut: _checkOut,
+                                weekdayRate: 0,
+                                weekendRate: 0,
+                                checkInTime: '15:00',
+                                checkOutTime: '12:00',
+                                accentColor: accent,
+                                accentSecondary: accentDark,
+                                accentSoft: accentSoft,
+                                onRangeChanged: (res) {
+                                  setState(() {
+                                    _checkIn = res.checkIn;
+                                    _nights = res.nights;
+                                    _showCalendar = false;
+                                  });
+                                },
+                              ),
+                            ),
                           ),
                         ],
+                        const SizedBox(height: 12),
+
+                        // 3. Find Staycation CTA Pill
+                        SizedBox(
+                          width: double.infinity,
+                          height: 48,
+                          child: ElevatedButton.icon(
+                            onPressed: () {
+                              HapticFeedback.mediumImpact();
+                              FocusScope.of(context).unfocus();
+                              if (_showCalendar) {
+                                setState(() => _showCalendar = false);
+                              }
+                              if (_scrollCtrl.hasClients) {
+                                _scrollCtrl.animateTo(
+                                  430,
+                                  duration: const Duration(milliseconds: 360),
+                                  curve: Curves.easeOutCubic,
+                                );
+                              }
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.white,
+                              foregroundColor: const Color(0xFF1652F0),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(100),
+                              ),
+                            ),
+                            icon: const Icon(Icons.search_rounded, size: 20),
+                            label: Text(
+                              'stay_hub.find_cta'.tr(),
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -797,25 +976,71 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                 children: [
                   Row(
                     children: [
-                      GlassNavButton.back(
-                        context: context,
-                        isDark: isDark,
-                        size: 44,
-                        iconSize: 20,
+                      GestureDetector(
+                        onTap: () => Navigator.of(context).maybePop(),
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF181C2E) : Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            Icons.chevron_left_rounded,
+                            color: textPrimary,
+                            size: 24,
+                          ),
+                        ),
                       ),
-                      const SizedBox(width: 10),
                       Expanded(
-                        child: GlassTitlePill(
-                          title: 'stay_hub.title'.tr(),
-                          subtitle: 'stay_hub.subtitle'.tr(),
-                          isDark: isDark,
-                          centerTitle: false,
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          leading: Image.asset(
-                            'assets/icons/clay/stay.png',
-                            width: 30,
-                            height: 30,
-                            fit: BoxFit.contain,
+                        child: Text(
+                          'stay_hub.title'.tr(),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: textPrimary,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _showCalendar = !_showCalendar);
+                          if (_scrollCtrl.hasClients) {
+                            _scrollCtrl.animateTo(
+                              0,
+                              duration: const Duration(milliseconds: 280),
+                              curve: Curves.easeOutCubic,
+                            );
+                          }
+                        },
+                        child: Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: isDark ? const Color(0xFF181C2E) : Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.08),
+                                blurRadius: 12,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Icon(
+                            Icons.event_available_outlined,
+                            color: textPrimary,
+                            size: 20,
                           ),
                         ),
                       ),

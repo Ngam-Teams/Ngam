@@ -1,8 +1,8 @@
 {
-  "version": "1.0.306",
-  "build_number": 279,
-  "released_at": "2026-12-13T04:20:37Z",
+  "version": "1.0.307",
+  "build_number": 280,
+  "released_at": "2026-12-13T06:09:15Z",
   "changelog": [
-    "Keselamatan: ambil PIN/lockbox/Wi-Fi melalui RPC pelayan get_booking_checkin_secrets bila tiba masa daftar masuk"
+    "Stay Hub: reka bentuk baharu dengan ilustrasi 3D clay vila, kad carian biru diraja, butang Berdekatan & pemilih tetamu/bilik"
   ]
 }

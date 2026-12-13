@@ -2294,7 +2294,7 @@
     "filter_hotel": "Hotel & Bilik",
     "filter_resort": "Resort & Chalet",
     "filter_pet_hotel": "Hotel Haiwan",
-    "guests_label": "Tetamu",
+    "guests_label": "Dewasa / Tetamu",
     "search_btn": "Semak Ketersediaan",
     "available_count": "{} penginapan tersedia",
     "total_for_nights": "Jumlah RM{} untuk {}",
@@ -2304,7 +2304,14 @@
     "book_now": "Lihat & Tempah",
     "empty_title": "Tiada Penginapan Sepadan",
     "empty_desc": "Cuba ubah tarikh, bilangan tetamu, atau penapis lokasi anda.",
-    "tap_to_change_dates": "Ketik untuk pilih tarikh"
+    "tap_to_change_dates": "Ketik untuk pilih tarikh",
+    "hero_badge": "Staycation",
+    "search_heading": "Di mana anda ingin daftar masuk?",
+    "near_me": "Berdekatan",
+    "night_short": "M",
+    "guests_rooms_summary": "{} Dewasa · {} Bilik",
+    "rooms_label": "Bilik",
+    "find_cta": "Cari Penginapan"
   },
   "sports_hub": {
     "title": "Sukan & Gelanggang",

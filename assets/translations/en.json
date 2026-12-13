@@ -2294,7 +2294,7 @@
     "filter_hotel": "Hotel & Rooms",
     "filter_resort": "Resort & Chalet",
     "filter_pet_hotel": "Pet Hotel",
-    "guests_label": "Guests",
+    "guests_label": "Adults / Guests",
     "search_btn": "Search Availability",
     "available_count": "{} stays available",
     "total_for_nights": "RM{} total for {}",
@@ -2304,7 +2304,14 @@
     "book_now": "View & Book",
     "empty_title": "No Stays Match Your Search",
     "empty_desc": "Try adjusting your dates, guest count, or location filter.",
-    "tap_to_change_dates": "Tap to pick dates"
+    "tap_to_change_dates": "Tap to pick dates",
+    "hero_badge": "Staycation",
+    "search_heading": "Where will you check in next?",
+    "near_me": "Near me",
+    "night_short": "N",
+    "guests_rooms_summary": "{} Adults · {} Room",
+    "rooms_label": "Rooms",
+    "find_cta": "Find Staycation"
   },
   "sports_hub": {
     "title": "Sports & Courts",
