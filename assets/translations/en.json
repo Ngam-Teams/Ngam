@@ -2322,7 +2322,13 @@
     "sort_nearest": "Nearest to me",
     "vouchers_title": "Stay Deals & Vouchers",
     "voucher_copied": "Voucher code {} copied!",
-    "hot_stays_title": "Popular & Hot Stays"
+    "hot_stays_title": "Popular & Hot Stays",
+    "properties_found": "{} properties found",
+    "free_cancel_tag": "Free cancellation",
+    "only_left": "Only {} left at this price",
+    "price_for_nights_guests": "{} night, {} guests",
+    "per_night_word": "Night",
+    "total_price_label": "Total: {}"
   },
   "sports_hub": {
     "title": "Sports & Courts",

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.319",
-  "build_number": 292,
-  "released_at": "2026-12-13T16:07:48Z",
+  "version": "1.0.320",
+  "build_number": 293,
+  "released_at": "2026-12-13T16:13:31Z",
   "changelog": [
-    "Stay: galeri hero bilik boleh leret dengan penunjuk halaman langsung, kad keputusan lebih lengkap (katil, tetamu, kemudahan, lencana disahkan) & pil atas kompak tanpa garisan pemisah"
+    "Stay Results: kad keputusan diadaptasi daripada Trip.com, Booking.com & Agoda (bilangan penginapan, ringkasan bilik/katil, pembatalan percuma, baki unit, harga penuh / Malam atau / Night)"
   ]
 }

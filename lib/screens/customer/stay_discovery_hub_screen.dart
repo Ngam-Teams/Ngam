@@ -1455,18 +1455,31 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                               ],
                             )
                           : ListView.separated(
-                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                              itemCount: results.length,
-                              separatorBuilder: (_, __) => const SizedBox(height: 10),
-                              itemBuilder: (_, i) => _compactCard(
-                                results[i].$1,
-                                results[i].$2,
-                                surface: surface,
-                                textPrimary: textPrimary,
-                                textSecondary: textSecondary,
-                                borderColor: borderColor,
-                                accent: accent,
-                              ),
+                              padding: const EdgeInsets.fromLTRB(16, 10, 16, 32),
+                              itemCount: results.length + 1,
+                              separatorBuilder: (_, idx) => SizedBox(height: idx == 0 ? 8 : 12),
+                              itemBuilder: (_, i) {
+                                if (i == 0) {
+                                  return Text(
+                                    'stay_hub.properties_found'.tr(args: ['${results.length}']),
+                                    style: TextStyle(
+                                      color: textSecondary,
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  );
+                                }
+                                final r = results[i - 1];
+                                return _compactCard(
+                                  r.$1,
+                                  r.$2,
+                                  surface: surface,
+                                  textPrimary: textPrimary,
+                                  textSecondary: textSecondary,
+                                  borderColor: borderColor,
+                                  accent: accent,
+                                );
+                              },
                             ),
                     ),
             ),
@@ -1517,7 +1530,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     );
   }
 
-  /// Compact low-height property card (minimal labels)
+  /// Rich property result card adapted from Trip.com / Booking.com / Agoda
   Widget _compactCard(
     _StayUnitCandidate item,
     bool isAvailable, {
@@ -1530,6 +1543,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     final biz = item.business;
     final room = item.room;
     final name = (biz['business_name'] ?? '').toString().trim();
+    final roomName = (room['name'] ?? '').toString().trim();
     final city = [biz['business_city'], biz['state']]
         .map((e) => (e ?? '').toString().trim())
         .where((e) => e.isNotEmpty)
@@ -1544,11 +1558,11 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     final total = _totalPriceForStay(room);
     final isVerified = biz['kyc_status'] == 'verified';
     final bedType = (room['bed_type'] ?? '').toString().trim();
-    final maxGuests = (room['max_guests'] as num?)?.toInt() ?? 2;
+    final unitsCount = ((room['units_count'] as num?)?.toInt() ?? 1).clamp(1, 99);
     final amenities = (room['amenities'] is List)
         ? (room['amenities'] as List)
             .map((a) => item.profile.amenityLabelKey(a.toString().trim()).tr())
-            .take(3)
+            .take(2)
             .toList()
         : const <String>[];
 
@@ -1557,182 +1571,231 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       child: Opacity(
         opacity: isAvailable ? 1.0 : 0.52,
         child: Container(
-          height: 136,
           decoration: BoxDecoration(
             color: surface,
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: borderColor),
           ),
           clipBehavior: Clip.antiAlias,
-          child: Row(
-            children: [
-              SizedBox(
-                width: 122,
-                height: 136,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    imgUrl.isNotEmpty
-                        ? NgamNetworkImage(
-                            imageUrl: imgUrl,
-                            fit: BoxFit.cover,
-                            cacheWidth: 360,
-                          )
-                        : Container(
-                            color: accent.withValues(alpha: 0.14),
-                            child: const Icon(Icons.hotel_rounded, color: Colors.white54),
-                          ),
-                    Positioned(
-                      top: 8,
-                      left: 8,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: isAvailable
-                              ? const Color(0xFF10B981).withValues(alpha: 0.92)
-                              : Colors.black.withValues(alpha: 0.72),
-                          borderRadius: BorderRadius.circular(100),
-                        ),
-                        child: Text(
-                          isAvailable
-                              ? 'stay_hub.available_badge'.tr()
-                              : 'stay_hub.booked_badge'.tr(),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Left portrait photo (Trip.com / Booking.com / Agoda style)
+                SizedBox(
+                  width: 122,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: textPrimary,
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w800,
+                      imgUrl.isNotEmpty
+                          ? NgamNetworkImage(
+                              imageUrl: imgUrl,
+                              fit: BoxFit.cover,
+                              cacheWidth: 360,
+                            )
+                          : Container(
+                              color: accent.withValues(alpha: 0.14),
+                              child: const Icon(Icons.hotel_rounded, color: Colors.white54),
+                            ),
+                      if (!isAvailable)
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.74),
+                              borderRadius: BorderRadius.circular(100),
+                            ),
+                            child: Text(
+                              'stay_hub.booked_badge'.tr(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+
+                // Right details + right-aligned price block
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Title + Verified badge
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    name,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: textPrimary,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.2,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              if (isVerified) ...[
-                                const SizedBox(width: 4),
-                                const Icon(Icons.verified, color: Color(0xFF10B981), size: 15),
+                                if (isVerified) ...[
+                                  const SizedBox(width: 5),
+                                  const Padding(
+                                    padding: EdgeInsets.only(top: 1),
+                                    child: Icon(Icons.verified, color: Color(0xFF10B981), size: 16),
+                                  ),
+                                ],
                               ],
-                            ],
-                          ),
-                          const SizedBox(height: 2),
-                          Row(
-                            children: [
-                              HugeIcon(
-                                icon: HugeIcons.strokeRoundedLocation01,
-                                color: textSecondary,
-                                size: 12,
-                              ),
-                              const SizedBox(width: 4),
-                              Expanded(
-                                child: Text(
-                                  dist != null
-                                      ? '${dist.toStringAsFixed(1)} km${city.isNotEmpty ? ' • $city' : ''}'
-                                      : city,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: textSecondary, fontSize: 11.5),
+                            ),
+                            const SizedBox(height: 4),
+
+                            // Location + distance
+                            Row(
+                              children: [
+                                HugeIcon(
+                                  icon: HugeIcons.strokeRoundedLocation01,
+                                  color: textSecondary,
+                                  size: 12,
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            [
-                              if (bedType.isNotEmpty) bedType,
-                              item.profile.capacityUnitKey.tr(args: ['$maxGuests']),
-                            ].join(' • '),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: textSecondary,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: Text(
+                                    dist != null
+                                        ? '${dist.toStringAsFixed(1)} km${city.isNotEmpty ? ' • $city' : ''}'
+                                        : city,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(color: textSecondary, fontSize: 11.5),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                          if (amenities.isNotEmpty) ...[
-                            const SizedBox(height: 5),
-                            Wrap(
-                              spacing: 4,
-                              runSpacing: 4,
-                              children: amenities
-                                  .map(
-                                    (a) => Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: accent.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        a,
-                                        style: TextStyle(
-                                          color: accent,
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                          ],
-                        ],
-                      ),
-                      Row(
-                        children: [
-                          Text(
-                            nightRate > 0 ? 'RM${_fmtMoney(nightRate)}' : '',
-                            style: TextStyle(
-                              color: textPrimary,
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          if (nightRate > 0)
+                            const SizedBox(height: 6),
+
+                            // Room & Bed summary (Booking.com style)
                             Text(
-                              ' / ${'stay_hub.night_short'.tr()}',
-                              style: TextStyle(color: textSecondary, fontSize: 11),
-                            ),
-                          const Spacer(),
-                          if (total > 0 && widget.nights > 1)
-                            Text(
-                              'RM${_fmtMoney(total)}',
+                              [
+                                if (roomName.isNotEmpty) roomName,
+                                if (bedType.isNotEmpty) bedType,
+                              ].join(' • '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: accent,
+                                color: textPrimary.withValues(alpha: 0.85),
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                        ],
-                      ),
-                    ],
+                            const SizedBox(height: 4),
+
+                            // Free cancellation + amenities (Trip.com / Booking.com teal green)
+                            Row(
+                              children: [
+                                const Icon(Icons.check_rounded, color: Color(0xFF10B981), size: 13),
+                                const SizedBox(width: 3),
+                                Expanded(
+                                  child: Text(
+                                    [
+                                      'stay_hub.free_cancel_tag'.tr(),
+                                      ...amenities,
+                                    ].join(' • '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      color: Color(0xFF10B981),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+
+                            // Urgency scarcity line (Agoda / Trip.com style)
+                            if (isAvailable && unitsCount <= 2) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                'stay_hub.only_left'.tr(args: ['$unitsCount']),
+                                style: const TextStyle(
+                                  color: Color(0xFFF97316),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+
+                        // Right-aligned Price block (Trip.com / Booking.com / Agoda style)
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                'stay_hub.price_for_nights_guests'.tr(
+                                  args: ['${widget.nights}', '${widget.guests}'],
+                                ),
+                                style: TextStyle(
+                                  color: textSecondary,
+                                  fontSize: 10.5,
+                                ),
+                              ),
+                              const SizedBox(height: 1),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.baseline,
+                                textBaseline: TextBaseline.alphabetic,
+                                children: [
+                                  Text(
+                                    nightRate > 0 ? 'RM${_fmtMoney(nightRate)}' : '',
+                                    style: TextStyle(
+                                      color: textPrimary,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  if (nightRate > 0)
+                                    Text(
+                                      ' / ${'stay_hub.per_night_word'.tr()}',
+                                      style: TextStyle(
+                                        color: textSecondary,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              if (total > 0 && widget.nights > 1)
+                                Text(
+                                  'stay_hub.total_price_label'.tr(args: ['RM${_fmtMoney(total)}']),
+                                  style: TextStyle(
+                                    color: accent,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

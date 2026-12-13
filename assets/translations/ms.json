@@ -2322,7 +2322,13 @@
     "sort_nearest": "Paling hampir",
     "vouchers_title": "Baucar & Promosi Penginapan",
     "voucher_copied": "Kod baucar {} disalin!",
-    "hot_stays_title": "Penginapan Popular & Hangat"
+    "hot_stays_title": "Penginapan Popular & Hangat",
+    "properties_found": "{} penginapan ditemui",
+    "free_cancel_tag": "Pembatalan percuma",
+    "only_left": "Tinggal {} unit lagi pada harga ini",
+    "price_for_nights_guests": "{} malam, {} tetamu",
+    "per_night_word": "Malam",
+    "total_price_label": "Jumlah: {}"
   },
   "sports_hub": {
     "title": "Sukan & Gelanggang",
