@@ -390,6 +390,85 @@ class StayRoomDetailScreen extends StatelessWidget {
                       ),
                     ],
 
+                    // Susunan Bilik Tidur (mod Unit Penuh)
+                    if (room['bedroom_layouts'] is List &&
+                        (room['bedroom_layouts'] as List).isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      Row(
+                        children: [
+                          HugeIcon(icon: HugeIcons.strokeRoundedBed, color: accent, size: 17),
+                          const SizedBox(width: 8),
+                          Text(
+                            'stay_booking_extra.sleeping_arrangements'.tr(),
+                            style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        height: 86,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: (room['bedroom_layouts'] as List).length,
+                          separatorBuilder: (_, __) => const SizedBox(width: 10),
+                          itemBuilder: (_, idx) {
+                            final item = (room['bedroom_layouts'] as List)[idx];
+                            if (item is! Map) return const SizedBox.shrink();
+                            final bName = (item['name'] ?? 'Bilik ${idx + 1}').toString();
+                            final bBeds = (item['beds'] ?? '').toString();
+                            return Container(
+                              width: 152,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: surface,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: accent.withValues(alpha: isDark ? 0.28 : 0.18),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Row(
+                                    children: [
+                                      HugeIcon(icon: HugeIcons.strokeRoundedBed, color: accentSoft, size: 15),
+                                      const SizedBox(width: 6),
+                                      Expanded(
+                                        child: Text(
+                                          bName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: textPrimary,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Text(
+                                    bBeds,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: textSecondary,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                     Builder(builder: (_) {
                       final extraRoomPhotos = (room['gallery_urls'] is List)
                           ? (room['gallery_urls'] as List)

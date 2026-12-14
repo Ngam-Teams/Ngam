@@ -2451,6 +2451,7 @@
     "ask_dates_sub": "Pick dates to see available rooms",
     "pick_dates_cta": "Pick dates",
     "change_dates": "Change dates",
-    "pick_checkout_required": "Please select a check-out date first"
+    "pick_checkout_required": "Please select a check-out date first",
+    "sleeping_arrangements": "Sleeping Arrangements"
   }
 }
