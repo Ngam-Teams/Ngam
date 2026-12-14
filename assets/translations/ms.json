@@ -950,7 +950,12 @@
     "feedback_input_label": "Tulis maklum balas pilihan anda",
     "feedback_input_hint": "Kongsikan kualiti layanan, ketepatan masa atau suasana kedai...",
     "submit_btn": "Hantar Ulasan",
-    "screen_title": "Ulasan & Penarafan"
+    "screen_title": "Ulasan & Penarafan",
+    "verified_only_hint": "Hanya pelanggan yang pernah membuat pembelian atau tempahan boleh menulis ulasan.",
+    "already_reviewed_hint": "Anda telah menghantar ulasan untuk perniagaan ini. Terima kasih!",
+    "no_reviews_yet": "Belum ada ulasan lagi. Jadilah pelanggan sah pertama yang berkongsi pengalaman!",
+    "based_on_reviews": "Berdasarkan {} ulasan sah",
+    "verified_guest": "Pelanggan Sah"
   },
   "verification": {
     "title": "Jadi Runner",

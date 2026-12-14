@@ -5,6 +5,7 @@ import 'package:ngam/widgets/glass_box.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/glass_nav_button.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../widgets/review_video_dialog.dart';
 
 // ============================================================
@@ -23,75 +24,138 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
   int _selectedFilterIndex = 0;
   final List<String> _filters = ['All', 'With Photos', '5 Stars', '4 Stars'];
 
-  // Sample verified reviews
-  late List<Map<String, dynamic>> _reviews;
+  List<Map<String, dynamic>> _reviews = [];
+  bool _isLoading = true;
+  bool _canWriteReview = false;
+  bool _hasAlreadyReviewed = false;
+
+  String get _businessId =>
+      (widget.shop['id'] ?? widget.shop['business_id'] ?? '').toString().trim();
 
   @override
   void initState() {
     super.initState();
-    final shopName = widget.shop['name'] ?? 'this store';
-    _reviews = [
-      {
-        'id': '1',
-        'name': 'Farhan Akmal',
-        'avatar': 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=150',
-        'rating': 5,
-        'date': '2 days ago',
-        'item': 'Verified Visit',
-        'comment': 'Best experience ever at $shopName! Clean place, very professional staff and on time. Highly recommended!',
-        'helpful': 14,
-        'isHelpful': false,
-        'images': [
-          'https://images.unsplash.com/photo-1541544741938-0af808871cc0?q=80&w=400',
-          'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=400',
-        ],
-        'hasVideo': false,
-      },
-      {
-        'id': '2',
-        'name': 'Nurul Ain',
-        'avatar': 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=150',
-        'rating': 5,
-        'date': '5 days ago',
-        'item': 'Verified Customer',
-        'comment': 'Super satisfying experience! Really recommended if you visit. Staff was very welcoming. Check out the video!',
-        'helpful': 9,
-        'isHelpful': false,
-        'images': <String>[],
-        'hasVideo': true,
-        'videoDuration': '0:22',
-        'videoThumbnail': 'https://images.unsplash.com/photo-1509440159596-0249088772ff?q=80&w=400',
-        'videoUrl': 'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
-      },
-      {
-        'id': '3',
-        'name': 'Daniel Tan',
-        'avatar': 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?q=80&w=150',
-        'rating': 4,
-        'date': '1 week ago',
-        'item': 'Regular Customer',
-        'comment': 'Good precision and gentle service. Slightly crowded on weekends so book ahead with Ngam app.',
-        'helpful': 5,
-        'isHelpful': false,
-        'images': [
-          'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?q=80&w=400',
-        ],
-        'hasVideo': false,
-      },
-      {
-        'id': '4',
-        'name': 'Siti Sarah',
-        'avatar': 'https://images.unsplash.com/photo-1580489944761-15a19d654956?q=80&w=150',
-        'rating': 5,
-        'date': '2 weeks ago',
-        'item': 'Community Review',
-        'comment': 'The result is super vibrant and looks exactly like my reference picture! 10/10.',
-        'helpful': 8,
-        'isHelpful': false,
-        'images': <String>[],
-        'hasVideo': false,
-      },
-    ];
+    _loadReviewsAndEligibility();
+  }
+
+  Future<void> _loadReviewsAndEligibility() async {
+    final bid = _businessId;
+    if (bid.isEmpty) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
+    }
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+
+    try {
+      final rawRows = await client
+          .from('reviews')
+          .select('id, user_id, rating, comment, created_at')
+          .eq('business_id', bid)
+          .order('created_at', ascending: false)
+          .limit(100);
+
+      final rows = (rawRows as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+
+      final userIds = rows
+          .map((r) => (r['user_id'] ?? '').toString())
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+
+      final Map<String, Map<String, dynamic>> profilesById = {};
+      if (userIds.isNotEmpty) {
+        try {
+          final pRows = await client
+              .from('profiles')
+              .select('id, full_name, avatar_url')
+              .inFilter('id', userIds);
+          for (final p in (pRows as List).whereType<Map>()) {
+            final pid = (p['id'] ?? '').toString();
+            if (pid.isNotEmpty) profilesById[pid] = Map<String, dynamic>.from(p);
+          }
+        } catch (_) {}
+      }
+
+      bool alreadyReviewed = false;
+      final List<Map<String, dynamic>> mapped = rows.map((r) {
+        final uid = (r['user_id'] ?? '').toString();
+        if (user != null && uid == user.id) alreadyReviewed = true;
+        final prof = profilesById[uid];
+        final createdAt = DateTime.tryParse((r['created_at'] ?? '').toString());
+        final dateStr = createdAt != null
+            ? DateFormat('d MMM yyyy').format(createdAt.toLocal())
+            : '';
+        return {
+          'id': (r['id'] ?? '').toString(),
+          'name': (prof?['full_name'] ?? 'review.verified_guest'.tr()).toString(),
+          'avatar': (prof?['avatar_url'] ?? '').toString(),
+          'rating': (r['rating'] as num?)?.toInt() ?? 5,
+          'date': dateStr,
+          'item': 'review.verified_guest'.tr(),
+          'comment': (r['comment'] ?? '').toString(),
+          'helpful': 0,
+          'isHelpful': false,
+          'images': <String>[],
+          'hasVideo': false,
+        };
+      }).toList();
+
+      bool hasVerifiedTx = false;
+      if (user != null && !alreadyReviewed) {
+        try {
+          final ordRows = await client
+              .from('orders')
+              .select('id, status, payment_status')
+              .eq('business_id', bid)
+              .eq('customer_id', user.id)
+              .limit(10);
+          hasVerifiedTx = (ordRows as List).whereType<Map>().any((o) {
+            final st = (o['status'] ?? '').toString().toLowerCase();
+            final ps = (o['payment_status'] ?? '').toString().toLowerCase();
+            return ps == 'paid' ||
+                st == 'completed' ||
+                st == 'delivered' ||
+                st == 'picked_up' ||
+                st == 'paid';
+          });
+        } catch (_) {}
+
+        if (!hasVerifiedTx) {
+          try {
+            final bkRows = await client
+                .from('bookings')
+                .select('id, status, payment_status')
+                .eq('business_id', bid)
+                .eq('user_id', user.id)
+                .limit(10);
+            hasVerifiedTx = (bkRows as List).whereType<Map>().any((b) {
+              final st = (b['status'] ?? '').toString().toLowerCase();
+              final ps = (b['payment_status'] ?? '').toString().toLowerCase();
+              return ps == 'paid' ||
+                  st == 'completed' ||
+                  st == 'checked_in' ||
+                  st == 'confirmed' ||
+                  st == 'in_progress';
+            });
+          } catch (_) {}
+        }
+      }
+
+      if (mounted) {
+        setState(() {
+          _reviews = mapped;
+          _hasAlreadyReviewed = alreadyReviewed;
+          _canWriteReview = hasVerifiedTx && !alreadyReviewed;
+          _isLoading = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   LiquidGlassSettings _glassSettings(bool isDark, {double blur = 2.0}) {
@@ -381,34 +445,25 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                         return;
                       }
 
-                      // Kumpulkan URL gambar (atau fallback sample jika fail lokal)
-                      final List<String> reviewImages = attachedImages.isNotEmpty
-                          ? [
-                              'https://images.unsplash.com/photo-1541544741938-0af808871cc0?q=80&w=400',
-                              if (attachedImages.length > 1) 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=400',
-                            ]
-                          : <String>[];
-
-                      setState(() {
-                        _reviews.insert(0, {
-                          'id': DateTime.now().toString(),
-                          'name': 'Anda',
-                          'avatar': '',
+                      final user = Supabase.instance.client.auth.currentUser;
+                      if (user == null || _businessId.isEmpty) return;
+                      try {
+                        await Supabase.instance.client.from('reviews').insert({
+                          'business_id': _businessId,
+                          'user_id': user.id,
                           'rating': rating,
-                          'date': 'Baru sahaja',
-                          'item': 'Lawatan Disahkan',
                           'comment': text,
-                          'helpful': 0,
-                          'isHelpful': false,
-                          'images': reviewImages,
-                          'hasVideo': attachedVideo != null,
-                          'videoDuration': '0:20',
-                          'videoThumbnail': attachedVideo != null ? 'https://images.unsplash.com/photo-1509440159596-0249088772ff?q=80&w=400' : null,
-                          'videoUrl': attachedVideo != null ? 'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4' : null,
                         });
-                      });
-                      Navigator.pop(ctx);
-                      showGlassToast(context, 'Terima kasih! Ulasan anda berjaya dihantar.');
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (mounted) {
+                          showGlassToast(context, 'review.already_reviewed_hint'.tr());
+                          _loadReviewsAndEligibility();
+                        }
+                      } catch (_) {
+                        if (mounted) {
+                          showGlassToast(context, 'review.verified_only_hint'.tr(), isError: true);
+                        }
+                      }
                     },
                     child: Text('review.submit_review'.tr(), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   ),
@@ -428,12 +483,15 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
     final Color textSecondary = isDark ? Colors.white60 : const Color(0xFF3A3A3C).withValues(alpha: 0.7);
 
     final String shopName = (widget.shop['business_name'] ?? widget.shop['trading_name'] ?? widget.shop['name'] ?? 'Store').toString();
-    final double ratingVal = (widget.shop['rating'] is num)
-        ? (widget.shop['rating'] as num).toDouble()
-        : 4.8;
-    final int reviewCount = (widget.shop['reviews'] is num)
-        ? (widget.shop['reviews'] as num).toInt()
-        : 128;
+    final int reviewCount = _reviews.length;
+    final double ratingVal = reviewCount > 0
+        ? _reviews.fold<double>(0.0, (sum, r) => sum + ((r['rating'] as num?)?.toDouble() ?? 5.0)) / reviewCount
+        : 0.0;
+    double starFrac(int star) {
+      if (reviewCount == 0) return 0.0;
+      final c = _reviews.where((r) => ((r['rating'] as num?)?.toInt() ?? 0) == star).length;
+      return c / reviewCount;
+    }
 
     return PopScope(
       canPop: false,
@@ -463,7 +521,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              ratingVal.toStringAsFixed(1),
+                              reviewCount > 0 ? ratingVal.toStringAsFixed(1) : '—',
                               style: TextStyle(
                                 fontSize: 44,
                                 fontWeight: FontWeight.w900,
@@ -474,12 +532,16 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                             Row(
                               children: List.generate(
                                 5,
-                                (i) => const HugeIcon(icon: HugeIcons.strokeRoundedStar, color: Colors.amber, size: 18),
+                                (i) => HugeIcon(
+                                  icon: HugeIcons.strokeRoundedStar,
+                                  color: i < ratingVal.round() ? Colors.amber : Colors.grey.withValues(alpha: 0.3),
+                                  size: 18,
+                                ),
                               ),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Based on $reviewCount reviews',
+                              'review.based_on_reviews'.tr(args: ['$reviewCount']),
                               style: TextStyle(color: textSecondary, fontSize: 11),
                             ),
                           ],
@@ -489,17 +551,55 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                         Expanded(
                           child: Column(
                             children: [
-                              _ratingBar(5, 0.85, textSecondary),
-                              _ratingBar(4, 0.10, textSecondary),
-                              _ratingBar(3, 0.03, textSecondary),
-                              _ratingBar(2, 0.01, textSecondary),
-                              _ratingBar(1, 0.01, textSecondary),
+                              _ratingBar(5, starFrac(5), textSecondary),
+                              _ratingBar(4, starFrac(4), textSecondary),
+                              _ratingBar(3, starFrac(3), textSecondary),
+                              _ratingBar(2, starFrac(2), textSecondary),
+                              _ratingBar(1, starFrac(1), textSecondary),
                             ],
                           ),
                         ),
                       ],
                     ),
                   ),
+
+                  if (!_isLoading && !_canWriteReview) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.05)
+                            : Colors.black.withValues(alpha: 0.04),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isDark ? Colors.white12 : Colors.black12,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedShield01,
+                            color: Color(0xFF10B981),
+                            size: 16,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              _hasAlreadyReviewed
+                                  ? 'review.already_reviewed_hint'.tr()
+                                  : 'review.verified_only_hint'.tr(),
+                              style: TextStyle(
+                                color: textSecondary,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
 
                   const SizedBox(height: 18),
 
@@ -800,14 +900,15 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
               title: 'review.screen_title'.tr(),
               subtitle: shopName,
               actions: [
-                GlassNavButton(
-                  icon: HugeIcons.strokeRoundedEdit02,
-                  iconColor: Colors.blue,
-                  isDark: isDark,
-                  size: 42,
-                  iconSize: 20,
-                  onTap: _openWriteReviewModal,
-                ),
+                if (_canWriteReview)
+                  GlassNavButton(
+                    icon: HugeIcons.strokeRoundedEdit02,
+                    iconColor: Colors.blue,
+                    isDark: isDark,
+                    size: 42,
+                    iconSize: 20,
+                    onTap: _openWriteReviewModal,
+                  ),
               ],
             ),
           ],

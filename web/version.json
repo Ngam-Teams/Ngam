@@ -1,8 +1,8 @@
 {
-  "version": "1.0.325",
-  "build_number": 298,
-  "released_at": "2026-12-14T07:52:29Z",
+  "version": "1.0.326",
+  "build_number": 299,
+  "released_at": "2026-12-14T07:58:54Z",
   "changelog": [
-    "Baiki pepijat butang Back melangkau skrin / terus keluar aplikasi pada Android PWA dengan kawalan anti-double-pop (350ms) & semakan laluan aktif (isCurrent) dalam safeNavBack"
+    "Integrasi penuh sistem ulasan Supabase (buang data sampel) & kawalan ketat Hanya Pelanggan Sah (pernah beli di orders atau tempah bilik/servis di bookings) boleh menghantar ulasan untuk semua perniagaan termasuk hotel & homestay"
   ]
 }
