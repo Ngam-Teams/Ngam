@@ -438,7 +438,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
-                    onPressed: () {
+                    onPressed: () async {
                       final text = commentCtrl.text.trim();
                       if (text.isEmpty) {
                         showGlassToast(context, 'Sila masukkan ulasan anda', isError: true);
