@@ -1,8 +1,8 @@
 {
-  "version": "1.0.327",
-  "build_number": 300,
-  "released_at": "2026-12-14T09:06:14Z",
+  "version": "1.0.328",
+  "build_number": 301,
+  "released_at": "2026-12-14T18:15:19Z",
   "changelog": [
-    "Integrasi penuh sistem ulasan Supabase (buang data sampel) & kawalan ketat Hanya Pelanggan Sah (pernah beli di orders atau tempah bilik/servis di bookings) boleh menghantar ulasan untuk semua perniagaan termasuk hotel & homestay"
+    "Stay: buang butang Book Now di bahagian atas halaman premis penginapan"
   ]
 }

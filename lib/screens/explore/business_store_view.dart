@@ -2638,7 +2638,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                           ),
                           if (_enableBooking || _enableMembership) const SizedBox(width: 8),
                         ],
-                        if (_enableBooking) ...[
+                        if (_enableBooking && _stayProfile == null) ...[
                           Expanded(
                             child: _buildQuickActionButton(
                               icon: _isFutsalStore
@@ -2982,7 +2982,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                         ),
                         if (_enableBooking || _enableMembership) const SizedBox(width: 8),
                       ],
-                      if (_enableBooking) ...[
+                      if (_enableBooking && _stayProfile == null) ...[
                         Expanded(
                           child: _buildQuickActionButton(
                             icon: _isFutsalStore
