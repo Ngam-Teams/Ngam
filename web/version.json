@@ -1,8 +1,8 @@
 {
-  "version": "1.0.323",
-  "build_number": 296,
-  "released_at": "2026-12-13T16:45:02Z",
+  "version": "1.0.324",
+  "build_number": 297,
+  "released_at": "2026-12-14T07:18:26Z",
   "changelog": [
-    "Stay Results: buang baris cip kategori berganda & asingkan pet hotel, jadikan header dan bar Susun/Tapis/Peta terapung glassmorphism supaya senarai mengalir di bawahnya"
+    "Lengkapkan kad penginapan (gaya Booking.com / Trip.com / Agoda) dengan pil rating perniagaan, label kualiti (Cemerlang/Sangat Baik), bilangan ulasan, lencana jenis premis & makluman termasuk cukai/caj"
   ]
 }

@@ -1072,6 +1072,37 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
             .toList();
       } catch (_) {}
 
+      final Map<String, List<double>> ratingsByBiz = {};
+      try {
+        final rRows = await client
+            .from('reviews')
+            .select('business_id, rating')
+            .inFilter('business_id', bizIds);
+        for (final row in (rRows as List).whereType<Map>()) {
+          final bid = row['business_id']?.toString() ?? '';
+          final rVal = (row['rating'] as num?)?.toDouble();
+          if (bid.isNotEmpty && rVal != null && rVal > 0) {
+            ratingsByBiz.putIfAbsent(bid, () => []).add(rVal);
+          }
+        }
+      } catch (_) {}
+      for (final biz in stayBusinesses) {
+        final bid = biz['id'].toString();
+        final list = ratingsByBiz[bid];
+        if (list != null && list.isNotEmpty) {
+          final avg = list.reduce((a, b) => a + b) / list.length;
+          biz['_avg_rating'] = avg;
+          biz['_review_count'] = list.length;
+        } else {
+          final fallbackRating = (biz['rating'] as num?)?.toDouble() ??
+              (biz['average_rating'] as num?)?.toDouble() ??
+              0.0;
+          final fallbackCount = (biz['review_count'] as num?)?.toInt() ?? 0;
+          biz['_avg_rating'] = fallbackRating;
+          biz['_review_count'] = fallbackCount;
+        }
+      }
+
       final List<_StayUnitCandidate> units = [];
       for (final biz in stayBusinesses) {
         final bid = biz['id'].toString();
@@ -1922,7 +1953,101 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            const SizedBox(height: 5),
+
+                            // Rating pill + quality word + review count (Booking.com / Trip.com / Agoda style)
+                            Builder(
+                              builder: (_) {
+                                final double avgRating =
+                                    (biz['_avg_rating'] as num?)?.toDouble() ?? 0.0;
+                                final int reviewCount =
+                                    (biz['_review_count'] as num?)?.toInt() ?? 0;
+                                final String rawType =
+                                    (biz['business_type'] ?? 'homestay').toString().trim();
+                                final String propTypeLabel = rawType.isNotEmpty
+                                    ? '${rawType[0].toUpperCase()}${rawType.substring(1).replaceAll('_', ' ')}'
+                                    : 'Homestay';
+                                if (avgRating > 0) {
+                                  final String wordKey = avgRating >= 4.5
+                                      ? 'stay_hub.rating_superb'
+                                      : (avgRating >= 4.0
+                                          ? 'stay_hub.rating_very_good'
+                                          : (avgRating >= 3.5
+                                              ? 'stay_hub.rating_good'
+                                              : 'stay_hub.rating_pleasant'));
+                                  return Wrap(
+                                    spacing: 6,
+                                    runSpacing: 4,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 2,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF4F46E5),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          '${avgRating.toStringAsFixed(1)} ★',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                      Text(
+                                        reviewCount > 0
+                                            ? '${wordKey.tr()} • ${'stay_hub.reviews_count'.tr(args: ['$reviewCount'])}'
+                                            : wordKey.tr(),
+                                        style: TextStyle(
+                                          color: textPrimary.withValues(alpha: 0.85),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                }
+                                return Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF8B5CF6).withValues(alpha: 0.18),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.35),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        propTypeLabel,
+                                        style: const TextStyle(
+                                          color: Color(0xFFA78BFA),
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'stay_hub.new_on_ngam'.tr(),
+                                      style: TextStyle(
+                                        color: textSecondary,
+                                        fontSize: 10.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 5),
 
                             // Location + distance
                             Row(
@@ -2042,6 +2167,21 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                                     ),
                                 ],
                               ),
+                              if (nightRate > 0) ...[
+                                const SizedBox(height: 1),
+                                Text(
+                                  widget.nights > 1
+                                      ? 'stay_hub.total_incl_fees'.tr(
+                                          args: [_fmtMoney(nightRate * widget.nights)],
+                                        )
+                                      : 'stay_hub.incl_taxes_fees'.tr(),
+                                  style: TextStyle(
+                                    color: textSecondary,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ],
                               if (total > 0 && widget.nights > 1)
                                 Text(
                                   'stay_hub.total_price_label'.tr(args: ['RM${_fmtMoney(total)}']),

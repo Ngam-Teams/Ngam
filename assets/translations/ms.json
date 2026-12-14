@@ -2330,7 +2330,15 @@
     "per_night_word": "Malam",
     "total_price_label": "Jumlah: {}",
     "filter_btn": "Tapis",
-    "map_btn": "Peta"
+    "map_btn": "Peta",
+    "rating_superb": "Cemerlang",
+    "rating_very_good": "Sangat Baik",
+    "rating_good": "Baik",
+    "rating_pleasant": "Memuaskan",
+    "reviews_count": "{} ulasan",
+    "new_on_ngam": "Baharu di Ngam",
+    "total_incl_fees": "Jumlah RM{} • Termasuk caj",
+    "incl_taxes_fees": "Termasuk cukai & caj"
   },
   "sports_hub": {
     "title": "Sukan & Gelanggang",

@@ -2330,7 +2330,15 @@
     "per_night_word": "Night",
     "total_price_label": "Total: {}",
     "filter_btn": "Filter",
-    "map_btn": "Map"
+    "map_btn": "Map",
+    "rating_superb": "Superb",
+    "rating_very_good": "Very good",
+    "rating_good": "Good",
+    "rating_pleasant": "Pleasant",
+    "reviews_count": "{} reviews",
+    "new_on_ngam": "New on Ngam",
+    "total_incl_fees": "Total RM{} • Incl. fees",
+    "incl_taxes_fees": "Includes taxes & fees"
   },
   "sports_hub": {
     "title": "Sports & Courts",
