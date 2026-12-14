@@ -187,11 +187,32 @@ class GlassNavButton extends StatelessWidget {
 
   /// Safely navigates back without throwing Navigator errors, leaving the app,
   /// or unexpectedly dropping out to Google Search.
+  static DateTime? _lastBackPopAt;
+
   static void safeNavBack(
     BuildContext context, {
     VoidCallback? onBack,
     String? fallbackRoute,
   }) {
+    if (!context.mounted) return;
+
+    // Guard 1: Prevent duplicate/cascading pops within 350ms (e.g. Android PWA
+    // system back + PopScope + browser popstate firing back-to-back).
+    final now = DateTime.now();
+    if (_lastBackPopAt != null &&
+        now.difference(_lastBackPopAt!).inMilliseconds < 350) {
+      return;
+    }
+
+    // Guard 2: If this route is already popping or not the active top route,
+    // NEVER pop again — otherwise it pops the route underneath and skips screens.
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) {
+      return;
+    }
+
+    _lastBackPopAt = now;
+
     if (onBack != null) {
       onBack();
       return;
