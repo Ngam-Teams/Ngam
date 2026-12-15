@@ -70,3 +70,45 @@
   2. `gaplessPlayback: true` and a graceful `errorBuilder` fallback (never a blank container).
   3. Transparent PNG/WebP support: never put a solid black background behind product cutouts, never pass `imageQuality` to `ImagePicker` when picking product photos (preserves alpha transparency), and use `BoxFit.contain` for `.png`/`.webp` cutouts.
 - Global Web/PWA resume recovery (`NaturalImageAspectCache.notifyAppResumed()` in `Ngam` and `WebImageRecovery.notifyAppResumed()` in `Ngam_Business`) is wired in `main.dart` to purge `imageCache.clear()` + `clearLiveImages()` and re-resolve every mounted `Image`/`DecoratedBox` across the entire app on resume.
+
+## 7. Liquid Glassmorphism Floating Bars & UI Standard (1:1 Home Navbar Style)
+- **ALWAYS** use **`GlassContainer`** (`lib/widgets/liquid_glass_compat.dart`) matching `lib/widgets/custom_bottom_nav.dart` 1:1 for all floating bottom action bars, floating headers, and pill navbars — **NEVER** fake glassmorphism with an opaque/semi-opaque dark `BackdropFilter` container (e.g., `alpha: 0.78`).
+- Exact 1:1 `GlassContainer` settings for floating bottom bars / pill navbars:
+  ```dart
+  GlassContainer(
+    glassColor: Colors.transparent,
+    shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+    settings: LiquidGlassSettings(
+      thickness: 0.1,
+      blur: 2.0,
+      glassColor: isDark
+          ? Colors.white.withValues(alpha: 0.08)
+          : Colors.white.withValues(alpha: 0.15),
+      lightIntensity: isDark ? 0.3 : 1.0,
+      ambientStrength: isDark ? 0.15 : 0.4,
+      saturation: 1.0,
+    ),
+    child: Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(50.0),
+        border: Border.all(
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.15)
+              : Colors.white.withValues(alpha: 0.4),
+          width: 0.8,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: ...,
+    ),
+  )
+  ```
+- **Icons (`--wasm` safe):** Prefer `HugeIcons` (`package:hugeicons/hugeicons.dart`) over Material `Icons` so icons never disappear under `flutter build web --release --wasm` tree-shaking.
+- **Clean Labels:** Avoid compound `/` or `&` labels in UI headings/buttons (e.g. use `"Room"` instead of `"Room / Suite"`, use separate clean grid items instead of `"Hotel & Resort"`).
+
