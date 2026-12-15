@@ -1,8 +1,8 @@
 {
-  "version": "1.0.333",
-  "build_number": 306,
-  "released_at": "2026-12-15T16:46:12Z",
+  "version": "1.0.334",
+  "build_number": 307,
+  "released_at": "2026-12-15T16:59:55Z",
   "changelog": [
-    "Home: buang gelembung kiraan nombor pada ikon kategori clay supaya paparan lebih kemas & seragam"
+    "UI: seragamkan semua bar bawah (See options, Continue, Book Stay) kepada pil stadium kaca terapung (glassmorphism) seperti navbar utama"
   ]
 }

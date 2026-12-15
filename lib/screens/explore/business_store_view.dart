@@ -303,31 +303,43 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     String f(DateTime d) => DateFormat('d MMM').format(d);
     final firstAvail = _activeRooms.where(_isRoomAvailableForStayDates).toList();
 
-    return Container(
+    return Padding(
       padding: EdgeInsets.fromLTRB(
-        18,
-        12,
-        18,
-        12 + MediaQuery.of(context).padding.bottom,
+        16,
+        6,
+        16,
+        14 + MediaQuery.of(context).padding.bottom,
       ),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0E101C) : Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.08)
-                : Colors.black.withValues(alpha: 0.07),
-          ),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.08),
-            blurRadius: 18,
-            offset: const Offset(0, -6),
-          ),
-        ],
-      ),
-      child: Row(
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(100),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 10, 10, 10),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF141726).withValues(alpha: 0.78)
+                      : Colors.white.withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(100),
+                  border: Border.all(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.16)
+                        : Colors.black.withValues(alpha: 0.08),
+                    width: 1.1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.12),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Row(
         children: [
           Expanded(
             child: GestureDetector(
@@ -423,6 +435,11 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             ),
           ),
         ],
+      ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -3500,6 +3517,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         safeNavBack(context, fallbackRoute: '/customer-home');
       },
       child: Scaffold(
+        extendBody: true,
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         bottomNavigationBar: (_isSettingsLoaded && !_isLoading && _activeRooms.isNotEmpty)
             ? _buildStayStickyBottomBar(isDark, textPrimary, textSecondary)
