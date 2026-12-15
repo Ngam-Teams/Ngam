@@ -17,6 +17,7 @@ class StayRoomDetailScreen extends StatelessWidget {
   final VoidCallback onBookNow;
   final List<Map<String, dynamic>> propertyGallery;
   final Map<String, dynamic>? stayPolicies;
+  final bool hideBookingBar;
 
   const StayRoomDetailScreen({
     super.key,
@@ -26,6 +27,7 @@ class StayRoomDetailScreen extends StatelessWidget {
     required this.onBookNow,
     this.propertyGallery = const [],
     this.stayPolicies,
+    this.hideBookingBar = false,
   });
 
   String _fmtMoney(double v) =>
@@ -420,49 +422,97 @@ class StayRoomDetailScreen extends StatelessWidget {
                             if (item is! Map) return const SizedBox.shrink();
                             final bName = (item['name'] ?? 'Bilik ${idx + 1}').toString();
                             final bBeds = (item['beds'] ?? '').toString();
-                            return Container(
-                              width: 152,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: surface,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: accent.withValues(alpha: isDark ? 0.28 : 0.18),
+                            final bImg = (item['image_url'] ?? '').toString().trim();
+                            return GestureDetector(
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder: (_) => StayRoomDetailScreen(
+                                    room: {
+                                      'name': bName,
+                                      'bed_type': bBeds,
+                                      'unit_mode': 'room',
+                                      'image_url': bImg.isNotEmpty ? bImg : roomImg,
+                                      'max_guests': room['max_guests'] ?? 2,
+                                      'bathrooms': 0,
+                                      'units_count': 0,
+                                      'check_in_time': checkIn,
+                                      'check_out_time': checkOut,
+                                      'amenities': amenities,
+                                      'night_rate': 0,
+                                    },
+                                    shopName: shopName,
+                                    stayProfile: stayProfile,
+                                    hideBookingBar: true,
+                                    onBookNow: () {},
+                                  ),
                                 ),
                               ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    children: [
-                                      HugeIcon(icon: HugeIcons.strokeRoundedBed, color: accentSoft, size: 15),
-                                      const SizedBox(width: 6),
-                                      Expanded(
-                                        child: Text(
-                                          bName,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: textPrimary,
-                                            fontSize: 12.5,
-                                            fontWeight: FontWeight.w800,
-                                          ),
+                              child: Container(
+                                width: 162,
+                                decoration: BoxDecoration(
+                                  color: surface,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(
+                                    color: accent.withValues(alpha: isDark ? 0.28 : 0.18),
+                                  ),
+                                ),
+                                clipBehavior: Clip.antiAlias,
+                                child: Row(
+                                  children: [
+                                    if (bImg.isNotEmpty)
+                                      SizedBox(
+                                        width: 56,
+                                        height: double.infinity,
+                                        child: NgamNetworkImage(
+                                          imageUrl: bImg,
+                                          fit: BoxFit.cover,
+                                          cacheWidth: 160,
                                         ),
                                       ),
-                                    ],
-                                  ),
-                                  Text(
-                                    bBeds,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: textSecondary,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w600,
+                                    Expanded(
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(10),
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                if (bImg.isEmpty) ...[
+                                                  HugeIcon(icon: HugeIcons.strokeRoundedBed, color: accentSoft, size: 14),
+                                                  const SizedBox(width: 5),
+                                                ],
+                                                Expanded(
+                                                  child: Text(
+                                                    bName,
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      color: textPrimary,
+                                                      fontSize: 12.5,
+                                                      fontWeight: FontWeight.w800,
+                                                    ),
+                                                  ),
+                                                ),
+                                                Icon(Icons.chevron_right_rounded, size: 15, color: textSecondary),
+                                              ],
+                                            ),
+                                            Text(
+                                              bBeds,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: textSecondary,
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
                             );
                           },
@@ -638,7 +688,8 @@ class StayRoomDetailScreen extends StatelessWidget {
             ),
           ),
 
-          // 4. Signature Gradient Sticky Bottom Booking Bar
+          // 4. Signature Gradient Sticky Bottom Booking Bar (disembunyikan untuk sub-bilik Unit Penuh)
+          if (!hideBookingBar)
           Positioned(
             left: 0,
             right: 0,
