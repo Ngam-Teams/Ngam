@@ -1,8 +1,8 @@
 {
-  "version": "1.0.331",
-  "build_number": 304,
-  "released_at": "2026-12-15T14:36:38Z",
+  "version": "1.0.332",
+  "build_number": 305,
+  "released_at": "2026-12-15T15:24:34Z",
   "changelog": [
-    "Stay: ketik kad Susunan Bilik Tidur pada Unit Penuh terus buka halaman butiran bilik (template StayRoomDetailScreen tanpa bar harga/tempah)"
+    "Stay: sokongan penuh child_rooms (galeri, bilik air peribadi, kemudahan & penerangan sendiri) pada halaman butiran Unit Penuh"
   ]
 }

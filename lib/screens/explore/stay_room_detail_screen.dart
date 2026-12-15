@@ -392,9 +392,9 @@ class StayRoomDetailScreen extends StatelessWidget {
                       ),
                     ],
 
-                    // Susunan Bilik Tidur (mod Unit Penuh)
-                    if (room['bedroom_layouts'] is List &&
-                        (room['bedroom_layouts'] as List).isNotEmpty) ...[
+                    // Susunan Bilik Tidur (mod Unit Penuh: baca child_rooms, fallback bedroom_layouts)
+                    if ((room['child_rooms'] is List && (room['child_rooms'] as List).isNotEmpty) ||
+                        (room['bedroom_layouts'] is List && (room['bedroom_layouts'] as List).isNotEmpty)) ...[
                       const SizedBox(height: 20),
                       Row(
                         children: [
@@ -415,13 +415,15 @@ class StayRoomDetailScreen extends StatelessWidget {
                         height: 86,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
-                          itemCount: (room['bedroom_layouts'] as List).length,
+                          itemCount: ((room['child_rooms'] is List && (room['child_rooms'] as List).isNotEmpty) ? (room['child_rooms'] as List) : (room['bedroom_layouts'] as List)).length,
                           separatorBuilder: (_, __) => const SizedBox(width: 10),
                           itemBuilder: (_, idx) {
-                            final item = (room['bedroom_layouts'] as List)[idx];
+                            final srcList = (room['child_rooms'] is List && (room['child_rooms'] as List).isNotEmpty) ? (room['child_rooms'] as List) : (room['bedroom_layouts'] as List);
+                            final item = srcList[idx];
                             if (item is! Map) return const SizedBox.shrink();
                             final bName = (item['name'] ?? 'Bilik ${idx + 1}').toString();
-                            final bBeds = (item['beds'] ?? '').toString();
+                            final bBeds = (item['bed_type'] ?? item['beds'] ?? '').toString();
+                            final bBaths = (item['bathrooms'] as num?)?.toInt() ?? 0;
                             final bImg = (item['image_url'] ?? '').toString().trim();
                             return GestureDetector(
                               onTap: () => Navigator.of(context).push(
@@ -432,12 +434,17 @@ class StayRoomDetailScreen extends StatelessWidget {
                                       'bed_type': bBeds,
                                       'unit_mode': 'room',
                                       'image_url': bImg.isNotEmpty ? bImg : roomImg,
-                                      'max_guests': room['max_guests'] ?? 2,
-                                      'bathrooms': 0,
+                                      if (item['gallery_urls'] is List) 'gallery_urls': item['gallery_urls'],
+                                      'max_guests': item['max_guests'] ?? room['max_guests'] ?? 2,
+                                      'bathrooms': bBaths,
                                       'units_count': 0,
                                       'check_in_time': checkIn,
                                       'check_out_time': checkOut,
-                                      'amenities': amenities,
+                                      'amenities': (item['amenities'] is List && (item['amenities'] as List).isNotEmpty)
+                                          ? item['amenities']
+                                          : amenities,
+                                      if ((item['description'] ?? '').toString().trim().isNotEmpty)
+                                        'description': item['description'],
                                       'night_rate': 0,
                                     },
                                     shopName: shopName,
@@ -498,7 +505,10 @@ class StayRoomDetailScreen extends StatelessWidget {
                                               ],
                                             ),
                                             Text(
-                                              bBeds,
+                                              [
+                                                if (bBeds.isNotEmpty) bBeds,
+                                                if (bBaths > 0) 'stay_booking_extra.private_bath_badge'.tr(),
+                                              ].join(' • '),
                                               maxLines: 2,
                                               overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
