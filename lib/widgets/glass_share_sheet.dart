@@ -513,11 +513,19 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
                       onTap: () async {
                         Navigator.pop(sheetCtx);
                         if (_postId.length > 20) {
+                          final bizId = (widget.post['business_id'] ?? widget.post['businessId'] ?? '').toString().trim();
+                          final caption = (widget.post['caption'] ?? widget.post['title'] ?? '').toString().trim();
+                          final media = (widget.post['thumbnail'] ?? widget.post['image'] ?? '').toString().trim();
                           try {
                             await Supabase.instance.client.from('feed_post_reports').insert({
                               'post_id': _postId,
+                              if (bizId.length > 20) 'business_id': bizId,
                               'reporter_id': Supabase.instance.client.auth.currentUser?.id,
+                              'report_type': 'report',
                               'reason': reason,
+                              if (caption.isNotEmpty) 'post_caption': caption.length > 300 ? caption.substring(0, 300) : caption,
+                              if (media.isNotEmpty) 'post_media_url': media,
+                              'status': 'pending',
                             });
                           } catch (_) {}
                         }
@@ -541,6 +549,21 @@ class _GlassShareSheetContentState extends State<_GlassShareSheetContent> {
   }
 
   void _handleNotInterested() {
+    if (_postId.length > 20) {
+      final bizId = (widget.post['business_id'] ?? widget.post['businessId'] ?? '').toString().trim();
+      final caption = (widget.post['caption'] ?? widget.post['title'] ?? '').toString().trim();
+      final media = (widget.post['thumbnail'] ?? widget.post['image'] ?? '').toString().trim();
+      Supabase.instance.client.from('feed_post_reports').insert({
+        'post_id': _postId,
+        if (bizId.length > 20) 'business_id': bizId,
+        'reporter_id': Supabase.instance.client.auth.currentUser?.id,
+        'report_type': 'dislike',
+        'reason': 'Not Interested / Dislike',
+        if (caption.isNotEmpty) 'post_caption': caption.length > 300 ? caption.substring(0, 300) : caption,
+        if (media.isNotEmpty) 'post_media_url': media,
+        'status': 'pending',
+      }).then((_) {}).catchError((_) {});
+    }
     Navigator.pop(context);
     widget.onPostHidden?.call();
     showGlassToast(

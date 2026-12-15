@@ -1,8 +1,8 @@
 {
-  "version": "1.0.328",
-  "build_number": 301,
-  "released_at": "2026-12-14T18:15:19Z",
+  "version": "1.0.329",
+  "build_number": 302,
+  "released_at": "2026-12-15T14:17:23Z",
   "changelog": [
-    "Stay: buang butang Book Now di bahagian atas halaman premis penginapan"
+    "Integrasi penuh Laporan & Dislike (Tidak Berminat) pada pos Ngam Feed terus ke Supabase feed_post_reports untuk semakan & tindakan Admin"
   ]
 }
