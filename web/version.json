@@ -1,14 +1,10 @@
 {
-  "version": "1.0.329",
-  "build_number": 302,
-<<<<<<< HEAD
-  "released_at": "2026-12-15T14:17:23Z",
+  "version": "1.0.330",
+  "build_number": 303,
+  "released_at": "2026-12-15T14:35:00Z",
   "changelog": [
-    "Integrasi penuh Laporan & Dislike (Tidak Berminat) pada pos Ngam Feed terus ke Supabase feed_post_reports untuk semakan & tindakan Admin"
-=======
-  "released_at": "2026-12-15T14:29:39Z",
-  "changelog": [
-    "Prestasi PWA: aktifkan WebAssembly (--wasm), tree-shake font ikon, preconnect/preload, inisialisasi main() serentak & mampatkan aset besar"
->>>>>>> a43ce9f (perf(pwa): enable --wasm, icon tree-shaking, preconnect/preload, parallel startup & asset compression (v1.0.329+302))
+    "Keselamatan: halang pengguna ubah role/baki sendiri, tutup bacaan awam jadual tempahan (nama & telefon pelanggan) dan halang pemalsuan payment_status tempahan oleh client",
+    "Prestasi PWA: aktifkan WebAssembly (--wasm), tree-shake font ikon, preconnect/preload, inisialisasi main() serentak & mampatkan aset besar",
+    "Integrasi penuh Laporan & Dislike (Tidak Berminat) pada pos Ngam Feed ke Supabase feed_post_reports untuk semakan & tindakan Admin"
   ]
 }
