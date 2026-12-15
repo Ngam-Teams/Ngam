@@ -2132,36 +2132,6 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                                       ),
                                     ),
                                   ),
-                                  if (count > 0)
-                                    Positioned(
-                                      top: -2,
-                                      right: -4,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4.5,
-                                          vertical: 1.5,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: catColor,
-                                          borderRadius: BorderRadius.circular(9),
-                                          border: Border.all(
-                                            color: isDark
-                                                ? const Color(0xFF161622)
-                                                : Colors.white,
-                                            width: 1.3,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          count.toString(),
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 8.5,
-                                            fontWeight: FontWeight.w800,
-                                            height: 1.0,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
                                 ],
                               ),
                               const SizedBox(height: 5),
