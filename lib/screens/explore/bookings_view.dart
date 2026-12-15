@@ -3624,29 +3624,38 @@ class _BookingsViewState extends State<BookingsView> {
       return const SizedBox.shrink();
     }
 
-    return ClipRRect(
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          padding: EdgeInsets.fromLTRB(
-            16,
-            12,
-            16,
-            bottomPad > 0 ? bottomPad + 6 : 14,
-          ),
-          decoration: BoxDecoration(
-            color: isDark
-                ? const Color(0xFF161622).withValues(alpha: 0.78)
-                : Colors.white.withValues(alpha: 0.82),
-            border: Border(
-              top: BorderSide(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.10)
-                    : Colors.black.withValues(alpha: 0.06),
-              ),
-            ),
-          ),
-          child: Row(
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 6, 16, bottomPad > 0 ? bottomPad + 8 : 14),
+      child: Center(
+        heightFactor: 1.0,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(100),
+            child: BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 10, 10, 10),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF141726).withValues(alpha: 0.78)
+                      : Colors.white.withValues(alpha: 0.88),
+                  borderRadius: BorderRadius.circular(100),
+                  border: Border.all(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.16)
+                        : Colors.black.withValues(alpha: 0.08),
+                    width: 1.1,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.12),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Row(
             children: [
               if (_currentStep > 0) ...[
                 _AnimatedPressable(
@@ -3735,7 +3744,7 @@ class _BookingsViewState extends State<BookingsView> {
                         end: Alignment.bottomRight,
                         colors: [_accentPrimary, _accentSecondary],
                       ),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(100),
                       boxShadow: [
                         BoxShadow(
                           color: _accentSecondary.withValues(alpha: 0.35),
@@ -3772,8 +3781,11 @@ class _BookingsViewState extends State<BookingsView> {
               ),
             ],
           ),
+                ),
+              ),
+            ),
+          ),
         ),
-      ),
     );
   }
 

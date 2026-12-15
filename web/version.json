@@ -1,7 +1,7 @@
 {
-  "version": "1.0.334",
-  "build_number": 307,
-  "released_at": "2026-12-15T16:59:55Z",
+  "version": "1.0.335",
+  "build_number": 308,
+  "released_at": "2026-12-15T17:05:07Z",
   "changelog": [
     "UI: seragamkan semua bar bawah (See options, Continue, Book Stay) kepada pil stadium kaca terapung (glassmorphism) seperti navbar utama"
   ]
