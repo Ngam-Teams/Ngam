@@ -40,7 +40,7 @@ jobs:
         run: flutter pub get
 
       - name: Build Web Release
-        run: flutter build web --release --no-tree-shake-icons
+        run: flutter build web --release --wasm
 
       - name: Copy Cloudflare Redirects & Well-Known Assets
         run: |

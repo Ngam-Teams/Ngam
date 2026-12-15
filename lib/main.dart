@@ -74,44 +74,37 @@ void main() async {
     ),
   );
 
-  await EasyLocalization.ensureInitialized();
-  
+  // Jalankan inisialisasi bebas secara serentak untuk percepatkan permulaan PWA
+  SharedPreferences? prefs;
+  await Future.wait([
+    EasyLocalization.ensureInitialized(),
+    SharedPreferences.getInstance().then((p) => prefs = p).catchError((_) => null),
+    dotenv.load(fileName: ".env").catchError((_) {}),
+  ]);
+
   // --- ZERO-PROMPT AUTO DETECT DEFAULT LANGUAGE (PWA & MOBILE) ---
-  // Pengesanan pintar bahasa peranti untuk pengguna kali pertama:
-  // - Orang Melayu / peranti diset ke Melayu/Indonesia (ms, id, my) -> Bahasa Melayu ('ms')
-  // - Orang Cina / peranti diset ke English, Cina (zh), Tamil (ta), dll -> English ('en')
-  // - Disimpan serta-merta ke storan supaya kekal konsisten tanpa perlu tanya setiap kali macam Shopee.
   Locale initialLocale = const Locale('ms');
   try {
-    final prefs = await SharedPreferences.getInstance();
-    final savedLocaleStr = prefs.getString('locale');
-    if (savedLocaleStr != null && savedLocaleStr.trim().isNotEmpty) {
-      final code = savedLocaleStr.split('_').first.toLowerCase();
-      initialLocale = code == 'en' ? const Locale('en') : const Locale('ms');
-    } else {
-      // First-time user: semak bahasa peranti / pelayar
-      final locales = ui.PlatformDispatcher.instance.locales;
-      final primaryLang = (locales.isNotEmpty ? locales.first.languageCode : ui.PlatformDispatcher.instance.locale.languageCode).toLowerCase();
-      
-      if (primaryLang == 'ms' || primaryLang == 'my' || primaryLang == 'id') {
-        initialLocale = const Locale('ms');
+    if (prefs != null) {
+      final savedLocaleStr = prefs!.getString('locale');
+      if (savedLocaleStr != null && savedLocaleStr.trim().isNotEmpty) {
+        final code = savedLocaleStr.split('_').first.toLowerCase();
+        initialLocale = code == 'en' ? const Locale('en') : const Locale('ms');
       } else {
-        // en, zh (Cina), ta (Tamil), atau lain-lain di Malaysia lebih memilih antaramuka English
-        initialLocale = const Locale('en');
+        final locales = ui.PlatformDispatcher.instance.locales;
+        final primaryLang = (locales.isNotEmpty
+                ? locales.first.languageCode
+                : ui.PlatformDispatcher.instance.locale.languageCode)
+            .toLowerCase();
+        initialLocale = (primaryLang == 'ms' || primaryLang == 'my' || primaryLang == 'id')
+            ? const Locale('ms')
+            : const Locale('en');
+        prefs!.setString('locale', initialLocale.toString());
       }
-      
-      // Simpan terus supaya sesi seterusnya tidak berubah dan kekal lancar
-      await prefs.setString('locale', initialLocale.toString());
-      debugPrint('[Localization] First-time auto-detected locale: $initialLocale (device: $primaryLang)');
     }
   } catch (e) {
     debugPrint('[Localization] Auto-detect error: $e');
   }
-  
-  // Load environment variables dulu
-  try {
-    await dotenv.load(fileName: ".env");
-  } catch (_) {}
 
   // Setup Supabase
   await SupabaseService.initialize();

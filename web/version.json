@@ -1,8 +1,14 @@
 {
   "version": "1.0.329",
   "build_number": 302,
+<<<<<<< HEAD
   "released_at": "2026-12-15T14:17:23Z",
   "changelog": [
     "Integrasi penuh Laporan & Dislike (Tidak Berminat) pada pos Ngam Feed terus ke Supabase feed_post_reports untuk semakan & tindakan Admin"
+=======
+  "released_at": "2026-12-15T14:29:39Z",
+  "changelog": [
+    "Prestasi PWA: aktifkan WebAssembly (--wasm), tree-shake font ikon, preconnect/preload, inisialisasi main() serentak & mampatkan aset besar"
+>>>>>>> a43ce9f (perf(pwa): enable --wasm, icon tree-shaking, preconnect/preload, parallel startup & asset compression (v1.0.329+302))
   ]
 }
