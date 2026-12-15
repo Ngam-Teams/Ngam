@@ -1,9 +1,8 @@
 {
-  "version": "1.0.336",
-  "build_number": 309,
-  "released_at": "2026-12-15T19:00:00Z",
+  "version": "1.0.337",
+  "build_number": 310,
+  "released_at": "2026-12-15T19:12:23Z",
   "changelog": [
-    "Keselamatan: kunci RPC stok (deduct/restore) dengan semakan pemilik kedai, dan tutup akses client ke fungsi dalaman invois & user bootstrap",
-    "UI: seragamkan semua bar bawah (See options, Continue, Book Stay) kepada pil stadium kaca terapung (glassmorphism) seperti navbar utama"
+    "UI: tukar semua bar bawah (See options, Continue, Book Stay) kepada GlassContainer lutsinar 1:1 sebijik dengan navbar Home"
   ]
 }

@@ -1,3 +1,4 @@
+import '../../widgets/liquid_glass_compat.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -3630,31 +3631,37 @@ class _BookingsViewState extends State<BookingsView> {
         heightFactor: 1.0,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(100),
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(20, 10, 10, 10),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF141726).withValues(alpha: 0.78)
-                      : Colors.white.withValues(alpha: 0.88),
-                  borderRadius: BorderRadius.circular(100),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.16)
-                        : Colors.black.withValues(alpha: 0.08),
-                    width: 1.1,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.42 : 0.12),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+          child: GlassContainer(
+            useOwnLayer: true,
+            quality: GlassQuality.standard,
+            shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+            settings: LiquidGlassSettings(
+              thickness: 0.1,
+              blur: 2.0,
+              refractiveIndex: 1.0,
+              glassColor: Colors.transparent,
+              lightAngle: 45.0,
+              lightIntensity: isDark ? 0.1 : 0.2,
+              ambientStrength: 1.0,
+              saturation: 1.0,
+              chromaticAberration: 0.0,
+            ),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(50),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.4),
+                  width: 1.0,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.08),
+                    blurRadius: 20,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
                 child: Row(
             children: [
               if (_currentStep > 0) ...[
@@ -3781,11 +3788,10 @@ class _BookingsViewState extends State<BookingsView> {
               ),
             ],
           ),
-                ),
-              ),
             ),
           ),
         ),
+      ),
     );
   }
 
