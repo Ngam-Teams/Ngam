@@ -23,8 +23,25 @@ const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
 const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 const supabase = createClient(supabaseUrl, supabaseKey);
 
+const notificationSecret = Deno.env.get("NOTIFICATION_WEBHOOK_SECRET") || "";
+
 serve(async (req: Request) => {
   try {
+    // 2b. Authenticate caller: only our own DB webhook may trigger pushes.
+    // Without this, anyone with the (public) anon key could push arbitrary
+    // notifications to any user (phishing / spam).
+    if (notificationSecret) {
+      const provided = req.headers.get("x-webhook-secret") || "";
+      if (provided !== notificationSecret) {
+        return new Response(JSON.stringify({ error: "Unauthorized" }), {
+          status: 401,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+    } else {
+      console.warn("[send-notification] NOTIFICATION_WEBHOOK_SECRET is not set - endpoint is UNAUTHENTICATED");
+    }
+
     // 3. Parse the Webhook Payload
     const payload = await req.json();
     console.log("Webhook received:", payload);

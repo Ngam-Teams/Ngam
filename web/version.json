@@ -1,8 +1,9 @@
 {
-  "version": "1.0.337",
-  "build_number": 310,
-  "released_at": "2026-12-15T19:12:23Z",
+  "version": "1.0.338",
+  "build_number": 311,
+  "released_at": "2026-12-16T05:20:00Z",
   "changelog": [
+    "Keselamatan: kunci jadual lejar kewangan (dompet, baki & payout merchant) daripada tulisan client dan sahkan pemanggil send-notification",
     "UI: tukar semua bar bawah (See options, Continue, Book Stay) kepada GlassContainer lutsinar 1:1 sebijik dengan navbar Home"
   ]
 }
