@@ -3976,10 +3976,19 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
       final Map<String, Map<String, String>> appProfilesByUid = {};
       if (userIds.isNotEmpty) {
         try {
-          final usersRows = await Supabase.instance.client
-              .from('users')
-              .select('id, user_name, user_avatar_url')
-              .inFilter('id', userIds.toList());
+          List<dynamic> usersRows;
+          try {
+            final rpcRes = await Supabase.instance.client.rpc(
+              'get_public_user_profiles',
+              params: {'p_user_ids': userIds.toList()},
+            );
+            usersRows = rpcRes is List ? rpcRes : const [];
+          } catch (_) {
+            usersRows = await Supabase.instance.client
+                .from('users')
+                .select('id, user_name, user_avatar_url')
+                .inFilter('id', userIds.toList());
+          }
           for (final u in usersRows) {
             final uid = u['id']?.toString() ?? '';
             if (uid.isNotEmpty) {

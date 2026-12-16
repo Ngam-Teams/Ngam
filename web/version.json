@@ -1,6 +1,9 @@
 {
-  "version": "1.0.339",
-  "build_number": 312,
-  "released_at": "2026-12-16T05:35:27Z",
-  "changelog": "Progressive stay search radius expansion (40km -> 80km -> 150km -> 300km) when no nearby properties exist"
+  "version": "1.0.340",
+  "build_number": 313,
+  "released_at": "2026-12-16T06:03:00Z",
+  "changelog": [
+    "Keselamatan PDPA: tutup bacaan terbuka jadual users, customer_loyalty_cards dan queue_tickets serta tambah RPC selamat get_public_user_profiles & lookup_user_id_by_email",
+    "Progressive stay search radius expansion (40km -> 80km -> 150km -> 300km) when no nearby properties exist"
+  ]
 }
