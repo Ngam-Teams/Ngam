@@ -1,8 +1,9 @@
 {
-  "version": "1.0.341",
-  "build_number": 314,
-  "released_at": "2026-12-16T06:47:00Z",
+  "version": "1.0.342",
+  "build_number": 315,
+  "released_at": "2026-12-16T08:31:00Z",
   "changelog": [
+    "Naik taraf penuh UI/UX Penginapan (Stay): ejaan nama khas automatik (cth. Pulau Pinang) & fallback pusat bandar, bar Susun/Tapis/Peta lebih nipis tanpa garisan pemisah, Peta Penginapan khas dengan gelembung harga (RM) & karusel rapat ke tepi bawah, serta bar carian atas bermorf dengan cadangan destinasi gaya Maps",
     "Homestay Soft Launch: baiki pepijat get_booked_slots untuk penginapan berbilang malam yang sedang berlangsung (check_out_date > hari ini) & sertakan room_id/room_name bagi mengelak double-booking",
     "Keselamatan PDPA: tutup bacaan terbuka jadual users, customer_loyalty_cards dan queue_tickets serta tambah RPC selamat get_public_user_profiles & lookup_user_id_by_email",
     "Progressive stay search radius expansion (40km -> 80km -> 150km -> 300km) when no nearby properties exist"

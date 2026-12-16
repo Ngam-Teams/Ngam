@@ -2303,7 +2303,7 @@
     "search_btn": "Search Availability",
     "available_count": "{} stays available",
     "total_for_nights": "RM{} total for {}",
-    "per_night_short": "RM{}/night",
+    "per_night_short": "/night",
     "available_badge": "Available",
     "full_badge": "Booked Out",
     "book_now": "View & Book",
@@ -2344,7 +2344,10 @@
     "new_on_ngam": "New on Ngam",
     "km_from_place": "{} km from {}",
     "total_incl_fees": "Total RM{} • Incl. fees",
-    "incl_taxes_fees": "Includes taxes & fees"
+    "incl_taxes_fees": "Includes taxes & fees",
+    "city_centre": "city centre",
+    "popular_destinations": "Popular Destinations",
+    "list_btn": "List"
   },
   "sports_hub": {
     "title": "Sports & Courts",

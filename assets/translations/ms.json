@@ -2303,7 +2303,7 @@
     "search_btn": "Semak Ketersediaan",
     "available_count": "{} penginapan tersedia",
     "total_for_nights": "Jumlah RM{} untuk {}",
-    "per_night_short": "RM{}/malam",
+    "per_night_short": "/malam",
     "available_badge": "Tersedia",
     "full_badge": "Penuh",
     "book_now": "Lihat & Tempah",
@@ -2344,7 +2344,10 @@
     "new_on_ngam": "Baharu di Ngam",
     "km_from_place": "{} km dari {}",
     "total_incl_fees": "Jumlah RM{} • Termasuk caj",
-    "incl_taxes_fees": "Termasuk cukai & caj"
+    "incl_taxes_fees": "Termasuk cukai & caj",
+    "city_centre": "pusat bandar",
+    "popular_destinations": "Destinasi Popular",
+    "list_btn": "Senarai"
   },
   "sports_hub": {
     "title": "Sukan & Gelanggang",
