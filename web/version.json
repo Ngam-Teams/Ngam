@@ -1,8 +1,9 @@
 {
-  "version": "1.0.349",
-  "build_number": 322,
-  "released_at": "2026-12-16T18:48:00Z",
+  "version": "1.0.350",
+  "build_number": 323,
+  "released_at": "2026-12-16T18:50:00Z",
   "changelog": [
+    "Keselamatan Kewangan: tambah kekangan harga tempahan tidak negatif (bookings.total_price >= 0) & sekat perubahan harga oleh pelanggan selepas sesi bayaran CHIP dimulakan",
     "Baiki pepijat kalendar bermalam (BookingsView): semakan malam tunggal kini guna checkNights: 1 (tidak lagi kelabukan tarikh kosong sebelum tempahan) dan _isOvernightRangeAvailable kini semak setiap malam termasuk blocked_dates_json & units_count",
     "Baiki pepijat kritikal ketersediaan bilik homestay (BusinessStoreView & StayResultsScreen): guna RPC get_booked_slots dan baca room_id/room_name/check_out_date/nights_count daripada booking_metadata supaya bilik yang sudah ditempah atau dikunci tidak lagi kelihatan tersedia",
     "Baiki pepijat dropdown cadangan destinasi & geocoding Penginapan kosong di Chrome/PWA (buang header User-Agent yang disekat CORS pelayar Web pada panggilan Nominatim)",
