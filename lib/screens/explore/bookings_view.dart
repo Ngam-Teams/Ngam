@@ -1338,7 +1338,7 @@ class _BookingsViewState extends State<BookingsView> {
 
   bool _rowTakesSlot(Map<String, dynamic> b, String targetDate, String timeStr,
       bool isSpecificStaff, String selectedStaffId, String selectedStaffName,
-      {int? checkDurationMins}) {
+      {int? checkDurationMins, int? checkNights}) {
     final status = (b['status'] ?? '').toString().toLowerCase().trim();
     if (const ['cancelled', 'rejected', 'declined', 'no_show'].contains(status)) return false;
     if (_isStaleHold(b)) return false;
@@ -1353,7 +1353,8 @@ class _BookingsViewState extends State<BookingsView> {
       final startDt = DateTime.tryParse(targetDate);
       final bStartDt = DateTime.tryParse(bDate);
       if (startDt != null && bStartDt != null) {
-        final myEndDt = startDt.add(Duration(days: _nightsCount > 0 ? _nightsCount : 1));
+        final int nightsToCheck = checkNights ?? (_nightsCount > 0 ? _nightsCount : 1);
+        final myEndDt = startDt.add(Duration(days: nightsToCheck > 0 ? nightsToCheck : 1));
         final int bNights = (metaMap['nights_count'] as num?)?.toInt() ?? 1;
         final String bCheckOutStr = (metaMap['check_out_date'] ?? '').toString();
         final bEndDt = DateTime.tryParse(bCheckOutStr) ??
@@ -1550,30 +1551,16 @@ class _BookingsViewState extends State<BookingsView> {
   bool _isOvernightRangeAvailable() {
     if (!_isOvernightBooking) return true;
     if (_staffs.isEmpty) return false;
-    final int targetIdx = _frontCardIndex.clamp(0, _staffs.length - 1);
-    final staff = _staffs[targetIdx];
-    final String selectedId = (staff['id'] ?? '').trim();
-    final String selectedName = (staff['name'] ?? '').trim();
-    final int roomUnits = (int.tryParse(staff['units_count'] ?? '1') ?? 1).clamp(1, 99);
-    final String targetDate =
-        "${_selectedCalendarDate.year}-${_selectedCalendarDate.month.toString().padLeft(2, '0')}-${_selectedCalendarDate.day.toString().padLeft(2, '0')}";
-    final String targetTime = _stayCheckInTime;
-
-    final int overlappingCount = _slotRows.where((b) {
-      if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
-        return false;
-      }
-      return _rowTakesSlot(
-        b,
-        targetDate,
-        targetTime,
-        true,
-        selectedId,
-        selectedName,
+    final int nights = _nightsCount > 0 ? _nightsCount : 1;
+    for (int d = 0; d < nights; d++) {
+      final night = DateTime(
+        _selectedCalendarDate.year,
+        _selectedCalendarDate.month,
+        _selectedCalendarDate.day + d,
       );
-    }).length;
-
-    return overlappingCount < roomUnits;
+      if (_isOvernightNightBooked(night)) return false;
+    }
+    return true;
   }
 
   /// Returns true if a specific calendar night [date] is fully booked for the
@@ -1618,6 +1605,7 @@ class _BookingsViewState extends State<BookingsView> {
         true,
         selectedId,
         selectedName,
+        checkNights: 1,
       );
     }).length;
 
