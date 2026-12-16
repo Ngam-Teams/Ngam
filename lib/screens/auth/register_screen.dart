@@ -8,6 +8,7 @@ import 'package:hugeicons/hugeicons.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../utils/constants.dart';
+import '../../widgets/password_strength_checklist.dart';
 
 // ============================================================
 // Ngam App — Skrin Register (Split Desktop & Right Auth Card)
@@ -629,12 +630,13 @@ class _RegisterScreenState extends State<RegisterScreen>
                     if (value == null || value.isEmpty) {
                       return 'auth.val_enter_password'.tr();
                     }
-                    if (value.length < 6) {
-                      return 'auth.val_password_min'.tr();
+                    if (!PasswordRequirements.isValid(value)) {
+                      return 'auth.pw_requirements_error'.tr();
                     }
                     return null;
                   },
                 ),
+                PasswordStrengthChecklist(controller: _passwordController),
                 const SizedBox(height: 24),
 
                 // ─── Error Message Display ───

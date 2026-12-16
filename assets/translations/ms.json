@@ -102,7 +102,12 @@
     "val_enter_new_password": "Sila masukkan kata laluan baharu",
     "val_confirm_password": "Sila sahkan kata laluan baharu anda",
     "btn_update_password": "KEMAS KINI KATA LALUAN",
-    "sign_in_required": "Sila log masuk untuk meneruskan."
+    "sign_in_required": "Sila log masuk untuk meneruskan.",
+    "pw_rule_min8": "Minimum 8 aksara",
+    "pw_rule_lower": "Huruf kecil (a-z)",
+    "pw_rule_upper": "Huruf besar (A-Z)",
+    "pw_rule_digit": "Nombor (0-9)",
+    "pw_requirements_error": "Sila penuhi semua syarat kata laluan di atas."
   },
   "nav": {
     "home": "Utama",

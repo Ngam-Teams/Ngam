@@ -1,8 +1,9 @@
 {
-  "version": "1.0.352",
-  "build_number": 325,
-  "released_at": "2026-12-16T19:11:37Z",
+  "version": "1.0.353",
+  "build_number": 326,
+  "released_at": "2026-12-16T19:18:00Z",
   "changelog": [
+    "Tambah senarai semak kekuatan kata laluan masa nyata (merah X / hijau ✓ untuk 8 aksara, huruf kecil, huruf besar & nombor) pada skrin pendaftaran Ngam",
     "Tingkatkan kelajuan muatan & kurangkan lag: inisialisasi selari (Future.wait) di main.dart, aktifkan WebAssembly (--wasm) pada build PWA, serta optimumkan query Home Discovery menggunakan RPC get_ready_business_ids & had produk awal lebih ringan"
   ]
 }

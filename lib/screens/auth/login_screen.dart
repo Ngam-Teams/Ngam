@@ -9,6 +9,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/app_update_service.dart';
 import '../../utils/constants.dart';
+import '../../widgets/password_strength_checklist.dart';
 
 // =============================================================================
 // Ngam App — Unified Auth Portal (Static Left Branding + Dynamic Right Auth Card)
@@ -898,10 +899,13 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
                 validator: (val) {
                   if (val == null || val.isEmpty) return 'auth.val_enter_password'.tr();
-                  if (val.length < 6) return 'auth.val_password_min'.tr();
+                  if (!PasswordRequirements.isValid(val)) {
+                    return 'auth.pw_requirements_error'.tr();
+                  }
                   return null;
                 },
               ),
+              PasswordStrengthChecklist(controller: _regPasswordController),
               const SizedBox(height: 24),
 
               // Error Message
