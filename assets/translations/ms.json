@@ -107,7 +107,11 @@
     "pw_rule_lower": "Huruf kecil (a-z)",
     "pw_rule_upper": "Huruf besar (A-Z)",
     "pw_rule_digit": "Nombor (0-9)",
-    "pw_requirements_error": "Sila penuhi semua syarat kata laluan di atas."
+    "pw_requirements_error": "Sila penuhi semua syarat kata laluan di atas.",
+    "pw_strength_label": "Kekuatan kata laluan:",
+    "pw_strength_weak": "lemah",
+    "pw_strength_medium": "sederhana",
+    "pw_strength_strong": "kuat"
   },
   "nav": {
     "home": "Utama",

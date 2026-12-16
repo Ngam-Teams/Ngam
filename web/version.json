@@ -1,8 +1,9 @@
 {
-  "version": "1.0.353",
-  "build_number": 326,
-  "released_at": "2026-12-16T19:18:00Z",
+  "version": "1.0.354",
+  "build_number": 327,
+  "released_at": "2026-12-16T19:27:00Z",
   "changelog": [
+    "Kemaskan gaya senarai semak kata laluan kepada senarai menegak bersih dengan penunjuk kekuatan (lemah/sederhana/kuat) & ikon HugeIcons kalis --wasm",
     "Tambah senarai semak kekuatan kata laluan masa nyata (merah X / hijau ✓ untuk 8 aksara, huruf kecil, huruf besar & nombor) pada skrin pendaftaran Ngam",
     "Tingkatkan kelajuan muatan & kurangkan lag: inisialisasi selari (Future.wait) di main.dart, aktifkan WebAssembly (--wasm) pada build PWA, serta optimumkan query Home Discovery menggunakan RPC get_ready_business_ids & had produk awal lebih ringan"
   ]

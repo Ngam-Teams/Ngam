@@ -107,7 +107,11 @@
     "pw_rule_lower": "Lowercase letter (a-z)",
     "pw_rule_upper": "Uppercase letter (A-Z)",
     "pw_rule_digit": "Number (0-9)",
-    "pw_requirements_error": "Please fulfill all password requirements above."
+    "pw_requirements_error": "Please fulfill all password requirements above.",
+    "pw_strength_label": "Password strength:",
+    "pw_strength_weak": "weak",
+    "pw_strength_medium": "medium",
+    "pw_strength_strong": "strong"
   },
   "nav": {
     "home": "Home",
