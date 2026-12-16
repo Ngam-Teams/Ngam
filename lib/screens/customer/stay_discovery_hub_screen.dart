@@ -584,19 +584,16 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 decoration: BoxDecoration(
                                   color: isDark
-                                      ? Colors.white.withValues(alpha: 0.10)
-                                      : Colors.white.withValues(alpha: 0.92),
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.white.withValues(alpha: 0.86),
                                   borderRadius: BorderRadius.circular(100),
-                                  border: Border.all(
-                                    color: accent.withValues(alpha: 0.55),
-                                    width: 1.2,
-                                  ),
+                                  border: Border.all(color: borderColor),
                                 ),
                                 child: Row(
                                   children: [
-                                    const HugeIcon(
+                                    HugeIcon(
                                       icon: HugeIcons.strokeRoundedSearch01,
-                                      color: accent,
+                                      color: textSecondary,
                                       size: 18,
                                     ),
                                     const SizedBox(width: 10),
@@ -622,7 +619,14 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                             color: textSecondary,
                                             fontSize: 13,
                                           ),
+                                          filled: false,
+                                          fillColor: Colors.transparent,
                                           border: InputBorder.none,
+                                          enabledBorder: InputBorder.none,
+                                          focusedBorder: InputBorder.none,
+                                          disabledBorder: InputBorder.none,
+                                          errorBorder: InputBorder.none,
+                                          focusedErrorBorder: InputBorder.none,
                                           isDense: true,
                                           contentPadding: EdgeInsets.zero,
                                         ),
@@ -794,12 +798,6 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                              ),
-                            if (_isSuggestLoading)
-                              const LinearProgressIndicator(
-                                minHeight: 2,
-                                color: accent,
-                                backgroundColor: Colors.transparent,
                               ),
                             Expanded(
                               child: ListView.separated(
