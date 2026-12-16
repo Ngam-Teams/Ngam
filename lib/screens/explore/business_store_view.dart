@@ -160,15 +160,25 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     final bid = widget.shop['id']?.toString();
     if (bid == null || _stayCheckIn == null) return;
     try {
-      final todayIso = DateTime.now().toIso8601String().substring(0, 10);
-      final rows = await Supabase.instance.client
-          .from('bookings')
-          .select('staff_id, service_name, booking_date, end_date, duration_nights, status')
-          .eq('business_id', bid)
-          .gte('booking_date', todayIso);
-      final list = (rows as List)
+      final rows = await Supabase.instance.client.rpc(
+        'get_booked_slots',
+        params: {'p_business_id': bid},
+      );
+      final list = (rows as List? ?? const [])
           .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
+          .map((e) {
+            final row = Map<String, dynamic>.from(e);
+            final meta = row['booking_metadata'] is Map
+                ? Map<String, dynamic>.from(row['booking_metadata'] as Map)
+                : const <String, dynamic>{};
+            return {
+              ...row,
+              'room_id': (meta['room_id'] ?? row['staff_id'] ?? '').toString(),
+              'room_name': (meta['room_name'] ?? meta['provider_name'] ?? '').toString(),
+              'end_date': (meta['check_out_date'] ?? '').toString(),
+              'duration_nights': (meta['nights_count'] as num?)?.toInt() ?? 1,
+            };
+          })
           .where((b) {
         final st = (b['status'] ?? '').toString().toLowerCase();
         return st != 'cancelled' && st != 'rejected' && st != 'no_show';
@@ -210,10 +220,13 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
       final night = checkIn.add(Duration(days: d));
       int booked = blockedUnits(night);
       for (final b in _stayBookings) {
-        final bStaff = (b['staff_id'] ?? '').toString();
-        final bSvc = (b['service_name'] ?? '').toString().toLowerCase();
-        final matches = (roomId.isNotEmpty && bStaff == roomId) ||
-            (roomName.isNotEmpty && bSvc.contains(roomName));
+        final bRoomId = (b['room_id'] ?? b['staff_id'] ?? '').toString();
+        final bRoomName = (b['room_name'] ?? b['service_name'] ?? '').toString().toLowerCase();
+        final isWholePropertyBlock = bRoomId.isEmpty && bRoomName.isEmpty;
+        final matches = isWholePropertyBlock ||
+            (roomId.isNotEmpty && bRoomId == roomId) ||
+            (roomName.isNotEmpty && bRoomName.isNotEmpty &&
+                (bRoomName.contains(roomName) || roomName.contains(bRoomName)));
         if (!matches) continue;
         final st = DateTime.tryParse((b['booking_date'] ?? '').toString());
         if (st == null) continue;

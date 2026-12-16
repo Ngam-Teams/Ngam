@@ -1492,22 +1492,42 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
         }
       } catch (_) {}
 
-      final todayIso = DateFormat('yyyy-MM-dd').format(DateTime.now());
       List<Map<String, dynamic>> bookings = [];
       try {
-        final bRows = await client
-            .from('bookings')
-            .select('business_id, staff_id, service_name, booking_date, end_date, duration_nights, status')
-            .inFilter('business_id', bizIds)
-            .gte('booking_date', todayIso);
-        bookings = (bRows as List)
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .where((b) {
-              final st = (b['status'] ?? '').toString().toLowerCase();
-              return st != 'cancelled' && st != 'rejected' && st != 'no_show';
-            })
-            .toList();
+        final rpcLists = await Future.wait(
+          bizIds.map((bid) async {
+            try {
+              final bRows = await client.rpc(
+                'get_booked_slots',
+                params: {'p_business_id': bid},
+              );
+              return (bRows as List? ?? const [])
+                  .whereType<Map>()
+                  .map((e) {
+                    final row = Map<String, dynamic>.from(e);
+                    final meta = row['booking_metadata'] is Map
+                        ? Map<String, dynamic>.from(row['booking_metadata'] as Map)
+                        : const <String, dynamic>{};
+                    return {
+                      ...row,
+                      'business_id': bid,
+                      'staff_id': (meta['room_id'] ?? row['staff_id'] ?? '').toString(),
+                      'service_name': (meta['room_name'] ?? meta['provider_name'] ?? '').toString(),
+                      'end_date': (meta['check_out_date'] ?? '').toString(),
+                      'duration_nights': (meta['nights_count'] as num?)?.toInt() ?? 1,
+                    };
+                  })
+                  .where((b) {
+                    final st = (b['status'] ?? '').toString().toLowerCase();
+                    return st != 'cancelled' && st != 'rejected' && st != 'no_show';
+                  })
+                  .toList();
+            } catch (_) {
+              return <Map<String, dynamic>>[];
+            }
+          }),
+        );
+        bookings = rpcLists.expand((x) => x).toList();
       } catch (_) {}
 
       final Map<String, List<double>> ratingsByBiz = {};

@@ -1,8 +1,9 @@
 {
-  "version": "1.0.347",
-  "build_number": 320,
-  "released_at": "2026-12-16T16:31:00Z",
+  "version": "1.0.348",
+  "build_number": 321,
+  "released_at": "2026-12-16T16:39:00Z",
   "changelog": [
+    "Baiki pepijat kritikal ketersediaan bilik homestay (BusinessStoreView & StayResultsScreen): guna RPC get_booked_slots dan baca room_id/room_name/check_out_date/nights_count daripada booking_metadata supaya bilik yang sudah ditempah atau dikunci tidak lagi kelihatan tersedia",
     "Baiki pepijat dropdown cadangan destinasi & geocoding Penginapan kosong di Chrome/PWA (buang header User-Agent yang disekat CORS pelayar Web pada panggilan Nominatim)",
     "Removed heavy dark gradient shadow and ambient glow on StayRoomDetailScreen hero image for a clean product-detail look"
   ]
