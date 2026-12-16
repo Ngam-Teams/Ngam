@@ -2457,6 +2457,9 @@
     "change_dates": "Tukar tarikh",
     "pick_checkout_required": "Sila pilih tarikh daftar keluar dahulu",
     "sleeping_arrangements": "Susunan Bilik Tidur",
-    "private_bath_badge": "Bilik Air Peribadi"
+    "private_bath_badge": "Bilik Air Peribadi",
+    "shared_bath_badge": "Bilik Air Kongsi",
+    "rooms_count_badge": "{} bilik",
+    "guests_short": "{} tetamu"
   }
 }

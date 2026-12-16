@@ -3531,6 +3531,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             : null,
         body: SizedBox.expand(
           child: SafeArea(
+            bottom: false,
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final isWide = constraints.maxWidth >= 768;

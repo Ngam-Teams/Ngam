@@ -2457,6 +2457,9 @@
     "change_dates": "Change dates",
     "pick_checkout_required": "Please select a check-out date first",
     "sleeping_arrangements": "Sleeping Arrangements",
-    "private_bath_badge": "Private Bath"
+    "private_bath_badge": "Private Bath",
+    "shared_bath_badge": "Shared Bath",
+    "rooms_count_badge": "{} rooms",
+    "guests_short": "{} guests"
   }
 }

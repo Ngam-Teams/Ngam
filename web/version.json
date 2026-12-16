@@ -1,12 +1,6 @@
 {
-  "version": "1.0.343",
-  "build_number": 316,
-  "released_at": "2026-12-16T09:23:00Z",
-  "changelog": [
-    "Kemaskan bar carian Penginapan: buang garisan fokus biru pada TextField, selaraskan border header kepada gaya biasa (tanpa ungu), dan buang bar loading supaya cadangan dikemas kini secara senyap",
-    "Naik taraf penuh UI/UX Penginapan (Stay): ejaan nama khas automatik (cth. Pulau Pinang) & fallback pusat bandar, bar Susun/Tapis/Peta lebih nipis tanpa garisan pemisah, Peta Penginapan khas dengan gelembung harga (RM) & karusel rapat ke tepi bawah, serta bar carian atas bermorf dengan cadangan destinasi gaya Maps",
-    "Homestay Soft Launch: baiki pepijat get_booked_slots untuk penginapan berbilang malam yang sedang berlangsung (check_out_date > hari ini) & sertakan room_id/room_name bagi mengelak double-booking",
-    "Keselamatan PDPA: tutup bacaan terbuka jadual users, customer_loyalty_cards dan queue_tickets serta tambah RPC selamat get_public_user_profiles & lookup_user_id_by_email",
-    "Progressive stay search radius expansion (40km -> 80km -> 150km -> 300km) when no nearby properties exist"
-  ]
+  "version": "1.0.344",
+  "build_number": 317,
+  "released_at": "2026-12-16T11:40:36Z",
+  "changelog": "Enriched Sleeping Arrangements cards with bath/guest info & room count badge, and fixed SafeArea(bottom: false) so store page flows behind the glassmorphism navbar"
 }
