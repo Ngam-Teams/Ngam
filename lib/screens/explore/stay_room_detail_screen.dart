@@ -118,92 +118,19 @@ class StayRoomDetailScreen extends StatelessWidget {
       backgroundColor: bg,
       body: Stack(
         children: [
-          // Subtle ambient radial accent glow behind top content
-          if (isDark)
-            Positioned(
-              top: 220,
-              right: -70,
-              child: IgnorePointer(
-                child: Container(
-                  width: 240,
-                  height: 240,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        accent.withValues(alpha: 0.16),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-
           CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
-              // 1. Full-Bleed Hero Image with Frosted Badges
+              // 1. Clean Full-Bleed Hero Image
               SliverToBoxAdapter(
                 child: AspectRatio(
                   aspectRatio: 16 / 11.2,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      if (heroImages.isNotEmpty)
-                        _RoomHeroCarousel(
+                  child: heroImages.isNotEmpty
+                      ? _RoomHeroCarousel(
                           images: heroImages,
                           fallback: _heroPlaceholder(surface, accent, modeIcon),
                         )
-                      else
-                        _heroPlaceholder(surface, accent, modeIcon),
-
-                      // Soft top scrim for back button legibility
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        top: 0,
-                        height: 92,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.45),
-                                Colors.transparent,
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Cinematic bottom fade into page bg
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: 110,
-                        child: IgnorePointer(
-                          child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                bg.withValues(alpha: 0.78),
-                                bg,
-                              ],
-                            ),
-                          ),
-                        ),
-                        ),
-                      ),
-
-
-                    ],
-                  ),
+                      : _heroPlaceholder(surface, accent, modeIcon),
                 ),
               ),
 

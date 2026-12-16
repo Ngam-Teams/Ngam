@@ -1,6 +1,6 @@
 {
-  "version": "1.0.345",
-  "build_number": 318,
-  "released_at": "2026-12-16T11:56:27Z",
-  "changelog": "Tighter Sleeping Arrangements cards: no redundant title icon, hide shared bath, show bed icon + private bath + Aircond/top room amenities"
+  "version": "1.0.346",
+  "build_number": 319,
+  "released_at": "2026-12-16T15:47:45Z",
+  "changelog": "Removed heavy dark gradient shadow and ambient glow on StayRoomDetailScreen hero image for a clean product-detail look"
 }
