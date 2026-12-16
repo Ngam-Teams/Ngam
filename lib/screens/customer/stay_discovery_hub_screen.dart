@@ -1322,13 +1322,14 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
   String _fmtMoney(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
-  static const double _destinationRadiusKm = 40.0;
+  static const List<double> _destinationRadiusTiersKm = [40.0, 80.0, 150.0, 300.0];
 
   List<(_StayUnitCandidate, bool)> get _filteredResults {
     final q = widget.initialQuery.trim().toLowerCase();
-    final List<(_StayUnitCandidate, bool)> out = [];
     final Map<String, double> matchScoreByBiz = {};
 
+    // Pre-filter by type, guest capacity & availability flag
+    final List<(_StayUnitCandidate, bool)> baseCandidates = [];
     for (final item in _allUnits) {
       if (_selectedType == 'homestay' &&
           item.profile.kind != StayKind.homestay &&
@@ -1342,32 +1343,46 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       final maxG = (item.room['max_guests'] as num?)?.toInt() ?? 2;
       if (maxG < widget.guests) continue;
 
-      if (q.isNotEmpty) {
-        final fields = [
-          item.business['business_name'],
-          item.business['business_city'],
-          item.business['state'],
-          item.business['address_line'],
-          item.room['name'],
-        ].map((e) => (e ?? '').toString().toLowerCase().trim()).toList();
-
-        final textScore = _fuzzyTextScore(q, fields);
-        final distFromDest = (_destLat != null && _destLng != null)
-            ? _distanceKm(item.business)
-            : null;
-        final withinRadius =
-            distFromDest != null && distFromDest <= _destinationRadiusKm;
-
-        if (textScore < 0.65 && !withinRadius) continue;
-
-        final bid = item.business['id'].toString();
-        final prev = matchScoreByBiz[bid] ?? 0.0;
-        if (textScore > prev) matchScoreByBiz[bid] = textScore;
-      }
-
       final avail = _isUnitAvailable(item);
       if (_availableOnly && !avail) continue;
-      out.add((item, avail));
+      baseCandidates.add((item, avail));
+    }
+
+    List<(_StayUnitCandidate, bool)> out = [];
+    if (q.isEmpty) {
+      out = baseCandidates;
+    } else {
+      final hasDestGeo = _destLat != null && _destLng != null;
+      final tiers = hasDestGeo ? _destinationRadiusTiersKm : const [40.0];
+
+      for (final radiusKm in tiers) {
+        final List<(_StayUnitCandidate, bool)> tierOut = [];
+        for (final entry in baseCandidates) {
+          final item = entry.$1;
+          final fields = [
+            item.business['business_name'],
+            item.business['business_city'],
+            item.business['state'],
+            item.business['address_line'],
+            item.room['name'],
+          ].map((e) => (e ?? '').toString().toLowerCase().trim()).toList();
+
+          final textScore = _fuzzyTextScore(q, fields);
+          final distFromDest = hasDestGeo ? _distanceKm(item.business) : null;
+          final withinRadius = distFromDest != null && distFromDest <= radiusKm;
+
+          if (textScore < 0.65 && !withinRadius) continue;
+
+          final bid = item.business['id'].toString();
+          final prev = matchScoreByBiz[bid] ?? 0.0;
+          if (textScore > prev) matchScoreByBiz[bid] = textScore;
+          tierOut.add(entry);
+        }
+        if (tierOut.isNotEmpty) {
+          out = tierOut;
+          break;
+        }
+      }
     }
 
     // Group 1 card per property (best available & lowest price)
