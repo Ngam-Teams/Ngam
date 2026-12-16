@@ -2342,6 +2342,7 @@
     "rating_pleasant": "Memuaskan",
     "reviews_count": "{} ulasan",
     "new_on_ngam": "Baharu di Ngam",
+    "km_from_place": "{} km dari {}",
     "total_incl_fees": "Jumlah RM{} • Termasuk caj",
     "incl_taxes_fees": "Termasuk cukai & caj"
   },

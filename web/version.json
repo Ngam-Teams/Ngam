@@ -1,9 +1,6 @@
 {
   "version": "1.0.338",
   "build_number": 311,
-  "released_at": "2026-12-16T05:20:00Z",
-  "changelog": [
-    "Keselamatan: kunci jadual lejar kewangan (dompet, baki & payout merchant) daripada tulisan client dan sahkan pemanggil send-notification",
-    "UI: tukar semua bar bawah (See options, Continue, Book Stay) kepada GlassContainer lutsinar 1:1 sebijik dengan navbar Home"
-  ]
+  "released_at": "2026-12-16T05:33:13Z",
+  "changelog": "Smart stay search: geocoded 40km nearby-area discovery, typo-tolerant fuzzy matching, and dynamic distance from searched destination"
 }

@@ -2342,6 +2342,7 @@
     "rating_pleasant": "Pleasant",
     "reviews_count": "{} reviews",
     "new_on_ngam": "New on Ngam",
+    "km_from_place": "{} km from {}",
     "total_incl_fees": "Total RM{} • Incl. fees",
     "incl_taxes_fees": "Includes taxes & fees"
   },

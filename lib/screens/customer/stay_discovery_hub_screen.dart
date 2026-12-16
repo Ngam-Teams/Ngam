@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
 import 'package:hugeicons/hugeicons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../utils/stay_profile_config.dart';
@@ -986,6 +988,10 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
   String _sortBy = 'recommended'; // recommended, price_low, price_high, nearest
   bool _availableOnly = false;
 
+  double? _destLat;
+  double? _destLng;
+  String _destLabel = '';
+
   List<_StayUnitCandidate> _allUnits = [];
   List<Map<String, dynamic>> _activeBookings = [];
 
@@ -999,6 +1005,44 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       _sortBy = 'nearest';
     }
     _loadStayInventory();
+  }
+
+  Future<void> _geocodeDestination(String rawQuery) async {
+    final trimmed = rawQuery.trim();
+    if (trimmed.isEmpty) return;
+    try {
+      final uri = Uri.parse(
+        'https://nominatim.openstreetmap.org/search'
+        '?q=${Uri.encodeComponent(trimmed)}&format=json&addressdetails=1&limit=1&countrycodes=my',
+      );
+      final resp = await http.get(uri, headers: {
+        'Accept': 'application/json',
+        'User-Agent': 'NgamApp/1.0',
+      }).timeout(const Duration(seconds: 4));
+      if (resp.statusCode != 200) return;
+      final list = jsonDecode(resp.body);
+      if (list is! List || list.isEmpty) return;
+      final first = list.first;
+      if (first is! Map) return;
+      final lat = double.tryParse((first['lat'] ?? '').toString());
+      final lng = double.tryParse((first['lon'] ?? '').toString());
+      if (lat == null || lng == null) return;
+      final addr = first['address'] is Map ? first['address'] as Map : const {};
+      final placeName = (addr['town'] ??
+              addr['city'] ??
+              addr['village'] ??
+              addr['suburb'] ??
+              addr['municipality'] ??
+              addr['county'] ??
+              trimmed)
+          .toString()
+          .trim();
+      _destLat = lat;
+      _destLng = lng;
+      _destLabel = placeName.isNotEmpty ? placeName : trimmed;
+    } catch (_) {
+      // Fallback silently to text/fuzzy matching
+    }
   }
 
   bool _isStayBusiness(Map<String, dynamic> biz) {
@@ -1017,10 +1061,15 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     setState(() => _isLoading = true);
     try {
       final client = Supabase.instance.client;
-      final bizRows = await client
+      final geocodeFuture = widget.initialQuery.trim().isNotEmpty
+          ? _geocodeDestination(widget.initialQuery)
+          : Future<void>.value();
+      final bizRowsFuture = client
           .from('businesses')
           .select('*')
           .eq('status', 'active');
+      final results = await Future.wait([bizRowsFuture, geocodeFuture]);
+      final bizRows = results[0];
 
       final stayBusinesses = (bizRows as List)
           .whereType<Map>()
@@ -1166,19 +1215,95 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
   }
 
   double? _distanceKm(Map<String, dynamic> biz) {
-    if (widget.userLat == null || widget.userLng == null) return null;
+    final refLat = _destLat ?? widget.userLat;
+    final refLng = _destLng ?? widget.userLng;
+    if (refLat == null || refLng == null) return null;
     final lat = (biz['latitude'] as num?)?.toDouble();
     final lng = (biz['longitude'] as num?)?.toDouble();
     if (lat == null || lng == null) return null;
     const r = 6371.0;
-    final dLat = (lat - widget.userLat!) * math.pi / 180;
-    final dLng = (lng - widget.userLng!) * math.pi / 180;
+    final dLat = (lat - refLat) * math.pi / 180;
+    final dLng = (lng - refLng) * math.pi / 180;
     final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(widget.userLat! * math.pi / 180) *
+        math.cos(refLat * math.pi / 180) *
             math.cos(lat * math.pi / 180) *
             math.sin(dLng / 2) *
             math.sin(dLng / 2);
     return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
+  }
+
+  static int _levenshtein(String s, String t) {
+    if (s == t) return 0;
+    if (s.isEmpty) return t.length;
+    if (t.isEmpty) return s.length;
+    final v0 = List<int>.generate(t.length + 1, (i) => i);
+    final v1 = List<int>.filled(t.length + 1, 0);
+    for (int i = 0; i < s.length; i++) {
+      v1[0] = i + 1;
+      for (int j = 0; j < t.length; j++) {
+        final cost = s.codeUnitAt(i) == t.codeUnitAt(j) ? 0 : 1;
+        v1[j + 1] = math.min(
+          math.min(v1[j] + 1, v0[j + 1] + 1),
+          v0[j] + cost,
+        );
+      }
+      for (int j = 0; j <= t.length; j++) {
+        v0[j] = v1[j];
+      }
+    }
+    return v0[t.length];
+  }
+
+  static double _similarity(String a, String b) {
+    if (a.isEmpty || b.isEmpty) return 0.0;
+    if (a == b) return 1.0;
+    final maxLen = math.max(a.length, b.length);
+    return 1.0 - (_levenshtein(a, b) / maxLen);
+  }
+
+  /// Returns 0.0..1.0 fuzzy match score between query and property fields.
+  /// Allows minor typos (e.g. "homstay muhamad" -> "Homestay Muhammad", "taipng" -> "Taiping").
+  double _fuzzyTextScore(String q, List<String> fields) {
+    final hay = fields.join(' ').trim();
+    if (hay.isEmpty) return 0.0;
+    if (hay.contains(q)) return 1.0;
+
+    final qTokens = q.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+    if (qTokens.isEmpty) return 0.0;
+
+    // Check if all query words appear as substrings
+    if (qTokens.every((t) => hay.contains(t))) return 0.95;
+
+    // Whole-field similarity (e.g. full hotel name or city name with typos)
+    double bestWhole = 0.0;
+    for (final f in fields) {
+      if (f.isEmpty) continue;
+      final s = _similarity(q, f);
+      if (s > bestWhole) bestWhole = s;
+    }
+
+    // Token-by-token best fuzzy similarity
+    final hayTokens = hay
+        .split(RegExp(r'[\s,\-/\.]+'))
+        .where((t) => t.length >= 2)
+        .toList();
+    if (hayTokens.isEmpty) return bestWhole;
+
+    double tokenScoreSum = 0.0;
+    for (final qt in qTokens) {
+      double bestTok = 0.0;
+      for (final ht in hayTokens) {
+        if (ht.contains(qt) || (qt.length >= 4 && qt.contains(ht))) {
+          bestTok = 1.0;
+          break;
+        }
+        final sim = _similarity(qt, ht);
+        if (sim > bestTok) bestTok = sim;
+      }
+      tokenScoreSum += bestTok;
+    }
+    final avgTokenSim = tokenScoreSum / qTokens.length;
+    return math.max(bestWhole, avgTokenSim);
   }
 
   double _totalPriceForStay(Map<String, dynamic> room) {
@@ -1197,9 +1322,12 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
   String _fmtMoney(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
+  static const double _destinationRadiusKm = 40.0;
+
   List<(_StayUnitCandidate, bool)> get _filteredResults {
-    final q = widget.initialQuery.toLowerCase();
+    final q = widget.initialQuery.trim().toLowerCase();
     final List<(_StayUnitCandidate, bool)> out = [];
+    final Map<String, double> matchScoreByBiz = {};
 
     for (final item in _allUnits) {
       if (_selectedType == 'homestay' &&
@@ -1215,14 +1343,26 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       if (maxG < widget.guests) continue;
 
       if (q.isNotEmpty) {
-        final hay = [
+        final fields = [
           item.business['business_name'],
           item.business['business_city'],
           item.business['state'],
           item.business['address_line'],
           item.room['name'],
-        ].map((e) => (e ?? '').toString().toLowerCase()).join(' ');
-        if (!hay.contains(q)) continue;
+        ].map((e) => (e ?? '').toString().toLowerCase().trim()).toList();
+
+        final textScore = _fuzzyTextScore(q, fields);
+        final distFromDest = (_destLat != null && _destLng != null)
+            ? _distanceKm(item.business)
+            : null;
+        final withinRadius =
+            distFromDest != null && distFromDest <= _destinationRadiusKm;
+
+        if (textScore < 0.65 && !withinRadius) continue;
+
+        final bid = item.business['id'].toString();
+        final prev = matchScoreByBiz[bid] ?? 0.0;
+        if (textScore > prev) matchScoreByBiz[bid] = textScore;
       }
 
       final avail = _isUnitAvailable(item);
@@ -1266,6 +1406,16 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
         return da.compareTo(db);
       }
       if (a.$2 != b.$2) return a.$2 ? -1 : 1;
+      if (q.isNotEmpty) {
+        final sa = matchScoreByBiz[a.$1.business['id'].toString()] ?? 0.0;
+        final sb = matchScoreByBiz[b.$1.business['id'].toString()] ?? 0.0;
+        if ((sa - sb).abs() > 0.1) return sb.compareTo(sa);
+        if (_destLat != null && _destLng != null) {
+          final da = _distanceKm(a.$1.business) ?? 999999;
+          final db = _distanceKm(b.$1.business) ?? 999999;
+          if ((da - db).abs() > 0.5) return da.compareTo(db);
+        }
+      }
       final pa = (a.$1.room['night_rate'] as num?)?.toDouble() ?? 999999;
       final pb = (b.$1.room['night_rate'] as num?)?.toDouble() ?? 999999;
       return pa.compareTo(pb);
@@ -1276,12 +1426,13 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
   void _openSortSheet() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     const accent = Color(0xFF8B5CF6);
+    final hasRefLocation = (_destLat != null && _destLng != null) ||
+        (widget.userLat != null && widget.userLng != null);
     final options = [
       ('recommended', 'stay_hub.sort_recommended'.tr()),
       ('price_low', 'stay_hub.sort_price_low'.tr()),
       ('price_high', 'stay_hub.sort_price_high'.tr()),
-      if (widget.userLat != null && widget.userLng != null)
-        ('nearest', 'stay_hub.sort_nearest'.tr()),
+      if (hasRefLocation) ('nearest', 'stay_hub.sort_nearest'.tr()),
     ];
     showModalBottomSheet(
       context: context,
@@ -2061,7 +2212,9 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                                 Expanded(
                                   child: Text(
                                     dist != null
-                                        ? '${dist.toStringAsFixed(1)} km${city.isNotEmpty ? ' • $city' : ''}'
+                                        ? (_destLat != null && _destLabel.isNotEmpty
+                                            ? '${'stay_hub.km_from_place'.tr(args: [dist.toStringAsFixed(1), _destLabel])}${city.isNotEmpty && city.toLowerCase() != _destLabel.toLowerCase() ? ' • $city' : ''}'
+                                            : '${dist.toStringAsFixed(1)} km${city.isNotEmpty ? ' • $city' : ''}')
                                         : city,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
