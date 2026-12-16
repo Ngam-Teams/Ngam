@@ -867,7 +867,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             .eq('is_active', true)
             .order('is_featured', ascending: false)
             .order('created_at', ascending: false)
-            .limit(60),
+            .limit(30),
         client
             .from('vouchers')
             .select()
@@ -878,7 +878,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         client
             .from('business_settings')
             .select('business_id, operating_hours')
-            .limit(60)
+            .limit(120)
             .catchError((_) => <dynamic>[]),
         client
             .from('businesses')
@@ -889,16 +889,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             .limit(120)
             .catchError((_) => <dynamic>[]),
         client
-            .from('products')
-            .select('business_id')
-            .eq('is_active', true)
-            .limit(500)
-            .catchError((_) => <dynamic>[]),
-        client
-            .from('services')
-            .select('business_id')
-            .eq('is_active', true)
-            .limit(500)
+            .rpc('get_ready_business_ids')
             .catchError((_) => <dynamic>[]),
       ]).timeout(const Duration(seconds: 7));
 
