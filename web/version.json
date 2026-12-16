@@ -1,6 +1,9 @@
 {
-  "version": "1.0.346",
-  "build_number": 319,
-  "released_at": "2026-12-16T15:47:45Z",
-  "changelog": "Removed heavy dark gradient shadow and ambient glow on StayRoomDetailScreen hero image for a clean product-detail look"
+  "version": "1.0.347",
+  "build_number": 320,
+  "released_at": "2026-12-16T16:31:00Z",
+  "changelog": [
+    "Baiki pepijat dropdown cadangan destinasi & geocoding Penginapan kosong di Chrome/PWA (buang header User-Agent yang disekat CORS pelayar Web pada panggilan Nominatim)",
+    "Removed heavy dark gradient shadow and ambient glow on StayRoomDetailScreen hero image for a clean product-detail look"
+  ]
 }

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -146,10 +147,14 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
         'https://nominatim.openstreetmap.org/search'
         '?q=${Uri.encodeComponent(query)}&format=json&addressdetails=1&limit=6&countrycodes=my',
       );
-      final resp = await http.get(uri, headers: {
-        'Accept': 'application/json',
-        'User-Agent': 'NgamApp/1.0',
-      }).timeout(const Duration(seconds: 4));
+      final resp = await http
+          .get(
+            uri,
+            headers: kIsWeb
+                ? const {'Accept': 'application/json'}
+                : const {'Accept': 'application/json', 'User-Agent': 'NgamApp/1.0'},
+          )
+          .timeout(const Duration(seconds: 4));
       if (!mounted || _locationCtrl.text.trim() != query) return;
       if (resp.statusCode == 200) {
         final raw = jsonDecode(resp.body);
@@ -1391,10 +1396,14 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
         'https://nominatim.openstreetmap.org/search'
         '?q=${Uri.encodeComponent(trimmed)}&format=json&addressdetails=1&limit=1&countrycodes=my',
       );
-      final resp = await http.get(uri, headers: {
-        'Accept': 'application/json',
-        'User-Agent': 'NgamApp/1.0',
-      }).timeout(const Duration(seconds: 4));
+      final resp = await http
+          .get(
+            uri,
+            headers: kIsWeb
+                ? const {'Accept': 'application/json'}
+                : const {'Accept': 'application/json', 'User-Agent': 'NgamApp/1.0'},
+          )
+          .timeout(const Duration(seconds: 4));
       if (resp.statusCode != 200) return;
       final list = jsonDecode(resp.body);
       if (list is! List || list.isEmpty) return;
