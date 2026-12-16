@@ -1,8 +1,9 @@
 {
-  "version": "1.0.350",
-  "build_number": 323,
-  "released_at": "2026-12-16T18:50:00Z",
+  "version": "1.0.351",
+  "build_number": 324,
+  "released_at": "2026-12-16T18:56:00Z",
   "changelog": [
+    "Mod Selamat Soft Launch: matikan bayaran dalam talian CHIP Sandbox secara lalai (ENABLE_ONLINE_PAYMENT=false) & arahkan tempahan kepada Bayar di Premis / Bayar Terus ke Host sehingga akaun CHIP Live diaktifkan",
     "Keselamatan Kewangan: tambah kekangan harga tempahan tidak negatif (bookings.total_price >= 0) & sekat perubahan harga oleh pelanggan selepas sesi bayaran CHIP dimulakan",
     "Baiki pepijat kalendar bermalam (BookingsView): semakan malam tunggal kini guna checkNights: 1 (tidak lagi kelabukan tarikh kosong sebelum tempahan) dan _isOvernightRangeAvailable kini semak setiap malam termasuk blocked_dates_json & units_count",
     "Baiki pepijat kritikal ketersediaan bilik homestay (BusinessStoreView & StayResultsScreen): guna RPC get_booked_slots dan baca room_id/room_name/check_out_date/nights_count daripada booking_metadata supaya bilik yang sudah ditempah atau dikunci tidak lagi kelihatan tersedia",

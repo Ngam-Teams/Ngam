@@ -12,6 +12,7 @@ import '../../models/user_data.dart';
 import 'package:ngam/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/booking_notification_service.dart'; //  ADD THIS LINE
+import '../../services/chip_payment_service.dart';
 import '../../widgets/glass_toast.dart'; //  ADD THIS TO YOUR IMPORTS
 import '../../services/voucher_service.dart';
 import '../../widgets/voucher_selection_sheet.dart';
@@ -1036,31 +1037,35 @@ class _BookingsViewState extends State<BookingsView> {
     }
   }
 
-  final List<Map<String, dynamic>> _paymentMethods = [
-    {
-      "nameKey": "booking.pay_duitnow_qr_title",
-      "subtitleKey": "booking.pay_duitnow_qr_sub",
-      "icon": HugeIcons.strokeRoundedQrCode,
-      "type": "duitnow",
-      "badgeKey": "booking.pay_recommended_badge",
-    },
-    {
-      "nameKey": "booking.pay_fpx_title",
-      "subtitleKey": "booking.pay_fpx_sub",
-      "icon": HugeIcons.strokeRoundedBank,
-      "type": "fpx",
-    },
-    {
-      "nameKey": "booking.pay_card_title",
-      "subtitleKey": "booking.pay_card_sub",
-      "icon": HugeIcons.strokeRoundedCreditCard,
-      "type": "card",
-    },
+  late final List<Map<String, dynamic>> _paymentMethods = [
+    if (ChipPaymentService.onlinePaymentEnabled) ...[
+      {
+        "nameKey": "booking.pay_duitnow_qr_title",
+        "subtitleKey": "booking.pay_duitnow_qr_sub",
+        "icon": HugeIcons.strokeRoundedQrCode,
+        "type": "duitnow",
+        "badgeKey": "booking.pay_recommended_badge",
+      },
+      {
+        "nameKey": "booking.pay_fpx_title",
+        "subtitleKey": "booking.pay_fpx_sub",
+        "icon": HugeIcons.strokeRoundedBank,
+        "type": "fpx",
+      },
+      {
+        "nameKey": "booking.pay_card_title",
+        "subtitleKey": "booking.pay_card_sub",
+        "icon": HugeIcons.strokeRoundedCreditCard,
+        "type": "card",
+      },
+    ],
     {
       "nameKey": "booking.pay_counter_title",
       "subtitleKey": "booking.pay_counter_sub",
       "icon": HugeIcons.strokeRoundedCash01,
       "type": "cash",
+      if (!ChipPaymentService.onlinePaymentEnabled)
+        "badgeKey": "booking.pay_recommended_badge",
     },
   ];
 

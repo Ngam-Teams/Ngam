@@ -44,7 +44,7 @@ class ChipPaymentService {
   /// `--dart-define=ENABLE_ONLINE_PAYMENT=true` AND a CHIP_API_KEY exists.
   /// (Real confirmation must come from a server-side webhook before enabling.)
   static const bool onlinePaymentEnabled =
-      bool.fromEnvironment('ENABLE_ONLINE_PAYMENT', defaultValue: true);
+      bool.fromEnvironment('ENABLE_ONLINE_PAYMENT', defaultValue: false);
 
   static const String _defaultBrandId = '844a8f74-4426-4285-9a90-3c39e1259e75';
 
@@ -52,7 +52,7 @@ class ChipPaymentService {
   String get _supabaseUrl => dotenv.env['SUPABASE_URL'] ?? 'https://rsueaoglsdxhzpupjljd.supabase.co';
   String get _edgeFunctionUrl => '$_supabaseUrl/functions/v1/payment-webhook';
 
-  bool get isAvailable => _brandId.isNotEmpty && _supabaseUrl.isNotEmpty;
+  bool get isAvailable => onlinePaymentEnabled && _brandId.isNotEmpty && _supabaseUrl.isNotEmpty;
 
   /// Cipta bayaran DuitNow QR atau Gerbang Pembayaran Chip Asia
   /// Semua pengiraan harga, baucar, komisen, dan kunci CHIP_API_KEY dikendalikan 100% di pelayan (Edge Function).
