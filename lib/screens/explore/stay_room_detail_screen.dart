@@ -437,7 +437,7 @@ class StayRoomDetailScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 10),
                               SizedBox(
-                                height: 102,
+                                height: 98,
                                 child: ListView.separated(
                                   scrollDirection: Axis.horizontal,
                                   itemCount: srcList.length,
@@ -446,10 +446,40 @@ class StayRoomDetailScreen extends StatelessWidget {
                                     final item = srcList[idx];
                                     if (item is! Map) return const SizedBox.shrink();
                                     final bName = (item['name'] ?? 'Bilik ${idx + 1}').toString();
-                                    final bBeds = (item['bed_type'] ?? item['beds'] ?? '').toString();
+                                    final bBeds = (item['bed_type'] ?? item['beds'] ?? '').toString().trim();
                                     final bBaths = (item['bathrooms'] as num?)?.toInt() ?? 0;
-                                    final bMaxG = (item['max_guests'] as num?)?.toInt() ?? 0;
                                     final bImg = (item['image_url'] ?? '').toString().trim();
+                                    final rawAm = (item['amenities'] is List)
+                                        ? (item['amenities'] as List)
+                                            .map((e) => e.toString().trim())
+                                            .where((e) => e.isNotEmpty)
+                                            .toList()
+                                        : <String>[];
+                                    // Prioritize AC first, then other room-specific amenities
+                                    final orderedAm = <String>[
+                                      ...rawAm.where((a) => a == 'ac'),
+                                      ...rawAm.where((a) => a != 'ac'),
+                                    ];
+
+                                    // Build up to 2 extra highlight rows (Private Bath + top amenities like Aircond)
+                                    final List<(List<List<dynamic>>, Color, String)> extraHighlights = [];
+                                    if (bBaths > 0) {
+                                      extraHighlights.add((
+                                        HugeIcons.strokeRoundedBathtub01,
+                                        accentSoft,
+                                        'stay_booking_extra.private_bath_badge'.tr(),
+                                      ));
+                                    }
+                                    for (final ak in orderedAm) {
+                                      if (extraHighlights.length >= 2) break;
+                                      final (amIcon, amColor) = _amenityVisual(ak);
+                                      extraHighlights.add((
+                                        amIcon,
+                                        amColor,
+                                        stayProfile.amenityLabelKey(ak).tr(),
+                                      ));
+                                    }
+
                                     return GestureDetector(
                                       onTap: () => Navigator.of(context).push(
                                         MaterialPageRoute(
@@ -465,9 +495,7 @@ class StayRoomDetailScreen extends StatelessWidget {
                                               'units_count': 0,
                                               'check_in_time': checkIn,
                                               'check_out_time': checkOut,
-                                              'amenities': (item['amenities'] is List && (item['amenities'] as List).isNotEmpty)
-                                                  ? item['amenities']
-                                                  : amenities,
+                                              'amenities': rawAm.isNotEmpty ? rawAm : amenities,
                                               if ((item['description'] ?? '').toString().trim().isNotEmpty)
                                                 'description': item['description'],
                                               'night_rate': 0,
@@ -503,17 +531,13 @@ class StayRoomDetailScreen extends StatelessWidget {
                                               ),
                                             Expanded(
                                               child: Padding(
-                                                padding: const EdgeInsets.fromLTRB(11, 10, 9, 10),
+                                                padding: const EdgeInsets.fromLTRB(11, 9, 9, 9),
                                                 child: Column(
                                                   crossAxisAlignment: CrossAxisAlignment.start,
-                                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                                  mainAxisAlignment: MainAxisAlignment.start,
                                                   children: [
                                                     Row(
                                                       children: [
-                                                        if (bImg.isEmpty) ...[
-                                                          HugeIcon(icon: HugeIcons.strokeRoundedBed, color: accentSoft, size: 14),
-                                                          const SizedBox(width: 5),
-                                                        ],
                                                         Expanded(
                                                           child: Text(
                                                             bName,
@@ -533,60 +557,61 @@ class StayRoomDetailScreen extends StatelessWidget {
                                                         ),
                                                       ],
                                                     ),
-                                                    if (bBeds.isNotEmpty)
-                                                      Text(
-                                                        bBeds,
-                                                        maxLines: 1,
-                                                        overflow: TextOverflow.ellipsis,
-                                                        style: TextStyle(
-                                                          color: textPrimary.withValues(alpha: 0.85),
-                                                          fontSize: 11.5,
-                                                          fontWeight: FontWeight.w600,
-                                                        ),
-                                                      ),
-                                                    Row(
-                                                      children: [
-                                                        HugeIcon(
-                                                          icon: HugeIcons.strokeRoundedBathtub01,
-                                                          size: 12,
-                                                          color: bBaths > 0 ? accentSoft : textSecondary,
-                                                        ),
-                                                        const SizedBox(width: 4),
-                                                        Expanded(
-                                                          child: Text(
-                                                            bBaths > 0
-                                                                ? 'stay_booking_extra.private_bath_badge'.tr()
-                                                                : 'stay_booking_extra.shared_bath_badge'.tr(),
-                                                            maxLines: 1,
-                                                            overflow: TextOverflow.ellipsis,
-                                                            style: TextStyle(
-                                                              color: bBaths > 0 ? accentSoft : textSecondary,
-                                                              fontSize: 10.5,
-                                                              fontWeight: FontWeight.w600,
+                                                    if (bBeds.isNotEmpty) ...[
+                                                      const SizedBox(height: 6),
+                                                      Row(
+                                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                                        children: [
+                                                          Padding(
+                                                            padding: const EdgeInsets.only(top: 1),
+                                                            child: HugeIcon(
+                                                              icon: HugeIcons.strokeRoundedBed,
+                                                              size: 12.5,
+                                                              color: accentSoft,
                                                             ),
                                                           ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                    if (bMaxG > 0)
-                                                      Row(
-                                                        children: [
-                                                          HugeIcon(
-                                                            icon: HugeIcons.strokeRoundedUserMultiple,
-                                                            size: 11.5,
-                                                            color: textSecondary,
-                                                          ),
-                                                          const SizedBox(width: 4),
-                                                          Text(
-                                                            'stay_booking_extra.guests_short'.tr(args: [bMaxG.toString()]),
-                                                            style: TextStyle(
-                                                              color: textSecondary,
-                                                              fontSize: 10.5,
-                                                              fontWeight: FontWeight.w600,
+                                                          const SizedBox(width: 5),
+                                                          Expanded(
+                                                            child: Text(
+                                                              bBeds,
+                                                              maxLines: extraHighlights.length >= 2 ? 1 : 2,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: TextStyle(
+                                                                color: textPrimary.withValues(alpha: 0.88),
+                                                                fontSize: 11.5,
+                                                                fontWeight: FontWeight.w600,
+                                                                height: 1.25,
+                                                              ),
                                                             ),
                                                           ),
                                                         ],
                                                       ),
+                                                    ],
+                                                    for (final hl in extraHighlights) ...[
+                                                      const SizedBox(height: 4),
+                                                      Row(
+                                                        children: [
+                                                          HugeIcon(
+                                                            icon: hl.$1,
+                                                            size: 12,
+                                                            color: hl.$2,
+                                                          ),
+                                                          const SizedBox(width: 5),
+                                                          Expanded(
+                                                            child: Text(
+                                                              hl.$3,
+                                                              maxLines: 1,
+                                                              overflow: TextOverflow.ellipsis,
+                                                              style: TextStyle(
+                                                                color: textSecondary,
+                                                                fontSize: 11,
+                                                                fontWeight: FontWeight.w600,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ],
                                                   ],
                                                 ),
                                               ),

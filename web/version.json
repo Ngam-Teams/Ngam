@@ -1,6 +1,6 @@
 {
-  "version": "1.0.344",
-  "build_number": 317,
-  "released_at": "2026-12-16T11:40:36Z",
-  "changelog": "Enriched Sleeping Arrangements cards with bath/guest info & room count badge, and fixed SafeArea(bottom: false) so store page flows behind the glassmorphism navbar"
+  "version": "1.0.345",
+  "build_number": 318,
+  "released_at": "2026-12-16T11:56:27Z",
+  "changelog": "Tighter Sleeping Arrangements cards: no redundant title icon, hide shared bath, show bed icon + private bath + Aircond/top room amenities"
 }
