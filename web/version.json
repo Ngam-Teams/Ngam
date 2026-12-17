@@ -1,8 +1,9 @@
 {
-  "version": "1.0.359",
-  "build_number": 332,
-  "released_at": "2026-12-17T05:34:16Z",
+  "version": "1.0.360",
+  "build_number": 333,
+  "released_at": "2026-12-17T05:35:00Z",
   "changelog": [
+    "Benarkan pelawat belum log masuk melihat pilihan bilik, kalendar tarikh & harga dalam BookingsView tanpa dihalau awal ke skrin Login — hanya minta log masuk apabila betul-betul menekan Tempah/Sahkan",
     "Selarikan malam hujung minggu penginapan kepada Jumaat & Sabtu (standard Airbnb/Booking.com/Agoda) pada kiraan bayaran & kad pecahan harga"
   ]
 }

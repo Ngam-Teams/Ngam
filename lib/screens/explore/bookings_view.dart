@@ -2448,18 +2448,8 @@ class _BookingsViewState extends State<BookingsView> {
   void initState() {
     super.initState();
     final currentUser = Supabase.instance.client.auth.currentUser;
-
-    // Jika pengguna belum log in, arahkan terus ke halaman log masuk
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (Supabase.instance.client.auth.currentUser == null && mounted) {
-        showGlassToast(
-          context,
-          'Sila log masuk untuk membuat tempahan servis.',
-          isError: true,
-        );
-        Navigator.pushReplacementNamed(context, '/login');
-      }
-    });
+    // Benarkan pelawat belum log masuk melihat bilik, tarikh & harga secara bebas.
+    // Pengesahan log masuk hanya diminta apabila mereka benar-benar menekan butang Tempah / Sahkan.
 
     String initName = UserData.userName.value.trim();
     if (initName.isEmpty || initName == 'Guest') {
