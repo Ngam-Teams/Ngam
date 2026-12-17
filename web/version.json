@@ -1,13 +1,8 @@
 {
-  "version": "1.0.357",
-  "build_number": 330,
-  "released_at": "2026-12-17T05:09:00Z",
+  "version": "1.0.358",
+  "build_number": 331,
+  "released_at": "2026-12-17T05:19:32Z",
   "changelog": [
-    "Bersihkan baucar demo lama (NGAMBARU/STYLE10/KOPINGAM/KILAT5) daripada storan tempatan pengguna sedia ada & buang auto-seed NGAMBARU",
-    "Keselamatan Baucar: buang 4 baucar demo hardcoded tanpa had (NGAMBARU RM5, STYLE10, KOPINGAM, KILAT5) daripada kod dan tambah migrasi SQL trigger atomik (enforce_voucher_quota_and_increment) bagi menyekat penebusan melebihi kuota",
-    "Kunci sementara skrin Dompet & Pembayaran (Ngam Pay / Tambah Nilai / Tambah Kad Kredit) kepada paparan Akan Datang semasa mod Soft Launch (ENABLE_ONLINE_PAYMENT=false) bagi pematuhan keselamatan & BNM/PCI-DSS",
-    "Kemaskan gaya senarai semak kata laluan kepada senarai menegak bersih dengan penunjuk kekuatan (lemah/sederhana/kuat) & ikon HugeIcons kalis --wasm",
-    "Tambah senarai semak kekuatan kata laluan masa nyata (merah X / hijau ✓ untuk 8 aksara, huruf kecil, huruf besar & nombor) pada skrin pendaftaran Ngam",
-    "Tingkatkan kelajuan muatan & kurangkan lag: inisialisasi selari (Future.wait) di main.dart, aktifkan WebAssembly (--wasm) pada build PWA, serta optimumkan query Home Discovery menggunakan RPC get_ready_business_ids & had produk awal lebih ringan"
+    "Pembaikan kewangan kritikal: darabkan jumlah bayaran tempahan penginapan dengan bilangan bilik (_stayRoomsCount) & selarikan kiraan kadar hujung minggu (Jumaat/Sabtu/Ahad) antara kad pecahan harga dan jumlah bayaran sebenar"
   ]
 }

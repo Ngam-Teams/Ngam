@@ -295,7 +295,8 @@ class _BookingsViewState extends State<BookingsView> {
 
   double _calculateSelectedRoomTotal() {
     if (!_isOvernightBooking || _staffs.isEmpty) return 0.0;
-    return _calculateRoomTotalForIndex(_frontCardIndex.clamp(0, _staffs.length - 1));
+    final perRoom = _calculateRoomTotalForIndex(_frontCardIndex.clamp(0, _staffs.length - 1));
+    return double.parse((perRoom * _stayRoomsCount.clamp(1, 20)).toStringAsFixed(2));
   }
 
   /// Calculates exact court rental total for a specific court index across
@@ -7499,7 +7500,9 @@ class _BookingsViewState extends State<BookingsView> {
     final double effWeekend = weekendRate > 0 ? weekendRate : weekdayRate;
     for (int i = 0; i < _nightsCount; i++) {
       final d = _selectedCalendarDate.add(Duration(days: i));
-      final isWknd = d.weekday == DateTime.friday || d.weekday == DateTime.saturday;
+      final isWknd = d.weekday == DateTime.friday ||
+          d.weekday == DateTime.saturday ||
+          d.weekday == DateTime.sunday;
       if (isWknd && weekendRate > 0 && weekendRate != weekdayRate) {
         weekendNights++;
       } else {
