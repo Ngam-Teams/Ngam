@@ -7,12 +7,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../utils/glass_toast.dart';
+import '../../widgets/glass_nav_button.dart';
 import '../../widgets/ngam_network_image.dart';
 import 'booking_ticket_screen.dart';
 
 /// Public, privacy-safe booking pass accessible via `https://ngam.dev/t/<token>`
-/// without requiring login. Sensitive secrets (check-in PIN, Wi-Fi, chat) remain
-/// gated behind sign-in as the booking owner.
+/// without requiring login. If the viewer is already signed in as the booking
+/// owner, automatically redirects to the full [BookingTicketScreen].
 class PublicBookingTicketScreen extends StatefulWidget {
   final String token;
 
@@ -70,8 +71,16 @@ class _PublicBookingTicketScreenState extends State<PublicBookingTicketScreen> {
         return;
       }
 
+      final data = Map<String, dynamic>.from(res);
+
+      // If the signed-in user is the owner of this booking, go straight to full ticket
+      if (data['is_owner'] == true) {
+        _redirectToFullOwnerTicket(data);
+        return;
+      }
+
       setState(() {
-        _ticket = Map<String, dynamic>.from(res);
+        _ticket = data;
         _isLoading = false;
       });
     } catch (_) {
@@ -82,6 +91,29 @@ class _PublicBookingTicketScreenState extends State<PublicBookingTicketScreen> {
         _errorKey = 'public_ticket.load_error';
       });
     }
+  }
+
+  void _redirectToFullOwnerTicket(Map<String, dynamic> t) {
+    final priceNum = (t['total_price'] as num?)?.toDouble() ?? 0.0;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(
+        builder: (_) => BookingTicketScreen(
+          shopId: (t['business_id'] ?? '').toString(),
+          shopName: (t['business_name'] ?? '').toString(),
+          category: (t['business_industry'] ?? 'services').toString(),
+          shopImage: (t['business_logo_url'] ?? '').toString(),
+          providerName: (t['room_name'] ?? t['service_name'] ?? '').toString(),
+          date: (t['check_in_date'] ?? t['booking_date'] ?? '').toString(),
+          time: (t['booking_time'] ?? '').toString(),
+          totalPrice: 'RM ${priceNum.toStringAsFixed(2)}',
+          bookingId: (t['short_ref'] ?? '').toString(),
+          status: (t['status'] ?? 'confirmed').toString(),
+          isCancelled: (t['status'] ?? '').toString().toLowerCase() == 'cancelled',
+          bookingDbId: (t['booking_id'] ?? '').toString(),
+          paymentStatus: t['payment_status']?.toString(),
+        ),
+      ),
+    );
   }
 
   (Color, String) _statusStyle(String status) {
@@ -146,31 +178,6 @@ class _PublicBookingTicketScreenState extends State<PublicBookingTicketScreen> {
     }
   }
 
-  void _openFullOwnerTicket() {
-    final t = _ticket;
-    if (t == null) return;
-    final priceNum = (t['total_price'] as num?)?.toDouble() ?? 0.0;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => BookingTicketScreen(
-          shopId: (t['business_id'] ?? '').toString(),
-          shopName: (t['business_name'] ?? '').toString(),
-          category: (t['business_industry'] ?? 'services').toString(),
-          shopImage: (t['business_logo_url'] ?? '').toString(),
-          providerName: (t['room_name'] ?? t['service_name'] ?? '').toString(),
-          date: (t['check_in_date'] ?? t['booking_date'] ?? '').toString(),
-          time: (t['booking_time'] ?? '').toString(),
-          totalPrice: 'RM ${priceNum.toStringAsFixed(2)}',
-          bookingId: (t['short_ref'] ?? '').toString(),
-          status: (t['status'] ?? 'confirmed').toString(),
-          isCancelled: (t['status'] ?? '').toString().toLowerCase() == 'cancelled',
-          bookingDbId: (t['booking_id'] ?? '').toString(),
-          paymentStatus: t['payment_status']?.toString(),
-        ),
-      ),
-    );
-  }
-
   Future<void> _goSignIn() async {
     await Navigator.of(context).pushNamed('/login');
     if (mounted) {
@@ -188,63 +195,63 @@ class _PublicBookingTicketScreenState extends State<PublicBookingTicketScreen> {
         : Colors.black.withValues(alpha: 0.07);
     final textPrimary = isDark ? Colors.white : const Color(0xFF111827);
     final textSecondary = isDark ? Colors.white60 : const Color(0xFF6B7280);
+    final topInset = MediaQuery.of(context).padding.top;
+    final bizTitle = (_ticket?['business_name'] ?? '').toString().trim();
 
     return Scaffold(
       backgroundColor: bg,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          'public_ticket.title'.tr(),
-          style: TextStyle(
-            color: textPrimary,
-            fontSize: 16,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        leading: IconButton(
-          icon: HugeIcon(
-            icon: HugeIcons.strokeRoundedHome01,
-            color: textPrimary,
-            size: 22,
-          ),
-          onPressed: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            } else {
-              Navigator.of(context).pushReplacementNamed('/');
-            }
-          },
-        ),
-        actions: [
-          IconButton(
-            icon: HugeIcon(
-              icon: HugeIcons.strokeRoundedRefresh,
-              color: textPrimary,
-              size: 20,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: _isLoading
+                    ? const Center(child: CircularProgressIndicator())
+                    : _ticket == null
+                        ? _buildErrorState(
+                            textPrimary,
+                            textSecondary,
+                            cardBg,
+                            borderColor,
+                            topInset,
+                          )
+                        : _buildTicketBody(
+                            isDark: isDark,
+                            cardBg: cardBg,
+                            borderColor: borderColor,
+                            textPrimary: textPrimary,
+                            textSecondary: textSecondary,
+                            topInset: topInset,
+                          ),
+              ),
             ),
-            onPressed: _loadTicket,
+          ),
+
+          // Standard Ngam Floating Liquid Glass Top Bar
+          FloatingTopBar(
+            isDark: isDark,
+            fallbackRoute: '/customer-home',
+            leading: GlassNavButton.back(
+              context: context,
+              isDark: isDark,
+              fallbackRoute: '/customer-home',
+              size: 44,
+              iconSize: 20,
+            ),
+            title: bizTitle.isNotEmpty ? bizTitle : 'public_ticket.title'.tr(),
+            subtitle: 'public_ticket.title'.tr(),
+            actions: [
+              GlassNavButton(
+                icon: HugeIcons.strokeRoundedRefresh,
+                isDark: isDark,
+                size: 44,
+                iconSize: 20,
+                onTap: _loadTicket,
+              ),
+            ],
           ),
         ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 480),
-            child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
-                : _ticket == null
-                    ? _buildErrorState(textPrimary, textSecondary, cardBg, borderColor)
-                    : _buildTicketBody(
-                        isDark: isDark,
-                        cardBg: cardBg,
-                        borderColor: borderColor,
-                        textPrimary: textPrimary,
-                        textSecondary: textSecondary,
-                      ),
-          ),
-        ),
       ),
     );
   }
@@ -254,9 +261,10 @@ class _PublicBookingTicketScreenState extends State<PublicBookingTicketScreen> {
     Color textSecondary,
     Color cardBg,
     Color borderColor,
+    double topInset,
   ) {
     return Padding(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.fromLTRB(24, topInset + 92, 24, 24),
       child: Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
@@ -316,6 +324,7 @@ class _PublicBookingTicketScreenState extends State<PublicBookingTicketScreen> {
     required Color borderColor,
     required Color textPrimary,
     required Color textSecondary,
+    required double topInset,
   }) {
     final t = _ticket!;
     final bizName = (t['business_name'] ?? 'Ngam').toString();
@@ -339,7 +348,6 @@ class _PublicBookingTicketScreenState extends State<PublicBookingTicketScreen> {
     final guestFirst = (t['guest_first_name'] ?? '').toString().trim();
     final address = (t['business_address'] ?? '').toString().trim();
     final hasPhone = (t['business_phone'] ?? '').toString().trim().isNotEmpty;
-    final isOwner = t['is_owner'] == true;
     final isSignedIn = Supabase.instance.client.auth.currentUser != null;
 
     final dateDisplay = (checkIn.isNotEmpty && checkOut.isNotEmpty)
@@ -347,7 +355,8 @@ class _PublicBookingTicketScreenState extends State<PublicBookingTicketScreen> {
         : (bookingTime.isNotEmpty ? '$bookingDate, $bookingTime' : bookingDate);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(16, topInset + 82, 16, 36),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -645,91 +654,66 @@ class _PublicBookingTicketScreenState extends State<PublicBookingTicketScreen> {
 
           const SizedBox(height: 14),
 
-          // Owner / Sign-in CTA Card
-          if (isOwner)
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _openFullOwnerTicket,
-                icon: const HugeIcon(
-                  icon: HugeIcons.strokeRoundedKey01,
-                  size: 18,
-                  color: Colors.white,
-                ),
-                label: Text(
-                  'public_ticket.open_full_ticket'.tr(),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF10B981),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
-            )
-          else
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: borderColor),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const HugeIcon(
-                        icon: HugeIcons.strokeRoundedShieldKey,
-                        size: 18,
-                        color: Color(0xFF10B981),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'public_ticket.privacy_title'.tr(),
-                          style: TextStyle(
-                            color: textPrimary,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'public_ticket.privacy_desc'.tr(),
-                    style: TextStyle(color: textSecondary, fontSize: 12, height: 1.45),
-                  ),
-                  if (!isSignedIn) ...[
-                    const SizedBox(height: 12),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _goSignIn,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isDark ? Colors.white : const Color(0xFF111827),
-                          foregroundColor: isDark ? Colors.black : Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: Text(
-                          'public_ticket.sign_in_cta'.tr(),
-                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          // Privacy & Owner Sign-in Card (for guests or logged-out owner)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: cardBg,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedShieldKey,
+                      size: 18,
+                      color: Color(0xFF10B981),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'public_ticket.privacy_title'.tr(),
+                        style: TextStyle(
+                          color: textPrimary,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
                   ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'public_ticket.privacy_desc'.tr(),
+                  style: TextStyle(color: textSecondary, fontSize: 12, height: 1.45),
+                ),
+                if (!isSignedIn) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: _goSignIn,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: isDark ? Colors.white : const Color(0xFF111827),
+                        foregroundColor: isDark ? Colors.black : Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                      child: Text(
+                        'public_ticket.sign_in_cta'.tr(),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
+          ),
         ],
       ),
     );

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.372",
-  "build_number": 345,
-  "released_at": "2026-12-17T18:22:34Z",
-  "changelog": "Pautan tiket tempahan awam (/t/<token>) tanpa perlu log masuk dengan peta lokasi & perlindungan privasi PIN."
+  "version": "1.0.373",
+  "build_number": 346,
+  "released_at": "2026-12-17T18:57:06Z",
+  "changelog": "Tiket awam (/t/<token>) kini guna FloatingTopBar glass Ngam & auto-redirect pemilik yang log masuk terus ke halaman tiket penuh."
 }
