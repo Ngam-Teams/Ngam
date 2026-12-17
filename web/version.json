@@ -1,8 +1,6 @@
 {
-  "version": "1.0.367",
-  "build_number": 340,
-  "released_at": "2026-12-17T11:03:28Z",
-  "changelog": [
-    "Baiki aliran Tiket Giliran Walk-In: buang butang ambil giliran jauh (wajib imbas QR kedai dulu), kekalkan 2 butang kemas berpusat (Imbas Kod QR Kedai & Cari Kedai Berdekatan dengan ikon kedai), serta tukar warna ikon atas kepada putih"
-  ]
+  "version": "1.0.368",
+  "build_number": 341,
+  "released_at": "2026-12-17T11:26:11Z",
+  "changelog": "Seragamkan header glassmorphism peta penginapan, tambah label tetamu jelas & animasi kamera peta lancar."
 }

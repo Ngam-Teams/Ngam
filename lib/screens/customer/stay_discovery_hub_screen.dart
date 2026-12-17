@@ -2073,7 +2073,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                       ? 'stay_hub.filter_all'.tr()
                       : _formatStayPlaceName(widget.initialQuery))),
           summarySub:
-              '${DateFormat('d MMM').format(widget.checkIn)} – ${DateFormat('d MMM').format(_checkOut)} • ${widget.guests}',
+              '${DateFormat('d MMM').format(widget.checkIn)} – ${DateFormat('d MMM').format(_checkOut)} • ${'stay_hub.guests_short'.tr(args: ['${widget.guests}'])}',
           onOpenProperty: _openProperty,
         ),
       ),
@@ -2123,7 +2123,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                 ? 'stay_hub.filter_all'.tr()
                 : _formatStayPlaceName(widget.initialQuery)));
     final summarySub =
-        '${DateFormat('d MMM').format(widget.checkIn)} – ${DateFormat('d MMM').format(_checkOut)} • ${widget.guests}';
+        '${DateFormat('d MMM').format(widget.checkIn)} – ${DateFormat('d MMM').format(_checkOut)} • ${'stay_hub.guests_short'.tr(args: ['${widget.guests}'])}';
 
     return Scaffold(
       backgroundColor: bg,
@@ -2848,9 +2848,11 @@ class _StayMapScreen extends StatefulWidget {
   State<_StayMapScreen> createState() => _StayMapScreenState();
 }
 
-class _StayMapScreenState extends State<_StayMapScreen> {
+class _StayMapScreenState extends State<_StayMapScreen>
+    with TickerProviderStateMixin {
   final MapController _mapController = MapController();
   late final PageController _pageController;
+  AnimationController? _mapMoveController;
   int _selectedIndex = 0;
 
   late final List<(_StayUnitCandidate, bool, LatLng)> _mappable;
@@ -2878,6 +2880,7 @@ class _StayMapScreenState extends State<_StayMapScreen> {
 
   @override
   void dispose() {
+    _mapMoveController?.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -2890,17 +2893,71 @@ class _StayMapScreenState extends State<_StayMapScreen> {
     return const LatLng(3.1390, 101.6869); // Kuala Lumpur fallback
   }
 
+  void _animatedMapMove(LatLng destLocation, double destZoom) {
+    try {
+      final camera = _mapController.camera;
+      final latTween = Tween<double>(
+        begin: camera.center.latitude,
+        end: destLocation.latitude,
+      );
+      final lngTween = Tween<double>(
+        begin: camera.center.longitude,
+        end: destLocation.longitude,
+      );
+      final zoomTween = Tween<double>(
+        begin: camera.zoom,
+        end: destZoom,
+      );
+
+      _mapMoveController?.stop();
+      _mapMoveController?.dispose();
+
+      final controller = AnimationController(
+        duration: const Duration(milliseconds: 420),
+        vsync: this,
+      );
+      _mapMoveController = controller;
+
+      final animation = CurvedAnimation(
+        parent: controller,
+        curve: Curves.easeOutCubic,
+      );
+
+      controller.addListener(() {
+        if (!mounted) return;
+        _mapController.move(
+          LatLng(latTween.evaluate(animation), lngTween.evaluate(animation)),
+          zoomTween.evaluate(animation),
+        );
+      });
+
+      controller.addStatusListener((status) {
+        if (status == AnimationStatus.completed ||
+            status == AnimationStatus.dismissed) {
+          if (_mapMoveController == controller) {
+            _mapMoveController = null;
+          }
+          controller.dispose();
+        }
+      });
+
+      controller.forward();
+    } catch (_) {
+      try {
+        _mapController.move(destLocation, destZoom);
+      } catch (_) {}
+    }
+  }
+
   void _focusProperty(int idx, {bool animatePage = true}) {
     if (idx < 0 || idx >= _mappable.length) return;
     setState(() => _selectedIndex = idx);
     final target = _mappable[idx].$3;
-    try {
-      _mapController.move(target, 14.2);
-    } catch (_) {}
+    _animatedMapMove(target, 14.2);
     if (animatePage && _pageController.hasClients) {
       _pageController.animateToPage(
         idx,
-        duration: const Duration(milliseconds: 280),
+        duration: const Duration(milliseconds: 360),
         curve: Curves.easeOutCubic,
       );
     }
@@ -3033,11 +3090,49 @@ class _StayMapScreenState extends State<_StayMapScreen> {
             right: 16,
             child: Row(
               children: [
-                GlassNavButton.back(
-                  context: context,
-                  isDark: isDark,
-                  size: 44,
-                  iconSize: 20,
+                GestureDetector(
+                  onTap: () => Navigator.of(context).pop(),
+                  child: GlassContainer(
+                    shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+                    settings: LiquidGlassSettings(
+                      thickness: 0.1,
+                      blur: 2.0,
+                      glassColor: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.15),
+                      lightIntensity: isDark ? 0.3 : 1.0,
+                      ambientStrength: isDark ? 0.15 : 0.4,
+                      saturation: 1.0,
+                    ),
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(50.0),
+                        border: Border.all(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.15)
+                              : Colors.white.withValues(alpha: 0.4),
+                          width: 0.8,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black
+                                .withValues(alpha: isDark ? 0.35 : 0.12),
+                            blurRadius: 24,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: HugeIcon(
+                          icon: HugeIcons.strokeRoundedArrowLeft01,
+                          color: textPrimary,
+                          size: 20,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
