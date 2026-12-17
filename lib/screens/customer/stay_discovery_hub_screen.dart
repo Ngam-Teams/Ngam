@@ -143,52 +143,105 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     List<Map<String, String>> localMatches,
   ) async {
     try {
-      final uri = Uri.parse(
-        'https://nominatim.openstreetmap.org/search'
-        '?q=${Uri.encodeComponent(query)}&format=json&addressdetails=1&limit=6&countrycodes=my',
-      );
-      final resp = await http
-          .get(
-            uri,
-            headers: kIsWeb
-                ? const {'Accept': 'application/json'}
-                : const {'Accept': 'application/json', 'User-Agent': 'NgamApp/1.0'},
-          )
-          .timeout(const Duration(seconds: 4));
-      if (!mounted || _locationCtrl.text.trim() != query) return;
-      if (resp.statusCode == 200) {
-        final raw = jsonDecode(resp.body);
-        if (raw is List) {
-          final seen = <String>{};
-          final merged = <Map<String, String>>[];
-          for (final l in localMatches) {
-            if (seen.add(l['name']!.toLowerCase())) merged.add(l);
+      final seen = <String>{};
+      final merged = <Map<String, String>>[];
+      for (final l in localMatches) {
+        if (seen.add(l['name']!.toLowerCase())) merged.add(l);
+      }
+
+      // 1. Photon (Komoot) — fast prefix autocomplete while typing (e.g. "chang" -> "Changkat Jering")
+      try {
+        final photonUri = Uri.parse(
+          'https://photon.komoot.io/api/'
+          '?q=${Uri.encodeComponent(query)}&limit=8&lat=4.2105&lon=101.9758',
+        );
+        final pResp = await http
+            .get(photonUri, headers: const {'Accept': 'application/json'})
+            .timeout(const Duration(seconds: 3));
+        if (!mounted || _locationCtrl.text.trim() != query) return;
+        if (pResp.statusCode == 200) {
+          final decoded = jsonDecode(pResp.body);
+          final features = decoded is Map ? decoded['features'] : null;
+          if (features is List) {
+            for (final f in features) {
+              if (f is! Map) continue;
+              final props = f['properties'] is Map ? f['properties'] as Map : const {};
+              final cc = (props['countrycode'] ?? '').toString().toUpperCase();
+              if (cc.isNotEmpty && cc != 'MY') continue;
+              final primary = (props['name'] ??
+                      props['city'] ??
+                      props['town'] ??
+                      props['village'] ??
+                      props['county'] ??
+                      props['state'] ??
+                      '')
+                  .toString()
+                  .trim();
+              if (primary.isEmpty) continue;
+              final cleanName = _formatStayPlaceName(primary);
+              if (!seen.add(cleanName.toLowerCase())) continue;
+              final subParts = [
+                props['city'],
+                props['county'],
+                props['state'],
+              ]
+                  .map((e) => (e ?? '').toString().trim())
+                  .where((e) => e.isNotEmpty && e.toLowerCase() != cleanName.toLowerCase())
+                  .toSet()
+                  .toList();
+              merged.add({'name': cleanName, 'sub': subParts.join(', ')});
+              if (merged.length >= 6) break;
+            }
           }
-          for (final item in raw) {
-            if (item is! Map) continue;
-            final addr = item['address'] is Map ? item['address'] as Map : const {};
-            final primary = (item['name'] ??
-                    addr['town'] ??
-                    addr['city'] ??
-                    addr['village'] ??
-                    addr['suburb'] ??
-                    addr['state'] ??
-                    '')
-                .toString()
-                .trim();
-            if (primary.isEmpty) continue;
-            final cleanName = _formatStayPlaceName(primary);
-            if (!seen.add(cleanName.toLowerCase())) continue;
-            final sub = (item['display_name'] ?? '').toString().trim();
-            merged.add({'name': cleanName, 'sub': sub});
+        }
+      } catch (_) {}
+
+      // 2. Fallback to Nominatim if Photon returned fewer than 2 results
+      if (merged.length < 2) {
+        final uri = Uri.parse(
+          'https://nominatim.openstreetmap.org/search'
+          '?q=${Uri.encodeComponent(query)}&format=json&addressdetails=1&limit=6&countrycodes=my',
+        );
+        final resp = await http
+            .get(
+              uri,
+              headers: kIsWeb
+                  ? const {'Accept': 'application/json'}
+                  : const {'Accept': 'application/json', 'User-Agent': 'NgamApp/1.0'},
+            )
+            .timeout(const Duration(seconds: 4));
+        if (!mounted || _locationCtrl.text.trim() != query) return;
+        if (resp.statusCode == 200) {
+          final raw = jsonDecode(resp.body);
+          if (raw is List) {
+            for (final item in raw) {
+              if (item is! Map) continue;
+              final addr = item['address'] is Map ? item['address'] as Map : const {};
+              final primary = (item['name'] ??
+                      addr['town'] ??
+                      addr['city'] ??
+                      addr['village'] ??
+                      addr['suburb'] ??
+                      addr['state'] ??
+                      '')
+                  .toString()
+                  .trim();
+              if (primary.isEmpty) continue;
+              final cleanName = _formatStayPlaceName(primary);
+              if (!seen.add(cleanName.toLowerCase())) continue;
+              final sub = (item['display_name'] ?? '').toString().trim();
+              merged.add({'name': cleanName, 'sub': sub});
+            }
           }
-          setState(() {
-            _placeSuggestions = merged;
-            _isSuggestLoading = false;
-          });
-          return;
         }
       }
+
+      if (!mounted || _locationCtrl.text.trim() != query) return;
+      setState(() {
+        _placeSuggestions = merged;
+        _isSuggestLoading = false;
+      });
+      return;
     } catch (_) {}
     if (mounted) setState(() => _isSuggestLoading = false);
   }
@@ -734,139 +787,104 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
 
             // Maps-style Floating Autocomplete Dropdown when Search Mode is active
             if (_isSearchMode)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(22),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? const Color(0xFF141827).withValues(alpha: 0.92)
-                              : Colors.white.withValues(alpha: 0.96),
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            InkWell(
-                              onTap: () async {
-                                _exitSearchMode();
-                                await _activateNearMe();
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-                                child: Row(
-                                  children: [
-                                    Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: BoxDecoration(
-                                        color: accent.withValues(alpha: 0.14),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Center(
-                                        child: HugeIcon(
-                                          icon: HugeIcons.strokeRoundedNavigation03,
-                                          color: accent,
-                                          size: 16,
+              if (_placeSuggestions.isNotEmpty)
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(22),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF141827).withValues(alpha: 0.92)
+                                : Colors.white.withValues(alpha: 0.96),
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (_locationCtrl.text.trim().isEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                                  child: Text(
+                                    'stay_hub.popular_destinations'.tr(),
+                                    style: TextStyle(
+                                      color: textSecondary,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              Flexible(
+                                child: ListView.separated(
+                                  shrinkWrap: true,
+                                  padding: const EdgeInsets.symmetric(vertical: 4),
+                                  itemCount: _placeSuggestions.length,
+                                  separatorBuilder: (_, __) => Divider(
+                                    height: 1,
+                                    indent: 58,
+                                    color: borderColor,
+                                  ),
+                                  itemBuilder: (_, idx) {
+                                    final item = _placeSuggestions[idx];
+                                    return ListTile(
+                                      dense: true,
+                                      leading: Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          color: isDark
+                                              ? Colors.white.withValues(alpha: 0.06)
+                                              : Colors.black.withValues(alpha: 0.04),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: Center(
+                                          child: HugeIcon(
+                                            icon: HugeIcons.strokeRoundedLocation01,
+                                            color: textSecondary,
+                                            size: 16,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Text(
-                                        'stay_hub.near_me'.tr(),
-                                        style: const TextStyle(
-                                          color: accent,
+                                      title: Text(
+                                        item['name'] ?? '',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: textPrimary,
                                           fontSize: 13.5,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                    ),
-                                  ],
+                                      subtitle: (item['sub'] ?? '').isNotEmpty
+                                          ? Text(
+                                              item['sub']!,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                color: textSecondary,
+                                                fontSize: 11.5,
+                                              ),
+                                            )
+                                          : null,
+                                      onTap: () => _selectSuggestion(item['name'] ?? ''),
+                                    );
+                                  },
                                 ),
                               ),
-                            ),
-                            Divider(height: 1, color: borderColor),
-                            if (_locationCtrl.text.trim().isEmpty)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                                child: Text(
-                                  'stay_hub.popular_destinations'.tr(),
-                                  style: TextStyle(
-                                    color: textSecondary,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            Expanded(
-                              child: ListView.separated(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
-                                itemCount: _placeSuggestions.length,
-                                separatorBuilder: (_, __) => Divider(
-                                  height: 1,
-                                  indent: 58,
-                                  color: borderColor,
-                                ),
-                                itemBuilder: (_, idx) {
-                                  final item = _placeSuggestions[idx];
-                                  return ListTile(
-                                    dense: true,
-                                    leading: Container(
-                                      width: 34,
-                                      height: 34,
-                                      decoration: BoxDecoration(
-                                        color: isDark
-                                            ? Colors.white.withValues(alpha: 0.06)
-                                            : Colors.black.withValues(alpha: 0.04),
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: Center(
-                                        child: HugeIcon(
-                                          icon: HugeIcons.strokeRoundedLocation01,
-                                          color: textSecondary,
-                                          size: 16,
-                                        ),
-                                      ),
-                                    ),
-                                    title: Text(
-                                      item['name'] ?? '',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: textPrimary,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    subtitle: (item['sub'] ?? '').isNotEmpty
-                                        ? Text(
-                                            item['sub']!,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: textSecondary,
-                                              fontSize: 11.5,
-                                            ),
-                                          )
-                                        : null,
-                                    onTap: () => _selectSuggestion(item['name'] ?? ''),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              )
+                )
+              else
+                const SizedBox.shrink()
             else
               // Centered 3D Clay Hero + Search Card
               Expanded(

@@ -1,9 +1,6 @@
 {
-  "version": "1.0.360",
-  "build_number": 333,
-  "released_at": "2026-12-17T05:35:00Z",
-  "changelog": [
-    "Benarkan pelawat belum log masuk melihat pilihan bilik, kalendar tarikh & harga dalam BookingsView tanpa dihalau awal ke skrin Login — hanya minta log masuk apabila betul-betul menekan Tempah/Sahkan",
-    "Selarikan malam hujung minggu penginapan kepada Jumaat & Sabtu (standard Airbnb/Booking.com/Agoda) pada kiraan bayaran & kad pecahan harga"
-  ]
+  "version": "1.0.361",
+  "build_number": 334,
+  "released_at": "2026-12-17T05:37:49Z",
+  "changelog": "Live prefix autocomplete (Photon + Nominatim fallback) while typing stay destinations, auto-fit dropdown height with zero empty gap, and removed redundant Berdekatan row"
 }
