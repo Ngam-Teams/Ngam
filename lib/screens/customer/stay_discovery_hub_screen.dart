@@ -3034,7 +3034,6 @@ class _StayMapScreenState extends State<_StayMapScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: GlassContainer(
-                    glassColor: Colors.transparent,
                     shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
                     settings: LiquidGlassSettings(
                       thickness: 0.1,
@@ -3100,7 +3099,6 @@ class _StayMapScreenState extends State<_StayMapScreen> {
                 GestureDetector(
                   onTap: () => Navigator.of(context).pop(),
                   child: GlassContainer(
-                    glassColor: Colors.transparent,
                     shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
                     settings: LiquidGlassSettings(
                       thickness: 0.1,
@@ -3186,7 +3184,6 @@ class _StayMapScreenState extends State<_StayMapScreen> {
                       child: GestureDetector(
                         onTap: () => widget.onOpenProperty(item),
                         child: GlassContainer(
-                          glassColor: Colors.transparent,
                           shape: const LiquidRoundedSuperellipse(borderRadius: 22.0),
                           settings: LiquidGlassSettings(
                             thickness: 0.1,
