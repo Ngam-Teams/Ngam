@@ -40,84 +40,10 @@ class VoucherService {
     },
   };
 
-  /// Default curated community & platform promo vouchers
-  static final List<Map<String, dynamic>> curatedPromos = [
-    {
-      'id': 'promo_ngam_welcome',
-      'code': 'NGAMBARU',
-      'title': 'Diskaun Pengguna Baru RM5',
-      'shop_name': 'Semua Rakan Niaga Ngam',
-      'shop_logo': null,
-      'discount_type': 'fixed',
-      'discount_value': 5.0,
-      'min_spend': 15.0,
-      'end_date': DateTime.now().add(const Duration(days: 90)).toIso8601String(),
-      'description': 'Diskaun RM5 untuk sebarang tempahan atau pesanan di aplikasi Ngam.',
-      'badge': 'Paling Hangat',
-      'is_platform': true,
-      'applicable_scope': 'all',
-      'applicable_categories': <String>[],
-      'category_label': 'Semua Kategori',
-    },
-    {
-      'id': 'promo_barber_cut',
-      'code': 'STYLE10',
-      'title': 'Potongan 10% Servis Gunting & Grooming',
-      'shop_name': 'Semua Rakan Barber & Salon',
-      'shop_logo': null,
-      'discount_type': 'percentage',
-      'discount_value': 10.0,
-      'min_spend': 20.0,
-      'max_discount_amount': 5.0,
-      'end_date': DateTime.now().add(const Duration(days: 60)).toIso8601String(),
-      'description': 'Potongan 10% untuk pakej servis dandanan dan gunting rambut.',
-      'badge': 'Servis Barber',
-      'is_platform': true,
-      'applicable_scope': 'category',
-      'applicable_categories': [
-        'barber', 'salon', 'haircut', 'grooming', 'gunting', 'rambut', 'beauty', 'spa', 'dandanan'
-      ],
-      'category_label': 'Barber & Dandanan',
-    },
-    {
-      'id': 'promo_coffee_fever',
-      'code': 'KOPINGAM',
-      'title': 'Jimat RM3 Segelas Kopi & Pastri',
-      'shop_name': 'Semua Kafe & F&B',
-      'shop_logo': null,
-      'discount_type': 'fixed',
-      'discount_value': 3.0,
-      'min_spend': 10.0,
-      'end_date': DateTime.now().add(const Duration(days: 45)).toIso8601String(),
-      'description': 'Nikmati jimat RM3 bila pesan minuman artisan atau makanan.',
-      'badge': 'Kafe & Minuman',
-      'is_platform': true,
-      'applicable_scope': 'category',
-      'applicable_categories': [
-        'cafe', 'coffee', 'kopi', 'f&b', 'food', 'beverage', 'drinks', 'makanan', 'minuman', 'restaurant', 'restoran', 'bakery', 'pastry'
-      ],
-      'category_label': 'Kafe & F&B',
-    },
-    {
-      'id': 'promo_carwash_shine',
-      'code': 'KILAT5',
-      'title': 'Rebat RM5 Cuci Salji & Wax Kenderaan',
-      'shop_name': 'Semua Carwash & Auto Detailing',
-      'shop_logo': null,
-      'discount_type': 'fixed',
-      'discount_value': 5.0,
-      'min_spend': 20.0,
-      'end_date': DateTime.now().add(const Duration(days: 60)).toIso8601String(),
-      'description': 'Rebat segera RM5 untuk carwash pakej Snow Wash & Wax.',
-      'badge': 'Cuci Kenderaan',
-      'is_platform': true,
-      'applicable_scope': 'category',
-      'applicable_categories': [
-        'carwash', 'auto', 'detailing', 'cuci', 'kereta', 'automotive', 'motor', 'vehicle', 'workshop', 'bengkel'
-      ],
-      'category_label': 'Carwash & Auto Detailing',
-    },
-  ];
+  /// Default curated community & platform promo vouchers.
+  /// Intentionally empty in production: all real vouchers MUST come from
+  /// Supabase `public.vouchers` (created by merchants or Admin with strict quotas).
+  static final List<Map<String, dynamic>> curatedPromos = [];
 
   /// Dapatkan atau selesaikan kategori perniagaan (dengan sokongan cache & query Supabase)
   static Future<String?> resolveBusinessCategory(String? businessId, [String? explicitCategory]) async {
