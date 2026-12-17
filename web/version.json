@@ -1,6 +1,8 @@
 {
-  "version": "1.0.361",
-  "build_number": 334,
-  "released_at": "2026-12-17T05:37:49Z",
-  "changelog": "Live prefix autocomplete (Photon + Nominatim fallback) while typing stay destinations, auto-fit dropdown height with zero empty gap, and removed redundant Berdekatan row"
+  "version": "1.0.362",
+  "build_number": 335,
+  "released_at": "2026-12-17T05:53:40Z",
+  "changelog": [
+    "Baiki Peta Penginapan (Stay Map): tukar tile CartoDB (API key error) kepada Google Maps + Mod Gelap rasmi, papar harga sebenar (RM50, dll.) daripada night_rate & kecilkan gelembung harga supaya padat gaya Airbnb"
+  ]
 }

@@ -2898,9 +2898,11 @@ class _StayMapScreenState extends State<_StayMapScreen> {
   }
 
   double _nightlyPriceOf(_StayUnitCandidate item) {
-    final raw = item.room['price_per_night'] ??
+    final raw = item.room['night_rate'] ??
+        item.room['price_per_night'] ??
         item.room['price'] ??
         item.room['base_price'] ??
+        item.room['weekend_rate'] ??
         item.business['starting_price'] ??
         0;
     if (raw is num) return raw.toDouble();
@@ -2909,8 +2911,8 @@ class _StayMapScreenState extends State<_StayMapScreen> {
 
   String _priceBubbleLabel(_StayUnitCandidate item) {
     final p = _nightlyPriceOf(item);
-    if (p <= 0) return 'Stay';
-    return 'RM ${p.toStringAsFixed(0)}';
+    if (p <= 0) return 'RM—';
+    return 'RM${p.toStringAsFixed(0)}';
   }
 
   @override
@@ -2927,7 +2929,7 @@ class _StayMapScreenState extends State<_StayMapScreen> {
     return Scaffold(
       body: Stack(
         children: [
-          // 1. Full-bleed Stay-Only Map with Price Bubbles
+          // 1. Full-bleed Stay-Only Map with Google Maps Tiles & Compact Price Bubbles
           FlutterMap(
             mapController: _mapController,
             options: MapOptions(
@@ -2939,11 +2941,23 @@ class _StayMapScreenState extends State<_StayMapScreen> {
             ),
             children: [
               TileLayer(
-                urlTemplate: isDark
-                    ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-                    : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-                subdomains: const ['a', 'b', 'c', 'd'],
+                urlTemplate:
+                    'https://mt{s}.google.com/vt/lyrs=m&x={x}&y={y}&z={z}',
+                subdomains: const ['0', '1', '2', '3'],
                 userAgentPackageName: 'com.ngam.app',
+                retinaMode: RetinaMode.isHighDensity(context),
+                tileBuilder: (context, tileWidget, tile) {
+                  if (!isDark) return tileWidget;
+                  return ColorFiltered(
+                    colorFilter: const ColorFilter.matrix([
+                      0.674, -1.406, -0.142, 0.0, 240.0,
+                      -0.419, -0.314, -0.142, 0.0, 245.0,
+                      -0.419, -1.406, 0.951, 0.0, 255.0,
+                      0.0, 0.0, 0.0, 1.0, 0.0,
+                    ]),
+                    child: tileWidget,
+                  );
+                },
               ),
               MarkerLayer(
                 markers: List.generate(_mappable.length, (i) {
@@ -2952,45 +2966,46 @@ class _StayMapScreenState extends State<_StayMapScreen> {
                   final label = _priceBubbleLabel(entry.$1);
                   return Marker(
                     point: entry.$3,
-                    width: 86,
-                    height: 36,
-                    child: GestureDetector(
-                      onTap: () => _focusProperty(i),
-                      child: AnimatedScale(
-                        scale: isSelected ? 1.12 : 1.0,
-                        duration: const Duration(milliseconds: 180),
-                        child: Container(
-                          alignment: Alignment.center,
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? accent
-                                : (isDark ? const Color(0xFF151929) : Colors.white),
-                            borderRadius: BorderRadius.circular(100),
-                            border: Border.all(
+                    width: 72,
+                    height: 30,
+                    child: Center(
+                      child: GestureDetector(
+                        onTap: () => _focusProperty(i),
+                        child: AnimatedScale(
+                          scale: isSelected ? 1.12 : 1.0,
+                          duration: const Duration(milliseconds: 180),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(
                               color: isSelected
-                                  ? Colors.white.withValues(alpha: 0.85)
-                                  : (isDark
-                                      ? Colors.white.withValues(alpha: 0.22)
-                                      : Colors.black.withValues(alpha: 0.14)),
-                              width: isSelected ? 1.6 : 1.0,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: isSelected ? 0.42 : 0.25),
-                                blurRadius: isSelected ? 14 : 8,
-                                offset: const Offset(0, 4),
+                                  ? accent
+                                  : (isDark ? const Color(0xFF151929) : Colors.white),
+                              borderRadius: BorderRadius.circular(100),
+                              border: Border.all(
+                                color: isSelected
+                                    ? Colors.white.withValues(alpha: 0.85)
+                                    : (isDark
+                                        ? Colors.white.withValues(alpha: 0.22)
+                                        : Colors.black.withValues(alpha: 0.14)),
+                                width: isSelected ? 1.5 : 1.0,
                               ),
-                            ],
-                          ),
-                          child: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: isSelected ? Colors.white : textPrimary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: isSelected ? 0.42 : 0.25),
+                                  blurRadius: isSelected ? 12 : 6,
+                                  offset: const Offset(0, 3),
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: isSelected ? Colors.white : textPrimary,
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                              ),
                             ),
                           ),
                         ),
