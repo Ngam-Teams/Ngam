@@ -568,7 +568,9 @@
     "type_link_bank_desc": "Untuk bayaran dan pemulangan wang pantas",
     "qr_clean_info": "Kod QR anda akan dipaparkan dalam format seragam yang kemas tanpa penjenamaan bank.",
     "scan_to_pay": "Imbas menggunakan mana-mana aplikasi perbankan untuk membuat bayaran",
-    "registered_name_in_image": "Nama Berdaftar pada Gambar"
+    "registered_name_in_image": "Nama Berdaftar pada Gambar",
+    "coming_soon_title": "Bayaran Dalam Talian Akan Datang",
+    "coming_soon_desc": "Ngam Pay & bayaran kad/FPX sedang dalam fasa integrasi gerbang pembayaran rasmi. Buat masa ini, anda boleh membuat tempahan dan membayar terus di premis atau kepada host."
   },
   "payment": {
     "card_number": "Nombor Kad",

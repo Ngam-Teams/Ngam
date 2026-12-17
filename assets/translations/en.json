@@ -568,7 +568,9 @@
     "type_link_bank_desc": "For quick payments & refunds",
     "qr_clean_info": "Your QR will be displayed in a clean, standardized format. Bank branding will be removed.",
     "scan_to_pay": "Scan with any banking app to pay",
-    "registered_name_in_image": "Registered Name in Image"
+    "registered_name_in_image": "Registered Name in Image",
+    "coming_soon_title": "Online Payments Coming Soon",
+    "coming_soon_desc": "Ngam Pay & online card/FPX payments are currently under official payment gateway integration. For now, you can book stays & services and pay directly at the premise or to the host."
   },
   "payment": {
     "card_number": "Card Number",

@@ -12,6 +12,7 @@ import 'package:easy_localization/easy_localization.dart';
 import '../../providers/auth_provider.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/ngam_ref.dart';
+import '../../services/chip_payment_service.dart';
 import '../../services/payment_service.dart';
 import '../../services/supabase_service.dart';
 import '../../widgets/glass_toast.dart';
@@ -176,7 +177,115 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    
+
+    if (!ChipPaymentService.onlinePaymentEnabled) {
+      final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+      final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+      final cardBg = isDark
+          ? Colors.white.withValues(alpha: 0.05)
+          : Colors.white.withValues(alpha: 0.92);
+      final borderColor = isDark
+          ? Colors.white.withValues(alpha: 0.10)
+          : Colors.black.withValues(alpha: 0.07);
+
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop) return;
+          GlassNavButton.safeNavBack(context, fallbackRoute: '/tab/profile');
+        },
+        child: Scaffold(
+          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          body: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  child: Row(
+                    children: [
+                      GlassNavButton.back(
+                        context: context,
+                        isDark: isDark,
+                        size: 44,
+                        iconSize: 20,
+                        fallbackRoute: '/tab/profile',
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'wallet.title'.tr(),
+                          style: GoogleFonts.inter(
+                            color: textPrimary,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 60,
+                              height: 60,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF42A5F5).withValues(alpha: 0.14),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Center(
+                                child: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedWallet01,
+                                  color: Color(0xFF42A5F5),
+                                  size: 28,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'wallet.coming_soon_title'.tr(),
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.inter(
+                                color: textPrimary,
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'wallet.coming_soon_desc'.tr(),
+                              textAlign: TextAlign.center,
+                              style: GoogleFonts.inter(
+                                color: textSecondary,
+                                fontSize: 13,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
