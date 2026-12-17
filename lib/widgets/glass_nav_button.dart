@@ -211,12 +211,12 @@ class GlassNavButton extends StatelessWidget {
       return;
     }
 
-    _lastBackPopAt = now;
-
     if (onBack != null) {
       onBack();
       return;
     }
+
+    _lastBackPopAt = now;
 
     // 1. Try popping the nearest or root Navigator (for dialogs, modal sheets, stacked routes)
     if (Navigator.of(context, rootNavigator: false).canPop()) {

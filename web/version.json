@@ -1,6 +1,6 @@
 {
-  "version": "1.0.370",
-  "build_number": 343,
-  "released_at": "2026-12-17T17:06:51Z",
-  "changelog": "Tambah pautan tempahan pantas (/book/@handle & /b/@handle) serta sokongan imbasan QR Tempahan terus ke BookingsView."
+  "version": "1.0.371",
+  "build_number": 344,
+  "released_at": "2026-12-17T17:09:32Z",
+  "changelog": "Betulkan bug butang back tidak boleh ditekan di seluruh app, kemaskan teks status bayaran (Title Case, tiada campur bahasa) & buang warna turquoise berlebihan."
 }

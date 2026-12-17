@@ -2666,7 +2666,6 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                       ? DateFormat('dd MMM yyyy, hh:mm a').format(_orderCreatedAt ?? DateTime.now())
                                       : 'order_status.payment_time_unpaid'.tr()),
                               isDark,
-                              isHighlight: _paymentStatus == 'paid',
                             ),
                             _divider(isDark),
 
@@ -2683,8 +2682,6 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                               ? 'order_status.payment_pending'.tr()
                                               : 'order_status.payment_unpaid'.tr()))),
                               isDark,
-                              isSuccess: _paymentStatus == 'paid',
-                              isHighlight: _paymentStatus == 'pending' || _paymentStatus == 'refund_pending',
                             ),
                             _divider(isDark),
 
@@ -2694,7 +2691,6 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                 'order_status.cancel_reason_label'.tr(),
                                 _cancelReason!,
                                 isDark,
-                                isHighlight: true,
                               ),
                               _divider(isDark),
                             ],
