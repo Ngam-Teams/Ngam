@@ -2359,7 +2359,9 @@
     "incl_taxes_fees": "Termasuk cukai & caj",
     "city_centre": "pusat bandar",
     "popular_destinations": "Destinasi Popular",
-    "list_btn": "Senarai"
+    "list_btn": "Senarai",
+    "guests_short": "{} tetamu",
+    "booked_badge": "Ditempah"
   },
   "sports_hub": {
     "title": "Sukan & Gelanggang",

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.368",
-  "build_number": 341,
-  "released_at": "2026-12-17T11:26:11Z",
-  "changelog": "Seragamkan header glassmorphism peta penginapan, tambah label tetamu jelas & animasi kamera peta lancar."
+  "version": "1.0.369",
+  "build_number": 342,
+  "released_at": "2026-12-17T13:21:52Z",
+  "changelog": "Betulkan l10n stay_hub.guests_short, label tetamu pada bar bawah penginapan & teruskan kamera peta ke bubble pilihan tanpa singgah tengah."
 }

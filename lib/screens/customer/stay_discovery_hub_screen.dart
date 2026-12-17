@@ -2853,6 +2853,7 @@ class _StayMapScreenState extends State<_StayMapScreen>
   final MapController _mapController = MapController();
   late final PageController _pageController;
   AnimationController? _mapMoveController;
+  bool _isProgrammaticPageScroll = false;
   int _selectedIndex = 0;
 
   late final List<(_StayUnitCandidate, bool, LatLng)> _mappable;
@@ -2955,11 +2956,16 @@ class _StayMapScreenState extends State<_StayMapScreen>
     final target = _mappable[idx].$3;
     _animatedMapMove(target, 14.2);
     if (animatePage && _pageController.hasClients) {
-      _pageController.animateToPage(
-        idx,
-        duration: const Duration(milliseconds: 360),
-        curve: Curves.easeOutCubic,
-      );
+      _isProgrammaticPageScroll = true;
+      _pageController
+          .animateToPage(
+            idx,
+            duration: const Duration(milliseconds: 340),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() {
+        _isProgrammaticPageScroll = false;
+      });
     }
   }
 
@@ -3269,7 +3275,10 @@ class _StayMapScreenState extends State<_StayMapScreen>
                 child: PageView.builder(
                   controller: _pageController,
                   itemCount: _mappable.length,
-                  onPageChanged: (idx) => _focusProperty(idx, animatePage: false),
+                  onPageChanged: (idx) {
+                    if (_isProgrammaticPageScroll) return;
+                    _focusProperty(idx, animatePage: false);
+                  },
                   itemBuilder: (_, idx) {
                     final item = _mappable[idx].$1;
                     final biz = item.business;

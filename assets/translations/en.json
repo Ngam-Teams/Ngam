@@ -2359,7 +2359,9 @@
     "incl_taxes_fees": "Includes taxes & fees",
     "city_centre": "city centre",
     "popular_destinations": "Popular Destinations",
-    "list_btn": "List"
+    "list_btn": "List",
+    "guests_short": "{} guests",
+    "booked_badge": "Booked"
   },
   "sports_hub": {
     "title": "Sports & Courts",

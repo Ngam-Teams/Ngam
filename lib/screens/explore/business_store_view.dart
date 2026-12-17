@@ -386,7 +386,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                     children: [
                       Text(
                         hasDates
-                            ? '$_stayGuests • '
+                            ? '${'stay_hub.guests_short'.tr(args: ['$_stayGuests'])} • '
                             : '',
                         style: TextStyle(color: ts, fontSize: 12),
                       ),
