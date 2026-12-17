@@ -1,8 +1,8 @@
 {
-  "version": "1.0.362",
-  "build_number": 335,
-  "released_at": "2026-12-17T05:53:40Z",
+  "version": "1.0.363",
+  "build_number": 336,
+  "released_at": "2026-12-17T06:37:53Z",
   "changelog": [
-    "Baiki Peta Penginapan (Stay Map): tukar tile CartoDB (API key error) kepada Google Maps + Mod Gelap rasmi, papar harga sebenar (RM50, dll.) daripada night_rate & kecilkan gelembung harga supaya padat gaya Airbnb"
+    "Naik taraf header atas, butang Senarai & kad karusel bawah pada Peta Penginapan (Stay Map) kepada Liquid GlassContainer 1:1 (gaya Home Navbar)"
   ]
 }

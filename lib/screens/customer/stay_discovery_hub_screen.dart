@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/liquid_glass_compat.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -3032,48 +3033,65 @@ class _StayMapScreenState extends State<_StayMapScreen> {
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(100),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                      child: Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
+                  child: GlassContainer(
+                    glassColor: Colors.transparent,
+                    shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+                    settings: LiquidGlassSettings(
+                      thickness: 0.1,
+                      blur: 2.0,
+                      glassColor: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.15),
+                      lightIntensity: isDark ? 0.3 : 1.0,
+                      ambientStrength: isDark ? 0.15 : 0.4,
+                      saturation: 1.0,
+                    ),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(50.0),
+                        border: Border.all(
                           color: isDark
-                              ? const Color(0xFF141827).withValues(alpha: 0.78)
-                              : Colors.white.withValues(alpha: 0.90),
-                          borderRadius: BorderRadius.circular(100),
-                          border: Border.all(color: borderColor),
+                              ? Colors.white.withValues(alpha: 0.15)
+                              : Colors.white.withValues(alpha: 0.4),
+                          width: 0.8,
                         ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.summaryTitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                height: 1.15,
-                              ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                            blurRadius: 24,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.summaryTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              height: 1.15,
                             ),
-                            Text(
-                              widget.summarySub,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: textSecondary,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
-                                height: 1.15,
-                              ),
+                          ),
+                          Text(
+                            widget.summarySub,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: textSecondary,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              height: 1.15,
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -3081,39 +3099,56 @@ class _StayMapScreenState extends State<_StayMapScreen> {
                 const SizedBox(width: 10),
                 GestureDetector(
                   onTap: () => Navigator.of(context).pop(),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(100),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                      child: Container(
-                        height: 44,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        decoration: BoxDecoration(
+                  child: GlassContainer(
+                    glassColor: Colors.transparent,
+                    shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+                    settings: LiquidGlassSettings(
+                      thickness: 0.1,
+                      blur: 2.0,
+                      glassColor: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.white.withValues(alpha: 0.15),
+                      lightIntensity: isDark ? 0.3 : 1.0,
+                      ambientStrength: isDark ? 0.15 : 0.4,
+                      saturation: 1.0,
+                    ),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(50.0),
+                        border: Border.all(
                           color: isDark
-                              ? const Color(0xFF141827).withValues(alpha: 0.78)
-                              : Colors.white.withValues(alpha: 0.90),
-                          borderRadius: BorderRadius.circular(100),
-                          border: Border.all(color: borderColor),
+                              ? Colors.white.withValues(alpha: 0.15)
+                              : Colors.white.withValues(alpha: 0.4),
+                          width: 0.8,
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedMenu01,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                            blurRadius: 24,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedMenu01,
+                            color: textPrimary,
+                            size: 16,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'stay_hub.list_btn'.tr(),
+                            style: TextStyle(
                               color: textPrimary,
-                              size: 16,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
                             ),
-                            const SizedBox(width: 6),
-                            Text(
-                              'stay_hub.list_btn'.tr(),
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
@@ -3150,32 +3185,40 @@ class _StayMapScreenState extends State<_StayMapScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 6),
                       child: GestureDetector(
                         onTap: () => widget.onOpenProperty(item),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(20),
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                            child: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF141827).withValues(alpha: 0.90)
-                                    : Colors.white.withValues(alpha: 0.96),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: idx == _selectedIndex
-                                      ? accent.withValues(alpha: 0.65)
-                                      : borderColor,
-                                  width: idx == _selectedIndex ? 1.4 : 1.0,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.28),
-                                    blurRadius: 18,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ],
+                        child: GlassContainer(
+                          glassColor: Colors.transparent,
+                          shape: const LiquidRoundedSuperellipse(borderRadius: 22.0),
+                          settings: LiquidGlassSettings(
+                            thickness: 0.1,
+                            blur: 2.0,
+                            glassColor: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.white.withValues(alpha: 0.18),
+                            lightIntensity: isDark ? 0.3 : 1.0,
+                            ambientStrength: isDark ? 0.15 : 0.4,
+                            saturation: 1.0,
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(22.0),
+                              border: Border.all(
+                                color: idx == _selectedIndex
+                                    ? accent.withValues(alpha: 0.65)
+                                    : (isDark
+                                        ? Colors.white.withValues(alpha: 0.15)
+                                        : Colors.white.withValues(alpha: 0.4)),
+                                width: idx == _selectedIndex ? 1.4 : 0.8,
                               ),
-                              child: Row(
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.14),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            child: Row(
                                 children: [
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(14),
@@ -3254,8 +3297,7 @@ class _StayMapScreenState extends State<_StayMapScreen> {
                             ),
                           ),
                         ),
-                      ),
-                    );
+                      );
                   },
                 ),
               ),
