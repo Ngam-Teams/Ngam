@@ -1,6 +1,6 @@
 {
-  "version": "1.0.371",
-  "build_number": 344,
-  "released_at": "2026-12-17T17:09:32Z",
-  "changelog": "Betulkan bug butang back tidak boleh ditekan di seluruh app, kemaskan teks status bayaran (Title Case, tiada campur bahasa) & buang warna turquoise berlebihan."
+  "version": "1.0.372",
+  "build_number": 345,
+  "released_at": "2026-12-17T18:22:34Z",
+  "changelog": "Pautan tiket tempahan awam (/t/<token>) tanpa perlu log masuk dengan peta lokasi & perlindungan privasi PIN."
 }

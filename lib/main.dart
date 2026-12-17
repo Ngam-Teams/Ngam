@@ -28,6 +28,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'screens/explore/store_route_loader.dart';
+import 'screens/explore/public_booking_ticket_screen.dart';
 import 'screens/shared/my_queue_ticket_screen.dart';
 import 'screens/shared/promo_claim_screen.dart';
 import 'screens/customer/post_route_loader.dart';
@@ -432,9 +433,20 @@ Route<dynamic>? _generateRoute(RouteSettings settings) {
                 );
               }
 
+              // 5b. /t/:token or /ticket/:token -> Public Shareable Booking Ticket (no login required)
+              if (segments.isNotEmpty && (segments.first == 't' || segments.first == 'ticket')) {
+                final token = segments.length > 1
+                    ? Uri.decodeComponent(segments[1])
+                    : (uri.queryParameters['token'] ?? '');
+                return MaterialPageRoute(
+                  settings: settings,
+                  builder: (_) => PublicBookingTicketScreen(token: token),
+                );
+              }
+
               // 6. Clean handle fallback (e.g. /pisangkrispy?table=1) where first segment is NOT reserved
               const reservedRoutes = {
-                'tab', 'q', 'queue', 'v', 'login', 'register', 'forgot-password', 'reset-password',
+                'tab', 'q', 'queue', 'v', 't', 'ticket', 'login', 'register', 'forgot-password', 'reset-password',
                 'customer-home', 'review', 'profile', 'explore', 'bookings',
                 'cart', 'chat', 'wallet', 'orders', 'notifications', 'search',
                 'privacy', 'terms', 'support', 'about', 'feed', 'api', 'assets',
