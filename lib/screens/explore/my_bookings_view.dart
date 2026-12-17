@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/ngam_skeleton_shimmer.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../utils/business_industry_helper.dart';
@@ -486,9 +487,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                     child: Builder(
                       builder: (context) {
                             if (_isInitialLoading && _bookings.isEmpty && _orders.isEmpty) {
-                              return const Center(
-                                child: CircularProgressIndicator(color: Color(0xFF2196F3)),
-                              );
+                              return NgamSkeletonShimmer.cardList(cardHeight: 112);
                             }
 
                             final myUid = Supabase.instance.client.auth.currentUser?.id;

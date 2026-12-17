@@ -6,6 +6,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/liquid_glass_compat.dart';
+import '../../widgets/ngam_skeleton_shimmer.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
@@ -2131,7 +2132,14 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
           children: [
             // Scrollable Results List (flows beneath floating glass header & Sort|Filter|Map bar)
             _isLoading
-                ? const Center(child: CircularProgressIndicator(color: accent))
+                ? NgamSkeletonShimmer.stayList(
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      MediaQuery.of(context).padding.top + 124,
+                      16,
+                      24,
+                    ),
+                  )
                 : RefreshIndicator(
                     onRefresh: _loadStayInventory,
                     color: accent,

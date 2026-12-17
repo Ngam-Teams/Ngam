@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/ngam_skeleton_shimmer.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -666,9 +667,9 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
 
               // Results
               if (_isLoading)
-                const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: CircularProgressIndicator(color: accent)),
+                SliverFillRemaining(
+                  hasScrollBody: true,
+                  child: NgamSkeletonShimmer.cardList(cardHeight: 130),
                 )
               else if (results.isEmpty)
                 SliverFillRemaining(

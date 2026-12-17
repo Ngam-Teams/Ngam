@@ -1,8 +1,8 @@
 {
-  "version": "1.0.364",
-  "build_number": 337,
-  "released_at": "2026-12-17T06:50:59Z",
+  "version": "1.0.365",
+  "build_number": 338,
+  "released_at": "2026-12-17T10:35:51Z",
   "changelog": [
-    "Naik taraf header atas, butang Senarai & kad karusel bawah pada Peta Penginapan (Stay Map) kepada Liquid GlassContainer 1:1 (gaya Home Navbar)"
+    "Gantikan semua bulatan loading (CircularProgressIndicator) skrin penuh dengan komponen NgamSkeletonShimmer yang ringan pada Senarai Penginapan (Stays), Gelanggang Sukan (Sports) & Tempahan Saya (My Bookings)"
   ]
 }
