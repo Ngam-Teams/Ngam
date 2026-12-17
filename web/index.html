@@ -611,6 +611,24 @@
       }
     };
 
+    // PWA Back-Swipe History Sentinel:
+    // Prevents Android Chrome from closing the PWA on the 2nd edge-swipe when
+    // Flutter Navigator.push(MaterialPageRoute) routes don't add browser history entries.
+    (function() {
+      try {
+        if (!window.history || !window.history.pushState) return;
+        var armGuard = function() {
+          try {
+            window.history.pushState({ ngamBackGuard: true }, '', window.location.href);
+          } catch (_) {}
+        };
+        armGuard();
+        window.addEventListener('popstate', function() {
+          setTimeout(armGuard, 0);
+        });
+      } catch (_) {}
+    })();
+
     window.ngamReloadPwa = function(versionTag) {
       try {
         var ver = versionTag || Date.now().toString();
