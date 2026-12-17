@@ -393,6 +393,20 @@ Route<dynamic>? _generateRoute(RouteSettings settings) {
                 );
               }
 
+              // 3b. /book/:businessId or /b/:businessId (Direct Booking Link for bio/Threads/WhatsApp/QR)
+              if (segments.isNotEmpty && (segments.first == 'book' || segments.first == 'b')) {
+                final businessId = segments.length > 1 ? segments[1] : '';
+                return MaterialPageRoute(
+                  settings: settings,
+                  builder: (_) => StoreRouteLoader(
+                    businessId: businessId,
+                    openBookingDirectly: true,
+                    promoCode: promoCode,
+                    autoShowPromoPopup: false,
+                  ),
+                );
+              }
+
               // 4. /p/:id or /post/:id (e.g. /p/1 or /post/uuid)
               if (segments.isNotEmpty && (segments.first == 'v' || segments.first == 'p' || segments.first == 'post')) {
                 final postId = segments.length > 1 ? segments[1] : '';

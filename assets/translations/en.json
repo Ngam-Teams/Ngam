@@ -1857,7 +1857,8 @@
     "wifi_copied_toast": "WiFi password copied to clipboard!",
     "opening_queue_toast": "Opening Smart Store Queue...",
     "opening_receipt_toast": "Opening Digital e-Receipt...",
-    "opening_promo_toast": "Opening Promo Voucher..."
+    "opening_promo_toast": "Opening Promo Voucher...",
+    "opening_booking_toast": "Opening booking page..."
   },
   "product_detail": {
     "video_tab": "Video",

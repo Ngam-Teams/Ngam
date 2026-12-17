@@ -162,6 +162,40 @@ class NgamQrRouteHelper {
       return;
     }
 
+    // 2a. Direct Booking QR format (NGAM_BOOK:<id>, /book/<handle>, /b/<handle>)
+    if (query.startsWith('NGAM_BOOK:') ||
+        query.contains('/book/') ||
+        query.contains('/b/')) {
+      String? bizId;
+      if (query.startsWith('NGAM_BOOK:')) {
+        bizId = query.substring('NGAM_BOOK:'.length).split('|').first.trim();
+      } else {
+        final bUri = Uri.tryParse(query);
+        if (bUri != null && bUri.pathSegments.isNotEmpty) {
+          final idx = bUri.pathSegments.indexWhere((s) => s == 'book' || s == 'b');
+          if (idx != -1 && idx + 1 < bUri.pathSegments.length) {
+            bizId = bUri.pathSegments[idx + 1].replaceFirst('@', '').trim();
+          } else {
+            bizId = bUri.pathSegments.last.replaceFirst('@', '').trim();
+          }
+        }
+      }
+      if (bizId != null && bizId.isNotEmpty) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => StoreRouteLoader(
+              businessId: bizId!,
+              openBookingDirectly: true,
+              autoShowPromoPopup: false,
+            ),
+          ),
+        );
+        showGlassToast(context, 'qr_route.opening_booking_toast'.tr());
+        return;
+      }
+    }
+
     // 2b. NGAM-ORDER:<orderId> QR format -> open Digital e-Receipt
     if (query.startsWith('NGAM-ORDER:')) {
       final orderId = query.substring('NGAM-ORDER:'.length).trim();

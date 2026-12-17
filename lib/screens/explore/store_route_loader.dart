@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'business_store_view.dart';
+import 'bookings_view.dart';
 
 // =============================================================================
 // StoreRouteLoader
 // Dynamic deep-link and QR route resolver for Ngam Customer app.
 // Handles URL pattern: /store/<business_id>?table=<table_number>&promo=<promo>
+// and /book/<business_id> (direct booking link)
 // =============================================================================
 
 class StoreRouteLoader extends StatefulWidget {
@@ -16,6 +18,7 @@ class StoreRouteLoader extends StatefulWidget {
   final String? tableNumber;
   final String? promoCode;
   final bool autoShowPromoPopup;
+  final bool openBookingDirectly;
   final DateTime? stayCheckIn;
   final int? stayNights;
   final int? stayGuests;
@@ -26,6 +29,7 @@ class StoreRouteLoader extends StatefulWidget {
     this.tableNumber,
     this.promoCode,
     this.autoShowPromoPopup = true,
+    this.openBookingDirectly = false,
     this.stayCheckIn,
     this.stayNights,
     this.stayGuests,
@@ -322,6 +326,19 @@ class _StoreRouteLoaderState extends State<StoreRouteLoader> {
             ),
           ),
         ),
+      );
+    }
+
+    if (widget.openBookingDirectly && _shopData != null) {
+      final shop = _shopData!;
+      return BookingsView(
+        shopId: (shop['id'] ?? widget.businessId).toString(),
+        shopName: (shop['name'] ?? shop['business_name'] ?? '').toString(),
+        category: (shop['category'] ?? shop['business_type'] ?? 'Service').toString(),
+        shopImage: (shop['image'] ?? shop['cover'] ?? shop['business_logo_url'] ?? '').toString(),
+        initialCheckIn: widget.stayCheckIn,
+        initialNights: widget.stayNights,
+        initialPax: widget.stayGuests,
       );
     }
 
