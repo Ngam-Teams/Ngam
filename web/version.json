@@ -1,8 +1,9 @@
 {
-  "version": "1.0.356",
-  "build_number": 329,
-  "released_at": "2026-12-17T04:58:00Z",
+  "version": "1.0.357",
+  "build_number": 330,
+  "released_at": "2026-12-17T05:09:00Z",
   "changelog": [
+    "Bersihkan baucar demo lama (NGAMBARU/STYLE10/KOPINGAM/KILAT5) daripada storan tempatan pengguna sedia ada & buang auto-seed NGAMBARU",
     "Keselamatan Baucar: buang 4 baucar demo hardcoded tanpa had (NGAMBARU RM5, STYLE10, KOPINGAM, KILAT5) daripada kod dan tambah migrasi SQL trigger atomik (enforce_voucher_quota_and_increment) bagi menyekat penebusan melebihi kuota",
     "Kunci sementara skrin Dompet & Pembayaran (Ngam Pay / Tambah Nilai / Tambah Kad Kredit) kepada paparan Akan Datang semasa mod Soft Launch (ENABLE_ONLINE_PAYMENT=false) bagi pematuhan keselamatan & BNM/PCI-DSS",
     "Kemaskan gaya senarai semak kata laluan kepada senarai menegak bersih dengan penunjuk kekuatan (lemah/sederhana/kuat) & ikon HugeIcons kalis --wasm",

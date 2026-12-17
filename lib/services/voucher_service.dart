@@ -162,20 +162,26 @@ class VoucherService {
           }
         }
 
+        const legacyDemoIds = {
+          'promo_ngam_welcome',
+          'promo_barber_cut',
+          'promo_coffee_fever',
+          'promo_carwash_shine',
+        };
+        const legacyDemoCodes = {'NGAMBARU', 'STYLE10', 'KOPINGAM', 'KILAT5'};
+        loaded.removeWhere((v) {
+          final id = (v['id'] ?? '').toString();
+          final code = (v['code'] ?? '').toString().toUpperCase();
+          return legacyDemoIds.contains(id) || legacyDemoCodes.contains(code);
+        });
+
         savedVouchersNotifier.value = loaded;
         if (loaded.length != beforeCount) {
           await _persist();
         }
       }
 
-      // Auto-seed welcome voucher if user doesn't have it yet
-      if (!seeded && !isVoucherSaved(code: 'NGAMBARU')) {
-        final welcome = Map<String, dynamic>.from(curatedPromos.first);
-        welcome['saved_at'] = DateTime.now().toIso8601String();
-        final current = List<Map<String, dynamic>>.from(savedVouchersNotifier.value);
-        current.insert(0, welcome);
-        savedVouchersNotifier.value = current;
-        await _persist();
+      if (!seeded) {
         await prefs.setBool(_seededDefaultKey, true);
       }
 
