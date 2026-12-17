@@ -1285,7 +1285,8 @@
     "bookings_and_orders": "Bookings & Orders",
     "stamp_card_status": "Stamp Card • 4/5 Stars",
     "stamps_remaining": "{} More Stamp",
-    "join_error": "Failed to join the queue. Please try again."
+    "join_error": "Failed to join the queue. Please try again.",
+    "scan_qr_short": "Scan Shop QR Code"
   },
   "stamp": {
     "title": "My Digital Stamp Cards",

@@ -1,8 +1,8 @@
 {
-  "version": "1.0.366",
-  "build_number": 339,
-  "released_at": "2026-12-17T10:55:40Z",
+  "version": "1.0.367",
+  "build_number": 340,
+  "released_at": "2026-12-17T11:03:28Z",
   "changelog": [
-    "Tambah PWA Back-Swipe History Sentinel dalam web/index.html supaya leretan Back pada Android Chrome sentiasa mengundur mengikut turutan skrin Flutter dan tidak lagi terus keluar aplikasi pada leretan ke-2"
+    "Baiki aliran Tiket Giliran Walk-In: buang butang ambil giliran jauh (wajib imbas QR kedai dulu), kekalkan 2 butang kemas berpusat (Imbas Kod QR Kedai & Cari Kedai Berdekatan dengan ikon kedai), serta tukar warna ikon atas kepada putih"
   ]
 }

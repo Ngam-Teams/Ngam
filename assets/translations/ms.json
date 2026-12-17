@@ -1285,7 +1285,8 @@
     "bookings_and_orders": "Tempahan & Pesanan",
     "stamp_card_status": "Kad Setem • 4/5 Bintang",
     "stamps_remaining": "{} Lagi Setem",
-    "join_error": "Gagal menyertai barisan. Sila cuba lagi."
+    "join_error": "Gagal menyertai barisan. Sila cuba lagi.",
+    "scan_qr_short": "Imbas Kod QR Kedai"
   },
   "stamp": {
     "title": "Kad Cop Digital Saya",

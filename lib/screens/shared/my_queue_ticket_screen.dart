@@ -1098,13 +1098,13 @@ class _MyQueueTicketScreenState extends State<MyQueueTicketScreen>
                   items: [
                     GlassNavPillItem(
                       icon: HugeIcons.strokeRoundedQrCode,
-                      iconColor: const Color(0xFF42A5F5),
-                      tooltip: 'queue.scan_qr_hint'.tr(),
+                      iconColor: isDark ? Colors.white : Colors.black87,
+                      tooltip: 'queue.scan_qr_short'.tr(),
                       onTap: _scanQueueQr,
                     ),
                     GlassNavPillItem(
                       icon: HugeIcons.strokeRoundedRefresh,
-                      iconColor: const Color(0xFF42A5F5),
+                      iconColor: isDark ? Colors.white : Colors.black87,
                       tooltip: 'queue.refresh_status'.tr(),
                       onTap: () => _loadCustomerTicket(),
                     ),
@@ -1340,60 +1340,41 @@ class _MyQueueTicketScreenState extends State<MyQueueTicketScreen>
                 ),
               ),
               const SizedBox(height: 18),
-              if (_canDirectJoin) ...[
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF10B981),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    onPressed: () => _showJoinQueueSheet(
-                      targetShopId,
-                      preloadedShop: _targetShop,
-                    ),
-                    icon: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedTicket01,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                    label: Text(
-                      'queue.take_ticket_for_shop'.tr(args: [targetShopName]),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-              ],
             ],
             SizedBox(
               width: double.infinity,
               height: 50,
-              child: ElevatedButton.icon(
+              child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: const Color(0xFF42A5F5),
                   foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
                   ),
                 ),
                 onPressed: _scanQueueQr,
-                icon: const HugeIcon(
-                  icon: HugeIcons.strokeRoundedQrCode,
-                  size: 20,
-                  color: Colors.white,
-                ),
-                label: Text(
-                  (targetShopName != null && !_canDirectJoin)
-                      ? 'queue.arrived_scan_qr_btn'.tr()
-                      : 'queue.scan_qr_hint'.tr(),
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedQrCode,
+                      size: 20,
+                      color: Colors.white,
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'queue.scan_qr_short'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -1401,9 +1382,10 @@ class _MyQueueTicketScreenState extends State<MyQueueTicketScreen>
             SizedBox(
               width: double.infinity,
               height: 48,
-              child: OutlinedButton.icon(
+              child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: isDark ? Colors.white70 : Colors.black87,
+                  foregroundColor: isDark ? Colors.white : Colors.black87,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                   side: BorderSide(
                     color: isDark ? Colors.white24 : Colors.black26,
                   ),
@@ -1414,14 +1396,27 @@ class _MyQueueTicketScreenState extends State<MyQueueTicketScreen>
                 onPressed: () {
                   Navigator.pop(context);
                 },
-                icon: HugeIcon(
-                  icon: HugeIcons.strokeRoundedNavigation01,
-                  size: 18,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
-                label: Text(
-                  'queue.find_nearby'.tr(),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    HugeIcon(
+                      icon: HugeIcons.strokeRoundedStore01,
+                      size: 18,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'queue.find_nearby'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
