@@ -286,8 +286,7 @@ class _BookingsViewState extends State<BookingsView> {
     for (int offset = 0; offset < nights; offset++) {
       final nightDate = _selectedCalendarDate.add(Duration(days: offset));
       final bool isWeekend = nightDate.weekday == DateTime.friday ||
-          nightDate.weekday == DateTime.saturday ||
-          nightDate.weekday == DateTime.sunday;
+          nightDate.weekday == DateTime.saturday;
       sum += isWeekend ? weekendRate : weekdayRate;
     }
     return double.parse(sum.toStringAsFixed(2));
@@ -7500,9 +7499,7 @@ class _BookingsViewState extends State<BookingsView> {
     final double effWeekend = weekendRate > 0 ? weekendRate : weekdayRate;
     for (int i = 0; i < _nightsCount; i++) {
       final d = _selectedCalendarDate.add(Duration(days: i));
-      final isWknd = d.weekday == DateTime.friday ||
-          d.weekday == DateTime.saturday ||
-          d.weekday == DateTime.sunday;
+      final isWknd = d.weekday == DateTime.friday || d.weekday == DateTime.saturday;
       if (isWknd && weekendRate > 0 && weekendRate != weekdayRate) {
         weekendNights++;
       } else {

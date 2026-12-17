@@ -1,8 +1,8 @@
 {
-  "version": "1.0.358",
-  "build_number": 331,
-  "released_at": "2026-12-17T05:19:32Z",
+  "version": "1.0.359",
+  "build_number": 332,
+  "released_at": "2026-12-17T05:34:16Z",
   "changelog": [
-    "Pembaikan kewangan kritikal: darabkan jumlah bayaran tempahan penginapan dengan bilangan bilik (_stayRoomsCount) & selarikan kiraan kadar hujung minggu (Jumaat/Sabtu/Ahad) antara kad pecahan harga dan jumlah bayaran sebenar"
+    "Selarikan malam hujung minggu penginapan kepada Jumaat & Sabtu (standard Airbnb/Booking.com/Agoda) pada kiraan bayaran & kad pecahan harga"
   ]
 }
