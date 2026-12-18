@@ -135,7 +135,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA);
     final topInset = MediaQuery.of(context).padding.top;
-    final double hubClearance = topInset + 50;
+    final double hubClearance = topInset + 56;
 
     return Scaffold(
       backgroundColor: bg,
@@ -221,8 +221,8 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
         saturation: 1.0,
       ),
       child: Container(
-        height: 38,
-        padding: const EdgeInsets.all(3),
+        height: 42,
+        padding: const EdgeInsets.all(3.5),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(50.0),
           border: Border.all(

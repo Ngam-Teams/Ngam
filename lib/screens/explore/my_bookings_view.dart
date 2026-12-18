@@ -413,7 +413,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
     final double filtersTopOffset = widget.isEmbedded
         ? widget.topHeaderClearance
         : 66.0;
-    final double listTopPadding = filtersTopOffset + 80.0;
+    final double listTopPadding = filtersTopOffset + 90.0;
 
     final Widget floatingFilters = Positioned(
       top: filtersTopOffset,
@@ -436,8 +436,8 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
               saturation: 1.0,
             ),
             child: Container(
-              height: 32,
-              padding: const EdgeInsets.all(2.5),
+              height: 36,
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(50.0),
                 border: Border.all(
@@ -465,7 +465,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
               ),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
 
           // --- COMPACT TAB BAR (Aktif vs Sejarah) — Liquid Glass Sliding Pill ---
           GlassContainer(
@@ -481,8 +481,8 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
               saturation: 1.0,
             ),
             child: Container(
-              height: 34,
-              padding: const EdgeInsets.all(3),
+              height: 38,
+              padding: const EdgeInsets.all(3.5),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(50.0),
                 border: Border.all(

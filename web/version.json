@@ -1,6 +1,6 @@
 {
-  "version": "1.0.374",
-  "build_number": 347,
-  "released_at": "2026-12-18T06:51:11Z",
-  "changelog": "Bar Aktiviti & penapis tempahan kini lebih nipis (compact) dengan kesan Liquid Glass terapung dan kad tempahan skrol di bawahnya."
+  "version": "1.0.375",
+  "build_number": 348,
+  "released_at": "2026-12-18T08:15:04Z",
+  "changelog": "Ketinggian bar Aktiviti & penapis tempahan dilaras semula ke 42/36/38px agar lebih seimbang."
 }
