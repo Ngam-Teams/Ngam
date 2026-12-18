@@ -1,6 +1,6 @@
 {
-  "version": "1.0.377",
-  "build_number": 350,
-  "released_at": "2026-12-18T14:48:03Z",
-  "changelog": "Tab Ngam Feed (Suapan) kini kekal dalam Mod Gelap penuh termasuk latar belakang & navbar bawah walaupun aplikasi dalam Mod Terang."
+  "version": "1.0.378",
+  "build_number": 351,
+  "released_at": "2026-12-18T15:02:51Z",
+  "changelog": "Betulkan video & muzik Ngam Feed yang beku (freeze) apabila leret balik ke bawah (post sebelumnya) di Web/PWA serta pramuatan simetri [-2, +2]."
 }

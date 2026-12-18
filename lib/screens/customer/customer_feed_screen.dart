@@ -10,6 +10,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -248,8 +249,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     _bgMusicPreloadDebounce = Timer(const Duration(milliseconds: 260), () {
       if (!mounted || _posts.isEmpty) return;
       final int anchor = _currentPage.clamp(0, _posts.length - 1);
-      final int start = math.max(0, anchor - 1);
-      final int end = math.min(_posts.length - 1, anchor + 1);
+      final int start = math.max(0, anchor - 2);
+      final int end = math.min(_posts.length - 1, anchor + 2);
       final keepKeys = <String>{};
 
       for (int i = start; i <= end; i++) {
@@ -495,7 +496,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     if (c != null) {
       try {
         await c.pause();
-        if (recycle &&
+        if (!kIsWeb &&
+            recycle &&
             prevPostId != null &&
             prevUrl != null &&
             prevUrl.isNotEmpty &&
@@ -1205,7 +1207,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     if (_posts.isEmpty) return;
     _preloadNearbyBgMusic(currentIndex);
     final keepUrls = <String>{};
-    final int start = math.max(0, currentIndex - 1);
+    final int start = math.max(0, currentIndex - 2);
     final int end = math.min(_posts.length - 1, currentIndex + 2);
 
     for (int i = start; i <= end; i++) {
@@ -6776,7 +6778,15 @@ class _FeedVideoPlayerItemState extends State<_FeedVideoPlayerItem> {
     _cancelWatchdogs();
     _playIndicatorTimer?.cancel();
     _controller.removeListener(_videoListener);
-    if (FeedVideoPreloadManager.getController(widget.videoUrl) == null) {
+    final cleanUrl = widget.videoUrl.trim();
+    if (kIsWeb) {
+      if (FeedVideoPreloadManager._cache[cleanUrl] == _controller) {
+        FeedVideoPreloadManager._cache.remove(cleanUrl);
+        FeedVideoPreloadManager._initFutures.remove(cleanUrl);
+      }
+      _controller.pause();
+      _controller.dispose();
+    } else if (FeedVideoPreloadManager.getController(cleanUrl) == null) {
       _controller.pause();
       _controller.dispose();
     } else {
