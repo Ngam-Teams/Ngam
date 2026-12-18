@@ -1,6 +1,6 @@
 {
-  "version": "1.0.379",
-  "build_number": 352,
-  "released_at": "2026-12-18T16:09:35Z",
-  "changelog": "Mod jimat data 4G pada Ngam Feed: pramuatan video/muzik dikecilkan ke [-1, +1] dan dihentikan serta-merta apabila keluar dari tab Suapan."
+  "version": "1.0.380",
+  "build_number": 353,
+  "released_at": "2026-12-18T19:13:00Z",
+  "changelog": "Betulkan warna bar status (status bar) PWA Chrome supaya sentiasa sepadan dengan Mod Gelap/Terang aplikasi di bawah build --wasm."
 }

@@ -1,13 +1,16 @@
 // =============================================================================
 // pwa_theme_web.dart
-// Web implementation — calls window.updatePwaThemeColor to update PWA meta tags.
+// Web/WASM implementation — calls window.updatePwaThemeColor via dart:js_interop
+// so Android Chrome PWA status bar always matches the in-app Light/Dark theme.
 // =============================================================================
 
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
-import 'dart:js' as js;
+import 'dart:js_interop';
+
+@JS('updatePwaThemeColor')
+external void _updatePwaThemeColor(JSBoolean isDark);
 
 void syncPwaThemeColor(bool isDark) {
   try {
-    js.context.callMethod('updatePwaThemeColor', [isDark]);
+    _updatePwaThemeColor(isDark.toJS);
   } catch (_) {}
 }

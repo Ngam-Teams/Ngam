@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'pwa_theme_stub.dart'
-    if (dart.library.js) 'pwa_theme_web.dart';
+    if (dart.library.js_interop) 'pwa_theme_web.dart';
 
 void applyAppThemeOverlay(bool isDark) {
   final Color bg = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA);
