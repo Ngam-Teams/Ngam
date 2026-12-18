@@ -15,12 +15,14 @@ class CustomBottomNav extends StatefulWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
   final List<NavItem> items;
+  final bool forceDark;
 
   const CustomBottomNav({
     super.key,
     required this.currentIndex,
     required this.onTap,
     required this.items,
+    this.forceDark = false,
   });
 
   @override
@@ -42,7 +44,7 @@ class _CustomBottomNavState extends State<CustomBottomNav> {
   Widget build(BuildContext context) {
     final double keyboardHeight = MediaQuery.viewInsetsOf(context).bottom;
     final bool isKeyboardOpen = keyboardHeight > 100;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isDark = widget.forceDark || Theme.of(context).brightness == Brightness.dark;
     final double safeBottom = MediaQuery.paddingOf(context).bottom;
     // Kurangkan jurang bawah (edge-to-navbar) sebanyak 30% di semua halaman
     final double adjustedBottomPadding = safeBottom > 0 ? (safeBottom * 0.35) : 7.0;

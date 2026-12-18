@@ -1,6 +1,6 @@
 {
-  "version": "1.0.376",
-  "build_number": 349,
-  "released_at": "2026-12-18T09:27:42Z",
-  "changelog": "Betulkan kiraan baki unit bilik & tarikh daftar keluar (checkout) bagi tarikh yang disekat supaya tiada kiraan berganda."
+  "version": "1.0.377",
+  "build_number": 350,
+  "released_at": "2026-12-18T14:48:03Z",
+  "changelog": "Tab Ngam Feed (Suapan) kini kekal dalam Mod Gelap penuh termasuk latar belakang & navbar bawah walaupun aplikasi dalam Mod Terang."
 }

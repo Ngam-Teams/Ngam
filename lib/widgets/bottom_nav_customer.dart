@@ -14,11 +14,13 @@ class BottomNavCustomer extends StatefulWidget {
 
   final int currentIndex;
   final ValueChanged<int> onTap;
+  final bool forceDark;
 
   const BottomNavCustomer({
     super.key,
     required this.currentIndex,
     required this.onTap,
+    this.forceDark = false,
   });
 
   @override
@@ -64,6 +66,7 @@ class _BottomNavCustomerState extends State<BottomNavCustomer> {
     return CustomBottomNav(
       currentIndex: widget.currentIndex,
       onTap: _handleTap,
+      forceDark: widget.forceDark,
       items: [
         NavItem(
           icon: _reloadingTab == 0

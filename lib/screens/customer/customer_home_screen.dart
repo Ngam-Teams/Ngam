@@ -136,8 +136,11 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       _initializedPages[4] ? const ProfileScreen() : const SizedBox.shrink(),
     ];
 
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final navBg = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA);
+    final isFeedTab = _currentIndex == 2;
+    final isDark = isFeedTab || Theme.of(context).brightness == Brightness.dark;
+    final navBg = isFeedTab
+        ? Colors.black
+        : (isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA));
     final iconBrightness = isDark ? Brightness.light : Brightness.dark;
 
     return PopScope(
@@ -270,6 +273,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                 child: BottomNavCustomer(
                   currentIndex: _currentIndex,
                   onTap: _onTabTapped,
+                  forceDark: isFeedTab,
                 ),
               ),
             ],
