@@ -1,6 +1,6 @@
 {
-  "version": "1.0.375",
-  "build_number": 348,
-  "released_at": "2026-12-18T08:15:04Z",
-  "changelog": "Ketinggian bar Aktiviti & penapis tempahan dilaras semula ke 42/36/38px agar lebih seimbang."
+  "version": "1.0.376",
+  "build_number": 349,
+  "released_at": "2026-12-18T09:27:42Z",
+  "changelog": "Betulkan kiraan baki unit bilik & tarikh daftar keluar (checkout) bagi tarikh yang disekat supaya tiada kiraan berganda."
 }

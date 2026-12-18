@@ -1589,8 +1589,15 @@ class _BookingsViewState extends State<BookingsView> {
             if (item is Map) {
               final s = (item['start'] ?? item['from'] ?? '').toString().trim();
               final e = (item['end'] ?? item['to'] ?? '').toString().trim();
-              if (s.isNotEmpty && e.isNotEmpty && targetDate.compareTo(s) >= 0 && targetDate.compareTo(e) <= 0) {
-                blockedUnits += ((item['units'] as num?)?.toInt() ?? 1).clamp(1, 99);
+              final bool inRange = s.isNotEmpty &&
+                  e.isNotEmpty &&
+                  targetDate.compareTo(s) >= 0 &&
+                  (s == e ? targetDate.compareTo(e) <= 0 : targetDate.compareTo(e) < 0);
+              if (inRange) {
+                final u = (item['units'] as num?)?.toInt() ??
+                    (item['units_blocked'] as num?)?.toInt() ??
+                    1;
+                blockedUnits += u.clamp(1, 99);
               }
             }
           }
@@ -1601,6 +1608,10 @@ class _BookingsViewState extends State<BookingsView> {
 
     final int overlappingCount = _slotRows.where((b) {
       if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
+        return false;
+      }
+      final meta = b['booking_metadata'] is Map ? b['booking_metadata'] as Map : const {};
+      if (meta['source']?.toString() == 'manual_block' && blockedJson.isNotEmpty) {
         return false;
       }
       return _rowTakesSlot(
