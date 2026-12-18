@@ -1,6 +1,6 @@
 {
-  "version": "1.0.378",
-  "build_number": 351,
-  "released_at": "2026-12-18T15:02:51Z",
-  "changelog": "Betulkan video & muzik Ngam Feed yang beku (freeze) apabila leret balik ke bawah (post sebelumnya) di Web/PWA serta pramuatan simetri [-2, +2]."
+  "version": "1.0.379",
+  "build_number": 352,
+  "released_at": "2026-12-18T16:09:35Z",
+  "changelog": "Mod jimat data 4G pada Ngam Feed: pramuatan video/muzik dikecilkan ke [-1, +1] dan dihentikan serta-merta apabila keluar dari tab Suapan."
 }

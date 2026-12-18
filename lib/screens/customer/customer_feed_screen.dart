@@ -243,14 +243,14 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
   void _preloadNearbyBgMusic(int currentIndex) {
     _bgMusicPreloadDebounce?.cancel();
-    if (!mounted || _posts.isEmpty) return;
+    if (!mounted || _posts.isEmpty || !widget.isTabActive) return;
 
     // Tunggu 260ms selepas scroll berhenti supaya flick laju tak buka banyak decoder serentak
     _bgMusicPreloadDebounce = Timer(const Duration(milliseconds: 260), () {
-      if (!mounted || _posts.isEmpty) return;
+      if (!mounted || _posts.isEmpty || !widget.isTabActive) return;
       final int anchor = _currentPage.clamp(0, _posts.length - 1);
-      final int start = math.max(0, anchor - 2);
-      final int end = math.min(_posts.length - 1, anchor + 2);
+      final int start = math.max(0, anchor - 1);
+      final int end = math.min(_posts.length - 1, anchor + 1);
       final keepKeys = <String>{};
 
       for (int i = start; i <= end; i++) {
@@ -784,9 +784,13 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.isTabActive != widget.isTabActive) {
       if (!widget.isTabActive) {
+        _bgMusicPreloadDebounce?.cancel();
         _stopBackgroundMusic();
+        _disposePreloadedBgMusic();
+        FeedVideoPreloadManager.pruneExcept(const {});
       } else {
         _syncBackgroundMusic();
+        _preloadNearbyVideos(_currentPage);
       }
     }
   }
@@ -1204,11 +1208,11 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
   /// Pemuatan awal video berdekatan secara pintar (gaya TikTok)
   void _preloadNearbyVideos(int currentIndex) {
-    if (_posts.isEmpty) return;
+    if (_posts.isEmpty || !widget.isTabActive) return;
     _preloadNearbyBgMusic(currentIndex);
     final keepUrls = <String>{};
-    final int start = math.max(0, currentIndex - 2);
-    final int end = math.min(_posts.length - 1, currentIndex + 2);
+    final int start = math.max(0, currentIndex - 1);
+    final int end = math.min(_posts.length - 1, currentIndex + 1);
 
     for (int i = start; i <= end; i++) {
       final p = _posts[i];
