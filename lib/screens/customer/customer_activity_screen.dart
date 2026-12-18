@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/notification_data.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
+import '../../widgets/liquid_glass_compat.dart';
 import '../explore/my_bookings_view.dart';
 import '../explore/order_status_tracker_screen.dart';
 import '../shared/chat_screen.dart';
@@ -133,55 +134,66 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final bg = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA);
+    final topInset = MediaQuery.of(context).padding.top;
+    final double hubClearance = topInset + 50;
 
     return Scaffold(
       backgroundColor: bg,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            // 3-Pillar Sliding Pill Switcher (sits cleanly at top like Home bar)
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                  child: _buildHubTabBar(isDark),
-                ),
-              ),
-            ),
-
-            // Persistent Zero-Lag Tab Content
-            Expanded(
-              child: IndexedStack(
-                index: _activeTab,
-                children: [
-                  _activatedTabs.contains(0)
-                      ? MyBookingsView(
-                          isEmbedded: true,
-                          onActiveCountChanged: (count) {
-                            if (mounted && count != _activeOrdersCount) {
-                              setState(() => _activeOrdersCount = count);
-                            }
-                          },
-                        )
-                      : const SizedBox.shrink(),
-                  _activatedTabs.contains(1)
-                      ? ChatScreen(
+      body: Stack(
+        children: [
+          // Persistent Zero-Lag Tab Content (full-bleed so cards flow beneath floating glass bars)
+          Positioned.fill(
+            child: IndexedStack(
+              index: _activeTab,
+              children: [
+                _activatedTabs.contains(0)
+                    ? MyBookingsView(
+                        isEmbedded: true,
+                        topHeaderClearance: hubClearance,
+                        onActiveCountChanged: (count) {
+                          if (mounted && count != _activeOrdersCount) {
+                            setState(() => _activeOrdersCount = count);
+                          }
+                        },
+                      )
+                    : const SizedBox.shrink(),
+                _activatedTabs.contains(1)
+                    ? Padding(
+                        padding: EdgeInsets.only(top: hubClearance),
+                        child: ChatScreen(
                           isEmbedded: true,
                           onUnreadCountChanged: (count) {
                             if (mounted && count != _unreadMessagesCount) {
                               setState(() => _unreadMessagesCount = count);
                             }
                           },
-                        )
-                      : const SizedBox.shrink(),
-                  _buildNotificationsTab(isDark),
-                ],
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+                Padding(
+                  padding: EdgeInsets.only(top: hubClearance),
+                  child: _buildNotificationsTab(isDark),
+                ),
+              ],
+            ),
+          ),
+
+          // Floating Compact Liquid Glass 3-Pillar Pill Switcher
+          Positioned(
+            top: topInset + 6,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 680),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _buildHubTabBar(isDark),
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -196,58 +208,75 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
       pillAlignment = Alignment.centerRight;
     }
 
-    return Container(
-      height: 48,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: isDark
-            ? Colors.white.withValues(alpha: 0.06)
-            : Colors.black.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(26),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.10)
-              : Colors.black.withValues(alpha: 0.06),
-        ),
+    return GlassContainer(
+      shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+      settings: LiquidGlassSettings(
+        thickness: 0.1,
+        blur: 2.0,
+        glassColor: isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.15),
+        lightIntensity: isDark ? 0.3 : 1.0,
+        ambientStrength: isDark ? 0.15 : 0.4,
+        saturation: 1.0,
       ),
-      child: Stack(
-        children: [
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutCubic,
-            alignment: pillAlignment,
-            child: FractionallySizedBox(
-              widthFactor: 1 / 3,
-              heightFactor: 1.0,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF2196F3).withValues(alpha: 0.22)
-                      : Colors.white,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
+      child: Container(
+        height: 38,
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(50.0),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.15)
+                : Colors.white.withValues(alpha: 0.4),
+            width: 0.8,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            AnimatedAlign(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              alignment: pillAlignment,
+              child: FractionallySizedBox(
+                widthFactor: 1 / 3,
+                heightFactor: 1.0,
+                child: Container(
+                  decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
-                        : Colors.black.withValues(alpha: 0.06),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
+                        ? const Color(0xFF2196F3).withValues(alpha: 0.28)
+                        : Colors.white.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(50.0),
+                    border: Border.all(
                       color: isDark
-                          ? const Color(0xFF2196F3).withValues(alpha: 0.18)
-                          : Colors.black.withValues(alpha: 0.07),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
+                          ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
+                          : Colors.black.withValues(alpha: 0.06),
                     ),
-                  ],
+                    boxShadow: [
+                      BoxShadow(
+                        color: isDark
+                            ? const Color(0xFF2196F3).withValues(alpha: 0.18)
+                            : Colors.black.withValues(alpha: 0.07),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Row(
-            children: [
-              _buildHubTabItem(
-                index: 0,
-                icon: HugeIcons.strokeRoundedInvoice01,
+            Row(
+              children: [
+                _buildHubTabItem(
+                  index: 0,
+                  icon: HugeIcons.strokeRoundedInvoice01,
                 label: 'activity.tab_orders'.tr(),
                 badgeCount: _activeOrdersCount,
                 badgeColor: const Color(0xFF2196F3),
@@ -279,6 +308,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
             ],
           ),
         ],
+      ),
       ),
     );
   }

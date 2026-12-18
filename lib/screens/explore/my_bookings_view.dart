@@ -12,6 +12,7 @@ import '../../utils/ngam_ref.dart';
 import '../../utils/payment_method_formatter.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
+import '../../widgets/liquid_glass_compat.dart';
 import 'booking_ticket_screen.dart';
 import 'store_route_loader.dart';
 import 'order_status_tracker_screen.dart';
@@ -19,11 +20,13 @@ import 'order_status_tracker_screen.dart';
 class MyBookingsView extends StatefulWidget {
   final int initialCategoryFilter; // 0 = Semua, 1 = Tempahan, 2 = Pesanan
   final bool isEmbedded;
+  final double topHeaderClearance;
   final ValueChanged<int>? onActiveCountChanged;
   const MyBookingsView({
     super.key,
     this.initialCategoryFilter = 0,
     this.isEmbedded = false,
+    this.topHeaderClearance = 0.0,
     this.onActiveCountChanged,
   });
 
@@ -407,88 +410,157 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final Widget bodyColumn = Padding(
-      padding: EdgeInsets.fromLTRB(20, widget.isEmbedded ? 4 : 68, 20, 0),
+    final double filtersTopOffset = widget.isEmbedded
+        ? widget.topHeaderClearance
+        : 66.0;
+    final double listTopPadding = filtersTopOffset + 80.0;
+
+    final Widget floatingFilters = Positioned(
+      top: filtersTopOffset,
+      left: 16,
+      right: 16,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          if (!widget.isEmbedded) const SizedBox(height: 8),
-
-          // --- CATEGORY FILTER PILLS (Semua / Tempahan / Pesanan) ---
-          Row(
-            children: [
-              _buildCategoryChip('my_bookings.filter_all'.tr(), 0, HugeIcons.strokeRoundedLayers01, isDark),
-                      const SizedBox(width: 8),
-                      _buildCategoryChip('my_bookings.filter_slot'.tr(), 1, HugeIcons.strokeRoundedCalendar03, isDark),
-                      const SizedBox(width: 8),
-                      _buildCategoryChip('my_bookings.filter_orders'.tr(), 2, HugeIcons.strokeRoundedShoppingCart02, isDark),
-                    ],
+          // --- COMPACT CATEGORY FILTER PILLS (Semua / Tempahan / Pesanan) ---
+          GlassContainer(
+            shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+            settings: LiquidGlassSettings(
+              thickness: 0.1,
+              blur: 2.0,
+              glassColor: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.white.withValues(alpha: 0.15),
+              lightIntensity: isDark ? 0.3 : 1.0,
+              ambientStrength: isDark ? 0.15 : 0.4,
+              saturation: 1.0,
+            ),
+            child: Container(
+              height: 32,
+              padding: const EdgeInsets.all(2.5),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(50.0),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.15)
+                      : Colors.white.withValues(alpha: 0.4),
+                  width: 0.8,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.10),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
                   ),
-                  const SizedBox(height: 12),
+                ],
+              ),
+              child: Row(
+                children: [
+                  _buildCategoryChip('my_bookings.filter_all'.tr(), 0, HugeIcons.strokeRoundedLayers01, isDark),
+                  const SizedBox(width: 4),
+                  _buildCategoryChip('my_bookings.filter_slot'.tr(), 1, HugeIcons.strokeRoundedCalendar03, isDark),
+                  const SizedBox(width: 4),
+                  _buildCategoryChip('my_bookings.filter_orders'.tr(), 2, HugeIcons.strokeRoundedShoppingCart02, isDark),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
 
-                  // --- TAB BAR (Upcoming vs History) — Smooth Sliding Pill ---
-                  Container(
-                    height: 46,
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(25),
-                      border: Border.all(
-                        color: isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06),
-                      ),
-                    ),
-                    child: Stack(
-                      children: [
-                        AnimatedAlign(
-                          duration: const Duration(milliseconds: 280),
-                          curve: Curves.easeOutCubic,
-                          alignment: _selectedTab == 0 ? Alignment.centerLeft : Alignment.centerRight,
-                          child: FractionallySizedBox(
-                            widthFactor: 0.5,
-                            heightFactor: 1.0,
-                            child: Container(
-                              decoration: BoxDecoration(
-                                color: isDark ? Colors.white.withValues(alpha: 0.15) : Colors.white,
-                                borderRadius: BorderRadius.circular(20),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
-                                    blurRadius: 8,
-                                    offset: const Offset(0, 2),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Row(
-                          children: [
-                            _buildTabButton(
-                              'my_bookings.tab_active'.tr(),
-                              0,
-                              isDark,
-                              icon: HugeIcons.strokeRoundedFlash,
-                            ),
-                            _buildTabButton(
-                              'my_bookings.tab_history'.tr(),
-                              1,
-                              isDark,
-                              icon: HugeIcons.strokeRoundedTime02,
+          // --- COMPACT TAB BAR (Aktif vs Sejarah) — Liquid Glass Sliding Pill ---
+          GlassContainer(
+            shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+            settings: LiquidGlassSettings(
+              thickness: 0.1,
+              blur: 2.0,
+              glassColor: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.white.withValues(alpha: 0.15),
+              lightIntensity: isDark ? 0.3 : 1.0,
+              ambientStrength: isDark ? 0.15 : 0.4,
+              saturation: 1.0,
+            ),
+            child: Container(
+              height: 34,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(50.0),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.15)
+                      : Colors.white.withValues(alpha: 0.4),
+                  width: 0.8,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.10),
+                    blurRadius: 18,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Stack(
+                children: [
+                  AnimatedAlign(
+                    duration: const Duration(milliseconds: 280),
+                    curve: Curves.easeOutCubic,
+                    alignment: _selectedTab == 0 ? Alignment.centerLeft : Alignment.centerRight,
+                    child: FractionallySizedBox(
+                      widthFactor: 0.5,
+                      heightFactor: 1.0,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.18)
+                              : Colors.white.withValues(alpha: 0.85),
+                          borderRadius: BorderRadius.circular(50.0),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
+                              blurRadius: 8,
+                              offset: const Offset(0, 2),
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      _buildTabButton(
+                        'my_bookings.tab_active'.tr(),
+                        0,
+                        isDark,
+                        icon: HugeIcons.strokeRoundedFlash,
+                      ),
+                      _buildTabButton(
+                        'my_bookings.tab_history'.tr(),
+                        1,
+                        isDark,
+                        icon: HugeIcons.strokeRoundedTime02,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
 
-                  // --- COMBINED CACHED + AUTO-REFRESH AREA (BOOKINGS + ORDERS) ---
-                  Expanded(
-                    child: Builder(
-                      builder: (context) {
-                            if (_isInitialLoading && _bookings.isEmpty && _orders.isEmpty) {
-                              return NgamSkeletonShimmer.cardList(cardHeight: 112);
-                            }
+    final Widget bodyColumn = Stack(
+      children: [
+        // --- FULL-BLEED SCROLLABLE LIST (flows underneath all 3 Liquid Glass bars) ---
+        Positioned.fill(
+          child: Builder(
+            builder: (context) {
+              if (_isInitialLoading && _bookings.isEmpty && _orders.isEmpty) {
+                return Padding(
+                  padding: EdgeInsets.fromLTRB(16, listTopPadding, 16, 0),
+                  child: NgamSkeletonShimmer.cardList(cardHeight: 112),
+                );
+              }
 
                             final myUid = Supabase.instance.client.auth.currentUser?.id;
 
@@ -821,15 +893,15 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                             return AnimatedSwitcher(
                               duration: const Duration(milliseconds: 250),
                               child: _selectedTab == 0
-                                  ? _buildListView(upcomingList, isDark, isHistory: false)
-                                  : _buildListView(historyList, isDark, isHistory: true),
+                                  ? _buildListView(upcomingList, isDark, isHistory: false, topPadding: listTopPadding)
+                                  : _buildListView(historyList, isDark, isHistory: true, topPadding: listTopPadding),
                             );
                       },
                     ),
                   ),
+                  floatingFilters,
                 ],
-              ),
-            );
+              );
 
     if (widget.isEmbedded) {
       return Center(
@@ -872,27 +944,23 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 8),
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
           decoration: BoxDecoration(
             color: selected
                 ? const Color(0xFF2196F3)
-                : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04)),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected
-                  ? const Color(0xFF2196F3)
-                  : (isDark ? Colors.white10 : Colors.black.withValues(alpha: 0.06)),
-            ),
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(50.0),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               HugeIcon(
                 icon: icon,
-                size: 14,
+                size: 13,
                 color: selected ? Colors.white : (isDark ? Colors.white60 : Colors.black54),
               ),
-              const SizedBox(width: 5),
+              const SizedBox(width: 4),
               Flexible(
                 child: Text(
                   label,
@@ -929,15 +997,15 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
             children: [
               if (icon != null) ...[
                 icon is IconData
-                    ? Icon(icon, size: 16, color: textColor)
-                    : HugeIcon(icon: icon, size: 16, color: textColor),
-                const SizedBox(width: 7),
+                    ? Icon(icon, size: 14, color: textColor)
+                    : HugeIcon(icon: icon, size: 14, color: textColor),
+                const SizedBox(width: 5),
               ],
               AnimatedDefaultTextStyle(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 12,
                   fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                   color: textColor,
                 ),
@@ -950,7 +1018,12 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
     );
   }
 
-  Widget _buildListView(List<Map<String, dynamic>> items, bool isDark, {required bool isHistory}) {
+  Widget _buildListView(
+    List<Map<String, dynamic>> items,
+    bool isDark, {
+    required bool isHistory,
+    double topPadding = 0.0,
+  }) {
     if (items.isEmpty) {
       final emptyText = isHistory
           ? 'my_bookings.empty_history'.tr()
@@ -1004,9 +1077,10 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
 
     return RefreshIndicator(
       color: const Color(0xFF2196F3),
+      edgeOffset: topPadding,
       onRefresh: () => _refreshAll(silent: true),
       child: ListView.builder(
-        padding: EdgeInsets.only(bottom: widget.isEmbedded ? 112 : 24),
+        padding: EdgeInsets.fromLTRB(16, topPadding, 16, widget.isEmbedded ? 112 : 24),
         physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
         itemCount: items.length,
         itemBuilder: (context, index) {

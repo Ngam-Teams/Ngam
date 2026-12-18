@@ -1,6 +1,6 @@
 {
-  "version": "1.0.373",
-  "build_number": 346,
-  "released_at": "2026-12-17T18:57:06Z",
-  "changelog": "Tiket awam (/t/<token>) kini guna FloatingTopBar glass Ngam & auto-redirect pemilik yang log masuk terus ke halaman tiket penuh."
+  "version": "1.0.374",
+  "build_number": 347,
+  "released_at": "2026-12-18T06:51:11Z",
+  "changelog": "Bar Aktiviti & penapis tempahan kini lebih nipis (compact) dengan kesan Liquid Glass terapung dan kad tempahan skrol di bawahnya."
 }
