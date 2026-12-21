@@ -1,6 +1,6 @@
 {
-  "version": "1.0.380",
-  "build_number": 353,
-  "released_at": "2026-12-18T19:13:00Z",
-  "changelog": "Betulkan warna bar status (status bar) PWA Chrome supaya sentiasa sepadan dengan Mod Gelap/Terang aplikasi di bawah build --wasm."
+  "version": "1.0.381",
+  "build_number": 354,
+  "released_at": "2026-12-21T03:59:16Z",
+  "changelog": "Tambah skrip pembersihan pra-pelancaran & STAGING_FULL_BOOTSTRAP.sql (audit 100% semua 4 repo)."
 }
