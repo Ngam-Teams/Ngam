@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - staging
       - dev
   workflow_dispatch:
 
@@ -27,7 +28,15 @@ jobs:
 
       - name: Configure Environment (.env)
         run: |
-          if [ -n "${{ secrets.ENV_FILE }}" ]; then
+          if [ "${{ github.ref_name }}" = "staging" ]; then
+            if [ -n "${{ secrets.STAGING_ENV_FILE }}" ]; then
+              echo "${{ secrets.STAGING_ENV_FILE }}" > .env
+            else
+              echo "SUPABASE_URL=${{ secrets.STAGING_SUPABASE_URL }}" > .env
+              echo "SUPABASE_ANON_KEY=${{ secrets.STAGING_SUPABASE_ANON_KEY }}" >> .env
+              echo "GOOGLE_WEB_CLIENT_ID=465252435780-kjcjvctogj5f2r014c4ggq2gpc5u28d2.apps.googleusercontent.com" >> .env
+            fi
+          elif [ -n "${{ secrets.ENV_FILE }}" ]; then
             echo "${{ secrets.ENV_FILE }}" > .env
           elif [ ! -f .env ]; then
             echo "SUPABASE_URL=https://rsueaoglsdxhzpupjljd.supabase.co" > .env

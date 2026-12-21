@@ -1,6 +1,6 @@
 {
-  "version": "1.0.383",
-  "build_number": 356,
-  "released_at": "2026-12-21T04:21:11Z",
-  "changelog": "Pecahkan STAGING_FULL_BOOTSTRAP.sql kepada 6 bahagian kecil (<90KB setiap satu) supaya muat had Supabase SQL Editor."
+  "version": "1.0.384",
+  "build_number": 357,
+  "released_at": "2026-12-21T05:34:29Z",
+  "changelog": "Sokongan deploy branch staging ke Cloudflare Pages dengan pembolehubah persekitaran Ngam Staging."
 }
