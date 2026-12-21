@@ -321,13 +321,6 @@
       0%, 100% { transform: scale(1); opacity: 0.95; }
       50% { transform: scale(1.04); opacity: 1; filter: drop-shadow(0 0 16px rgba(33, 150, 243, 0.45)); }
     }
-      /* Sembunyikan #ngam-splash jika dibuka sebagai PWA Standalone di Android/iOS */
-    /* Chrome WebAPK sudah ada native OS splash screen sendiri, elak duplicate splash */
-    @media (display-mode: standalone), (display-mode: fullscreen), (display-mode: minimal-ui) {
-      #ngam-splash {
-        display: none !important;
-      }
-    }
     /* Sekat menu tekan-lama (long-press) & muat turun video/audio pelayar */
     html, body {
       -webkit-touch-callout: none !important;
@@ -345,18 +338,6 @@
       overflow: hidden !important;
     }
   </style>
-  <script>
-    (function() {
-      var isStandalone = window.matchMedia('(display-mode: standalone)').matches ||
-                         window.navigator.standalone === true ||
-                         document.referrer.includes('android-app://');
-      if (isStandalone) {
-        var style = document.createElement('style');
-        style.textContent = '#ngam-splash { display: none !important; }';
-        document.head.appendChild(style);
-      }
-    })();
-  </script>
   <script>
     // Ngam Web/PWA Media & Context-Menu Protection Shield
     // Blocks Chrome long-press Download/PiP/Copy-Frame menu on <video>, right-click, and inspect shortcuts.

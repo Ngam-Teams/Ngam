@@ -1,6 +1,6 @@
 {
-  "version": "1.0.387",
-  "build_number": 360,
-  "released_at": "2026-12-21T13:04:27Z",
-  "changelog": "Betulkan query Laman Utama (buang kolum trading_name/address yang tiada & naikkan timeout 15s) supaya kad sentiasa keluar di iPad & telefon baharu."
+  "version": "1.0.388",
+  "build_number": 361,
+  "released_at": "2026-12-21T13:49:11Z",
+  "changelog": "Kekalkan splash screen logo Ngam berdenyut sehingga UI pertama siap dimuat di mod PWA supaya tiada lagi skrin kosong (blank) semasa buka app."
 }
