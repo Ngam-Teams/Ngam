@@ -87,6 +87,28 @@ class R2StorageService {
     throw Exception('Gagal memuat naik fail media ke storan awan.');
   }
 
+  /// Padam satu fail media daripada Cloudflare R2 (selamat jika bukan URL R2 / gagal rangkaian).
+  Future<void> deleteMedia(String url) => deleteMediaBatch([url]);
+
+  /// Padam sekumpulan fail media daripada Cloudflare R2 secara senyap melalui `r2-presign`.
+  Future<void> deleteMediaBatch(Iterable<String> urls) async {
+    final cleanUrls = urls
+        .map((u) => u.trim())
+        .where((u) => u.startsWith('http://') || u.startsWith('https://'))
+        .toSet()
+        .toList();
+    if (cleanUrls.isEmpty) return;
+
+    try {
+      await Supabase.instance.client.functions.invoke(
+        'r2-presign',
+        body: {'action': 'delete', 'urls': cleanUrls},
+      );
+    } catch (e) {
+      debugPrint('[R2StorageService] R2 deleteMediaBatch gagal ($e)');
+    }
+  }
+
   static String _ext(String fileName, String mimeType) {
     if (fileName.contains('.')) {
       final e = fileName.split('.').last.toLowerCase();

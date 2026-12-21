@@ -1,6 +1,6 @@
 {
-  "version": "1.0.388",
-  "build_number": 361,
-  "released_at": "2026-12-21T13:49:11Z",
-  "changelog": "Kekalkan splash screen logo Ngam berdenyut sehingga UI pertama siap dimuat di mod PWA supaya tiada lagi skrin kosong (blank) semasa buka app."
+  "version": "1.0.389",
+  "build_number": 362,
+  "released_at": "2026-12-21T15:25:58Z",
+  "changelog": "Tambah sokongan pemadaman fail automatik di Cloudflare R2 (r2-presign DELETE + R2StorageService.deleteMediaBatch)."
 }
