@@ -4,7 +4,7 @@
 -- Fail   : STAGING_FULL_BOOTSTRAP.sql
 -- Jumlah : 58 fail migrasi + Gap-Fill Patch (100% kod 4 repo)
 -- ==============================================================================
-
+SET search_path = public, extensions;
 
 -- >>> START: Ngam/supabase/migrations/ngam_database.sql <<<
 -- =========================================================================================
@@ -39,14 +39,17 @@ DO $$ BEGIN
   DROP POLICY IF EXISTS "Super admins all access user_roles" ON public.user_roles;
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
+DROP POLICY IF EXISTS "Users read own role" ON public.user_roles;
 CREATE POLICY "Users read own role"
   ON public.user_roles FOR SELECT TO authenticated
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users insert own role" ON public.user_roles;
 CREATE POLICY "Users insert own role"
   ON public.user_roles FOR INSERT TO authenticated
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Super admins all access user_roles" ON public.user_roles;
 CREATE POLICY "Super admins all access user_roles"
   ON public.user_roles FOR ALL TO authenticated
   USING (EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = auth.uid() AND ur.role = 'super_admin'));
@@ -80,15 +83,19 @@ DO $$ BEGIN
   DROP POLICY IF EXISTS "Users can delete their own profile" ON public.users;
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
+DROP POLICY IF EXISTS "Users can be viewed by anyone" ON public.users;
 CREATE POLICY "Users can be viewed by anyone" 
   ON public.users FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Users can insert their own profile" ON public.users;
 CREATE POLICY "Users can insert their own profile" 
   ON public.users FOR INSERT WITH CHECK (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can update their own profile" ON public.users;
 CREATE POLICY "Users can update their own profile" 
   ON public.users FOR UPDATE USING (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Users can delete their own profile" ON public.users;
 CREATE POLICY "Users can delete their own profile" 
   ON public.users FOR DELETE USING (auth.uid() = id);
 
@@ -136,18 +143,94 @@ DO $$ BEGIN
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
 -- Anyone (customers in Ngam) can view active businesses on the explore map
+DROP POLICY IF EXISTS "Public can view active businesses" ON public.businesses;
 CREATE POLICY "Public can view active businesses"
   ON public.businesses FOR SELECT 
   USING (status != 'suspended' OR auth.uid() = owner_user_id);
 
+DROP POLICY IF EXISTS "Owners manage own business" ON public.businesses;
 CREATE POLICY "Owners manage own business"
   ON public.businesses FOR ALL TO authenticated
   USING (auth.uid() = owner_user_id)
   WITH CHECK (auth.uid() = owner_user_id);
 
+DROP POLICY IF EXISTS "Super admins manage all businesses" ON public.businesses;
 CREATE POLICY "Super admins manage all businesses"
   ON public.businesses FOR ALL TO authenticated
   USING (EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = auth.uid() AND ur.role = 'super_admin'));
+
+-- 2.1b Pre-create team_members & core authorization helpers before downstream FKs/policies
+CREATE TABLE IF NOT EXISTS public.team_members (
+  id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  business_id   UUID NOT NULL REFERENCES public.businesses(id) ON DELETE CASCADE,
+  user_id       UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  staff_code    TEXT NOT NULL,
+  name          TEXT NOT NULL,
+  email         TEXT NOT NULL,
+  phone         TEXT,
+  department    TEXT NOT NULL DEFAULT 'General',
+  designation   TEXT NOT NULL DEFAULT 'Staff',
+  role          TEXT NOT NULL DEFAULT 'staff' CHECK (role IN ('tenant_admin', 'staff', 'manager', 'cashier')),
+  reporting_to  TEXT,
+  office_base   TEXT,
+  joined_date   DATE NOT NULL DEFAULT CURRENT_DATE,
+  status        TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending_invite', 'inactive')),
+  created_at    TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE OR REPLACE FUNCTION public.is_super_admin()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.user_roles ur
+    WHERE ur.user_id = auth.uid() AND ur.role = 'super_admin'
+  ) OR EXISTS (
+    SELECT 1 FROM public.users u
+    WHERE u.id = auth.uid() AND u.role = 'admin'
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_business_owner(p_business_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.businesses b
+    WHERE b.id = p_business_id AND b.owner_user_id = auth.uid()
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_business_owner_or_staff(p_business_id UUID)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.businesses b
+    WHERE b.id = p_business_id AND b.owner_user_id = auth.uid()
+  ) OR EXISTS (
+    SELECT 1 FROM public.team_members tm
+    WHERE tm.business_id = p_business_id
+      AND tm.user_id = auth.uid()
+      AND tm.status != 'inactive'
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.is_super_admin() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_super_admin() TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.is_business_owner(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_business_owner(UUID) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.is_business_owner_or_staff(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_business_owner_or_staff(UUID) TO authenticated, service_role;
 
 -- 2.2 Business Compliance & Banking (Super Admin / Owner Only)
 CREATE TABLE IF NOT EXISTS public.business_compliance (
@@ -162,6 +245,7 @@ CREATE TABLE IF NOT EXISTS public.business_compliance (
 
 ALTER TABLE public.business_compliance ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Compliance owner and admin access" ON public.business_compliance;
 CREATE POLICY "Compliance owner and admin access"
   ON public.business_compliance FOR ALL TO authenticated
   USING (
@@ -180,9 +264,11 @@ CREATE TABLE IF NOT EXISTS public.business_settings (
 
 ALTER TABLE public.business_settings ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Settings public view" ON public.business_settings;
 CREATE POLICY "Settings public view"
   ON public.business_settings FOR SELECT USING (true);
 
+DROP POLICY IF EXISTS "Settings owner and admin access" ON public.business_settings;
 CREATE POLICY "Settings owner and admin access"
   ON public.business_settings FOR ALL TO authenticated
   USING (
@@ -270,6 +356,7 @@ CREATE POLICY "Public can view active products"
   ON public.business_products FOR SELECT 
   USING (is_active = true OR EXISTS (SELECT 1 FROM public.businesses b WHERE b.id = business_products.shop_id AND b.owner_user_id = auth.uid()));
 
+DROP POLICY IF EXISTS "Owners manage products" ON public.business_products;
 CREATE POLICY "Owners manage products"
   ON public.business_products FOR ALL TO authenticated
   USING (
@@ -339,6 +426,7 @@ ALTER TABLE public.orders
 
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Orders read policy" ON public.orders;
 CREATE POLICY "Orders read policy"
   ON public.orders FOR SELECT TO authenticated
   USING (
@@ -348,6 +436,7 @@ CREATE POLICY "Orders read policy"
     EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = auth.uid() AND ur.role = 'super_admin')
   );
 
+DROP POLICY IF EXISTS "Orders insert policy" ON public.orders;
 CREATE POLICY "Orders insert policy"
   ON public.orders FOR INSERT TO authenticated
   WITH CHECK (
@@ -355,6 +444,7 @@ CREATE POLICY "Orders insert policy"
     EXISTS (SELECT 1 FROM public.businesses b WHERE b.id = orders.business_id AND b.owner_user_id = auth.uid())
   );
 
+DROP POLICY IF EXISTS "Orders update policy" ON public.orders;
 CREATE POLICY "Orders update policy"
   ON public.orders FOR UPDATE TO authenticated
   USING (
@@ -375,10 +465,12 @@ CREATE TABLE IF NOT EXISTS public.order_items (
 
 ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Order items read" ON public.order_items;
 CREATE POLICY "Order items read"
   ON public.order_items FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.orders o WHERE o.id = order_items.order_id AND (o.owner_user_id = auth.uid() OR o.customer_id = auth.uid())));
 
+DROP POLICY IF EXISTS "Order items insert" ON public.order_items;
 CREATE POLICY "Order items insert"
   ON public.order_items FOR INSERT TO authenticated
   WITH CHECK (EXISTS (SELECT 1 FROM public.orders o WHERE o.id = order_items.order_id AND (o.owner_user_id = auth.uid() OR o.customer_id = auth.uid())));
@@ -412,14 +504,17 @@ DO $$ BEGIN
   DROP POLICY IF EXISTS "Queue tickets management" ON public.queue_tickets;
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
+DROP POLICY IF EXISTS "Queue tickets public select" ON public.queue_tickets;
 CREATE POLICY "Queue tickets public select"
   ON public.queue_tickets FOR SELECT
   USING (true);
 
+DROP POLICY IF EXISTS "Queue tickets public insert" ON public.queue_tickets;
 CREATE POLICY "Queue tickets public insert"
   ON public.queue_tickets FOR INSERT
   WITH CHECK (true);
 
+DROP POLICY IF EXISTS "Queue tickets management" ON public.queue_tickets;
 CREATE POLICY "Queue tickets management"
   ON public.queue_tickets FOR ALL TO authenticated
   USING (
@@ -442,10 +537,12 @@ CREATE TABLE IF NOT EXISTS public.loyalty_programs (
 
 ALTER TABLE public.loyalty_programs ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Loyalty programs public read" ON public.loyalty_programs;
 CREATE POLICY "Loyalty programs public read"
   ON public.loyalty_programs FOR SELECT
   USING (true);
 
+DROP POLICY IF EXISTS "Loyalty programs management" ON public.loyalty_programs;
 CREATE POLICY "Loyalty programs management"
   ON public.loyalty_programs FOR ALL TO authenticated
   USING (
@@ -468,10 +565,12 @@ CREATE TABLE IF NOT EXISTS public.customer_loyalty_cards (
 
 ALTER TABLE public.customer_loyalty_cards ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Customer loyalty cards public read" ON public.customer_loyalty_cards;
 CREATE POLICY "Customer loyalty cards public read"
   ON public.customer_loyalty_cards FOR SELECT
   USING (true);
 
+DROP POLICY IF EXISTS "Customer loyalty cards management" ON public.customer_loyalty_cards;
 CREATE POLICY "Customer loyalty cards management"
   ON public.customer_loyalty_cards FOR ALL TO authenticated
   USING (
@@ -532,6 +631,7 @@ DO $$ BEGIN
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
 -- 1. Read: Staff can read own row or active coworkers, owners/managers can read their business staff
+DROP POLICY IF EXISTS "Team members read" ON public.team_members;
 CREATE POLICY "Team members read"
   ON public.team_members FOR SELECT TO authenticated
   USING (
@@ -543,6 +643,7 @@ CREATE POLICY "Team members read"
   );
 
 -- 2. Owner / Active Tenant Admin / Manager Full Management
+DROP POLICY IF EXISTS "Team members write" ON public.team_members;
 CREATE POLICY "Team members write"
   ON public.team_members FOR ALL TO authenticated
   USING (
@@ -557,6 +658,7 @@ CREATE POLICY "Team members write"
   );
 
 -- 3. Staff Self-Update: Active/pending staff can claim invite or update own non-inactive record safely
+DROP POLICY IF EXISTS "Staff can update own details" ON public.team_members;
 CREATE POLICY "Staff can update own details"
   ON public.team_members FOR UPDATE TO authenticated
   USING (
@@ -727,6 +829,7 @@ CREATE POLICY "Attendance read"
     EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = auth.uid() AND ur.role = 'super_admin')
   );
 
+DROP POLICY IF EXISTS "Attendance write" ON public.staff_attendance;
 CREATE POLICY "Attendance write"
   ON public.staff_attendance FOR ALL TO authenticated
   USING (
@@ -767,6 +870,7 @@ DO $$ BEGIN
   DROP POLICY IF EXISTS "Leaves manager delete" ON public.staff_leaves;
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
+DROP POLICY IF EXISTS "Leaves read" ON public.staff_leaves;
 CREATE POLICY "Leaves read"
   ON public.staff_leaves FOR SELECT TO authenticated
   USING (
@@ -776,6 +880,7 @@ CREATE POLICY "Leaves read"
     EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = auth.uid() AND ur.role = 'super_admin')
   );
 
+DROP POLICY IF EXISTS "Leaves staff insert" ON public.staff_leaves;
 CREATE POLICY "Leaves staff insert"
   ON public.staff_leaves FOR INSERT TO authenticated
   WITH CHECK (
@@ -784,6 +889,7 @@ CREATE POLICY "Leaves staff insert"
     public.is_active_staff_of(staff_leaves.business_id, ARRAY['tenant_admin', 'manager'])
   );
 
+DROP POLICY IF EXISTS "Leaves manager manage" ON public.staff_leaves;
 CREATE POLICY "Leaves manager manage"
   ON public.staff_leaves FOR UPDATE TO authenticated
   USING (
@@ -792,6 +898,7 @@ CREATE POLICY "Leaves manager manage"
     EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = auth.uid() AND ur.role = 'super_admin')
   );
 
+DROP POLICY IF EXISTS "Leaves manager delete" ON public.staff_leaves;
 CREATE POLICY "Leaves manager delete"
   ON public.staff_leaves FOR DELETE TO authenticated
   USING (
@@ -829,6 +936,7 @@ CREATE POLICY "Announcements read"
     EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = auth.uid() AND ur.role = 'super_admin')
   );
 
+DROP POLICY IF EXISTS "Announcements write" ON public.business_announcements;
 CREATE POLICY "Announcements write"
   ON public.business_announcements FOR ALL TO authenticated
   USING (
@@ -875,6 +983,7 @@ CREATE POLICY "Staff payroll settings read"
     EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = auth.uid() AND ur.role = 'super_admin')
   );
 
+DROP POLICY IF EXISTS "Staff payroll settings write" ON public.staff_payroll_settings;
 CREATE POLICY "Staff payroll settings write"
   ON public.staff_payroll_settings FOR ALL TO authenticated
   USING (
@@ -917,6 +1026,7 @@ CREATE POLICY "Monthly payrolls read"
     EXISTS (SELECT 1 FROM public.user_roles ur WHERE ur.user_id = auth.uid() AND ur.role = 'super_admin')
   );
 
+DROP POLICY IF EXISTS "Monthly payrolls write" ON public.monthly_payrolls;
 CREATE POLICY "Monthly payrolls write"
   ON public.monthly_payrolls FOR ALL TO authenticated
   USING (
@@ -969,19 +1079,23 @@ DO $$ BEGIN
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
 -- Allow public read so real-time calendar can see taken slots
+DROP POLICY IF EXISTS "Public can view bookings for slot check" ON public.bookings;
 CREATE POLICY "Public can view bookings for slot check"
   ON public.bookings FOR SELECT USING (true);
 
 -- Allow authenticated users to insert a hold
+DROP POLICY IF EXISTS "Users can insert booking hold" ON public.bookings;
 CREATE POLICY "Users can insert booking hold"
   ON public.bookings FOR INSERT TO authenticated WITH CHECK (true);
 
 -- Customers can update/cancel their own bookings
+DROP POLICY IF EXISTS "Users can update own booking" ON public.bookings;
 CREATE POLICY "Users can update own booking"
   ON public.bookings FOR UPDATE TO authenticated
   USING (customer_id = auth.uid() OR (booking_metadata->>'customer_auth_id')::TEXT = auth.uid()::TEXT);
 
 -- Business owners & active team members can manage all bookings for their business
+DROP POLICY IF EXISTS "Business owners can view and manage their bookings" ON public.bookings;
 CREATE POLICY "Business owners can view and manage their bookings"
   ON public.bookings FOR ALL TO authenticated
   USING (
@@ -1012,10 +1126,12 @@ CREATE TABLE IF NOT EXISTS public.wallet_transactions (
 
 ALTER TABLE public.wallet_transactions ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users read own wallet transactions" ON public.wallet_transactions;
 CREATE POLICY "Users read own wallet transactions"
   ON public.wallet_transactions FOR SELECT TO authenticated
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "Users insert own wallet transactions" ON public.wallet_transactions;
 CREATE POLICY "Users insert own wallet transactions"
   ON public.wallet_transactions FOR INSERT TO authenticated
   WITH CHECK (auth.uid() = user_id);
@@ -1036,6 +1152,7 @@ CREATE TABLE IF NOT EXISTS public.payment_methods (
 
 ALTER TABLE public.payment_methods ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users manage own payment methods" ON public.payment_methods;
 CREATE POLICY "Users manage own payment methods"
   ON public.payment_methods FOR ALL TO authenticated
   USING (auth.uid() = user_id)
@@ -1064,6 +1181,7 @@ CREATE TABLE IF NOT EXISTS public.business_platform_transactions (
 ALTER TABLE public.business_platform_transactions ADD COLUMN IF NOT EXISTS booking_id UUID REFERENCES public.bookings(id) ON DELETE SET NULL;
 ALTER TABLE public.business_platform_transactions ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Platform transactions read" ON public.business_platform_transactions;
 CREATE POLICY "Platform transactions read"
   ON public.business_platform_transactions FOR SELECT TO authenticated
   USING (
@@ -1097,6 +1215,7 @@ EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
 ALTER TABLE public.billing_invoices ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Invoices read and manage" ON public.billing_invoices;
 CREATE POLICY "Invoices read and manage"
   ON public.billing_invoices FOR ALL TO authenticated
   USING (
@@ -1123,14 +1242,17 @@ CREATE TABLE IF NOT EXISTS public.conversations (
 
 ALTER TABLE public.conversations ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users view own conversations" ON public.conversations;
 CREATE POLICY "Users view own conversations"
   ON public.conversations FOR SELECT TO authenticated
   USING (auth.uid() = user1_id OR auth.uid() = user2_id);
 
+DROP POLICY IF EXISTS "Users insert own conversations" ON public.conversations;
 CREATE POLICY "Users insert own conversations"
   ON public.conversations FOR INSERT TO authenticated
   WITH CHECK (auth.uid() = user1_id OR auth.uid() = user2_id);
 
+DROP POLICY IF EXISTS "Users update own conversations" ON public.conversations;
 CREATE POLICY "Users update own conversations"
   ON public.conversations FOR UPDATE TO authenticated
   USING (auth.uid() = user1_id OR auth.uid() = user2_id);
@@ -1152,10 +1274,12 @@ CREATE TABLE IF NOT EXISTS public.messages (
 
 ALTER TABLE public.messages ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Users view messages in own conversations" ON public.messages;
 CREATE POLICY "Users view messages in own conversations"
   ON public.messages FOR SELECT TO authenticated
   USING (EXISTS (SELECT 1 FROM public.conversations c WHERE c.id = messages.conversation_id AND (c.user1_id = auth.uid() OR c.user2_id = auth.uid())));
 
+DROP POLICY IF EXISTS "Users insert messages in own conversations" ON public.messages;
 CREATE POLICY "Users insert messages in own conversations"
   ON public.messages FOR INSERT TO authenticated
   WITH CHECK (auth.uid() = sender_id AND EXISTS (SELECT 1 FROM public.conversations c WHERE c.id = messages.conversation_id AND (c.user1_id = auth.uid() OR c.user2_id = auth.uid())));
@@ -1384,14 +1508,17 @@ DO $$ BEGIN
   DROP POLICY IF EXISTS "Business owners and managers can insert notifications" ON public.notifications;
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
+DROP POLICY IF EXISTS "Users can view own notifications" ON public.notifications;
 CREATE POLICY "Users can view own notifications"
   ON public.notifications FOR SELECT TO authenticated
   USING (user_id = auth.uid());
 
+DROP POLICY IF EXISTS "Users can update own notifications" ON public.notifications;
 CREATE POLICY "Users can update own notifications"
   ON public.notifications FOR UPDATE TO authenticated
   USING (user_id = auth.uid());
 
+DROP POLICY IF EXISTS "Business owners and managers can insert notifications" ON public.notifications;
 CREATE POLICY "Business owners and managers can insert notifications"
   ON public.notifications FOR INSERT TO authenticated
   WITH CHECK (
@@ -1933,6 +2060,7 @@ CREATE POLICY "Feed posts public read published"
   USING (status = 'published');
 
 -- Polisi 2: Peniaga & staf kedai boleh baca semua pos kedai sendiri (termasuk draft & unlisted)
+DROP POLICY IF EXISTS "Feed posts owner read own" ON public.feed_posts;
 CREATE POLICY "Feed posts owner read own"
   ON public.feed_posts FOR SELECT TO authenticated
   USING (
@@ -2015,6 +2143,7 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.increment_feed_post_views(UUID) TO anon, authenticated;
 
+DROP FUNCTION IF EXISTS public.toggle_feed_post_like(UUID, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.toggle_feed_post_like(p_post_id UUID, p_increment BOOLEAN)
 RETURNS void
 LANGUAGE plpgsql
@@ -2687,6 +2816,7 @@ DO $$ BEGIN
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
 -- 1. Pelanggan boleh lihat produk aktif; Pemilik/staf boleh lihat semua produk kedai mereka
+DROP POLICY IF EXISTS "Products select policy" ON public.business_products;
 CREATE POLICY "Products select policy"
   ON public.business_products FOR SELECT
   USING (
@@ -2697,6 +2827,7 @@ CREATE POLICY "Products select policy"
   );
 
 -- 2. HANYA Pemilik Kedai atau Pengurus/Super Admin boleh cipta produk
+DROP POLICY IF EXISTS "Products insert policy" ON public.business_products;
 CREATE POLICY "Products insert policy"
   ON public.business_products FOR INSERT TO authenticated
   WITH CHECK (
@@ -2706,6 +2837,7 @@ CREATE POLICY "Products insert policy"
   );
 
 -- 3. HANYA Pemilik Kedai atau Pengurus/Super Admin boleh kemaskini produk kedai mereka sendiri
+DROP POLICY IF EXISTS "Products update policy" ON public.business_products;
 CREATE POLICY "Products update policy"
   ON public.business_products FOR UPDATE TO authenticated
   USING (
@@ -2720,6 +2852,7 @@ CREATE POLICY "Products update policy"
   );
 
 -- 4. HANYA Pemilik Kedai atau Pengurus/Super Admin boleh padam produk kedai mereka sendiri
+DROP POLICY IF EXISTS "Products delete policy" ON public.business_products;
 CREATE POLICY "Products delete policy"
   ON public.business_products FOR DELETE TO authenticated
   USING (
@@ -3596,6 +3729,7 @@ CREATE TRIGGER trg_guard_order_financial_integrity
 
 DROP FUNCTION IF EXISTS public.calculate_and_lock_order_for_chip(UUID, TEXT);
 
+DROP FUNCTION IF EXISTS public.calculate_and_lock_order_for_chip(TEXT, TEXT);
 CREATE OR REPLACE FUNCTION public.calculate_and_lock_order_for_chip(
   p_order_id TEXT,
   p_payment_channel TEXT DEFAULT 'fpx' -- 'fpx', 'duitnow_qr', 'card'
@@ -4139,6 +4273,7 @@ NOTIFY pgrst, 'reload schema';
 --              are never accessed when an order UUID is processed.
 -- =========================================================================================
 -- [bootstrap] stripped top-level BEGIN;
+DROP FUNCTION IF EXISTS public.calculate_and_lock_order_for_chip(TEXT, TEXT);
 DROP FUNCTION IF EXISTS public.calculate_and_lock_order_for_chip(TEXT, TEXT);
 CREATE OR REPLACE FUNCTION public.calculate_and_lock_order_for_chip(
   p_order_id TEXT,
@@ -4897,6 +5032,7 @@ DO $$ BEGIN
   DROP POLICY IF EXISTS "Participants and business staff can update messages read state" ON public.messages;
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
+DROP POLICY IF EXISTS "Business staff can view business conversations" ON public.conversations;
 CREATE POLICY "Business staff can view business conversations"
   ON public.conversations FOR SELECT TO authenticated
   USING (
@@ -4904,6 +5040,7 @@ CREATE POLICY "Business staff can view business conversations"
     AND public.is_active_staff_of(business_id)
   );
 
+DROP POLICY IF EXISTS "Business staff can insert business conversations" ON public.conversations;
 CREATE POLICY "Business staff can insert business conversations"
   ON public.conversations FOR INSERT TO authenticated
   WITH CHECK (
@@ -4911,6 +5048,7 @@ CREATE POLICY "Business staff can insert business conversations"
     AND public.is_active_staff_of(business_id)
   );
 
+DROP POLICY IF EXISTS "Business staff can update business conversations" ON public.conversations;
 CREATE POLICY "Business staff can update business conversations"
   ON public.conversations FOR UPDATE TO authenticated
   USING (
@@ -4922,6 +5060,7 @@ CREATE POLICY "Business staff can update business conversations"
     AND public.is_active_staff_of(business_id)
   );
 
+DROP POLICY IF EXISTS "Business staff can view business messages" ON public.messages;
 CREATE POLICY "Business staff can view business messages"
   ON public.messages FOR SELECT TO authenticated
   USING (
@@ -4933,6 +5072,7 @@ CREATE POLICY "Business staff can view business messages"
     )
   );
 
+DROP POLICY IF EXISTS "Business staff can insert business messages" ON public.messages;
 CREATE POLICY "Business staff can insert business messages"
   ON public.messages FOR INSERT TO authenticated
   WITH CHECK (
@@ -4945,6 +5085,7 @@ CREATE POLICY "Business staff can insert business messages"
     )
   );
 
+DROP POLICY IF EXISTS "Participants and business staff can update messages read state" ON public.messages;
 CREATE POLICY "Participants and business staff can update messages read state"
   ON public.messages FOR UPDATE TO authenticated
   USING (
@@ -5438,6 +5579,7 @@ DO $$ BEGIN
   DROP POLICY IF EXISTS "Super admin observe messages" ON public.messages;
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
+DROP POLICY IF EXISTS "Disputes participant & admin select" ON public.disputes;
 CREATE POLICY "Disputes participant & admin select"
   ON public.disputes FOR SELECT TO authenticated
   USING (
@@ -5447,17 +5589,20 @@ CREATE POLICY "Disputes participant & admin select"
     OR public.is_super_admin()
   );
 
+DROP POLICY IF EXISTS "Customer insert own dispute" ON public.disputes;
 CREATE POLICY "Customer insert own dispute"
   ON public.disputes FOR INSERT TO authenticated
   WITH CHECK (
     customer_id = auth.uid()
   );
 
+DROP POLICY IF EXISTS "Customer withdraw own dispute" ON public.disputes;
 CREATE POLICY "Customer withdraw own dispute"
   ON public.disputes FOR UPDATE TO authenticated
   USING (customer_id = auth.uid())
   WITH CHECK (customer_id = auth.uid());
 
+DROP POLICY IF EXISTS "Business staff update dispute" ON public.disputes;
 CREATE POLICY "Business staff update dispute"
   ON public.disputes FOR UPDATE TO authenticated
   USING (
@@ -5469,11 +5614,13 @@ CREATE POLICY "Business staff update dispute"
     OR EXISTS (SELECT 1 FROM public.businesses b WHERE b.id = business_id AND b.owner_user_id = auth.uid())
   );
 
+DROP POLICY IF EXISTS "Super admin manage all disputes" ON public.disputes;
 CREATE POLICY "Super admin manage all disputes"
   ON public.disputes FOR ALL TO authenticated
   USING (public.is_super_admin())
   WITH CHECK (public.is_super_admin());
 
+DROP POLICY IF EXISTS "Dispute messages participant & admin select" ON public.dispute_messages;
 CREATE POLICY "Dispute messages participant & admin select"
   ON public.dispute_messages FOR SELECT TO authenticated
   USING (
@@ -5489,6 +5636,7 @@ CREATE POLICY "Dispute messages participant & admin select"
     )
   );
 
+DROP POLICY IF EXISTS "Dispute messages participant insert" ON public.dispute_messages;
 CREATE POLICY "Dispute messages participant insert"
   ON public.dispute_messages FOR INSERT TO authenticated
   WITH CHECK (
@@ -5505,10 +5653,12 @@ CREATE POLICY "Dispute messages participant insert"
   );
 
 -- Observer Mode: Allow Super Admin to inspect original Customer <-> Business chats
+DROP POLICY IF EXISTS "Super admin observe conversations" ON public.conversations;
 CREATE POLICY "Super admin observe conversations"
   ON public.conversations FOR SELECT TO authenticated
   USING (public.is_super_admin());
 
+DROP POLICY IF EXISTS "Super admin observe messages" ON public.messages;
 CREATE POLICY "Super admin observe messages"
   ON public.messages FOR SELECT TO authenticated
   USING (public.is_super_admin());
@@ -6316,6 +6466,7 @@ DO $$ BEGIN
 EXCEPTION WHEN OTHERS THEN NULL; END $$;
 
 -- 1. Reporter, active staff of the business, and super_admins can SELECT
+DROP POLICY IF EXISTS "Users can view own support tickets" ON public.support_tickets;
 CREATE POLICY "Users can view own support tickets"
   ON public.support_tickets FOR SELECT TO authenticated
   USING (
@@ -6342,6 +6493,7 @@ CREATE POLICY "Users can view own support tickets"
   );
 
 -- 2. Authenticated users can INSERT their own tickets
+DROP POLICY IF EXISTS "Authenticated users can submit support tickets" ON public.support_tickets;
 CREATE POLICY "Authenticated users can submit support tickets"
   ON public.support_tickets FOR INSERT TO authenticated
   WITH CHECK (
@@ -6349,6 +6501,7 @@ CREATE POLICY "Authenticated users can submit support tickets"
   );
 
 -- 3. Guests (pre-login / unsigned) can INSERT anonymous tickets with contact info
+DROP POLICY IF EXISTS "Guests can submit anonymous support tickets" ON public.support_tickets;
 CREATE POLICY "Guests can submit anonymous support tickets"
   ON public.support_tickets FOR INSERT TO anon
   WITH CHECK (
@@ -6356,6 +6509,7 @@ CREATE POLICY "Guests can submit anonymous support tickets"
   );
 
 -- 4. Super Admins have full control (SELECT, INSERT, UPDATE, DELETE)
+DROP POLICY IF EXISTS "Super admins manage all support tickets" ON public.support_tickets;
 CREATE POLICY "Super admins manage all support tickets"
   ON public.support_tickets FOR ALL TO authenticated
   USING (
@@ -7236,6 +7390,7 @@ CREATE POLICY "Business integrations owner and staff read"
     )
   );
 
+DROP POLICY IF EXISTS "Business integrations owner and staff write" ON public.business_integrations;
 CREATE POLICY "Business integrations owner and staff write"
   ON public.business_integrations FOR ALL TO authenticated
   USING (
@@ -7324,6 +7479,7 @@ CREATE POLICY "Order shipments read policy"
     )
   );
 
+DROP POLICY IF EXISTS "Order shipments write policy" ON public.order_shipments;
 CREATE POLICY "Order shipments write policy"
   ON public.order_shipments FOR ALL TO authenticated
   USING (
@@ -7494,18 +7650,21 @@ DROP POLICY IF EXISTS "Users can delete own comments" ON public.feed_comments;
 DROP POLICY IF EXISTS "Enable read access for all users" ON public.feed_comments;
 DROP POLICY IF EXISTS "Enable insert for authenticated users only" ON public.feed_comments;
 
+DROP POLICY IF EXISTS "feed_comments_select_all" ON public.feed_comments;
 CREATE POLICY "feed_comments_select_all"
   ON public.feed_comments
   FOR SELECT
   TO anon, authenticated
   USING (TRUE);
 
+DROP POLICY IF EXISTS "feed_comments_insert_auth" ON public.feed_comments;
 CREATE POLICY "feed_comments_insert_auth"
   ON public.feed_comments
   FOR INSERT
   TO authenticated
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "feed_comments_update_author" ON public.feed_comments;
 CREATE POLICY "feed_comments_update_author"
   ON public.feed_comments
   FOR UPDATE
@@ -7513,6 +7672,7 @@ CREATE POLICY "feed_comments_update_author"
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "feed_comments_delete_author_or_owner" ON public.feed_comments;
 CREATE POLICY "feed_comments_delete_author_or_owner"
   ON public.feed_comments
   FOR DELETE
@@ -8145,6 +8305,7 @@ ALTER TABLE public.orders
 
 DROP FUNCTION IF EXISTS public.calculate_and_lock_order_for_chip(TEXT, TEXT);
 
+DROP FUNCTION IF EXISTS public.calculate_and_lock_order_for_chip(TEXT, TEXT);
 CREATE OR REPLACE FUNCTION public.calculate_and_lock_order_for_chip(
   p_order_id TEXT,
   p_payment_channel TEXT
@@ -8916,6 +9077,7 @@ GRANT SELECT, INSERT, DELETE ON public.feed_post_saves TO authenticated;
 
 -- 4. RPC: Deduplicated per-user Like toggle
 DROP FUNCTION IF EXISTS public.toggle_feed_post_like(uuid, boolean);
+DROP FUNCTION IF EXISTS public.toggle_feed_post_like(UUID, BOOLEAN);
 CREATE OR REPLACE FUNCTION public.toggle_feed_post_like(
   p_post_id   UUID,
   p_increment BOOLEAN
@@ -9506,18 +9668,21 @@ DROP POLICY IF EXISTS "user_personalization_insert_own" ON public.user_personali
 DROP POLICY IF EXISTS "user_personalization_update_own" ON public.user_personalization_profiles;
 DROP POLICY IF EXISTS "user_personalization_delete_own" ON public.user_personalization_profiles;
 
+DROP POLICY IF EXISTS "user_personalization_select_own" ON public.user_personalization_profiles;
 CREATE POLICY "user_personalization_select_own"
   ON public.user_personalization_profiles
   FOR SELECT
   TO authenticated
   USING (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "user_personalization_insert_own" ON public.user_personalization_profiles;
 CREATE POLICY "user_personalization_insert_own"
   ON public.user_personalization_profiles
   FOR INSERT
   TO authenticated
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "user_personalization_update_own" ON public.user_personalization_profiles;
 CREATE POLICY "user_personalization_update_own"
   ON public.user_personalization_profiles
   FOR UPDATE
@@ -9525,6 +9690,7 @@ CREATE POLICY "user_personalization_update_own"
   USING (auth.uid() = user_id)
   WITH CHECK (auth.uid() = user_id);
 
+DROP POLICY IF EXISTS "user_personalization_delete_own" ON public.user_personalization_profiles;
 CREATE POLICY "user_personalization_delete_own"
   ON public.user_personalization_profiles
   FOR DELETE
@@ -10562,6 +10728,7 @@ CREATE POLICY "stay secrets owner all"
     )
   );
 
+DROP POLICY IF EXISTS "stay secrets super admin all" ON public.stay_room_secrets;
 CREATE POLICY "stay secrets super admin all"
   ON public.stay_room_secrets
   FOR ALL TO authenticated
@@ -11431,6 +11598,7 @@ REVOKE SELECT ON public.queue_tickets FROM anon;
 GRANT SELECT (id, business_id, ticket_number, status, created_at) ON public.queue_tickets TO anon;
 
 DROP POLICY IF EXISTS "Queue tickets public insert" ON public.queue_tickets;
+DROP POLICY IF EXISTS "Queue tickets authenticated insert" ON public.queue_tickets;
 CREATE POLICY "Queue tickets authenticated insert"
   ON public.queue_tickets FOR INSERT TO authenticated
   WITH CHECK (
@@ -11474,7 +11642,7 @@ BEGIN
   v_token := NULLIF(TRIM(COALESCE(v_meta->>'share_token', '')), '');
 
   IF v_token IS NULL THEN
-    v_token := encode(extensions.gen_random_bytes(12), 'hex');
+    v_token := encode(gen_random_bytes(12), 'hex');
     NEW.booking_metadata := v_meta || jsonb_build_object('share_token', v_token);
   END IF;
 
@@ -11491,7 +11659,7 @@ CREATE TRIGGER trg_bookings_assign_share_token
 -- 2. Backfill existing bookings that do not yet have a share_token
 UPDATE public.bookings
 SET booking_metadata = COALESCE(booking_metadata, '{}'::jsonb)
-  || jsonb_build_object('share_token', encode(extensions.gen_random_bytes(12), 'hex'))
+  || jsonb_build_object('share_token', encode(gen_random_bytes(12), 'hex'))
 WHERE COALESCE(TRIM(booking_metadata->>'share_token'), '') = '';
 
 -- 3. Index for fast O(1) lookup by share_token

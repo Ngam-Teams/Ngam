@@ -30,7 +30,7 @@ BEGIN
   v_token := NULLIF(TRIM(COALESCE(v_meta->>'share_token', '')), '');
 
   IF v_token IS NULL THEN
-    v_token := encode(extensions.gen_random_bytes(12), 'hex');
+    v_token := encode(gen_random_bytes(12), 'hex');
     NEW.booking_metadata := v_meta || jsonb_build_object('share_token', v_token);
   END IF;
 
@@ -47,7 +47,7 @@ CREATE TRIGGER trg_bookings_assign_share_token
 -- 2. Backfill existing bookings that do not yet have a share_token
 UPDATE public.bookings
 SET booking_metadata = COALESCE(booking_metadata, '{}'::jsonb)
-  || jsonb_build_object('share_token', encode(extensions.gen_random_bytes(12), 'hex'))
+  || jsonb_build_object('share_token', encode(gen_random_bytes(12), 'hex'))
 WHERE COALESCE(TRIM(booking_metadata->>'share_token'), '') = '';
 
 -- 3. Index for fast O(1) lookup by share_token

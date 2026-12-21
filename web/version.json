@@ -1,6 +1,6 @@
 {
-  "version": "1.0.381",
-  "build_number": 354,
-  "released_at": "2026-12-21T03:59:16Z",
-  "changelog": "Tambah skrip pembersihan pra-pelancaran & STAGING_FULL_BOOTSTRAP.sql (audit 100% semua 4 repo)."
+  "version": "1.0.382",
+  "build_number": 355,
+  "released_at": "2026-12-21T04:17:50Z",
+  "changelog": "Betulkan turutan jadual team_members, fungsi helper RLS & idempotency STAGING_FULL_BOOTSTRAP.sql (diuji lulus 0 ralat dalam PostgreSQL 15)."
 }
