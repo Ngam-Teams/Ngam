@@ -867,7 +867,8 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             .eq('is_active', true)
             .order('is_featured', ascending: false)
             .order('created_at', ascending: false)
-            .limit(30),
+            .limit(30)
+            .catchError((_) => <dynamic>[]),
         client
             .from('vouchers')
             .select()
@@ -883,7 +884,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         client
             .from('businesses')
             .select(
-              'id, business_name, trading_name, business_industry, business_type, category_group, business_cover_url, business_logo_url, address_line, address',
+              'id, business_name, business_industry, business_type, category_group, business_cover_url, business_logo_url, address_line, business_city, state',
             )
             .eq('status', 'active')
             .limit(120)
@@ -891,7 +892,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         client
             .rpc('get_ready_business_ids')
             .catchError((_) => <dynamic>[]),
-      ]).timeout(const Duration(seconds: 7));
+      ]).timeout(const Duration(seconds: 15));
 
       final rawProducts = results[0] as List;
       final rawVouchers = results[1] as List;
