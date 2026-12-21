@@ -1,6 +1,6 @@
 {
-  "version": "1.0.382",
-  "build_number": 355,
-  "released_at": "2026-12-21T04:17:50Z",
-  "changelog": "Betulkan turutan jadual team_members, fungsi helper RLS & idempotency STAGING_FULL_BOOTSTRAP.sql (diuji lulus 0 ralat dalam PostgreSQL 15)."
+  "version": "1.0.383",
+  "build_number": 356,
+  "released_at": "2026-12-21T04:21:11Z",
+  "changelog": "Pecahkan STAGING_FULL_BOOTSTRAP.sql kepada 6 bahagian kecil (<90KB setiap satu) supaya muat had Supabase SQL Editor."
 }
