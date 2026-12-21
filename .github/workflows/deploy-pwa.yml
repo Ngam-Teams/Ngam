@@ -65,6 +65,15 @@ jobs:
           APP_VER=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | tr -d '[:space:]')
           sed -i "s|flutter_bootstrap\.js?v=[^\"]*|flutter_bootstrap.js?v=${APP_VER}-${{ github.run_id }}|g" build/web/index.html
           sed -i "s|<meta name=\"app-version\" content=\"[^\"]*\">|<meta name=\"app-version\" content=\"${APP_VER}\">|g" build/web/index.html
+          if [ "${{ github.ref_name }}" = "staging" ]; then
+            sed -i 's|<title>[^<]*</title>|<title>[STAGING] Ngam</title>|g' build/web/index.html
+            sed -i 's|</head>|<meta name="robots" content="noindex, nofollow, noarchive, nosnippet"></head>|g' build/web/index.html
+            printf "User-agent: *\nDisallow: /\n" > build/web/robots.txt
+            printf "\n/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n" >> build/web/_headers
+            if [ -f build/web/manifest.json ]; then
+              sed -i 's|"name": "[^"]*"|"name": "Ngam Staging"|g; s|"short_name": "[^"]*"|"short_name": "Ngam Staging"|g' build/web/manifest.json
+            fi
+          fi
         shell: bash
 
       - name: Deploy to Cloudflare Pages via Wrangler
