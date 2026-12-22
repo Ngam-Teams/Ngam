@@ -12,6 +12,7 @@ import '../../providers/theme_provider.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/constants.dart';
 import '../../utils/glass_toast.dart';
+import '../../utils/ngam_surface_tokens.dart';
 import '../../widgets/glass_dialog.dart';
 import 'account_details_screen.dart';
 import 'support_screens.dart';
@@ -174,7 +175,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: NgamSurfaceTokens.scaffoldBg(isDark),
       body: Stack(
         children: [
           SafeArea(
@@ -701,30 +702,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
   ) {
     return GestureDetector(
       onTap: onTap,
-      child: GlassContainer(
-        useOwnLayer: true,
-        quality: GlassQuality.standard,
-        shape: LiquidRoundedSuperellipse(borderRadius: 24.0),
-        settings: _getGlassSettings(isDark),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: isDark ? 0.1 : 0.15),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: color.withValues(alpha: isDark ? 0.3 : 0.5),
-              width: 1.0,
-            ),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              style: TextStyle(
-                color: color,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: isDark ? 0.14 : 0.11),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Center(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
             ),
           ),
         ),
@@ -733,31 +724,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildGlassSection(bool isDark, Widget child) {
-    return GlassContainer(
-      useOwnLayer: true,
-      quality: GlassQuality.standard,
-      shape: LiquidRoundedSuperellipse(borderRadius: 24.0),
-      settings: _getGlassSettings(isDark),
-      child: Container(
-        decoration: BoxDecoration(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.white.withValues(alpha: 0.4),
-          borderRadius: BorderRadius.circular(24.0),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.6),
-            width: 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: child,
+    return Container(
+      decoration: NgamSurfaceTokens.cardDecoration(
+        isDark: isDark,
+        radius: 22.0,
       ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
     );
   }
 
