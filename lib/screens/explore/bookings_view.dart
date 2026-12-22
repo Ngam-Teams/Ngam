@@ -4211,6 +4211,7 @@ class _BookingsViewState extends State<BookingsView> {
       'booking_type': _bookingType.name,
       'pax': _paxCount,
       if (_isOvernightBooking) 'nights_count': _nightsCount,
+      if (_isOvernightBooking) 'rooms_count': _stayRoomsCount,
       if (checkOutDate != null)
         'check_out_date':
             "${checkOutDate.year}-${checkOutDate.month.toString().padLeft(2, '0')}-${checkOutDate.day.toString().padLeft(2, '0')}",

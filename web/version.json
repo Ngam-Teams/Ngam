@@ -1,6 +1,6 @@
 {
-  "version": "1.0.389",
-  "build_number": 362,
-  "released_at": "2026-12-21T15:25:58Z",
-  "changelog": "Tambah sokongan pemadaman fail automatik di Cloudflare R2 (r2-presign DELETE + R2StorageService.deleteMediaBatch)."
+  "version": "1.0.390",
+  "build_number": 363,
+  "released_at": "2026-12-22T09:36:02Z",
+  "changelog": "Simpan rooms_count dalam booking_metadata & jumlahkan bilangan unit sebenar dalam kalendar tempahan bagi mengelak overbooking berbilang bilik."
 }
