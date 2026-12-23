@@ -2090,47 +2090,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
             ),
           ),
 
-          // 4. DESKTOP NAVIGATION ARROWS (TIKTOK STYLE)
-          if (isDesktopLandscape && _posts.length > 1)
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 280),
-              curve: Curves.easeOutCubic,
-              right: rightContentOffset + 24,
-              top: 0,
-              bottom: 0,
-              child: Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildDesktopNavArrow(
-                      icon: HugeIcons.strokeRoundedArrowUp01,
-                      tooltip: 'Pos Sebelumnya (↑)',
-                      enabled: _currentPage > 0,
-                      isDark: isDark,
-                      onTap: () {
-                        _pageController.previousPage(
-                          duration: const Duration(milliseconds: 280),
-                          curve: Curves.easeOutCubic,
-                        );
-                      },
-                    ),
-                    const SizedBox(height: 14),
-                    _buildDesktopNavArrow(
-                      icon: HugeIcons.strokeRoundedArrowDown01,
-                      tooltip: 'Pos Seterusnya (↓)',
-                      enabled: _currentPage < _posts.length - 1,
-                      isDark: isDark,
-                      onTap: () {
-                        _pageController.nextPage(
-                          duration: const Duration(milliseconds: 280),
-                          curve: Curves.easeOutCubic,
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          // (Desktop navigation arrows moved cleanly into _buildActionBar above profile avatar to prevent collision)
 
           // 5. DESKTOP RIGHT-SIDE SLIDING COMMENTS PANEL (TIKTOK & INSTAGRAM REELS STYLE)
           if (isDesktopLandscape)
@@ -3078,6 +3038,34 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (isDesktop && _posts.length > 1) ...[
+          _buildDesktopNavArrow(
+            icon: HugeIcons.strokeRoundedArrowUp01,
+            tooltip: 'Pos Sebelumnya (↑)',
+            enabled: _currentPage > 0,
+            isDark: isDark,
+            onTap: () {
+              _pageController.previousPage(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+              );
+            },
+          ),
+          SizedBox(height: actionSpacing),
+          _buildDesktopNavArrow(
+            icon: HugeIcons.strokeRoundedArrowDown01,
+            tooltip: 'Pos Seterusnya (↓)',
+            enabled: _currentPage < _posts.length - 1,
+            isDark: isDark,
+            onTap: () {
+              _pageController.nextPage(
+                duration: const Duration(milliseconds: 280),
+                curve: Curves.easeOutCubic,
+              );
+            },
+          ),
+          SizedBox(height: actionSpacing),
+        ],
         // Avatar with Follow Plus / Check Badge
         GestureDetector(
           onTap: () => _openStore(post),
