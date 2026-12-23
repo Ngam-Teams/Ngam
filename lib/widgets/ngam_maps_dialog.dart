@@ -11,9 +11,10 @@ class NgamMapsDialog extends StatelessWidget {
   const NgamMapsDialog({super.key});
 
   static Future<void> show(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return showDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.45),
+      barrierColor: Colors.black.withValues(alpha: isDark ? 0.45 : 0.22),
       builder: (_) => const NgamMapsDialog(),
     );
   }
@@ -30,8 +31,8 @@ class NgamMapsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final textColor = isDark ? Colors.white : const Color(0xFF1C1C1E);
-    const linkColor = Color(0xFF2196F3);
+    final textColor = isDark ? Colors.white : const Color(0xFF111827);
+    final linkColor = isDark ? const Color(0xFF38BDF8) : const Color(0xFF0284C7);
 
     return Dialog(
       backgroundColor: Colors.transparent,
@@ -43,10 +44,10 @@ class NgamMapsDialog extends StatelessWidget {
           shape: const LiquidRoundedSuperellipse(borderRadius: 28.0),
           settings: LiquidGlassSettings(
             thickness: 0.1,
-            blur: 2.0,
+            blur: isDark ? 2.0 : 14.0,
             glassColor: isDark
                 ? Colors.white.withValues(alpha: 0.08)
-                : Colors.white.withValues(alpha: 0.15),
+                : Colors.white.withValues(alpha: 0.68),
             lightIntensity: isDark ? 0.3 : 1.0,
             ambientStrength: isDark ? 0.15 : 0.4,
             saturation: 1.0,
@@ -54,12 +55,15 @@ class NgamMapsDialog extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
             decoration: BoxDecoration(
+              color: isDark
+                  ? Colors.transparent
+                  : Colors.white.withValues(alpha: 0.58),
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
                 color: isDark
                     ? Colors.white.withValues(alpha: 0.15)
-                    : Colors.white.withValues(alpha: 0.4),
-                width: 0.8,
+                    : Colors.white.withValues(alpha: 0.85),
+                width: isDark ? 0.8 : 1.2,
               ),
               boxShadow: [
                 BoxShadow(
