@@ -1,6 +1,6 @@
 {
-  "version": "1.0.392",
-  "build_number": 365,
-  "released_at": "2026-12-23T05:15:00Z",
-  "changelog": "Tapis kedai Draf (is_published) & koordinat kosong (tiada lagi 11210 km) di Home, Peta, Carian & pautan terus kedai."
+  "version": "1.0.393",
+  "build_number": 366,
+  "released_at": "2026-12-23T15:28:00Z",
+  "changelog": "Seimbangkan padding kad & baris Profil (20px kiri/kanan, 6px atas/bawah kad, 11px setiap baris) mengikut standard nisbah iOS/IG."
 }

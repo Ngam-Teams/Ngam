@@ -672,6 +672,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildGlassSection(bool isDark, Widget child) {
     return Container(
+      padding: const EdgeInsets.symmetric(vertical: 6),
       decoration: NgamSurfaceTokens.cardDecoration(
         isDark: isDark,
         radius: 22.0,
@@ -1035,52 +1036,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
     String title, {
     Widget? trailing,
     VoidCallback? onTap,
-  }) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
-        child: Row(
-          children: [
-            icon is IconData
-                ? Icon(
-                    icon,
-                    color: isDark ? Colors.white : Colors.black87,
-                    size: 20,
-                  )
-                : HugeIcon(
-                    icon: icon,
-                    color: isDark ? Colors.white : Colors.black87,
-                    size: 20,
-                  ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
+  }) => InkWell(
+    onTap: onTap,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+      child: Row(
+        children: [
+          icon is IconData
+              ? Icon(
+                  icon,
+                  color: isDark ? Colors.white : Colors.black87,
+                  size: 20,
+                )
+              : HugeIcon(
+                  icon: icon,
+                  color: isDark ? Colors.white : Colors.black87,
+                  size: 20,
                 ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
-            if (trailing != null) ...[trailing, const SizedBox(width: 4)],
-            if (trailing == null)
-              const HugeIcon(
-                icon: HugeIcons.strokeRoundedArrowRight01,
-                color: Colors.grey,
-                size: 17,
-              ),
-          ],
-        ),
+          ),
+          if (trailing != null) ...[trailing, const SizedBox(width: 4)],
+          if (trailing == null)
+            const HugeIcon(
+              icon: HugeIcons.strokeRoundedArrowRight01,
+              color: Colors.grey,
+              size: 17,
+            ),
+        ],
       ),
     ),
   );
 
   Widget _buildThemeToggleTile(bool isDark, ThemeProvider themeProvider) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Row(
         children: [
           HugeIcon(
