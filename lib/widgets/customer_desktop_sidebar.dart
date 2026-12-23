@@ -448,23 +448,6 @@ class CustomerDesktopSidebar extends StatelessWidget {
                 )
               : null,
         ),
-        if (user != null)
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: Container(
-              width: radius > 18 ? 9 : 8,
-              height: radius > 18 ? 9 : 8,
-              decoration: BoxDecoration(
-                color: const Color(0xFF10B981),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: const Color(0xFF161622),
-                  width: 1.5,
-                ),
-              ),
-            ),
-          ),
       ],
     );
   }
