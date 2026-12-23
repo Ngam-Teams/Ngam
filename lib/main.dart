@@ -165,7 +165,9 @@ class NgamApp extends StatelessWidget {
         builder: (context, themeProvider, _) {
           return MaterialApp(
             navigatorKey: navigatorKey,
-            title: 'Ngam',
+            title: (kIsWeb && Uri.base.host.contains('staging'))
+                ? '[STAGING] Ngam'
+                : 'Ngam',
             builder: (context, child) {
               final content = child != null
                   ? ResponsiveLandscapeScale(child: child)
