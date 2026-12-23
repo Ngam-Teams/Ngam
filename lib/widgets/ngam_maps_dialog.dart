@@ -37,128 +37,127 @@ class NgamMapsDialog extends StatelessWidget {
       backgroundColor: Colors.transparent,
       elevation: 0,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: GlassContainer(
+          shape: const LiquidRoundedSuperellipse(borderRadius: 28.0),
+          settings: LiquidGlassSettings(
+            thickness: 0.1,
+            blur: 2.0,
+            glassColor: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.white.withValues(alpha: 0.15),
+            lightIntensity: isDark ? 0.3 : 1.0,
+            ambientStrength: isDark ? 0.15 : 0.4,
+            saturation: 1.0,
+          ),
           child: Container(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-            constraints: const BoxConstraints(maxWidth: 380),
+            padding: const EdgeInsets.fromLTRB(24, 26, 24, 24),
             decoration: BoxDecoration(
-              color: isDark
-                  ? const Color(0xFF161622).withValues(alpha: 0.82)
-                  : Colors.white.withValues(alpha: 0.78),
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
                 color: isDark
-                    ? Colors.white.withValues(alpha: 0.16)
-                    : Colors.white.withValues(alpha: 0.65),
-                width: 1.5,
+                    ? Colors.white.withValues(alpha: 0.15)
+                    : Colors.white.withValues(alpha: 0.4),
+                width: 0.8,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.15),
-                  blurRadius: 32,
-                  offset: const Offset(0, 12),
+                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
                 ),
               ],
             ),
             child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            // ── Vector Illustration ─────────────────────────────
-            SizedBox(
-              width: 190,
-              height: 150,
-              child: CustomPaint(
-                painter: _NgamMapsHeroPainter(isDark: isDark),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // ── Title ───────────────────────────────────────────
-            Text(
-              'NgamMaps — the backbone of your Ngam experience',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: textColor,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                height: 1.25,
-                letterSpacing: -0.3,
-              ),
-            ),
-            const SizedBox(height: 18),
-
-            // ── Attribution Links ───────────────────────────────
-            _buildLink(
-              label: '© OpenMapTiles',
-              url: 'https://openmaptiles.org/',
-              color: linkColor,
-            ),
-            const SizedBox(height: 10),
-            _buildLink(
-              label: '© OpenStreetMap contributors',
-              url: 'https://www.openstreetmap.org/copyright',
-              color: linkColor,
-            ),
-            const SizedBox(height: 10),
-            _buildLink(
-              label: '© CARTO Basemaps',
-              url: 'https://carto.com/attributions',
-              color: linkColor,
-            ),
-            const SizedBox(height: 10),
-            _buildLink(
-              label: 'Terms of Service',
-              url: 'https://ngam.dev',
-              color: linkColor,
-            ),
-            const SizedBox(height: 24),
-
-            // ── Explore / Confirm CTA Button ────────────────────
-            SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: Container(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(25),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF2196F3).withValues(alpha: 0.35),
-                      blurRadius: 14,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // ── 3D Clay Map Hero Icon (Transparent PNG) ───────
+                Image.asset(
+                  'assets/icons/clay/ngam_maps.png',
+                  width: 225,
+                  height: 155,
+                  fit: BoxFit.contain,
                 ),
-                child: ElevatedButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2196F3), // Ngam Signature Electric Blue!
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
+                const SizedBox(height: 16),
+
+                // ── Title ─────────────────────────────────────────
+                Text(
+                  'NgamMaps — the backbone of your Ngam experience',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    height: 1.25,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 18),
+
+                // ── Attribution Links (Accurate Providers) ────────
+                _buildLink(
+                  label: '© Google Maps',
+                  url: 'https://www.google.com/help/terms_maps/',
+                  color: linkColor,
+                ),
+                const SizedBox(height: 10),
+                _buildLink(
+                  label: '© OpenStreetMap contributors',
+                  url: 'https://www.openstreetmap.org/copyright',
+                  color: linkColor,
+                ),
+                const SizedBox(height: 10),
+                _buildLink(
+                  label: 'Terms of Service',
+                  url: 'https://ngam.dev',
+                  color: linkColor,
+                ),
+                const SizedBox(height: 24),
+
+                // ── Explore / Confirm CTA Button ──────────────────
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: Container(
+                    decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(25),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF2196F3).withValues(alpha: 0.35),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
-                  ),
-                  child: const Text(
-                    'Explore NgamMaps',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      letterSpacing: -0.2,
+                    child: ElevatedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2196F3),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(25),
+                        ),
+                      ),
+                      child: const Text(
+                        'Explore NgamMaps',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  ),
-);
+    );
   }
 
   Widget _buildLink({

@@ -2685,142 +2685,154 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     final media = MediaQuery.of(context);
     final bool isLandscape = media.size.width > media.size.height;
     final bool isDesktop = media.size.width >= 768 || (isLandscape && media.size.width >= 500);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.only(
-            left: isDesktop ? 16.0 : ((MediaQuery.of(context).size.width * 0.075) + 8),
-            right: 24.0,
-            bottom: 8.0,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                _activeSearchQuery == null
-                    ? AppLocalizations.of(context)!.nearby
-                    : (_displayedShops.isNotEmpty
-                        ? AppLocalizations.of(context)!.resultsFor(_activeSearchQuery!)
-                        : AppLocalizations.of(context)!.noResultsFoundTitle),
-                // --- APPLIED GRAY TEXT ---
-                style: TextStyle(
-                  color: isDark ? Colors.white : _lightModeGray,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  if (isDesktop && _displayedShops.length > 2) ...[
-                    _buildScrollArrowButton(
-                      HugeIcons.strokeRoundedArrowLeft01,
-                      () => _scrollDesktopCarousel(forward: false),
-                      isDark,
+    final bool hasCards = _displayedShops.isNotEmpty;
+    final bool showHeaderLabel = hasCards || _activeSearchQuery != null;
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.bottomCenter,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: EdgeInsets.only(
+              left: isDesktop ? 16.0 : ((MediaQuery.of(context).size.width * 0.075) + 8),
+              right: 24.0,
+              bottom: hasCards ? 8.0 : 4.0,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (showHeaderLabel)
+                  Text(
+                    _activeSearchQuery == null
+                        ? AppLocalizations.of(context)!.nearby
+                        : (_displayedShops.isNotEmpty
+                            ? AppLocalizations.of(context)!.resultsFor(_activeSearchQuery!)
+                            : AppLocalizations.of(context)!.noResultsFoundTitle),
+                    // --- APPLIED GRAY TEXT ---
+                    style: TextStyle(
+                      color: isDark ? Colors.white : _lightModeGray,
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
                     ),
-                    const SizedBox(width: 8),
-                    _buildScrollArrowButton(
-                      HugeIcons.strokeRoundedArrowRight01,
-                      () => _scrollDesktopCarousel(forward: true),
-                      isDark,
-                    ),
-                    const SizedBox(width: 14),
-                  ],
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      _AnimatedPressable(
-                        onTap: _onGpsButtonPressed,
-                        child: GlassContainer(
-                          useOwnLayer: true,
-                          quality: GlassQuality.standard,
-                          shape: const LiquidRoundedSuperellipse(borderRadius: 100.0),
-                          settings: _getGlassSettings(isDark),
-                          child: Container(
-                            height: 44,
-                            width: 44,
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(100),
-                              border: Border.all(
-                                color: Colors.white.withValues(
-                                    alpha: isDark ? 0.15 : 0.4),
-                                width: 1.0,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(
-                                      alpha: isDark ? 0.2 : 0.05),
-                                  blurRadius: 12,
-                                  offset: const Offset(0, 4),
+                  )
+                else
+                  const SizedBox.shrink(),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    if (isDesktop && _displayedShops.length > 2) ...[
+                      _buildScrollArrowButton(
+                        HugeIcons.strokeRoundedArrowLeft01,
+                        () => _scrollDesktopCarousel(forward: false),
+                        isDark,
+                      ),
+                      const SizedBox(width: 8),
+                      _buildScrollArrowButton(
+                        HugeIcons.strokeRoundedArrowRight01,
+                        () => _scrollDesktopCarousel(forward: true),
+                        isDark,
+                      ),
+                      const SizedBox(width: 14),
+                    ],
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        _AnimatedPressable(
+                          onTap: _onGpsButtonPressed,
+                          child: GlassContainer(
+                            useOwnLayer: true,
+                            quality: GlassQuality.standard,
+                            shape: const LiquidRoundedSuperellipse(borderRadius: 100.0),
+                            settings: _getGlassSettings(isDark),
+                            child: Container(
+                              height: 44,
+                              width: 44,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(100),
+                                border: Border.all(
+                                  color: Colors.white.withValues(
+                                      alpha: isDark ? 0.15 : 0.4),
+                                  width: 1.0,
                                 ),
-                              ],
-                            ),
-                            child: Center(
-                              child: HugeIcon(
-                                icon: HugeIcons.strokeRoundedLocationShare02,
-                                color: _followUser
-                                    ? Colors.blue
-                                    : (isDark ? Colors.white70 : _lightModeGray),
-                                size: 20,
-                                strokeWidth: 2.0,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(
+                                        alpha: isDark ? 0.2 : 0.05),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: Center(
+                                child: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedLocationShare02,
+                                  color: _followUser
+                                      ? Colors.blue
+                                      : (isDark ? Colors.white70 : _lightModeGray),
+                                  size: 20,
+                                  strokeWidth: 2.0,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 5),
-                      NgamMapsAttributionBadge(isDark: isDark),
-                    ],
-                  ),
-                ],
-              ),
-            ],
+                        const SizedBox(height: 5),
+                        NgamMapsAttributionBadge(isDark: isDark),
+                      ],
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
-        ),
-        SizedBox(
-          height: 95,
-          child: isDesktop
-              ? ListView.builder(
-                  controller: _desktopCarouselController,
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: _displayedShops.length,
-                  itemBuilder: (context, i) {
-                    final shop = _displayedShops[i];
-                    final isSelected = _selectedShop != null && _selectedShop!['name'] == shop['name'];
-                    return _AnimatedPressable(
-                      onTap: () => _onCarouselCardTapped(shop, i, true),
-                      child: Padding(
-                        padding: const EdgeInsets.only(right: 14),
-                        child: SizedBox(
-                          width: 310,
-                          child: _buildCarouselCard(isDark, shop, isSelected: isSelected),
+          if (hasCards)
+            SizedBox(
+              height: 95,
+              child: isDesktop
+                  ? ListView.builder(
+                      controller: _desktopCarouselController,
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      itemCount: _displayedShops.length,
+                      itemBuilder: (context, i) {
+                        final shop = _displayedShops[i];
+                        final isSelected = _selectedShop != null && _selectedShop!['name'] == shop['name'];
+                        return _AnimatedPressable(
+                          onTap: () => _onCarouselCardTapped(shop, i, true),
+                          child: Padding(
+                            padding: const EdgeInsets.only(right: 14),
+                            child: SizedBox(
+                              width: 310,
+                              child: _buildCarouselCard(isDark, shop, isSelected: isSelected),
+                            ),
+                          ),
+                        );
+                      },
+                    )
+                  : PageView.builder(
+                      controller: _pageController,
+                      onPageChanged: _onCarouselPageChanged,
+                      physics: const ClampingScrollPhysics(),
+                      itemCount: _displayedShops.length,
+                      itemBuilder: (context, i) => _AnimatedPressable(
+                        onTap: () => _onMapPinTapped(_displayedShops[i], i),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          child: _buildCarouselCard(isDark, _displayedShops[i]),
                         ),
                       ),
-                    );
-                  },
-                )
-              : PageView.builder(
-                  controller: _pageController,
-                  onPageChanged: _onCarouselPageChanged,
-                  physics: const ClampingScrollPhysics(),
-                  itemCount: _displayedShops.length,
-                  itemBuilder: (context, i) => _AnimatedPressable(
-                    onTap: () => _onMapPinTapped(_displayedShops[i], i),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: _buildCarouselCard(isDark, _displayedShops[i]),
                     ),
-                  ),
-                ),
-        ),
-      ],
+            ),
+        ],
+      ),
     );
   }
 
