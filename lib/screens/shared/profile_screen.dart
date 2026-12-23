@@ -404,10 +404,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                     ),
                                   ),
                                 ),
-                                _buildDivider(isDark),
                               ],
                               _buildThemeToggleTile(isDark, themeProvider),
-                              _buildDivider(isDark),
                               _buildSettingsTile(
                                 isDark,
                                 HugeIcons.strokeRoundedGlobe02,
@@ -453,7 +451,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 ),
                               ),
-                              _buildDivider(isDark),
                               _buildSettingsTile(
                                 isDark,
                                 HugeIcons.strokeRoundedMessageQuestion,
@@ -466,7 +463,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 ),
                               ),
-                              _buildDivider(isDark),
                               _buildSettingsTile(
                                 isDark,
                                 HugeIcons.strokeRoundedAlert02,
@@ -505,7 +501,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 ),
                               ),
-                              _buildDivider(isDark),
                               _buildSettingsTile(
                                 isDark,
                                 HugeIcons.strokeRoundedShield01,
@@ -521,7 +516,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 ),
                               ),
-                              _buildDivider(isDark),
                               _buildSettingsTile(
                                 isDark,
                                 HugeIcons.strokeRoundedStar,
@@ -535,81 +529,34 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ),
                                 ),
                               ),
-                              _buildDivider(isDark),
                               _buildSettingsTile(
                                 isDark,
                                 HugeIcons.strokeRoundedCloudDownload,
                                 'profile.check_updates'.tr(),
-                                trailing: _isCheckingUpdate
-                                    ? const SizedBox(
-                                        width: 18,
-                                        height: 18,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF38BDF8)),
-                                        ),
-                                      )
-                                    : ValueListenableBuilder<String>(
-                                        valueListenable: AppUpdateService.versionNotifier,
-                                        builder: (context, ver, _) {
-                                          return ValueListenableBuilder<AppReleaseInfo?>(
-                                            valueListenable: AppUpdateService.availableUpdateNotifier,
-                                            builder: (context, update, _) {
-                                              final hasUpdate = update != null;
-                                              return Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                    decoration: BoxDecoration(
-                                                      color: hasUpdate
-                                                          ? Colors.amber.withValues(alpha: 0.18)
-                                                          : const Color(0xFF10B981).withValues(alpha: 0.15),
-                                                      borderRadius: BorderRadius.circular(8),
-                                                      border: Border.all(
-                                                        color: hasUpdate
-                                                            ? Colors.amber.withValues(alpha: 0.45)
-                                                            : const Color(0xFF10B981).withValues(alpha: 0.35),
-                                                      ),
-                                                    ),
-                                                    child: Text(
-                                                      hasUpdate
-                                                          ? 'app_update.update_pill'.tr(args: [update.version])
-                                                          : 'v$ver • ${'app_update.latest_badge'.tr()}',
-                                                      style: TextStyle(
-                                                        fontSize: 11,
-                                                        fontWeight: FontWeight.w700,
-                                                        color: hasUpdate
-                                                            ? (isDark ? Colors.amberAccent : Colors.amber.shade900)
-                                                            : (isDark ? const Color(0xFF34D399) : const Color(0xFF059669)),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  _buildArrow(),
-                                                ],
-                                              );
-                                            },
-                                          );
-                                        },
-                                      ),
-                                onTap: _isCheckingUpdate
-                                    ? () {}
-                                    : () async {
-                                        final pendingUpdate = AppUpdateService.availableUpdateNotifier.value;
-                                        if (pendingUpdate != null) {
-                                          await AppUpdateService.showUpdateDialog(context, pendingUpdate);
-                                          return;
-                                        }
-                                        setState(() => _isCheckingUpdate = true);
-                                        try {
-                                          await AppUpdateService.checkManually(context);
-                                        } finally {
-                                          if (mounted) {
-                                            setState(() => _isCheckingUpdate = false);
-                                          }
-                                        }
-                                      },
+                                trailing: ValueListenableBuilder<AppReleaseInfo?>(
+                                  valueListenable:
+                                      AppUpdateService.availableUpdateNotifier,
+                                  builder: (context, update, _) {
+                                    return Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (update != null) ...[
+                                          Container(
+                                            width: 8,
+                                            height: 8,
+                                            decoration: const BoxDecoration(
+                                              color: Colors.amber,
+                                              shape: BoxShape.circle,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                        ],
+                                        _buildArrow(),
+                                      ],
+                                    );
+                                  },
+                                ),
+                                onTap: () => _showAppUpdateSheet(context),
                               ),
                             ],
                           ),
@@ -1167,13 +1114,187 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  Widget _buildDivider(bool isDark) => Padding(
-    padding: const EdgeInsets.only(left: 50, right: 16),
-    child: Divider(
-      height: 1,
-      color: NgamSurfaceTokens.divider(isDark),
-    ),
-  );
+  void _showAppUpdateSheet(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    bool checking = false;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: NgamSurfaceTokens.cardBg(isDark),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) => StatefulBuilder(
+        builder: (sheetCtx, setSheetState) {
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
+              child: ValueListenableBuilder<String>(
+                valueListenable: AppUpdateService.versionNotifier,
+                builder: (context, ver, _) {
+                  return ValueListenableBuilder<AppReleaseInfo?>(
+                    valueListenable: AppUpdateService.availableUpdateNotifier,
+                    builder: (context, update, _) {
+                      final hasUpdate = update != null;
+                      final accent = hasUpdate
+                          ? Colors.amber
+                          : const Color(0xFF10B981);
+
+                      return Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.18)
+                                  : Colors.black.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          HugeIcon(
+                            icon: hasUpdate
+                                ? HugeIcons.strokeRoundedCloudDownload
+                                : HugeIcons.strokeRoundedCheckmarkCircle02,
+                            color: accent,
+                            size: 38,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            hasUpdate
+                                ? 'app_update.update_available'.tr()
+                                : 'profile.check_updates'.tr(),
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? Colors.white : Colors.black87,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            hasUpdate
+                                ? 'app_update.update_pill'.tr(args: [update.version])
+                                : 'app_update.latest_version'.tr(args: ['Ngam', ver]),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: isDark ? Colors.white60 : Colors.black54,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            decoration: NgamSurfaceTokens.subCardDecoration(
+                              isDark: isDark,
+                              radius: 14,
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'app_update.current_version_label'
+                                      .tr(args: [ver]),
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: isDark
+                                        ? Colors.white70
+                                        : Colors.black87,
+                                  ),
+                                ),
+                                Text(
+                                  hasUpdate
+                                      ? 'v${update.version}'
+                                      : 'app_update.latest_badge'.tr(),
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: hasUpdate
+                                        ? (isDark
+                                            ? Colors.amberAccent
+                                            : Colors.amber.shade800)
+                                        : (isDark
+                                            ? const Color(0xFF34D399)
+                                            : const Color(0xFF059669)),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 48,
+                            child: ElevatedButton(
+                              onPressed: checking
+                                  ? null
+                                  : () async {
+                                      if (hasUpdate) {
+                                        Navigator.pop(sheetCtx);
+                                        await AppUpdateService.showUpdateDialog(
+                                          context,
+                                          update,
+                                        );
+                                        return;
+                                      }
+                                      setSheetState(() => checking = true);
+                                      try {
+                                        await AppUpdateService.checkManually(
+                                          context,
+                                        );
+                                      } finally {
+                                        if (sheetCtx.mounted) {
+                                          setSheetState(() => checking = false);
+                                        }
+                                      }
+                                    },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: AppTheme.primary,
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              child: checking
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Text(
+                                      hasUpdate
+                                          ? 'app_update.update_now'.tr()
+                                          : 'profile.check_updates'.tr(),
+                                      style: const TextStyle(
+                                        fontSize: 14.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   Widget _buildArrow() => const HugeIcon(
     icon: HugeIcons.strokeRoundedArrowRight01,
