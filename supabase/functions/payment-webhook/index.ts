@@ -779,13 +779,13 @@ serve(async (req: Request) => {
       if (!clientEmail || clientEmail === "pelanggan@ngam.dev" || clientEmail === "customer@ngam.dev") {
         try {
           let ownerUid: string | null = null;
-          if (calcData.target_type === "booking" && calcData.booking_id) {
+          if (calcData.target_type === "booking" && resolvedBookingUuid) {
             const { data: bRow } = await supabase
               .from("bookings")
-              .select("user_id")
-              .eq("id", calcData.booking_id)
+              .select("customer_id")
+              .eq("id", resolvedBookingUuid)
               .maybeSingle();
-            ownerUid = bRow?.user_id || null;
+            ownerUid = bRow?.customer_id || null;
           } else if (orderId) {
             const { data: oRow } = await supabase
               .from("orders")
