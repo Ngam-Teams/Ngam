@@ -1,6 +1,6 @@
 {
-  "version": "1.0.391",
-  "build_number": 364,
-  "released_at": "2026-12-23T03:40:00Z",
-  "changelog": "Baiki import kIsWeb untuk binaan web WASM, tajuk tab [STAGING] Ngam, dialog NgamMaps Liquid Glass + ikon 3D clay & pembaikan anak panah desktop Feed."
+  "version": "1.0.392",
+  "build_number": 365,
+  "released_at": "2026-12-23T05:15:00Z",
+  "changelog": "Tapis kedai Draf (is_published) & koordinat kosong (tiada lagi 11210 km) di Home, Peta, Carian & pautan terus kedai."
 }

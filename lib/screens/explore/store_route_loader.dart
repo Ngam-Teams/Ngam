@@ -133,6 +133,18 @@ class _StoreRouteLoaderState extends State<StoreRouteLoader> {
       }
 
       final Map<String, dynamic> row = Map<String, dynamic>.from(res);
+      final currentUid = Supabase.instance.client.auth.currentUser?.id;
+      final isOwner = currentUid != null &&
+          row['owner_user_id']?.toString() == currentUid;
+      if (row['is_published'] != true && !isOwner) {
+        if (mounted) {
+          setState(() {
+            _isLoading = false;
+            _errorMessage = 'store_coming_soon.desc'.tr();
+          });
+        }
+        return;
+      }
       final bId = row['id']?.toString() ?? '';
 
       // 2. Fetch business_settings for operating hours

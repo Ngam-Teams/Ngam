@@ -114,7 +114,8 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
       final bizRows = await client
           .from('businesses')
           .select('*')
-          .eq('status', 'active');
+          .eq('status', 'active')
+          .eq('is_published', true);
 
       final sportsBusinesses = (bizRows as List)
           .whereType<Map>()

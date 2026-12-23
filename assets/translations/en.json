@@ -2505,5 +2505,9 @@
     "privacy_title": "Check-in PIN & Chat Protected",
     "privacy_desc": "For your safety, lockbox PIN, Wi-Fi password, and host chat are only visible after signing in as the booking owner.",
     "sign_in_cta": "Sign In to View PIN & Chat"
+  },
+  "store_coming_soon": {
+    "title": "Store Coming Soon",
+    "desc": "This store is still being set up and is not yet open to the public on Ngam."
   }
 }

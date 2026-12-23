@@ -740,7 +740,9 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           .eq('status', 'active')
           .listen(
             (data) {
-              _applyLoadedShops(data);
+              _applyLoadedShops(
+                data.where((row) => row['is_published'] == true).toList(),
+              );
             },
             onError: (err) {
               // Abaikan ralat WebSocket sementara — data cache/REST kekal dipaparkan seperti Shopee
@@ -758,6 +760,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           .from('businesses')
           .select()
           .eq('status', 'active')
+          .eq('is_published', true)
           .timeout(const Duration(seconds: 6));
 
       if (!mounted) return;
@@ -887,6 +890,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               'id, business_name, business_industry, business_type, category_group, business_cover_url, business_logo_url, address_line, business_city, state',
             )
             .eq('status', 'active')
+            .eq('is_published', true)
             .limit(120)
             .catchError((_) => <dynamic>[]),
         client

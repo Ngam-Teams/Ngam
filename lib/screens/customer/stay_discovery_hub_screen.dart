@@ -261,7 +261,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   Future<void> _loadDiscoverHighlights() async {
     try {
       final client = Supabase.instance.client;
-      final bizRows = await client.from('businesses').select('*').eq('status', 'active').limit(40);
+      final bizRows = await client.from('businesses').select('*').eq('status', 'active').eq('is_published', true).limit(40);
       final candidateStays = (bizRows as List)
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -1476,7 +1476,8 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       final bizRowsFuture = client
           .from('businesses')
           .select('*')
-          .eq('status', 'active');
+          .eq('status', 'active')
+          .eq('is_published', true);
       final results = await Future.wait([bizRowsFuture, geocodeFuture]);
       final bizRows = results[0];
 

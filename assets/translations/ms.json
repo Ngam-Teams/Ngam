@@ -2505,5 +2505,9 @@
     "privacy_title": "PIN Daftar Masuk & Chat Dilindungi",
     "privacy_desc": "Demi keselamatan, PIN lockbox, kata laluan Wi-Fi, dan chat host hanya dipaparkan selepas log masuk sebagai pemilik tempahan.",
     "sign_in_cta": "Log Masuk untuk PIN & Chat"
+  },
+  "store_coming_soon": {
+    "title": "Kedai Sedang Disediakan",
+    "desc": "Kedai ini masih dalam proses penyediaan dan belum dibuka kepada umum di Ngam."
   }
 }

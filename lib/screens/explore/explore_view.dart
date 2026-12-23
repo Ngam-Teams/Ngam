@@ -349,8 +349,18 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
 
       if (!mounted) return;
 
+      // Only display published stores with valid non-zero map coordinates
+      final publishedWithValidCoords = data.where((row) {
+        if (row['is_published'] != true) return false;
+        final lat = (row['latitude'] as num?)?.toDouble();
+        final lng = (row['longitude'] as num?)?.toDouble();
+        if (lat == null || lng == null) return false;
+        if (lat == 0.0 && lng == 0.0) return false;
+        return true;
+      });
+
       // Transform the raw DB data into your UI format
-      List<Map<String, dynamic>> updatedShops = data.map<Map<String, dynamic>>((row) {
+      List<Map<String, dynamic>> updatedShops = publishedWithValidCoords.map<Map<String, dynamic>>((row) {
         final bId = row['id']?.toString() ?? '';
         final opHours = settingsMap[bId];
 
@@ -380,8 +390,8 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
           'business_name': row['business_name'] ?? 'Unknown Business',
           'category': row['business_industry'] ?? 'service',
           'location': LatLng(
-              (row['latitude'] as num?)?.toDouble() ?? 0.0,
-              (row['longitude'] as num?)?.toDouble() ?? 0.0
+              (row['latitude'] as num).toDouble(),
+              (row['longitude'] as num).toDouble(),
           ),
           'image': (row['business_logo_url'] as String?)?.isNotEmpty == true
               ? row['business_logo_url']

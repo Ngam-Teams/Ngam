@@ -204,6 +204,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
               .from('businesses')
               .select()
               .eq('status', 'active')
+              .eq('is_published', true)
               .limit(40)
               .catchError((_) => <dynamic>[])
         else
@@ -477,6 +478,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
             .from('businesses')
             .select()
             .eq('status', 'active')
+            .eq('is_published', true)
             .or(
               'business_name.ilike.$safePattern,'
               'trading_name.ilike.$safePattern,'
