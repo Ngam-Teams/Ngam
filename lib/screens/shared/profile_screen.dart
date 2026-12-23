@@ -1089,35 +1089,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     Widget? trailing,
     VoidCallback? onTap,
   }) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(vertical: 12),
         child: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.black.withValues(alpha: 0.04),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: icon is IconData
-                  ? Icon(
-                      icon,
-                      color: isDark ? Colors.white : Colors.black87,
-                      size: 18,
-                    )
-                  : HugeIcon(
-                      icon: icon,
-                      color: isDark ? Colors.white : Colors.black87,
-                      size: 18,
-                    ),
-            ),
-            const SizedBox(width: 12),
+            icon is IconData
+                ? Icon(
+                    icon,
+                    color: isDark ? Colors.white : Colors.black87,
+                    size: 20,
+                  )
+                : HugeIcon(
+                    icon: icon,
+                    color: isDark ? Colors.white : Colors.black87,
+                    size: 20,
+                  ),
+            const SizedBox(width: 14),
             Expanded(
               child: Text(
                 title,
@@ -1142,26 +1133,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Widget _buildThemeToggleTile(bool isDark, ThemeProvider themeProvider) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : Colors.black.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: HugeIcon(
-              icon: isDark
-                  ? HugeIcons.strokeRoundedMoon02
-                  : HugeIcons.strokeRoundedSun01,
-              color: AppTheme.primary,
-              size: 18,
-            ),
+          HugeIcon(
+            icon: isDark
+                ? HugeIcons.strokeRoundedMoon02
+                : HugeIcons.strokeRoundedSun01,
+            color: AppTheme.primary,
+            size: 20,
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Text(
               'profile.dark_mode'.tr(),
@@ -1186,12 +1168,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildDivider(bool isDark) => Padding(
-    padding: const EdgeInsets.only(left: 50, right: 14),
+    padding: const EdgeInsets.only(left: 50, right: 16),
     child: Divider(
       height: 1,
-      color: isDark
-          ? Colors.white.withValues(alpha: 0.08)
-          : Colors.black.withValues(alpha: 0.05),
+      color: NgamSurfaceTokens.divider(isDark),
     ),
   );
 
