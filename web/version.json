@@ -1,6 +1,6 @@
 {
-  "version": "1.0.393",
-  "build_number": 366,
-  "released_at": "2026-12-23T15:28:00Z",
-  "changelog": "Seimbangkan padding kad & baris Profil (20px kiri/kanan, 6px atas/bawah kad, 11px setiap baris) mengikut standard nisbah iOS/IG."
+  "version": "1.0.394",
+  "build_number": 367,
+  "released_at": "2026-12-24T03:50:00Z",
+  "changelog": "Pemulihan automatik sambungan Supabase Auth & Realtime WebSocket apabila menyambung semula aplikasi daripada latar belakang (elak loading lama selepas tukar app/tab)."
 }

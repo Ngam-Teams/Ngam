@@ -52,15 +52,56 @@ import 'widgets/responsive_landscape_scale.dart';
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 AppLifecycleListener? _appLifecycleListener;
 
+DateTime? _ngamLastPausedAt;
+
+void _handleNgamAppPaused() {
+  _ngamLastPausedAt = DateTime.now();
+  NaturalImageAspectCache.notifyAppPaused();
+}
+
+void _handleNgamAppResumed() {
+  NaturalImageAspectCache.notifyAppResumed();
+
+  final pausedAt = _ngamLastPausedAt;
+  _ngamLastPausedAt = null;
+  if (pausedAt == null) return;
+  final awaySeconds = DateTime.now().difference(pausedAt).inSeconds;
+  if (awaySeconds < 10) return;
+
+  // Recover from Chrome/Android tab suspension (stale JWT or dead WebSocket)
+  try {
+    final client = SupabaseService.client;
+    final session = client.auth.currentSession;
+    if (session != null) {
+      final expiresAt = session.expiresAt ?? 0;
+      final nowSec = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      if (expiresAt - nowSec < 120) {
+        client.auth
+            .refreshSession()
+            .timeout(const Duration(seconds: 6))
+            .catchError((_) => client.auth.currentSession != null
+                ? AuthResponse(session: client.auth.currentSession)
+                : AuthResponse());
+      }
+    }
+    if (awaySeconds >= 20) {
+      client.realtime.disconnect();
+      client.realtime.connect();
+    }
+  } catch (e) {
+    debugPrint('[Ngam] Resume socket recovery skipped: $e');
+  }
+}
+
 void main() async {
   setCleanUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
   PaintingBinding.instance.imageCache.maximumSize = 400;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 120 * 1024 * 1024;
   _appLifecycleListener ??= AppLifecycleListener(
-    onPause: NaturalImageAspectCache.notifyAppPaused,
-    onHide: NaturalImageAspectCache.notifyAppPaused,
-    onResume: NaturalImageAspectCache.notifyAppResumed,
+    onPause: _handleNgamAppPaused,
+    onHide: _handleNgamAppPaused,
+    onResume: _handleNgamAppResumed,
   );
   AppUpdateService.getAppVersion();
 
