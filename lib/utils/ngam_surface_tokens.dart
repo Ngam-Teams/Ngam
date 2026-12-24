@@ -14,10 +14,10 @@ class NgamSurfaceTokens {
   static const Color darkCard = Color(0xFF181818);
   static const Color darkSubCard = Color(0xFF242424);
 
-  // Light Mode (Graphite Neutral — crisp contrast on laptop/desktop screens)
-  static const Color lightScaffold = Color(0xFFECECEC);
-  static const Color lightCard = Color(0xFFFFFFFF);
-  static const Color lightSubCard = Color(0xFFE4E4E4);
+  // Light Mode (Graphite Neutral — soft neutral grey, easy on the eyes)
+  static const Color lightScaffold = Color(0xFFE6E6E6);
+  static const Color lightCard = Color(0xFFF4F4F4);
+  static const Color lightSubCard = Color(0xFFDADADA);
 
   static Color scaffoldBg(bool isDark) => isDark ? darkScaffold : lightScaffold;
   static Color cardBg(bool isDark) => isDark ? darkCard : lightCard;

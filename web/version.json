@@ -1,6 +1,6 @@
 {
-  "version": "1.0.394",
-  "build_number": 367,
-  "released_at": "2026-12-24T03:50:00Z",
-  "changelog": "Pemulihan automatik sambungan Supabase Auth & Realtime WebSocket apabila menyambung semula aplikasi daripada latar belakang (elak loading lama selepas tukar app/tab)."
+  "version": "1.0.395",
+  "build_number": 368,
+  "released_at": "2026-12-24T04:52:00Z",
+  "changelog": "Light Mode baharu: kelabu cerah neutral yang lebih lembut di mata."
 }
