@@ -919,7 +919,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
         safeNavBack(context, fallbackRoute: '/customer-home');
       },
       child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA),
+        backgroundColor: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6),
         body: SafeArea(
           child: Stack(
             children: [
@@ -1580,7 +1580,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                             builder: (ctx, setModalState) {
                               final bool isOther = selectedIdx == presetReasons.length - 1;
                               return AlertDialog(
-                                backgroundColor: isDark ? const Color(0xFF161622) : Colors.white,
+                                backgroundColor: isDark ? const Color(0xFF181818) : Colors.white,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                                 title: Text(
                                   'order_status.cancel_reason_title'.tr(),

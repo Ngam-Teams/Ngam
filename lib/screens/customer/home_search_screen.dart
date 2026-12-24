@@ -929,8 +929,8 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isLandscape = media.size.width > media.size.height;
     final bool isDesktop = media.size.width >= 768 || (isLandscape && media.size.width >= 500);
-    final Color bgStart = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA);
-    final Color bgEnd = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF1F5F9);
+    final Color bgStart = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6);
+    final Color bgEnd = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF1F5F9);
 
     final matchedShops = _filteredShops;
     final matchedProducts = _filteredProducts;
@@ -1901,7 +1901,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           color: isDark
-              ? const Color(0xFF161622).withValues(alpha: 0.90)
+              ? const Color(0xFF181818).withValues(alpha: 0.90)
               : Colors.white.withValues(alpha: 0.92),
           border: Border.all(
             color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.75),
@@ -2112,7 +2112,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(20),
           color: isDark
-              ? const Color(0xFF161622).withValues(alpha: 0.88)
+              ? const Color(0xFF181818).withValues(alpha: 0.88)
               : Colors.white.withValues(alpha: 0.90),
           border: Border.all(
             color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.7),
@@ -2296,7 +2296,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
             color: isDark
-                ? const Color(0xFF161622).withValues(alpha: 0.86)
+                ? const Color(0xFF181818).withValues(alpha: 0.86)
                 : Colors.white.withValues(alpha: 0.90),
             border: Border.all(
               color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.75),

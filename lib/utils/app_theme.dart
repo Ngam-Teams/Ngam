@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'ngam_surface_tokens.dart';
 
 class AppTheme {
   // ─── Warna Utama Brand Kita ────────────────────────────────
@@ -13,7 +14,7 @@ class AppTheme {
   static const Color error = Color(0xFFE74C3C);
   static const Color info = Color(0xFF3498DB);
 
-  // ─── Tema Cerah (Light Mode) ───────────────────────────────
+  // ─── Tema Cerah (Light Mode — Graphite Neutral) ────────────
   static ThemeData lightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
@@ -22,13 +23,13 @@ class AppTheme {
       onPrimary: Colors.white,
       secondary: secondary,
       onSecondary: Colors.white,
-      surface: Color(0xFFF8F9FA),
-      onSurface: Color(0xFF1E1E2C),
+      surface: NgamSurfaceTokens.lightScaffold,
+      onSurface: Color(0xFF1E1E1E),
       error: error,
     ),
-    scaffoldBackgroundColor: const Color(0xFFF8F9FA),
+    scaffoldBackgroundColor: NgamSurfaceTokens.lightScaffold,
     appBarTheme: AppBarTheme(
-      backgroundColor: Colors.white,
+      backgroundColor: NgamSurfaceTokens.lightScaffold,
       foregroundColor: secondary,
       elevation: 0,
       centerTitle: true,
@@ -36,7 +37,7 @@ class AppTheme {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark,
         statusBarBrightness: Brightness.light,
-        systemNavigationBarColor: Color(0xFFF8F9FA),
+        systemNavigationBarColor: NgamSurfaceTokens.lightScaffold,
         systemNavigationBarIconBrightness: Brightness.dark,
         systemNavigationBarDividerColor: Colors.transparent,
       ),
@@ -50,13 +51,12 @@ class AppTheme {
       ThemeData.light().textTheme,
     ),
     cardTheme: CardThemeData(
-      elevation: 8,
-      shadowColor: Colors.black.withValues(alpha: 0.05),
+      elevation: 0,
+      shadowColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Colors.grey.shade200),
+        borderRadius: BorderRadius.circular(22),
       ),
-      color: Colors.white,
+      color: NgamSurfaceTokens.lightCard,
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
@@ -76,7 +76,7 @@ class AppTheme {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: secondary,
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: Colors.black.withValues(alpha: 0.12)),
         padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -89,7 +89,7 @@ class AppTheme {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFFF0F2F5),
+      fillColor: NgamSurfaceTokens.lightSubCard,
       contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -103,17 +103,17 @@ class AppTheme {
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: primary, width: 2),
       ),
-      hintStyle: TextStyle(color: Colors.grey.shade400),
+      hintStyle: TextStyle(color: Colors.grey.shade600),
     ),
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-      backgroundColor: Colors.white,
+      backgroundColor: NgamSurfaceTokens.lightCard,
       selectedItemColor: primary,
       unselectedItemColor: Colors.grey,
       type: BottomNavigationBarType.fixed,
-      elevation: 8,
+      elevation: 0,
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: Colors.grey.shade100,
+      backgroundColor: NgamSurfaceTokens.lightSubCard,
       selectedColor: primary.withValues(alpha: 0.15),
       labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
       shape: RoundedRectangleBorder(
@@ -124,7 +124,7 @@ class AppTheme {
     ),
   );
 
-  // ─── Tema Gelap (Dark Mode) ────────────────────────────────
+  // ─── Tema Gelap (Dark Mode — Graphite Neutral) ─────────────
   static ThemeData darkTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
@@ -133,13 +133,13 @@ class AppTheme {
       onPrimary: Colors.white,
       secondary: accent,
       onSecondary: Colors.black,
-      surface: Color(0xFF0A0A14),
+      surface: NgamSurfaceTokens.darkScaffold,
       onSurface: Color(0xFFE8E8E8),
       error: error,
     ),
-    scaffoldBackgroundColor: const Color(0xFF0A0A14),
+    scaffoldBackgroundColor: NgamSurfaceTokens.darkScaffold,
     appBarTheme: AppBarTheme(
-      backgroundColor: const Color(0xFF0A0A14),
+      backgroundColor: NgamSurfaceTokens.darkScaffold,
       foregroundColor: Colors.white,
       elevation: 0,
       centerTitle: true,
@@ -147,7 +147,7 @@ class AppTheme {
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
-        systemNavigationBarColor: Color(0xFF0A0A14),
+        systemNavigationBarColor: NgamSurfaceTokens.darkScaffold,
         systemNavigationBarIconBrightness: Brightness.light,
         systemNavigationBarDividerColor: Colors.transparent,
       ),
@@ -161,13 +161,12 @@ class AppTheme {
       ThemeData.dark().textTheme,
     ),
     cardTheme: CardThemeData(
-      elevation: 8,
-      shadowColor: Colors.black.withValues(alpha: 0.2),
+      elevation: 0,
+      shadowColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
+        borderRadius: BorderRadius.circular(22),
       ),
-      color: const Color(0xFF161622),
+      color: NgamSurfaceTokens.darkCard,
     ),
     elevatedButtonTheme: ElevatedButtonThemeData(
       style: ElevatedButton.styleFrom(
@@ -200,7 +199,7 @@ class AppTheme {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: const Color(0xFF1A1A24),
+      fillColor: NgamSurfaceTokens.darkSubCard,
       contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -217,14 +216,14 @@ class AppTheme {
       hintStyle: TextStyle(color: Colors.grey.shade500),
     ),
     bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-      backgroundColor: Color(0xFF161622),
+      backgroundColor: NgamSurfaceTokens.darkCard,
       selectedItemColor: primary,
       unselectedItemColor: Colors.grey,
       type: BottomNavigationBarType.fixed,
-      elevation: 8,
+      elevation: 0,
     ),
     chipTheme: ChipThemeData(
-      backgroundColor: const Color(0xFF1A1A24),
+      backgroundColor: NgamSurfaceTokens.darkSubCard,
       selectedColor: primary.withValues(alpha: 0.25),
       labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w500),
       shape: RoundedRectangleBorder(

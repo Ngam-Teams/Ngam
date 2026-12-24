@@ -180,7 +180,7 @@ class _CustomerNotificationBannerWidgetState
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0A0A14).withValues(alpha: 0.90),
+                          color: const Color(0xFF0C0C0C).withValues(alpha: 0.90),
                           borderRadius: BorderRadius.circular(22),
                           border: Border.all(
                             color: catColor.withValues(alpha: 0.38),

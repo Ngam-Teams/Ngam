@@ -10,7 +10,7 @@ import 'pwa_theme_stub.dart'
     if (dart.library.js_interop) 'pwa_theme_web.dart';
 
 void applyAppThemeOverlay(bool isDark) {
-  final Color bg = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA);
+  final Color bg = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6);
   final Brightness iconBrightness = isDark ? Brightness.light : Brightness.dark;
 
   try {

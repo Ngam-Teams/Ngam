@@ -251,7 +251,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
         GlassNavButton.safeNavBack(context, fallbackRoute: '/tab/profile');
       },
       child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8FAFC),
+        backgroundColor: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF8FAFC),
         body: SafeArea(
           child: Stack(
             children: [
@@ -287,7 +287,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF161622) : Colors.white,
+                            color: isDark ? const Color(0xFF181818) : Colors.white,
                             borderRadius: BorderRadius.circular(22),
                             border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
                           ),

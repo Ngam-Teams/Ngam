@@ -859,7 +859,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 20,
             ),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF161622) : Colors.white,
+              color: isDark ? const Color(0xFF181818) : Colors.white,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
               border: Border.all(
                 color: isDark ? Colors.white12 : Colors.black12,
@@ -1212,7 +1212,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textPrimary = isDark ? Colors.white : const Color(0xFF1C1C1E);
     final textSecondary = isDark ? Colors.white70 : const Color(0xFF6B7280);
-    final bgColor = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF3F4F6);
+    final bgColor = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF3F4F6);
     final screenW = MediaQuery.of(context).size.width;
     final bool isDesktop = screenW >= 900;
 
@@ -1510,7 +1510,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         : Colors.white.withValues(alpha: isDark ? 0.14 : 0.65),
                     width: isSelected ? 2.2 : 1.0,
                   ),
-                  color: isDark ? const Color(0xFF161622) : Colors.white,
+                  color: isDark ? const Color(0xFF181818) : Colors.white,
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
@@ -1893,7 +1893,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Widget _buildFallbackHero(bool isDark) {
     return Container(
-      color: isDark ? const Color(0xFF161622) : const Color(0xFFE2E8F0),
+      color: isDark ? const Color(0xFF181818) : const Color(0xFFE2E8F0),
       child: Center(
         child: HugeIcon(
           icon: _product.isService
@@ -2821,7 +2821,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   child: Container(
                     decoration: BoxDecoration(
                       color: isDark
-                          ? const Color(0xFF161622).withValues(alpha: 0.94)
+                          ? const Color(0xFF181818).withValues(alpha: 0.94)
                           : Colors.white.withValues(alpha: 0.96),
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
                       border: Border(

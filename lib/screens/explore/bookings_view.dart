@@ -2616,11 +2616,11 @@ class _BookingsViewState extends State<BookingsView> {
       },
       child: Scaffold(
         backgroundColor:
-            isDark ? const Color(0xFF0A0A14) : const Color(0xFFEEF3F9),
+            isDark ? const Color(0xFF0C0C0C) : const Color(0xFFEEF3F9),
         body: SizedBox.expand(
           child: Stack(
             children: [
-              // Ambient luminous gradient backdrop (light mode only — dark mode matches Ngam Business #0A0A14)
+              // Ambient luminous gradient backdrop (light mode only — dark mode matches Ngam Business #0C0C0C)
               if (!isDark) ...[
                 Positioned.fill(
                   child: Container(

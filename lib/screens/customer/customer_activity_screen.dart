@@ -118,7 +118,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
                 color: const Color(0xFFFF4757),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isDark ? const Color(0xFF0A0A14) : Colors.white,
+                  color: isDark ? const Color(0xFF0C0C0C) : Colors.white,
                   width: 1.5,
                 ),
               ),
@@ -133,7 +133,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA);
+    final bg = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6);
     final topInset = MediaQuery.of(context).padding.top;
     final double hubClearance = topInset + 56;
 

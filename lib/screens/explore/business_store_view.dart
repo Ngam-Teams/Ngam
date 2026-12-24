@@ -3582,7 +3582,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           end: Alignment.bottomRight,
           colors: [
             Color(0xFF2A2B3D),
-            Color(0xFF161622),
+            Color(0xFF181818),
           ],
         ),
       ),
@@ -3603,7 +3603,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isDark
-              ? [const Color(0xFF161622), const Color(0xFF0F1216)]
+              ? [const Color(0xFF181818), const Color(0xFF0F1216)]
               : [const Color(0xFF2563EB), const Color(0xFF1E40AF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,

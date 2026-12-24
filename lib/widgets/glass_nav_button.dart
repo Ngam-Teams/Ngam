@@ -711,7 +711,7 @@ class GlassScaffold extends StatelessWidget {
         isDark ?? (Theme.of(context).brightness == Brightness.dark);
     final scaffold = Scaffold(
       backgroundColor: backgroundColor ??
-          (effectiveDark ? const Color(0xFF0A0A14) : const Color(0xFFF8FAFC)),
+          (effectiveDark ? const Color(0xFF0C0C0C) : const Color(0xFFF8FAFC)),
       floatingActionButton: floatingActionButton,
       bottomNavigationBar: bottomNavigationBar,
       body: SafeArea(

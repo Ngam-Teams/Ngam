@@ -105,13 +105,13 @@ void main() async {
   );
   AppUpdateService.getAppVersion();
 
-  // Edge-to-edge transparent status bar & dark navigation bar matching website (#0A0A14)
+  // Edge-to-edge transparent status bar & dark navigation bar matching website (#0C0C0C)
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.light,
       statusBarBrightness: Brightness.dark,
-      systemNavigationBarColor: Color(0xFF0A0A14),
+      systemNavigationBarColor: Color(0xFF0C0C0C),
       systemNavigationBarIconBrightness: Brightness.light,
       systemNavigationBarDividerColor: Colors.transparent,
     ),

@@ -233,7 +233,7 @@ class _StoreRouteLoaderState extends State<StoreRouteLoader> {
   Widget build(BuildContext context) {
     if (_isLoading) {
       return Scaffold(
-        backgroundColor: const Color(0xFF0A0A14),
+        backgroundColor: const Color(0xFF0C0C0C),
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -281,7 +281,7 @@ class _StoreRouteLoaderState extends State<StoreRouteLoader> {
 
     if (_errorMessage != null || _shopData == null) {
       return Scaffold(
-        backgroundColor: const Color(0xFF0A0A14),
+        backgroundColor: const Color(0xFF0C0C0C),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(28.0),

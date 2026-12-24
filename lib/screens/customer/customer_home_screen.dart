@@ -140,7 +140,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     final isDark = isFeedTab || Theme.of(context).brightness == Brightness.dark;
     final navBg = isFeedTab
         ? Colors.black
-        : (isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA));
+        : (isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6));
     final iconBrightness = isDark ? Brightness.light : Brightness.dark;
 
     return PopScope(
@@ -191,7 +191,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         if (isDesktop) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           return Scaffold(
-            backgroundColor: isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA),
+            backgroundColor: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6),
             resizeToAvoidBottomInset: false,
             body: Stack(
               children: [
@@ -214,7 +214,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
                   ),
                 ),
 
-                // Desktop sidebar floats cleanly over Ngam Business obsidian #0A0A14 dark background
+                // Desktop sidebar floats cleanly over Ngam Business obsidian #0C0C0C dark background
 
                 // 2. Floating Glassmorphic Sidebar (Floats right on top of the edge-to-edge map!)
                 Positioned(

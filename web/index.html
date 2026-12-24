@@ -209,14 +209,14 @@
   </script>
 
   <!-- PWA Theme Color (Single dynamic meta so in-app Light/Dark toggle always overrides OS dark mode) -->
-  <meta name="theme-color" content="#0A0A14">
+  <meta name="theme-color" content="#0C0C0C">
   <meta name="google-signin-client_id" content="465252435780-kjcjvctogj5f2r014c4ggq2gpc5u28d2.apps.googleusercontent.com">
 
   <!-- PWA Theme Color Auto-sync & Bridge -->
   <script>
     window.updatePwaThemeColor = function(isDark) {
       try {
-        var color = isDark ? '#0A0A14' : '#FFFFFF';
+        var color = isDark ? '#0C0C0C' : '#FFFFFF';
         var metas = document.querySelectorAll('meta[name="theme-color"]');
         if (metas.length === 0) {
           var meta = document.createElement('meta');

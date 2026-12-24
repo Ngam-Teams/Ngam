@@ -915,7 +915,7 @@ Boleh saya sahkan slot tempahan saya? Terima kasih!
       builder: (context) {
         return Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF161622) : Colors.white,
+            color: isDark ? const Color(0xFF181818) : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
@@ -1051,7 +1051,7 @@ Boleh saya sahkan slot tempahan saya? Terima kasih!
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setModalState) => Container(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF161622) : Colors.white,
+            color: isDark ? const Color(0xFF181818) : Colors.white,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
           padding: EdgeInsets.fromLTRB(20, 16, 20, MediaQuery.of(ctx).viewInsets.bottom + 24),
@@ -1351,7 +1351,7 @@ Disahkan melalui aplikasi *Ngam*.
         safeNavBack(context, fallbackRoute: '/customer-home');
       },
       child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0A0A14) : const Color(0xFFE5ECF1),
+        backgroundColor: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6),
         body: SafeArea(
         bottom: false,
         child: Stack(
@@ -1576,7 +1576,7 @@ Disahkan melalui aplikasi *Ngam*.
                           padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
                           margin: const EdgeInsets.only(bottom: 14),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF161622) : Colors.white,
+                            color: isDark ? const Color(0xFF181818) : Colors.white,
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
                               color: isDark
@@ -1811,7 +1811,7 @@ Disahkan melalui aplikasi *Ngam*.
                         width: double.infinity,
                         padding: const EdgeInsets.all(18),
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF161622) : Colors.white,
+                          color: isDark ? const Color(0xFF181818) : Colors.white,
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(
                             color: isDark
@@ -2492,7 +2492,7 @@ Disahkan melalui aplikasi *Ngam*.
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF161622) : Colors.white,
+        color: isDark ? const Color(0xFF181818) : Colors.white,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: statusColor.withValues(alpha: 0.35),

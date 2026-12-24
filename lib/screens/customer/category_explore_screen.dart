@@ -174,8 +174,8 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color bgColor = isDark ? const Color(0xFF0A0A14) : const Color(0xFFF8F9FA);
-    final Color cardBg = isDark ? const Color(0xFF161622) : Colors.white;
+    final Color bgColor = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6);
+    final Color cardBg = isDark ? const Color(0xFF181818) : Colors.white;
     final Color textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final Color textSecondary = isDark ? Colors.white60 : const Color(0xFF64748B);
     final sections = _filteredSections;
@@ -269,7 +269,7 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
                           : null,
                       filled: true,
                       fillColor: isDark
-                          ? const Color(0xFF1A1A24)
+                          ? const Color(0xFF242424)
                           : Colors.black.withValues(alpha: 0.04),
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 14,

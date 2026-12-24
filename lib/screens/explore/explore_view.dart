@@ -1801,7 +1801,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
         margin: const EdgeInsets.all(24),
         padding: const EdgeInsets.symmetric(vertical: 12),
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF161622) : Colors.white,
+          color: isDark ? const Color(0xFF181818) : Colors.white,
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
@@ -1887,7 +1887,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
         },
         child: Scaffold(
           key: _scaffoldKey,
-          backgroundColor: isDark ? const Color(0xFF161622) : const Color(0xFFEDE8DF),
+          backgroundColor: isDark ? const Color(0xFF181818) : const Color(0xFFEDE8DF),
           resizeToAvoidBottomInset: false,
           body: Stack(
             children: [
@@ -1899,7 +1899,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                     Positioned.fill(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF161622) : const Color(0xFFEDE8DF),
+                          color: isDark ? const Color(0xFF181818) : const Color(0xFFEDE8DF),
                         ),
                         child: CustomPaint(
                           painter: _MapGridPlaceholderPainter(isDark: isDark),
@@ -1990,7 +1990,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
 
                         // Seamless land background so unloaded or fading tiles never flash white
                         return ColoredBox(
-                          color: isDark ? const Color(0xFF161622) : const Color(0xFFEDE8DF),
+                          color: isDark ? const Color(0xFF181818) : const Color(0xFFEDE8DF),
                           child: themedTile,
                         );
                       },
@@ -3363,7 +3363,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isDark
-              ? [const Color(0xFF161622), const Color(0xFF0F1216)]
+              ? [const Color(0xFF181818), const Color(0xFF0F1216)]
               : [const Color(0xFF2563EB), const Color(0xFF1E40AF)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -3391,7 +3391,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
           end: Alignment.bottomRight,
           colors: [
             Color(0xFF2A2B3D),
-            Color(0xFF161622),
+            Color(0xFF181818),
           ],
         ),
         border: Border.all(
@@ -3913,7 +3913,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
                                       gradient: const LinearGradient(
-                                        colors: [Color(0xFF2A2B3D), Color(0xFF161622)],
+                                        colors: [Color(0xFF2A2B3D), Color(0xFF181818)],
                                       ),
                                       border: Border.all(
                                         color: Colors.white.withValues(alpha: 0.16),
@@ -4046,14 +4046,14 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                               videoThumbnail,
                                               fit: BoxFit.cover,
                                               errorBuilder: (_, __, ___) => Container(
-                                                color: const Color(0xFF161622),
+                                                color: const Color(0xFF181818),
                                                 child: const Center(
                                                   child: HugeIcon(icon: HugeIcons.strokeRoundedVideo01, color: Colors.white38, size: 28),
                                                 ),
                                               ),
                                             )
                                           else
-                                            Container(color: const Color(0xFF161622)),
+                                            Container(color: const Color(0xFF181818)),
 
                                           // Dark overlay
                                           Container(
@@ -4374,7 +4374,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? const Color(0xFF161622).withValues(alpha: 0.60)
+                      ? const Color(0xFF181818).withValues(alpha: 0.60)
                       : Colors.white.withValues(alpha: 0.60),
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(24),
