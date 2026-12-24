@@ -1,6 +1,5 @@
 import 'package:easy_localization/easy_localization.dart';
 import '../l10n/generated/app_localizations.dart';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -11,6 +10,7 @@ import '../models/user_model.dart';
 import '../services/app_update_service.dart';
 import '../utils/glass_toast.dart';
 import 'glass_dialog.dart';
+import 'liquid_glass_compat.dart';
 
 // =============================================================================
 // CustomerDesktopSidebar — Master Responsive Sidebar untuk Ngam Customer
@@ -76,6 +76,7 @@ class CustomerDesktopSidebar extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: isExpandedNotifier,
       builder: (context, isExpanded, _) {
+        final double sidebarRadius = isCompactHeight ? 22.0 : 28.0;
         return Padding(
           padding: EdgeInsets.fromLTRB(
             isCompactHeight ? 10 : 16,
@@ -83,44 +84,44 @@ class CustomerDesktopSidebar extends StatelessWidget {
             0,
             isCompactHeight ? 8 : 16,
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(isCompactHeight ? 22 : 28),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 250),
-                curve: Curves.easeInOutCubic,
-                width: isExpanded ? expandedWidth : collapsedWidth,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: isDark
-                        ? [
-                            const Color(0xFF1E2838).withValues(alpha: 0.58),
-                            const Color(0xFF101622).withValues(alpha: 0.45),
-                          ]
-                        : [
-                            Colors.white.withValues(alpha: 0.58),
-                            Colors.white.withValues(alpha: 0.38),
-                          ],
-                  ),
-                  borderRadius: BorderRadius.circular(isCompactHeight ? 22 : 28),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.18)
-                        : Colors.white.withValues(alpha: 0.75),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.08),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
+          child: GlassContainer(
+            useOwnLayer: true,
+            quality: GlassQuality.standard,
+            shape: LiquidRoundedSuperellipse(borderRadius: sidebarRadius),
+            settings: LiquidGlassSettings(
+              thickness: 0.1,
+              blur: 2.0,
+              refractiveIndex: 1.0,
+              glassColor: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.white.withValues(alpha: 0.15),
+              lightAngle: 45.0,
+              lightIntensity: isDark ? 0.3 : 1.0,
+              ambientStrength: isDark ? 0.15 : 0.4,
+              saturation: 1.0,
+              chromaticAberration: 0.0,
+            ),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 250),
+              curve: Curves.easeInOutCubic,
+              width: isExpanded ? expandedWidth : collapsedWidth,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(sidebarRadius),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.15)
+                      : Colors.white.withValues(alpha: 0.4),
+                  width: 0.8,
                 ),
-                child: Column(
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Column(
                   children: [
                     SizedBox(height: isCompactHeight ? 8 : 16),
 
@@ -397,7 +398,6 @@ class CustomerDesktopSidebar extends StatelessWidget {
                 ),
               ),
             ),
-          ),
         );
       },
     );

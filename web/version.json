@@ -1,6 +1,6 @@
 {
-  "version": "1.0.396",
-  "build_number": 369,
-  "released_at": "2026-12-24T05:33:00Z",
-  "changelog": "Terapkan palet warna Graphite Neutral (Dark #0C0C0C/#181818/#242424 "changelog": "Light Mode baharu: kelabu cerah neutral yang lebih lembut di mata." Light #E6E6E6/#F4F4F4/#DADADA) ke seluruh aplikasi Ngam."
+  "version": "1.0.397",
+  "build_number": 370,
+  "released_at": "2026-12-24T07:21:00Z",
+  "changelog": "Terapkan Liquid Glassmorphism 1:1 Home Navbar pada desktop sidebar (expanded "changelog": "Terapkan palet warna Graphite Neutral (Dark #0C0C0C/#181818/#242424 "changelog": "Light Mode baharu: kelabu cerah neutral yang lebih lembut di mata." Light #E6E6E6/#F4F4F4/#DADADA) ke seluruh aplikasi Ngam." collapsed)."
 }
