@@ -25,6 +25,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   final _formKey = GlobalKey<FormState>();
   final _inputController = TextEditingController();
   bool _emailSent = false;
+  bool _isSubmitting = false;
   String _recoveryMode = 'email'; // 'email' or 'phone'
   String? _recoveredMaskedEmail;
 
@@ -67,40 +68,63 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
   }
 
   Future<void> _handleReset() async {
+    if (_isSubmitting) return;
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isSubmitting = true);
 
     final authProvider = context.read<AuthProvider>();
     final input = _inputController.text.trim();
 
-    if (_recoveryMode == 'phone') {
-      final res = await authProvider.lookupAccountByPhone(input);
-      if (!mounted) return;
+    try {
+      if (_recoveryMode == 'phone') {
+        final res = await authProvider
+            .lookupAccountByPhone(input)
+            .timeout(const Duration(seconds: 15));
+        if (!mounted) return;
 
-      if (res['success'] == true) {
-        final targetEmail = res['email']?.toString() ?? '';
-        _recoveredMaskedEmail = res['masked_email']?.toString() ?? targetEmail;
-        final success = await authProvider.resetPassword(targetEmail);
-        if (mounted && success) {
+        if (res['success'] == true) {
+          final targetEmail = res['email']?.toString() ?? '';
+          _recoveredMaskedEmail = res['masked_email']?.toString() ?? targetEmail;
+          final success = await authProvider
+              .resetPassword(targetEmail)
+              .timeout(const Duration(seconds: 15));
+          if (mounted && success) {
+            setState(() {
+              _emailSent = true;
+            });
+          } else if (mounted) {
+            final error = authProvider.error ?? 'auth.reset_email_error'.tr();
+            showGlassToast(context, error, isError: true);
+          }
+        } else {
+          final error = res['message']?.toString() ?? 'auth.no_account_phone_error'.tr();
+          showGlassToast(context, error, isError: true);
+        }
+      } else {
+        _recoveredMaskedEmail = input;
+        final success = await authProvider
+            .resetPassword(input)
+            .timeout(const Duration(seconds: 15));
+        if (!mounted) return;
+
+        if (success) {
           setState(() {
             _emailSent = true;
           });
+        } else {
+          final error = authProvider.error ?? 'auth.reset_email_error'.tr();
+          showGlassToast(context, error, isError: true);
         }
-      } else {
-        final error = res['message']?.toString() ?? 'auth.no_account_phone_error'.tr();
-        showGlassToast(context, error, isError: true);
       }
-    } else {
-      _recoveredMaskedEmail = input;
-      final success = await authProvider.resetPassword(input);
-      if (!mounted) return;
-
-      if (success) {
-        setState(() {
-          _emailSent = true;
-        });
-      } else {
-        final error = authProvider.error ?? 'auth.reset_email_error'.tr();
-        showGlassToast(context, error, isError: true);
+    } catch (e) {
+      if (mounted) {
+        showGlassToast(context, 'auth.reset_email_error'.tr(), isError: true);
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
       }
     }
   }
@@ -482,11 +506,12 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
           // ─── Butang Hantar ───
           Consumer<AuthProvider>(
             builder: (context, auth, _) {
+              final isBusy = _isSubmitting || auth.isLoading;
               return SizedBox(
                 width: double.infinity,
                 height: 48,
                 child: ElevatedButton(
-                  onPressed: auth.isLoading ? null : _handleReset,
+                  onPressed: isBusy ? null : _handleReset,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _recoveryMode == 'phone' ? const Color(0xFF10B981) : accentBlue,
                     foregroundColor: Colors.white,
@@ -495,7 +520,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
                       borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                  child: auth.isLoading
+                  child: isBusy
                       ? const SizedBox(
                           width: 22,
                           height: 22,
