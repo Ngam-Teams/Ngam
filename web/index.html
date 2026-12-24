@@ -257,7 +257,32 @@
   </script>
 
   <!-- Viewport for Responsive & PWA Mobile (with viewport-fit=cover for notch/gesture bar) -->
-  <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport">
+  <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content" name="viewport">
+  <script>
+    (function() {
+      function recoverViewport() {
+        try {
+          window.scrollTo(0, 0);
+          window.dispatchEvent(new Event('resize'));
+        } catch (e) {}
+      }
+      window.addEventListener('focusout', function() {
+        setTimeout(recoverViewport, 120);
+        setTimeout(recoverViewport, 320);
+      });
+      if (window.visualViewport) {
+        var lastH = window.visualViewport.height;
+        window.visualViewport.addEventListener('resize', function() {
+          var h = window.visualViewport.height;
+          if (h > lastH) {
+            setTimeout(recoverViewport, 80);
+            setTimeout(recoverViewport, 250);
+          }
+          lastH = h;
+        });
+      }
+    })();
+  </script>
 
   <!-- iOS / iPadOS PWA meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
