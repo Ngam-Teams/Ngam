@@ -1,6 +1,6 @@
 {
-  "version": "1.0.401",
-  "build_number": 374,
-  "released_at": "2026-12-25T15:25:08Z",
-  "changelog": "Pre-launch hardening: baiki semua jambatan Web WASM (notifikasi, muat turun resit PDF/QR, auto-reload PWA, kamera), baiki format version.json, selaraskan checkout tunai/online dan buang data dummy kaedah bayaran."
+  "version": "1.0.402",
+  "build_number": 375,
+  "released_at": "2026-12-25T15:31:37Z",
+  "changelog": "Updated SEO title & meta description to Bahasa Melayu baku: Ngam | Memperkasa Ekonomi & Komuniti Setempat"
 }
