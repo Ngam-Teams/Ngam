@@ -1,10 +1,26 @@
-// ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
-import 'dart:async';
-import 'dart:js' as js;
+import 'dart:js_interop';
+
+@JS('isNotificationSupported')
+external JSBoolean? _jsIsNotificationSupported();
+
+@JS('getNotificationPermission')
+external JSString? _jsGetNotificationPermission();
+
+@JS('requestNotificationPermissionPromise')
+external JSPromise<JSString?>? _jsRequestNotificationPermissionPromise();
+
+@JS('showWebPushNotification')
+external void _jsShowWebPushNotification(
+  JSString title,
+  JSString body,
+  JSString tag,
+  JSString icon,
+  JSString url,
+);
 
 Future<bool> isWebNotificationSupported() async {
   try {
-    return js.context.callMethod('isNotificationSupported') == true;
+    return _jsIsNotificationSupported()?.toDart ?? false;
   } catch (_) {
     return false;
   }
@@ -12,25 +28,21 @@ Future<bool> isWebNotificationSupported() async {
 
 Future<String> getWebNotificationPermission() async {
   try {
-    final result = js.context.callMethod('getNotificationPermission');
-    return result?.toString() ?? 'unsupported';
+    return _jsGetNotificationPermission()?.toDart ?? 'unsupported';
   } catch (_) {
     return 'unsupported';
   }
 }
 
 Future<String> requestWebNotificationPermission() async {
-  final completer = Completer<String>();
   try {
-    js.context.callMethod('requestNotificationPermissionAsync', [
-      js.allowInterop((dynamic perm) {
-        completer.complete(perm?.toString() ?? 'denied');
-      })
-    ]);
+    final promise = _jsRequestNotificationPermissionPromise();
+    if (promise == null) return 'denied';
+    final res = await promise.toDart;
+    return res?.toDart ?? 'denied';
   } catch (_) {
-    completer.complete('denied');
+    return 'denied';
   }
-  return completer.future;
 }
 
 void showWebNotification({
@@ -41,12 +53,12 @@ void showWebNotification({
   String? url,
 }) {
   try {
-    js.context.callMethod('showWebPushNotification', [
-      title,
-      body ?? '',
-      tag ?? '',
-      icon ?? 'favicon.png',
-      url ?? '',
-    ]);
+    _jsShowWebPushNotification(
+      title.toJS,
+      (body ?? '').toJS,
+      (tag ?? '').toJS,
+      (icon ?? 'favicon.png').toJS,
+      (url ?? '').toJS,
+    );
   } catch (_) {}
 }

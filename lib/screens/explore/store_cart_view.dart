@@ -11,6 +11,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:ngam/widgets/glass_box.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/product_model.dart';
+import '../../services/chip_payment_service.dart';
 import '../../services/easyparcel_customer_service.dart';
 import '../../services/store_membership_service.dart';
 import '../../services/voucher_service.dart';
@@ -112,7 +113,8 @@ class _StoreCartViewState extends State<StoreCartView> {
   String? _activeDraftOrderId;
   String? _activeDraftSignature;
   bool _isPreOrder = false;
-  String _selectedPaymentMethod = 'duitnow'; // 'duitnow', 'fpx_card', 'cash'
+  String _selectedPaymentMethod =
+      ChipPaymentService.onlinePaymentEnabled ? 'duitnow' : 'cash'; // 'duitnow', 'fpx_card', 'cash'
   String? _syncedShopName;
   String? _syncedBusinessIndustry;
   Map<String, dynamic>? _syncedOperatingHours;
@@ -1588,9 +1590,14 @@ class _StoreCartViewState extends State<StoreCartView> {
         return;
       }
 
+      if (!ChipPaymentService.onlinePaymentEnabled && _selectedPaymentMethod != 'cash') {
+        _selectedPaymentMethod = 'cash';
+      }
+
       if (_selectedPaymentMethod == 'fpx_card' && _total < 10.0) {
         if (!mounted) return;
-        setState(() => _selectedPaymentMethod = 'duitnow');
+        setState(() => _selectedPaymentMethod =
+            ChipPaymentService.onlinePaymentEnabled ? 'duitnow' : 'cash');
         showGlassToast(context, 'cart.fpx_min_spend_error'.tr(), isError: true);
         return;
       }
@@ -3826,8 +3833,11 @@ class _StoreCartViewState extends State<StoreCartView> {
   }
 
   Widget _buildPaymentMethodSection(bool isDark, Color textPrimary, Color textSecondary) {
+    final bool onlineEnabled = ChipPaymentService.onlinePaymentEnabled;
     final bool isFpxEligible = _total >= 10.0;
-    if (!isFpxEligible && _selectedPaymentMethod == 'fpx_card') {
+    if (!onlineEnabled && _selectedPaymentMethod != 'cash') {
+      _selectedPaymentMethod = 'cash';
+    } else if (onlineEnabled && !isFpxEligible && _selectedPaymentMethod == 'fpx_card') {
       _selectedPaymentMethod = 'duitnow';
     }
     if (_total <= 0) {
@@ -3855,12 +3865,12 @@ class _StoreCartViewState extends State<StoreCartView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Percuma (Ditanggung Baucar)',
+                    'cart.free_voucher_title'.tr(),
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Tiada bayaran diperlukan. Pesanan akan terus disahkan ke kedai.',
+                    'cart.free_voucher_sub'.tr(),
                     style: TextStyle(fontSize: 12, color: textSecondary),
                   ),
                 ],
@@ -3882,55 +3892,61 @@ class _StoreCartViewState extends State<StoreCartView> {
               const HugeIcon(icon: HugeIcons.strokeRoundedWallet01, color: Color(0xFF00E5FF), size: 20),
               const SizedBox(width: 8),
               Text(
-                'Pilihan Kaedah Pembayaran',
+                'cart.payment_method_section_title'.tr(),
                 style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.bold, color: textPrimary),
               ),
             ],
           ),
           const SizedBox(height: 14),
 
-          // Option 1: DuitNow QR (Disyorkan)
-          _buildPaymentChoiceTile(
-            value: 'duitnow',
-            title: 'payment_modal.duitnow_title'.tr(),
-            subtitle: 'Imbas guna sebarang aplikasi Bank atau e-Wallet (TNG, GrabPay, ShopeePay)',
-            icon: HugeIcons.strokeRoundedQrCode,
-            iconColor: const Color(0xFFED0058),
-            badge: 'DISYORKAN',
-            badgeColor: const Color(0xFFED0058),
-            isDark: isDark,
-            textPrimary: textPrimary,
-            textSecondary: textSecondary,
-          ),
-          const SizedBox(height: 10),
+          if (onlineEnabled) ...[
+            // Option 1: DuitNow QR (Disyorkan)
+            _buildPaymentChoiceTile(
+              value: 'duitnow',
+              title: 'payment_modal.duitnow_title'.tr(),
+              subtitle: 'cart.pay_duitnow_sub'.tr(),
+              icon: HugeIcons.strokeRoundedQrCode,
+              iconColor: const Color(0xFFED0058),
+              badge: 'cart.pay_recommended_badge'.tr(),
+              badgeColor: const Color(0xFFED0058),
+              isDark: isDark,
+              textPrimary: textPrimary,
+              textSecondary: textSecondary,
+            ),
+            const SizedBox(height: 10),
 
-          // Option 2: DuitNow Online Banking & Kad (Had Minima RM 10.00)
-          _buildPaymentChoiceTile(
-            value: 'fpx_card',
-            title: 'payment_modal.fpx_title'.tr(),
-            subtitle: isFpxEligible
-                ? 'Maybank2u, CIMB, Bank Islam, RHB, Visa & Mastercard'
-                : 'cart.fpx_min_spend_subtitle'.tr(),
-            icon: HugeIcons.strokeRoundedCreditCard,
-            iconColor: isFpxEligible ? const Color(0xFF00B0FF) : Colors.grey,
-            badge: isFpxEligible ? null : 'cart.fpx_min_spend_badge'.tr(),
-            badgeColor: Colors.amber.shade800,
-            isEnabled: isFpxEligible,
-            isDark: isDark,
-            textPrimary: textPrimary,
-            textSecondary: textSecondary,
-          ),
-          const SizedBox(height: 10),
+            // Option 2: DuitNow Online Banking & Kad (Had Minima RM 10.00)
+            _buildPaymentChoiceTile(
+              value: 'fpx_card',
+              title: 'payment_modal.fpx_title'.tr(),
+              subtitle: isFpxEligible
+                  ? 'cart.pay_fpx_sub'.tr()
+                  : 'cart.fpx_min_spend_subtitle'.tr(),
+              icon: HugeIcons.strokeRoundedCreditCard,
+              iconColor: isFpxEligible ? const Color(0xFF00B0FF) : Colors.grey,
+              badge: isFpxEligible ? null : 'cart.fpx_min_spend_badge'.tr(),
+              badgeColor: Colors.amber.shade800,
+              isEnabled: isFpxEligible,
+              isDark: isDark,
+              textPrimary: textPrimary,
+              textSecondary: textSecondary,
+            ),
+            const SizedBox(height: 10),
+          ],
 
           // Option 3: Tunai di Kaunter / COD
           _buildPaymentChoiceTile(
             value: 'cash',
-            title: _fulfillmentMode == 3 ? 'Tunai Semasa Penghantaran (COD)' : 'Bayar di Kaunter (Tunai)',
+            title: _fulfillmentMode == 3
+                ? 'cart.pay_cod_title'.tr()
+                : 'cart.pay_counter_title'.tr(),
             subtitle: _fulfillmentMode == 3
-                ? 'Bayar tunai kepada penghantar apabila pesanan tiba'
-                : 'Bayar secara tunai atau terus di kaunter premis',
+                ? 'cart.pay_cod_sub'.tr()
+                : 'cart.pay_counter_sub'.tr(),
             icon: HugeIcons.strokeRoundedCash01,
             iconColor: const Color(0xFF10B981),
+            badge: !onlineEnabled ? 'cart.pay_recommended_badge'.tr() : null,
+            badgeColor: !onlineEnabled ? const Color(0xFF10B981) : null,
             isDark: isDark,
             textPrimary: textPrimary,
             textSecondary: textSecondary,

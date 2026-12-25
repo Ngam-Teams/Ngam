@@ -1415,7 +1415,17 @@
     "opt_gift_wrap": "Gift Wrap",
     "opt_seal_check": "Sealed / New Unit",
     "opt_collect_with_appt": "Collect During Visit",
-    "max_stock_reached": "Maximum stock reached ({} available)"
+    "max_stock_reached": "Maximum stock reached ({} available)",
+    "free_voucher_title": "Free (Covered by Voucher)",
+    "free_voucher_sub": "No payment needed. Your order will be confirmed straight to the store.",
+    "payment_method_section_title": "Payment Method",
+    "pay_duitnow_sub": "Scan with any Bank or e-Wallet app (TNG, GrabPay, ShopeePay)",
+    "pay_recommended_badge": "RECOMMENDED",
+    "pay_fpx_sub": "Maybank2u, CIMB, Bank Islam, RHB, Visa & Mastercard",
+    "pay_cod_title": "Cash on Delivery (COD)",
+    "pay_counter_title": "Pay at Counter (Cash)",
+    "pay_cod_sub": "Pay cash to the rider when your order arrives",
+    "pay_counter_sub": "Pay by cash directly at the store counter"
   },
   "store": {
     "call": "Call Store",
@@ -2509,5 +2519,20 @@
   "store_coming_soon": {
     "title": "Store Coming Soon",
     "desc": "This store is still being set up and is not yet open to the public on Ngam."
+  },
+  "payment_methods": {
+    "title": "Payment Methods",
+    "subtitle": "Supported payment channels available during checkout on Ngam.",
+    "counter_title": "Pay at Counter (Cash)",
+    "counter_desc": "Confirm your order or booking online and pay directly at the merchant premise.",
+    "duitnow_title": "DuitNow QR",
+    "duitnow_desc": "Instant QR payment via any Malaysian banking app or e-Wallet.",
+    "fpx_title": "DuitNow Online Banking",
+    "fpx_desc": "Direct online banking transfer via Maybank2u, CIMB Clicks, Bank Islam, RHB and more.",
+    "card_title": "Credit & Debit Card",
+    "card_desc": "Visa and Mastercard payments secured with 3D-Secure verification.",
+    "status_active": "Active",
+    "status_soon": "Coming Soon",
+    "security_note": "Ngam never stores your raw card numbers or banking credentials. Online transactions are processed securely via licensed payment gateways."
   }
 }

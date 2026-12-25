@@ -635,6 +635,40 @@
       } catch (_) {}
     })();
 
+    window.requestNotificationPermissionPromise = function() {
+      if (!('Notification' in window)) {
+        return Promise.resolve('unsupported');
+      }
+      try {
+        return Notification.requestPermission().then(function(perm) {
+          return String(perm || 'denied');
+        }).catch(function() {
+          return 'denied';
+        });
+      } catch (_) {
+        return Promise.resolve('denied');
+      }
+    };
+
+    window.ngamDownloadFileBytes = function(uint8Array, fileName, mimeType) {
+      try {
+        var blob = new Blob([uint8Array], { type: mimeType || 'application/octet-stream' });
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = fileName || 'download';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+        return true;
+      } catch (err) {
+        console.warn('[NgamDownload] Failed:', err);
+        return false;
+      }
+    };
+
     window.ngamReloadPwa = function(versionTag) {
       try {
         var ver = versionTag || Date.now().toString();

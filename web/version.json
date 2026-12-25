@@ -1,6 +1,6 @@
 {
-  "version": "1.0.400",
-  "build_number": 373,
-  "released_at": "2026-12-25T15:04:00Z",
-  "changelog": "Palet akhir Graphite Neutral: Dark (#0C0C0C / #1E1E1E / #303030) "changelog": "Baiki bug separuh skrin hitam selepas papan kekunci ditutup pada Android Chrome PWA (interactive-widget=resizes-content "changelog": "Lupa kata laluan lebih lancar: unfocus papan kekunci serta-merta, paparan loading segera "changelog": "Terapkan Liquid Glassmorphism 1:1 Home Navbar pada desktop sidebar (expanded "changelog": "Terapkan palet warna Graphite Neutral (Dark #0C0C0C/#181818/#242424 "changelog": "Light Mode baharu: kelabu cerah neutral yang lebih lembut di mata." Light #E6E6E6/#F4F4F4/#DADADA) ke seluruh aplikasi Ngam." collapsed)." had masa 15s." pemulihan visualViewport)." Light iOS Clean (#F2F2F7 / #FFFFFF / #E5E5EA) diterapkan ke seluruh aplikasi Ngam."
+  "version": "1.0.401",
+  "build_number": 374,
+  "released_at": "2026-12-25T15:25:08Z",
+  "changelog": "Pre-launch hardening: baiki semua jambatan Web WASM (notifikasi, muat turun resit PDF/QR, auto-reload PWA, kamera), baiki format version.json, selaraskan checkout tunai/online dan buang data dummy kaedah bayaran."
 }
