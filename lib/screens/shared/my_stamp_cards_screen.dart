@@ -287,7 +287,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF181818) : Colors.white,
+                            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                             borderRadius: BorderRadius.circular(22),
                             border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
                           ),

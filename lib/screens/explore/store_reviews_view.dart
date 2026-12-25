@@ -799,10 +799,10 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                                             Image.network(
                                               rev['videoThumbnail'].toString(),
                                               fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF181818)),
+                                              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1E1E1E)),
                                             )
                                           else
-                                            Container(color: const Color(0xFF181818)),
+                                            Container(color: const Color(0xFF1E1E1E)),
                                           Container(
                                             decoration: BoxDecoration(
                                               gradient: LinearGradient(

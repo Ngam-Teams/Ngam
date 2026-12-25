@@ -421,7 +421,7 @@ class CustomerDesktopSidebar extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [
                 Color(0xFF2A2B3D),
-                Color(0xFF181818),
+                Color(0xFF1E1E1E),
               ],
             ),
             border: Border.all(

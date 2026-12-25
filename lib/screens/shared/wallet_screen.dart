@@ -708,7 +708,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
     return Container(
       height: cardHeight,
       decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF181818) : Colors.white,
+          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
           borderRadius: BorderRadius.circular(24.0),
           border: Border.all(color: const Color(0xFF00A86B).withValues(alpha: 0.3), width: 2.0),
           boxShadow: isFront ? [
@@ -818,7 +818,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
       builder: (ctx) => StatefulBuilder(
         builder: (context, setState) {
           return AlertDialog(
-            backgroundColor: isDark ? const Color(0xFF181818) : Colors.white,
+            backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             title: Text(title, style: TextStyle(color: isDark ? Colors.white : Colors.black87)),
             content: Column(
@@ -1323,7 +1323,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
               child: Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF181818).withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.8),
+                  color: isDark ? const Color(0xFF1E1E1E).withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.8),
                   border: Border(top: BorderSide(color: Colors.white.withValues(alpha: isDark ? 0.1 : 0.4), width: 1.5)),
                 ),
                 child: SingleChildScrollView(
@@ -1425,7 +1425,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
                     child: Container(
                       padding: const EdgeInsets.all(20),
                       decoration: BoxDecoration(
-                        color: isDark ? const Color(0xFF181818).withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.8),
+                        color: isDark ? const Color(0xFF1E1E1E).withValues(alpha: 0.8) : Colors.white.withValues(alpha: 0.8),
                         border: Border(top: BorderSide(color: Colors.white.withValues(alpha: isDark ? 0.1 : 0.4), width: 1.5)),
                       ),
                       child: SingleChildScrollView(

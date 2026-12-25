@@ -601,7 +601,7 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF181818) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
         title: Row(
           children: [
@@ -704,7 +704,7 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
     final currFmt = NumberFormat.currency(locale: 'ms_MY', symbol: 'RM ');
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6),
+      backgroundColor: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF2F2F7),
       body: StreamBuilder<DisputeCase>(
         stream: DisputeService.watchDispute(widget.initialDispute.id),
         initialData: widget.initialDispute,

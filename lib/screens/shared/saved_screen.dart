@@ -91,7 +91,7 @@ class _SavedScreenState extends State<SavedScreen> {
         ? const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF0C0C0C), Color(0xFF181818)],
+            colors: [Color(0xFF0C0C0C), Color(0xFF1E1E1E)],
           )
         : const LinearGradient(
             begin: Alignment.topLeft,

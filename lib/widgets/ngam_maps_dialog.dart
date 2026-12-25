@@ -380,7 +380,7 @@ class _NgamMapsHeroPainter extends CustomPainter {
 
     // Curving road on island
     final roadPaint = Paint()
-      ..color = isDark ? const Color(0xFF242424) : const Color(0xFFE8F4FD)
+      ..color = isDark ? const Color(0xFF303030) : const Color(0xFFE8F4FD)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 8;
     final roadPath = Path()

@@ -172,7 +172,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
         child: Container(
           margin: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF242424) : Colors.white,
+            color: isDark ? const Color(0xFF303030) : Colors.white,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
               color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.black.withValues(alpha: 0.08),
@@ -773,7 +773,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: isDark
-                                  ? const Color(0xFF242424)
+                                  ? const Color(0xFF303030)
                                   : const Color(0xFFE2E8F0),
                               border: Border.all(
                                 color: const Color(0xFF38BDF8)
@@ -1139,7 +1139,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                     height: 130,
                     decoration: BoxDecoration(
                       color: isDark
-                          ? const Color(0xFF242424)
+                          ? const Color(0xFF303030)
                           : const Color(0xFFE2E8F0),
                       borderRadius: BorderRadius.circular(14),
                       image: (qrUrl != null && qrUrl.isNotEmpty)

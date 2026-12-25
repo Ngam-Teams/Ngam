@@ -47,7 +47,7 @@ class _CustomerNotificationCenterSheetState
         bottomInset > 0 ? bottomInset + 12 : 16,
       ),
       decoration: BoxDecoration(
-        color: const Color(0xFF181818).withValues(alpha: 0.94),
+        color: const Color(0xFF1E1E1E).withValues(alpha: 0.94),
         borderRadius: BorderRadius.circular(30),
         border: Border.all(
           color: Colors.white.withValues(alpha: 0.15),

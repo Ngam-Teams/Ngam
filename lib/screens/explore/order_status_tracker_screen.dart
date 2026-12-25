@@ -1924,7 +1924,7 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
         safeNavBack(context, fallbackRoute: '/customer-home');
       },
       child: Scaffold(
-        backgroundColor: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6),
+        backgroundColor: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF2F2F7),
         body: SafeArea(
         child: StreamBuilder<List<Map<String, dynamic>>>(
           stream: Supabase.instance.client

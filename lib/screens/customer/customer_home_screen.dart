@@ -140,7 +140,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     final isDark = isFeedTab || Theme.of(context).brightness == Brightness.dark;
     final navBg = isFeedTab
         ? Colors.black
-        : (isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6));
+        : (isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF2F2F7));
     final iconBrightness = isDark ? Brightness.light : Brightness.dark;
 
     return PopScope(
@@ -191,7 +191,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
         if (isDesktop) {
           final isDark = Theme.of(context).brightness == Brightness.dark;
           return Scaffold(
-            backgroundColor: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6),
+            backgroundColor: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF2F2F7),
             resizeToAvoidBottomInset: false,
             body: Stack(
               children: [

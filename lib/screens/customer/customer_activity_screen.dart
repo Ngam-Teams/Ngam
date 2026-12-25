@@ -133,7 +133,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6);
+    final bg = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF2F2F7);
     final topInset = MediaQuery.of(context).padding.top;
     final double hubClearance = topInset + 56;
 

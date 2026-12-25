@@ -1267,7 +1267,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                   padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF181818).withValues(alpha: 0.90)
+                        ? const Color(0xFF1E1E1E).withValues(alpha: 0.90)
                         : Colors.white.withValues(alpha: 0.92),
                     borderRadius: BorderRadius.circular(26),
                     border: Border.all(
@@ -1404,7 +1404,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final bool isLandscape = media.size.width > media.size.height;
     final bool isDesktop = media.size.width >= 768 || (isLandscape && media.size.width >= 500);
-    final Color bgGradStart = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6);
+    final Color bgGradStart = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF2F2F7);
     final Color bgGradEnd = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF1F5F9);
 
     return Scaffold(
@@ -1707,7 +1707,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                                     color: const Color(0xFF00B8D4),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: isDark ? const Color(0xFF181818) : Colors.white,
+                                      color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                                       width: 1.2,
                                     ),
                                   ),
@@ -1798,7 +1798,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                                       color: const Color(0xFFFF4757),
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
-                                        color: isDark ? const Color(0xFF181818) : Colors.white,
+                                        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                                         width: 1.2,
                                       ),
                                     ),
@@ -1968,7 +1968,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                                 color: item.color,
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(
-                                  color: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFE6E6E6),
+                                  color: isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF2F2F7),
                                   width: 1.2,
                                 ),
                               ),
@@ -2018,7 +2018,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             color: isDark
-                ? const Color(0xFF181818).withValues(alpha: 0.72)
+                ? const Color(0xFF1E1E1E).withValues(alpha: 0.72)
                 : Colors.white.withValues(alpha: 0.86),
             border: Border.all(
               color: Colors.white.withValues(alpha: isDark ? 0.11 : 0.75),
@@ -2380,7 +2380,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
             color: isDark
-                ? const Color(0xFF181818).withValues(alpha: 0.78)
+                ? const Color(0xFF1E1E1E).withValues(alpha: 0.78)
                 : Colors.white.withValues(alpha: 0.88),
             border: Border.all(
               color: Colors.white.withValues(alpha: isDark ? 0.11 : 0.75),
@@ -2654,7 +2654,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                                     padding: const EdgeInsets.all(1.5),
                                     decoration: BoxDecoration(
                                       shape: BoxShape.circle,
-                                      color: isDark ? const Color(0xFF181818) : Colors.white,
+                                      color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                                     ),
                                     child: ClipOval(
                                       child: _buildBentoNetworkThumb(
@@ -2678,7 +2678,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
                                           color: isDark
-                                              ? const Color(0xFF181818)
+                                              ? const Color(0xFF1E1E1E)
                                               : Colors.white,
                                           width: 1.2,
                                         ),
@@ -3135,7 +3135,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         color: isDark
-            ? const Color(0xFF181818).withValues(alpha: 0.85)
+            ? const Color(0xFF1E1E1E).withValues(alpha: 0.85)
             : Colors.white.withValues(alpha: 0.88),
         border: Border.all(
           color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.70),
@@ -3310,7 +3310,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(24),
               color: isDark
-                  ? const Color(0xFF181818).withValues(alpha: 0.86)
+                  ? const Color(0xFF1E1E1E).withValues(alpha: 0.86)
                   : Colors.white.withValues(alpha: 0.88),
               border: Border.all(
                 color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.75),

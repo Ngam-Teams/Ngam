@@ -859,7 +859,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 20,
             ),
             decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF181818) : Colors.white,
+              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
               borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
               border: Border.all(
                 color: isDark ? Colors.white12 : Colors.black12,
@@ -1510,7 +1510,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         : Colors.white.withValues(alpha: isDark ? 0.14 : 0.65),
                     width: isSelected ? 2.2 : 1.0,
                   ),
-                  color: isDark ? const Color(0xFF181818) : Colors.white,
+                  color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
@@ -1893,7 +1893,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Widget _buildFallbackHero(bool isDark) {
     return Container(
-      color: isDark ? const Color(0xFF181818) : const Color(0xFFE2E8F0),
+      color: isDark ? const Color(0xFF1E1E1E) : const Color(0xFFE2E8F0),
       child: Center(
         child: HugeIcon(
           icon: _product.isService
@@ -2821,7 +2821,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   child: Container(
                     decoration: BoxDecoration(
                       color: isDark
-                          ? const Color(0xFF181818).withValues(alpha: 0.94)
+                          ? const Color(0xFF1E1E1E).withValues(alpha: 0.94)
                           : Colors.white.withValues(alpha: 0.96),
                       borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
                       border: Border(
