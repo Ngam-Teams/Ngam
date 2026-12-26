@@ -7,6 +7,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../utils/glass_toast.dart';
+import '../../utils/ngam_surface_tokens.dart';
 import '../../widgets/password_setup_sheet.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../auth/login_screen.dart';
@@ -1040,128 +1041,213 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
     );
   }
 
+  String _mapDeleteAccountError(String? code) {
+    switch (code) {
+      case 'active_balance':
+        return 'privacy.delete_error_active_balance'.tr();
+      case 'active_bookings':
+        return 'privacy.delete_error_active_bookings'.tr();
+      case 'active_orders':
+        return 'privacy.delete_error_active_orders'.tr();
+      default:
+        return 'privacy.delete_error_generic'.tr();
+    }
+  }
+
   void _showDeleteAccountConfirmation(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    bool isDeleting = false;
 
     showDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.5),
-      builder: (dialogCtx) => BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Dialog(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: isDark ? Colors.black.withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: Colors.redAccent.withValues(alpha: 0.3), width: 1.5),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.redAccent.withValues(alpha: 0.15),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const HugeIcon(
-                    icon: HugeIcons.strokeRoundedUserRemove02,
-                    color: Colors.redAccent,
-                    size: 32,
-                  ),
+      barrierDismissible: true,
+      barrierColor: Colors.black.withValues(alpha: 0.6),
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (dialogCtx, setDialogState) => PopScope(
+          canPop: !isDeleting,
+          child: Dialog(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Container(
+                padding: const EdgeInsets.all(24),
+                decoration: NgamSurfaceTokens.cardDecoration(
+                  isDark: isDark,
+                  radius: 26,
                 ),
-                const SizedBox(height: 18),
-                Text(
-                  "Padam Akaun Secara Kekal?",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    fontFamily: 'Inter',
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  "Tindakan ini adalah kekal dan tidak boleh diundur. Semua profil, data tempahan perkhidmatan, dan kad ganjaran anda akan dipadamkan dari pelayan kami.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.5,
-                    color: isDark ? Colors.white70 : Colors.black54,
-                    fontFamily: 'Inter',
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Row(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: TextButton(
-                        style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          backgroundColor: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06),
-                        ),
-                        onPressed: () => Navigator.pop(dialogCtx),
-                        child: Text(
-                          "Batal",
-                          style: TextStyle(
-                            color: isDark ? Colors.white : Colors.black87,
-                            fontWeight: FontWeight.w600,
-                            fontFamily: 'Inter',
-                          ),
-                        ),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.redAccent.withValues(alpha: 0.14),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedUserRemove02,
+                        color: Colors.redAccent,
+                        size: 30,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          backgroundColor: Colors.redAccent,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                        onPressed: () async {
-                          Navigator.pop(dialogCtx);
-                          HapticFeedback.heavyImpact();
-                          try {
-                            final user = Supabase.instance.client.auth.currentUser;
-                            if (user != null) {
-                              await Supabase.instance.client.from('users').delete().eq('id', user.id);
-                              await Supabase.instance.client.auth.signOut();
-                            }
-                          } catch (_) {
-                            try {
-                              await Supabase.instance.client.auth.signOut();
-                            } catch (_) {}
-                          }
-
-                          if (context.mounted) {
-                            showGlassToast(context, "Akaun anda telah berjaya dipadamkan.");
-                            Navigator.of(context).pushAndRemoveUntil(
-                              MaterialPageRoute(builder: (_) => const LoginScreen()),
-                              (route) => false,
-                            );
-                          }
-                        },
-                        child: const Text(
-                          "Padam",
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontFamily: 'Inter',
+                    const SizedBox(height: 18),
+                    Text(
+                      'privacy.delete_confirm_title'.tr(),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                        fontFamily: 'Inter',
+                        color: NgamSurfaceTokens.textPrimary(isDark),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'privacy.delete_confirm_desc'.tr(),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.5,
+                        color: NgamSurfaceTokens.textSecondary(isDark),
+                        fontFamily: 'Inter',
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              backgroundColor: NgamSurfaceTokens.subCardBg(isDark),
+                            ),
+                            onPressed: isDeleting ? null : () => Navigator.pop(dialogCtx),
+                            child: Text(
+                              'common.cancel'.tr(),
+                              style: TextStyle(
+                                color: NgamSurfaceTokens.textPrimary(isDark),
+                                fontWeight: FontWeight.w600,
+                                fontFamily: 'Inter',
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              backgroundColor: Colors.redAccent,
+                              disabledBackgroundColor:
+                                  Colors.redAccent.withValues(alpha: 0.5),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: isDeleting
+                                ? null
+                                : () async {
+                                    HapticFeedback.heavyImpact();
+                                    setDialogState(() => isDeleting = true);
+                                    try {
+                                      final res = await Supabase.instance.client.functions
+                                          .invoke('delete-account');
+                                      final data = res.data is Map
+                                          ? Map<String, dynamic>.from(res.data as Map)
+                                          : <String, dynamic>{};
+
+                                      if (data['ok'] != true) {
+                                        final code = data['code']?.toString();
+                                        if (dialogCtx.mounted) {
+                                          setDialogState(() => isDeleting = false);
+                                        }
+                                        if (context.mounted) {
+                                          showGlassToast(
+                                            context,
+                                            _mapDeleteAccountError(code),
+                                            isError: true,
+                                          );
+                                        }
+                                        return;
+                                      }
+
+                                      try {
+                                        await Supabase.instance.client.auth.signOut();
+                                      } catch (_) {}
+
+                                      if (dialogCtx.mounted) {
+                                        Navigator.pop(dialogCtx);
+                                      }
+                                      if (context.mounted) {
+                                        showGlassToast(
+                                          context,
+                                          'privacy.delete_success'.tr(),
+                                        );
+                                        Navigator.of(context).pushAndRemoveUntil(
+                                          MaterialPageRoute(
+                                            builder: (_) => const LoginScreen(),
+                                          ),
+                                          (route) => false,
+                                        );
+                                      }
+                                    } on FunctionException catch (e) {
+                                      String? code;
+                                      if (e.details is Map) {
+                                        code = (e.details as Map)['code']?.toString();
+                                      }
+                                      if (dialogCtx.mounted) {
+                                        setDialogState(() => isDeleting = false);
+                                      }
+                                      if (context.mounted) {
+                                        showGlassToast(
+                                          context,
+                                          _mapDeleteAccountError(code),
+                                          isError: true,
+                                        );
+                                      }
+                                    } catch (_) {
+                                      if (dialogCtx.mounted) {
+                                        setDialogState(() => isDeleting = false);
+                                      }
+                                      if (context.mounted) {
+                                        showGlassToast(
+                                          context,
+                                          'privacy.delete_error_generic'.tr(),
+                                          isError: true,
+                                        );
+                                      }
+                                    }
+                                  },
+                            child: isDeleting
+                                ? const SizedBox(
+                                    height: 18,
+                                    width: 18,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : Text(
+                                    'privacy.delete_confirm_btn'.tr(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontFamily: 'Inter',
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),

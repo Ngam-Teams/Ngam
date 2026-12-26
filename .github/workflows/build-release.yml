@@ -86,10 +86,14 @@ jobs:
       - name: Build Release APK
         run: flutter build apk --release --obfuscate --split-debug-info=build/app/outputs/symbols --no-tree-shake-icons --android-skip-build-dependency-validation
 
+      - name: Build Release AAB (Google Play Store)
+        run: flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols --no-tree-shake-icons --android-skip-build-dependency-validation
+
       - name: Prepare Release Artifacts
         run: |
           TAG="${{ steps.version.outputs.TAG }}"
           cp build/app/outputs/flutter-apk/app-release.apk "Ngam-${TAG}.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "Ngam-${TAG}.aab"
         shell: bash
 
       - name: Publish to GitHub Releases
@@ -99,6 +103,7 @@ jobs:
           name: Ngam ${{ steps.version.outputs.TAG }}
           files: |
             Ngam-*.apk
+            Ngam-*.aab
           draft: false
           prerelease: ${{ steps.version.outputs.IS_PRERELEASE == 'true' }}
           generate_release_notes: true

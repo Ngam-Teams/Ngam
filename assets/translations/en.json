@@ -766,7 +766,16 @@
     "device": "Device",
     "ip_address": "IP Address",
     "delete_account": "Delete Account",
-    "delete_account_desc": "Delete account and all your personal data"
+    "delete_account_desc": "Delete account and all your personal data",
+    "delete_confirm_title": "Delete Account Permanently?",
+    "delete_confirm_desc": "This action is permanent and cannot be undone. Your profile, personal data, and reward cards will be erased from our servers.",
+    "delete_confirm_btn": "Delete",
+    "delete_deleting": "Deleting account...",
+    "delete_success": "Your account has been permanently deleted.",
+    "delete_error_active_balance": "Please withdraw your remaining balance or complete pending payouts before deleting your account.",
+    "delete_error_active_bookings": "You still have active bookings. Please complete or cancel them before deleting your account.",
+    "delete_error_active_orders": "You still have ongoing orders. Please complete them before deleting your account.",
+    "delete_error_generic": "Unable to delete account right now. Please try again or contact support@ngam.dev."
   },
   "support": {
     "done": "Done",
@@ -2606,5 +2615,9 @@
     "default_address": "Location available on map",
     "default_hours": "Check store hours",
     "default_about": "Explore trusted local services and products from this merchant on Ngam."
+  },
+  "error_boundary": {
+    "title": "Something went wrong",
+    "subtitle": "This issue has been logged automatically. Please go back or reload the page."
   }
 }
