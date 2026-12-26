@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../widgets/glass_toast.dart';
+import '../../widgets/ngam_aurora_auth_shell.dart';
 
 // ============================================================
 // Ngam App — Skrin Lupa Kata Laluan (Modern Glass Edition)
@@ -142,29 +143,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
         height: size.height,
         child: Stack(
           children: [
-            // ─── 1. Cinematic Background Image ───
-            Positioned.fill(
-              child: Image.asset(
-                'assets/admin_hero_bg.png',
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  color: const Color(0xFF080808),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0x99000000), // rgba(0, 0, 0, 0.6)
-                      Color(0xB3000000), // rgba(0, 0, 0, 0.7)
-                    ],
-                  ),
-                ),
-              ),
+            // ─── 1. Zero-Lag Aurora Background ───
+            const Positioned.fill(
+              child: NgamAuroraBackground(isDark: true),
             ),
 
             // ─── 2. Top-Left Back Button ───

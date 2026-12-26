@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../services/supabase_service.dart';
 import '../../utils/glass_toast.dart';
+import '../../widgets/ngam_aurora_auth_shell.dart';
 
 // =============================================================================
 // Ngam App — Reset Password Screen
@@ -199,29 +200,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
         height: size.height,
         child: Stack(
           children: [
-            // ─── 1. Cinematic Background Image ───
-            Positioned.fill(
-              child: Image.asset(
-                'assets/admin_hero_bg.png',
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  color: const Color(0xFF080808),
-                ),
-              ),
-            ),
-            Positioned.fill(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0x99000000), // rgba(0, 0, 0, 0.6)
-                      Color(0xB3000000), // rgba(0, 0, 0, 0.7)
-                    ],
-                  ),
-                ),
-              ),
+            // ─── 1. Zero-Lag Aurora Background ───
+            const Positioned.fill(
+              child: NgamAuroraBackground(isDark: true),
             ),
 
             // ─── 2. Top-Left Back to Sign In Button ───

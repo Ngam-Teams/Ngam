@@ -114,7 +114,12 @@
     "pw_strength_strong": "kuat",
     "reset_success_title": "Kata Laluan Dikemas Kini",
     "reset_success_subtitle": "Kata laluan baharu anda kini aktif. Tekan butang di bawah untuk meneruskan ke akaun anda.",
-    "reset_success_cta": "Teruskan"
+    "reset_success_cta": "Teruskan",
+    "product_pill": "Super App",
+    "hero_title": "Segalanya berdekatan,\nhanya satu sentuhan.",
+    "hero_bullet_1": "Tempah servis tempatan, makanan & keperluan harian dengan mudah",
+    "hero_bullet_2": "Jejak pesanan segera & bayaran DuitNow / FPX yang selamat",
+    "hero_bullet_3": "Kumpul Mata Ngam & ganjaran eksklusif komuniti"
   },
   "nav": {
     "home": "Utama",

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.408",
-  "build_number": 381,
-  "released_at": "2026-12-26T04:46:00Z",
-  "changelog": "Auto-isi e-mel dari skrin log masuk ke Lupa Kata Laluan supaya pengguna tidak perlu menaip dua kali."
+  "version": "1.0.409",
+  "build_number": 382,
+  "released_at": "2026-12-26T05:27:30Z",
+  "changelog": "Reka bentuk semula skrin Log Masuk Aurora 60fps (2 lajur desktop + mudah alih, mod Gelap & Cerah, logo rasmi Ngam)."
 }

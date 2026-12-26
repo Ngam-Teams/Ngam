@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,10 +8,11 @@ import '../../providers/auth_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/app_update_service.dart';
 import '../../utils/constants.dart';
+import '../../widgets/ngam_aurora_auth_shell.dart';
 import '../../widgets/password_strength_checklist.dart';
 
 // =============================================================================
-// Ngam App — Unified Auth Portal (Static Left Branding + Dynamic Right Auth Card)
+// Ngam App — Unified Aurora Auth Portal (2-Column Desktop + Centered Mobile)
 // =============================================================================
 
 enum AuthScreenMode { login, register, forgotPassword }
@@ -49,14 +49,6 @@ class _LoginScreenState extends State<LoginScreen>
 
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
-  late Animation<Offset> _slideAnimation;
-
-  // Ngam Signature Blue palette
-  static const Color accentBlue = Color(0xFF2196F3);
-  static const Color accentBlueGlow = Color(0xFF42A5F5);
-  static const Color textPrimary = Color(0xFFFFFFFF);
-  static const Color textSecondary = Color(0xFFB3B3B3);
-  static const Color bgDark = Color(0xFF0A0A0A);
 
   @override
   void initState() {
@@ -69,19 +61,12 @@ class _LoginScreenState extends State<LoginScreen>
     });
     _fadeController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 450),
     );
     _fadeAnimation = CurvedAnimation(
       parent: _fadeController,
       curve: Curves.easeOutCubic,
     );
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.04),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeOutCubic,
-    ));
     _fadeController.forward();
   }
 
@@ -132,7 +117,8 @@ class _LoginScreenState extends State<LoginScreen>
     if (!_forgotFormKey.currentState!.validate()) return;
 
     final authProvider = context.read<AuthProvider>();
-    final success = await authProvider.resetPassword(_forgotEmailController.text.trim());
+    final success =
+        await authProvider.resetPassword(_forgotEmailController.text.trim());
 
     if (success && mounted) {
       setState(() {
@@ -145,172 +131,269 @@ class _LoginScreenState extends State<LoginScreen>
   Widget build(BuildContext context) {
     final themeProvider = context.watch<ThemeProvider>();
     final isDark = themeProvider.isDarkMode;
-    final size = MediaQuery.of(context).size;
-    final isDesktop = size.width >= 960;
+    final palette = NgamAuthPalette(isDark);
 
     return Scaffold(
-      backgroundColor: bgDark,
-      body: SizedBox(
-        width: size.width,
-        height: size.height,
-        child: Stack(
+      backgroundColor: palette.scaffoldBg,
+      body: FadeTransition(
+        opacity: _fadeAnimation,
+        child: NgamAuroraAuthShell(
+          isDark: isDark,
+          productPill: 'auth.product_pill'.tr(),
+          pillAccent: NgamAuthPalette.accentBlue,
+          heroTitle: 'auth.hero_title'.tr(),
+          heroSubtitle: 'auth.portal_tagline'.tr(),
+          features: [
+            NgamAuthFeatureItem(
+              icon: HugeIcons.strokeRoundedStore01,
+              text: 'auth.hero_bullet_1'.tr(),
+            ),
+            NgamAuthFeatureItem(
+              icon: HugeIcons.strokeRoundedShieldEnergy,
+              text: 'auth.hero_bullet_2'.tr(),
+            ),
+            NgamAuthFeatureItem(
+              icon: HugeIcons.strokeRoundedSparkles,
+              text: 'auth.hero_bullet_3'.tr(),
+            ),
+          ],
+          copyrightText: 'auth.portal_copyright'.tr(),
+          topLeftAction: Tooltip(
+            message: 'auth.tooltip_home'.tr(),
+            child: IconButton(
+              onPressed: () {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                } else {
+                  Navigator.of(context).pushReplacementNamed('/customer-home');
+                }
+              },
+              splashRadius: 20,
+              icon: HugeIcon(
+                icon: HugeIcons.strokeRoundedHome01,
+                color: palette.textPrimary,
+                size: 20,
+              ),
+            ),
+          ),
+          onToggleLanguage: () {
+            if (context.locale.languageCode == 'en') {
+              context.setLocale(const Locale('ms'));
+            } else {
+              context.setLocale(const Locale('en'));
+            }
+          },
+          languageTooltip: 'auth.tooltip_language'.tr(),
+          onToggleTheme: () => themeProvider.toggleTheme(),
+          themeTooltip: 'auth.tooltip_theme'.tr(),
+          card: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOut,
+            switchOutCurve: Curves.easeIn,
+            transitionBuilder: (child, anim) =>
+                FadeTransition(opacity: anim, child: child),
+            child: _buildActiveCard(context, palette),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActiveCard(BuildContext context, NgamAuthPalette palette) {
+    switch (_currentMode) {
+      case AuthScreenMode.register:
+        return _buildRegisterCard(context, palette);
+      case AuthScreenMode.forgotPassword:
+        return _buildForgotPasswordCard(context, palette);
+      case AuthScreenMode.login:
+        return _buildLoginCard(context, palette);
+    }
+  }
+
+  // ───────────────────────────────────────────────────────────────────────────
+  // 1. LOGIN CARD
+  // ───────────────────────────────────────────────────────────────────────────
+  Widget _buildLoginCard(BuildContext context, NgamAuthPalette palette) {
+    return KeyedSubtree(
+      key: const ValueKey('login_card'),
+      child: Form(
+        key: _loginFormKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // ─── 1. Cinematic Background Image ───
-            Positioned.fill(
-              child: Image.asset(
-                'assets/admin_hero_bg.png',
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
-                  color: const Color(0xFF080808),
-                ),
+            Text(
+              'auth.login_title'.tr(),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.outfit(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+                color: palette.textPrimary,
               ),
             ),
-            Positioned.fill(
-              child: Container(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0x99000000),
-                      Color(0xB3000000),
-                    ],
-                  ),
-                ),
+            const SizedBox(height: 6),
+            Text(
+              'auth.login_subtitle'.tr(),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                color: palette.textSecondary,
+                height: 1.4,
               ),
             ),
+            const SizedBox(height: 22),
 
-            // ─── 2. Main Portal Fixed Layout ───
-            Positioned.fill(
-              child: FadeTransition(
-                opacity: _fadeAnimation,
-                child: SlideTransition(
-                  position: _slideAnimation,
-                  child: isDesktop
-                      ? _buildDesktopLayout(context)
-                      : _buildMobileLayout(context),
-                ),
+            // Email
+            _fieldLabel('auth.email_label'.tr(), palette),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _emailController,
+              style: GoogleFonts.inter(color: palette.textPrimary, fontSize: 14),
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              decoration: palette.inputDecoration(
+                hintText: 'auth.email_hint'.tr(),
+                prefixIcon: HugeIcons.strokeRoundedMail01,
               ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'auth.val_enter_email'.tr();
+                }
+                if (!value.contains('@')) return 'auth.val_invalid_email'.tr();
+                return null;
+              },
             ),
+            const SizedBox(height: 14),
 
-            // ─── Top-Left Back to Home Button (Guest Mode) ───
-            Positioned(
-              top: 24,
-              left: 28,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(24),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    width: 44.0,
-                    height: 44.0,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        width: 1,
-                      ),
-                    ),
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      tooltip: 'auth.tooltip_home'.tr(),
-                      icon: const HugeIcon(
-                        icon: HugeIcons.strokeRoundedHome01,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                      onPressed: () {
-                        if (Navigator.of(context).canPop()) {
-                          Navigator.of(context).pop();
-                        } else {
-                          Navigator.of(context).pushReplacementNamed('/customer-home');
-                        }
-                      },
+            // Password
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _fieldLabel('auth.password_label'.tr(), palette),
+                GestureDetector(
+                  onTap: () {
+                    final frontEmail = _emailController.text.trim();
+                    if (frontEmail.isNotEmpty) {
+                      _forgotEmailController.text = frontEmail;
+                    }
+                    setState(() {
+                      _forgotEmailSent = false;
+                      _currentMode = AuthScreenMode.forgotPassword;
+                    });
+                  },
+                  child: Text(
+                    'auth.forgot_password'.tr(),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: NgamAuthPalette.accentBlue,
                     ),
                   ),
                 ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              style: GoogleFonts.inter(color: palette.textPrimary, fontSize: 14),
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _handleLogin(),
+              decoration: palette.inputDecoration(
+                hintText: '••••••••',
+                prefixIcon: HugeIcons.strokeRoundedLockKey,
+                suffixIcon: IconButton(
+                  icon: HugeIcon(
+                    icon: _obscurePassword
+                        ? HugeIcons.strokeRoundedViewOffSlash
+                        : HugeIcons.strokeRoundedView,
+                    color: palette.textSecondary,
+                    size: 18,
+                  ),
+                  onPressed: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
+                ),
+              ),
+              validator: (value) => (value == null || value.isEmpty)
+                  ? 'auth.val_enter_password'.tr()
+                  : null,
+            ),
+            const SizedBox(height: 22),
+
+            _buildErrorConsumer(),
+
+            // Primary Sign In Button
+            Consumer<AuthProvider>(
+              builder: (context, auth, _) => _primaryButton(
+                label: 'auth.sign_in_btn'.tr(),
+                isLoading: auth.isLoading,
+                onPressed: _handleLogin,
               ),
             ),
+            const SizedBox(height: 16),
 
-            // ─── 3. Top-Right Language & Theme Control ───
-            Positioned(
-              top: 24,
-              right: 28,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(50),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-                  child: Container(
-                    height: 44.0,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.06),
-                      borderRadius: BorderRadius.circular(50),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.15),
-                        width: 1,
-                      ),
+            _buildDivider(palette),
+            const SizedBox(height: 14),
+
+            _buildGoogleButton(palette),
+            const SizedBox(height: 18),
+
+            // Switch to Register
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'auth.no_account'.tr(),
+                  style: GoogleFonts.inter(
+                      fontSize: 12.5, color: palette.textSecondary),
+                ),
+                GestureDetector(
+                  onTap: () {
+                    final frontEmail = _emailController.text.trim();
+                    if (_regEmailController.text.trim().isEmpty &&
+                        frontEmail.isNotEmpty) {
+                      _regEmailController.text = frontEmail;
+                    }
+                    setState(() => _currentMode = AuthScreenMode.register);
+                  },
+                  child: Text(
+                    'auth.sign_up'.tr(),
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: NgamAuthPalette.accentBlue,
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Language button
-                        Tooltip(
-                          message: 'auth.tooltip_language'.tr(),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(50),
-                              onTap: () {
-                                if (context.locale.languageCode == 'en') {
-                                  context.setLocale(const Locale('ms'));
-                                } else {
-                                  context.setLocale(const Locale('en'));
-                                }
-                              },
-                              child: SizedBox(
-                                width: 36.0,
-                                height: 44.0,
-                                child: Center(
-                                  child: HugeIcon(
-                                    icon: HugeIcons.strokeRoundedTranslate,
-                                    color: textPrimary,
-                                    size: 19,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        // Theme button
-                        Tooltip(
-                          message: 'auth.tooltip_theme'.tr(),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(50),
-                              onTap: () {
-                                themeProvider.toggleTheme();
-                              },
-                              child: SizedBox(
-                                width: 36.0,
-                                height: 44.0,
-                                child: Center(
-                                  child: HugeIcon(
-                                    icon: isDark
-                                        ? HugeIcons.strokeRoundedSun01
-                                        : HugeIcons.strokeRoundedMoon02,
-                                    color: textPrimary,
-                                    size: 19,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+
+            // Guest Mode Button
+            SizedBox(
+              height: 46,
+              child: OutlinedButton(
+                onPressed: () {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                  } else {
+                    Navigator.of(context)
+                        .pushReplacementNamed('/customer-home');
+                  }
+                },
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: palette.secondaryBtnBorder),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                  backgroundColor: palette.secondaryBtnBg,
+                ),
+                child: Text(
+                  'auth.explore_as_guest'.tr(),
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: palette.textPrimary.withValues(alpha: 0.88),
                   ),
                 ),
               ),
@@ -322,733 +405,174 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // DESKTOP LAYOUT (Static Left Branding Banner + Dynamic Right Auth Card)
+  // 2. REGISTER CARD
   // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildDesktopLayout(BuildContext context) {
-    return Row(
-      children: [
-        // Left Branding Section (Permanently Static & Fixed)
-        Expanded(
-          flex: 12,
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 56, vertical: 48),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  border: Border(
-                    right: BorderSide(
-                      color: Colors.white.withValues(alpha: 0.1),
-                      width: 1,
-                    ),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Top Logo Group
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Circular Silver Logo Badge
-                        Container(
-                          width: 80,
-                          height: 80,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: Colors.white.withValues(alpha: 0.06),
-                            border: Border.all(
-                              color: Colors.white.withValues(alpha: 0.3),
-                              width: 1.2,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.35),
-                                blurRadius: 30,
-                                offset: const Offset(0, 10),
-                              ),
-                            ],
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            'Ngam',
-                            style: GoogleFonts.outfit(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: textPrimary,
-                              letterSpacing: 0.5,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 20),
-                        Text(
-                          'auth.portal_badge'.tr(),
-                          style: GoogleFonts.outfit(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 8.0,
-                            color: textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'auth.portal_tagline'.tr(),
-                          style: GoogleFonts.inter(
-                            fontSize: 13.5,
-                            height: 1.6,
-                            color: textSecondary.withValues(alpha: 0.8),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // Bottom Branding Footer
-                    Text(
-                      'auth.portal_copyright'.tr(),
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        height: 1.6,
-                        letterSpacing: 0.8,
-                        color: Colors.white.withValues(alpha: 0.4),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-
-        // Right Auth Section (Switches between Login, Register, Forgot Password)
-        Expanded(
-          flex: 11,
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-              child: Container(
-                color: Colors.black.withValues(alpha: 0.32),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
-                child: SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 220),
-                      switchInCurve: Curves.easeOut,
-                      switchOutCurve: Curves.easeIn,
-                      transitionBuilder: (child, anim) =>
-                          FadeTransition(opacity: anim, child: child),
-                      child: _buildRightSideCard(context),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // MOBILE LAYOUT
-  // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildMobileLayout(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 48),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 440),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Mini Logo Badge (Static at top)
-              Container(
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.08),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.3),
-                    width: 1,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'Ngam',
-                  style: GoogleFonts.outfit(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'auth.portal_badge'.tr(),
-                style: GoogleFonts.outfit(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 6.0,
-                  color: textSecondary,
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // Dynamic Card Switcher
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 220),
-                switchInCurve: Curves.easeOut,
-                switchOutCurve: Curves.easeIn,
-                transitionBuilder: (child, anim) =>
-                    FadeTransition(opacity: anim, child: child),
-                child: _buildRightSideCard(context),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // ROUTE CARD SELECTOR
-  // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildRightSideCard(BuildContext context) {
-    switch (_currentMode) {
-      case AuthScreenMode.register:
-        return _buildRegisterCard(context);
-      case AuthScreenMode.forgotPassword:
-        return _buildForgotPasswordCard(context);
-      case AuthScreenMode.login:
-        return _buildLoginCard(context);
-    }
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // 1. THE LOGIN CARD
-  // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildLoginCard(BuildContext context) {
-    return KeyedSubtree(
-      key: const ValueKey('login_card'),
-      child: _buildCardShell(
-        child: Form(
-          key: _loginFormKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'auth.login_title'.tr(),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
-                  fontSize: 26,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
-                  color: textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'auth.login_subtitle'.tr(),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
-                  color: textSecondary,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Email Address
-              Text(
-                'auth.email_label'.tr(),
-                style: GoogleFonts.inter(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: textSecondary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _emailController,
-                style: GoogleFonts.inter(color: textPrimary, fontSize: 13.5),
-                keyboardType: TextInputType.emailAddress,
-                decoration: _inputDecoration(
-                  hintText: 'auth.email_hint'.tr(),
-                  prefixIcon: HugeIcons.strokeRoundedMail01,
-                ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) return 'auth.val_enter_email'.tr();
-                  if (!value.contains('@')) return 'auth.val_invalid_email'.tr();
-                  return null;
-                },
-              ),
-              const SizedBox(height: 14),
-
-              // Password
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'auth.password_label'.tr(),
-                    style: GoogleFonts.inter(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.0,
-                      color: textSecondary,
-                    ),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      final frontEmail = _emailController.text.trim();
-                      if (frontEmail.isNotEmpty) {
-                        _forgotEmailController.text = frontEmail;
-                      }
-                      setState(() {
-                        _forgotEmailSent = false;
-                        _currentMode = AuthScreenMode.forgotPassword;
-                      });
-                    },
-                    child: Text(
-                      'auth.forgot_password'.tr(),
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: accentBlueGlow,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _passwordController,
-                obscureText: _obscurePassword,
-                style: GoogleFonts.inter(color: textPrimary, fontSize: 13.5),
-                decoration: _inputDecoration(
-                  hintText: '••••••••',
-                  prefixIcon: HugeIcons.strokeRoundedLockKey,
-                  isPassword: true,
-                  obscure: _obscurePassword,
-                  onToggle: () => setState(() => _obscurePassword = !_obscurePassword),
-                ),
-                validator: (value) => (value == null || value.isEmpty) ? 'auth.val_enter_password'.tr() : null,
-              ),
-              const SizedBox(height: 24),
-
-              // Error Message
-              Consumer<AuthProvider>(
-                builder: (context, auth, _) {
-                  if (auth.error != null && auth.error!.isNotEmpty) {
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.3),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEF4444).withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle,
-                              color: Color(0xFFFF5252),
-                              size: 16,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              auth.error!,
-                              style: GoogleFonts.inter(
-                                color: const Color(0xFFFF6B6B),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-
-              // Sign In Button
-              Consumer<AuthProvider>(
-                builder: (context, auth, _) {
-                  return SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: auth.isLoading ? null : _handleLogin,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: accentBlue,
-                        foregroundColor: Colors.white,
-                        elevation: 8,
-                        shadowColor: accentBlue.withValues(alpha: 0.4),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                      ),
-                      child: auth.isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                            )
-                          : Text(
-                              'auth.sign_in_btn'.tr(),
-                              style: GoogleFonts.outfit(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 2.0,
-                                color: Colors.white,
-                              ),
-                            ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 14),
-
-              // Divider
-              _buildDivider(),
-              const SizedBox(height: 12),
-
-              // Google Button
-              _buildGoogleButton(),
-              const SizedBox(height: 18),
-
-              // Footer: Switch to Register
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'auth.no_account'.tr(),
-                    style: GoogleFonts.inter(fontSize: 12.5, color: textSecondary),
-                  ),
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _currentMode = AuthScreenMode.register;
-                      });
-                    },
-                    child: Text(
-                      'auth.sign_up'.tr(),
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: accentBlue,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // Terokai Tanpa Log Masuk (Guest Mode Button - Clean Minimalist)
-              OutlinedButton(
-                onPressed: () {
-                  if (Navigator.of(context).canPop()) {
-                    Navigator.of(context).pop();
-                  } else {
-                    Navigator.of(context).pushReplacementNamed('/customer-home');
-                  }
-                },
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: Colors.white.withValues(alpha: 0.18)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                  backgroundColor: Colors.white.withValues(alpha: 0.04),
-                ),
-                child: Text(
-                  'auth.explore_as_guest'.tr(),
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.3,
-                    color: Colors.white.withValues(alpha: 0.9),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ───────────────────────────────────────────────────────────────────────────
-  // 2. THE REGISTER CARD (3 Clean Fields: Name, Email, Password)
-  // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildRegisterCard(BuildContext context) {
+  Widget _buildRegisterCard(BuildContext context, NgamAuthPalette palette) {
     return KeyedSubtree(
       key: const ValueKey('register_card'),
-      child: _buildCardShell(
-        child: Form(
-          key: _regFormKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'auth.register_title'.tr(),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.outfit(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.5,
-                  color: textPrimary,
-                ),
+      child: Form(
+        key: _regFormKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'auth.register_title'.tr(),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.outfit(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.4,
+                color: palette.textPrimary,
               ),
-              const SizedBox(height: 4),
-              Text(
-                'auth.register_subtitle'.tr(),
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
-                  color: textSecondary,
-                  height: 1.4,
-                ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'auth.register_subtitle'.tr(),
+              textAlign: TextAlign.center,
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                color: palette.textSecondary,
+                height: 1.4,
               ),
-              const SizedBox(height: 20),
+            ),
+            const SizedBox(height: 22),
 
-              // Field 1: Full Name
-              Text(
-                'auth.full_name_label'.tr(),
-                style: GoogleFonts.inter(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: textSecondary,
-                ),
+            // Full Name
+            _fieldLabel('auth.full_name_label'.tr(), palette),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _regNameController,
+              style: GoogleFonts.inter(color: palette.textPrimary, fontSize: 14),
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              decoration: palette.inputDecoration(
+                hintText: 'auth.name_hint'.tr(),
+                prefixIcon: HugeIcons.strokeRoundedUser,
               ),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _regNameController,
-                style: GoogleFonts.inter(color: textPrimary, fontSize: 13.5),
-                textCapitalization: TextCapitalization.words,
-                decoration: _inputDecoration(
-                  hintText: 'auth.name_hint'.tr(),
-                  prefixIcon: HugeIcons.strokeRoundedUser,
-                ),
-                validator: (val) => (val == null || val.trim().isEmpty) ? 'auth.val_enter_name'.tr() : null,
-              ),
-              const SizedBox(height: 14),
+              validator: (val) => (val == null || val.trim().isEmpty)
+                  ? 'auth.val_enter_name'.tr()
+                  : null,
+            ),
+            const SizedBox(height: 14),
 
-              // Field 2: Email Address
-              Text(
-                'auth.email_label'.tr(),
-                style: GoogleFonts.inter(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: textSecondary,
-                ),
+            // Email
+            _fieldLabel('auth.email_label'.tr(), palette),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _regEmailController,
+              style: GoogleFonts.inter(color: palette.textPrimary, fontSize: 14),
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.next,
+              decoration: palette.inputDecoration(
+                hintText: 'auth.email_hint'.tr(),
+                prefixIcon: HugeIcons.strokeRoundedMail01,
               ),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _regEmailController,
-                style: GoogleFonts.inter(color: textPrimary, fontSize: 13.5),
-                keyboardType: TextInputType.emailAddress,
-                decoration: _inputDecoration(
-                  hintText: 'auth.email_hint'.tr(),
-                  prefixIcon: HugeIcons.strokeRoundedMail01,
-                ),
-                validator: (val) {
-                  if (val == null || val.trim().isEmpty) return 'auth.val_enter_email'.tr();
-                  if (!val.contains('@')) return 'auth.val_invalid_email'.tr();
-                  return null;
-                },
-              ),
-              const SizedBox(height: 14),
+              validator: (val) {
+                if (val == null || val.trim().isEmpty) {
+                  return 'auth.val_enter_email'.tr();
+                }
+                if (!val.contains('@')) return 'auth.val_invalid_email'.tr();
+                return null;
+              },
+            ),
+            const SizedBox(height: 14),
 
-              // Field 3: Password
-              Text(
-                'auth.password_label'.tr(),
-                style: GoogleFonts.inter(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.0,
-                  color: textSecondary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              TextFormField(
-                controller: _regPasswordController,
-                obscureText: _regObscurePassword,
-                style: GoogleFonts.inter(color: textPrimary, fontSize: 13.5),
-                decoration: _inputDecoration(
-                  hintText: '••••••••',
-                  prefixIcon: HugeIcons.strokeRoundedLockKey,
-                  isPassword: true,
-                  obscure: _regObscurePassword,
-                  onToggle: () => setState(() => _regObscurePassword = !_regObscurePassword),
-                ),
-                validator: (val) {
-                  if (val == null || val.isEmpty) return 'auth.val_enter_password'.tr();
-                  if (!PasswordRequirements.isValid(val)) {
-                    return 'auth.pw_requirements_error'.tr();
-                  }
-                  return null;
-                },
-              ),
-              PasswordStrengthChecklist(controller: _regPasswordController),
-              const SizedBox(height: 24),
-
-              // Error Message
-              Consumer<AuthProvider>(
-                builder: (context, auth, _) {
-                  if (auth.error != null && auth.error!.isNotEmpty) {
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.3),
-                          width: 1,
-                        ),
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEF4444).withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const HugeIcon(icon: HugeIcons.strokeRoundedAlertCircle,
-                              color: Color(0xFFFF5252),
-                              size: 16,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              auth.error!,
-                              style: GoogleFonts.inter(
-                                color: const Color(0xFFFF6B6B),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                height: 1.3,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-
-              // Submit Button
-              Consumer<AuthProvider>(
-                builder: (context, auth, _) {
-                  return SizedBox(
-                    height: 48,
-                    child: ElevatedButton(
-                      onPressed: auth.isLoading ? null : _handleRegister,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: accentBlue,
-                        foregroundColor: Colors.white,
-                        elevation: 8,
-                        shadowColor: accentBlue.withValues(alpha: 0.4),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(30),
-                        ),
-                      ),
-                      child: auth.isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                            )
-                          : Text(
-                              'auth.register_title'.tr(),
-                              style: GoogleFonts.outfit(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 2.0,
-                                color: Colors.white,
-                              ),
-                            ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 14),
-
-              _buildDivider(),
-              const SizedBox(height: 12),
-              _buildGoogleButton(),
-              const SizedBox(height: 18),
-
-              // Footer: Switch to Login
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'auth.have_account'.tr(),
-                    style: GoogleFonts.inter(fontSize: 12.5, color: textSecondary),
+            // Password
+            _fieldLabel('auth.password_label'.tr(), palette),
+            const SizedBox(height: 6),
+            TextFormField(
+              controller: _regPasswordController,
+              obscureText: _regObscurePassword,
+              style: GoogleFonts.inter(color: palette.textPrimary, fontSize: 14),
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _handleRegister(),
+              decoration: palette.inputDecoration(
+                hintText: '••••••••',
+                prefixIcon: HugeIcons.strokeRoundedLockKey,
+                suffixIcon: IconButton(
+                  icon: HugeIcon(
+                    icon: _regObscurePassword
+                        ? HugeIcons.strokeRoundedViewOffSlash
+                        : HugeIcons.strokeRoundedView,
+                    color: palette.textSecondary,
+                    size: 18,
                   ),
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _currentMode = AuthScreenMode.login;
-                      });
-                    },
-                    child: Text(
-                      'auth.sign_in'.tr(),
-                      style: GoogleFonts.inter(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: accentBlue,
-                      ),
+                  onPressed: () => setState(
+                      () => _regObscurePassword = !_regObscurePassword),
+                ),
+              ),
+              validator: (val) {
+                if (val == null || val.isEmpty) {
+                  return 'auth.val_enter_password'.tr();
+                }
+                if (!PasswordRequirements.isValid(val)) {
+                  return 'auth.pw_requirements_error'.tr();
+                }
+                return null;
+              },
+            ),
+            PasswordStrengthChecklist(controller: _regPasswordController),
+            const SizedBox(height: 22),
+
+            _buildErrorConsumer(),
+
+            Consumer<AuthProvider>(
+              builder: (context, auth, _) => _primaryButton(
+                label: 'auth.register_title'.tr(),
+                isLoading: auth.isLoading,
+                onPressed: _handleRegister,
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            _buildDivider(palette),
+            const SizedBox(height: 14),
+            _buildGoogleButton(palette),
+            const SizedBox(height: 18),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  'auth.have_account'.tr(),
+                  style: GoogleFonts.inter(
+                      fontSize: 12.5, color: palette.textSecondary),
+                ),
+                GestureDetector(
+                  onTap: () =>
+                      setState(() => _currentMode = AuthScreenMode.login),
+                  child: Text(
+                    'auth.sign_in'.tr(),
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: NgamAuthPalette.accentBlue,
                     ),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // 3. THE FORGOT PASSWORD CARD
+  // 3. FORGOT PASSWORD CARD
   // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildForgotPasswordCard(BuildContext context) {
+  Widget _buildForgotPasswordCard(
+      BuildContext context, NgamAuthPalette palette) {
     return KeyedSubtree(
       key: const ValueKey('forgot_card'),
-      child: _buildCardShell(
-        child: _forgotEmailSent ? _buildForgotSuccessView() : _buildForgotFormView(),
-      ),
+      child: _forgotEmailSent
+          ? _buildForgotSuccessView(palette)
+          : _buildForgotFormView(palette),
     );
   }
 
-  Widget _buildForgotFormView() {
+  Widget _buildForgotFormView(NgamAuthPalette palette) {
     return Form(
       key: _forgotFormKey,
       child: Column(
@@ -1061,119 +585,91 @@ class _LoginScreenState extends State<LoginScreen>
               height: 54,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: accentBlue.withValues(alpha: 0.12),
-                border: Border.all(color: accentBlue.withValues(alpha: 0.35)),
+                color: NgamAuthPalette.accentBlue.withValues(alpha: 0.14),
+                border: Border.all(
+                  color: NgamAuthPalette.accentBlue.withValues(alpha: 0.35),
+                ),
               ),
               child: const Center(
                 child: HugeIcon(
                   icon: HugeIcons.strokeRoundedLockPassword,
-                  color: accentBlue,
+                  color: NgamAuthPalette.accentBlue,
                   size: 24,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text(
             'auth.forgot_title'.tr(),
             textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
-              fontSize: 22,
+              fontSize: 21,
               fontWeight: FontWeight.w800,
-              letterSpacing: 1.5,
-              color: textPrimary,
+              color: palette.textPrimary,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           Text(
             'auth.forgot_subtitle'.tr(),
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
-              fontSize: 12.5,
-              color: textSecondary,
-              height: 1.4,
+              fontSize: 13,
+              color: palette.textSecondary,
+              height: 1.45,
             ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
-          // Email Input
-          Text(
-            'auth.email_label'.tr(),
-            style: GoogleFonts.inter(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.0,
-              color: textSecondary,
-            ),
-          ),
+          _fieldLabel('auth.email_label'.tr(), palette),
           const SizedBox(height: 6),
           TextFormField(
             controller: _forgotEmailController,
-            style: GoogleFonts.inter(color: textPrimary, fontSize: 13.5),
+            style: GoogleFonts.inter(color: palette.textPrimary, fontSize: 14),
             keyboardType: TextInputType.emailAddress,
-            decoration: _inputDecoration(hintText: 'auth.email_hint'.tr(), prefixIcon: HugeIcons.strokeRoundedMail01),
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _handleForgotPassword(),
+            decoration: palette.inputDecoration(
+              hintText: 'auth.email_hint'.tr(),
+              prefixIcon: HugeIcons.strokeRoundedMail01,
+            ),
             validator: (val) {
-              if (val == null || val.trim().isEmpty) return 'auth.val_enter_email'.tr();
+              if (val == null || val.trim().isEmpty) {
+                return 'auth.val_enter_email'.tr();
+              }
               if (!val.contains('@')) return 'auth.val_invalid_email'.tr();
               return null;
             },
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 22),
 
-          // Submit Button
           Consumer<AuthProvider>(
-            builder: (context, auth, _) {
-              return SizedBox(
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: auth.isLoading ? null : _handleForgotPassword,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: accentBlue,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(30),
-                    ),
-                  ),
-                  child: auth.isLoading
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
-                        )
-                      : Text(
-                          'auth.send_reset_link'.tr(),
-                          style: GoogleFonts.outfit(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 2.0,
-                            color: Colors.white,
-                          ),
-                        ),
-                ),
-              );
-            },
+            builder: (context, auth, _) => _primaryButton(
+              label: 'auth.send_reset_link'.tr(),
+              isLoading: auth.isLoading,
+              onPressed: _handleForgotPassword,
+            ),
           ),
           const SizedBox(height: 18),
 
-          // Back to Login Link
           Center(
             child: GestureDetector(
-              onTap: () {
-                setState(() {
-                  _currentMode = AuthScreenMode.login;
-                });
-              },
+              onTap: () => setState(() => _currentMode = AuthScreenMode.login),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const HugeIcon(icon: HugeIcons.strokeRoundedArrowLeft01, size: 14, color: textSecondary),
+                  HugeIcon(
+                    icon: HugeIcons.strokeRoundedArrowLeft01,
+                    size: 15,
+                    color: palette.textSecondary,
+                  ),
                   const SizedBox(width: 6),
                   Text(
                     'auth.back_to_login'.tr(),
                     style: GoogleFonts.inter(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: textSecondary,
+                      color: palette.textSecondary,
                     ),
                   ),
                 ],
@@ -1185,7 +681,7 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  Widget _buildForgotSuccessView() {
+  Widget _buildForgotSuccessView(NgamAuthPalette palette) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1196,172 +692,176 @@ class _LoginScreenState extends State<LoginScreen>
             height: 58,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: const Color(0xFF44CF6C).withValues(alpha: 0.15),
-              border: Border.all(color: const Color(0xFF44CF6C).withValues(alpha: 0.4)),
+              color: NgamAuthPalette.successGreen.withValues(alpha: 0.14),
+              border: Border.all(
+                color: NgamAuthPalette.successGreen.withValues(alpha: 0.4),
+              ),
             ),
             child: const Center(
               child: HugeIcon(
                 icon: HugeIcons.strokeRoundedCheckmarkCircle02,
-                color: Color(0xFF44CF6C),
+                color: NgamAuthPalette.successGreen,
                 size: 30,
               ),
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 16),
         Text(
           'auth.forgot_success_title'.tr(),
           textAlign: TextAlign.center,
           style: GoogleFonts.outfit(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: textPrimary,
+            color: palette.textPrimary,
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Text(
-          'auth.forgot_success_subtitle'.tr(args: [_forgotEmailController.text.trim()]),
+          'auth.forgot_success_subtitle'
+              .tr(args: [_forgotEmailController.text.trim()]),
           textAlign: TextAlign.center,
           style: GoogleFonts.inter(
-            fontSize: 12.5,
-            color: textSecondary,
+            fontSize: 13,
+            color: palette.textSecondary,
             height: 1.45,
           ),
         ),
         const SizedBox(height: 24),
-        SizedBox(
-          height: 48,
-          child: ElevatedButton(
-            onPressed: () {
-              setState(() {
-                _currentMode = AuthScreenMode.login;
-                _forgotEmailSent = false;
-              });
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: accentBlue,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
-            ),
-            child: Text(
-              'auth.back_to_login_btn'.tr(),
-              style: GoogleFonts.outfit(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 2.0,
-                color: Colors.white,
-              ),
-            ),
-          ),
+        _primaryButton(
+          label: 'auth.back_to_login_btn'.tr(),
+          isLoading: false,
+          onPressed: () {
+            setState(() {
+              _currentMode = AuthScreenMode.login;
+              _forgotEmailSent = false;
+            });
+          },
         ),
       ],
     );
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  // CARD SHELL & REUSABLE DECORATIONS
+  // SHARED MICRO-COMPONENTS
   // ───────────────────────────────────────────────────────────────────────────
-  Widget _buildCardShell({required Widget child}) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(30),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 35, sigmaY: 35),
-        child: Container(
+  Widget _fieldLabel(String text, NgamAuthPalette palette) {
+    return Text(
+      text,
+      style: GoogleFonts.inter(
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0.6,
+        color: palette.textSecondary,
+      ),
+    );
+  }
+
+  Widget _primaryButton({
+    required String label,
+    required bool isLoading,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      height: 50,
+      child: ElevatedButton(
+        onPressed: isLoading ? null : onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: NgamAuthPalette.accentBlue,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        child: isLoading
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: Colors.white,
+                ),
+              )
+            : Text(
+                label,
+                style: GoogleFonts.outfit(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.8,
+                  color: Colors.white,
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildErrorConsumer() {
+    return Consumer<AuthProvider>(
+      builder: (context, auth, _) {
+        if (auth.error == null || auth.error!.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(30),
+            color: NgamAuthPalette.errorRed.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.2),
+              color: NgamAuthPalette.errorRed.withValues(alpha: 0.35),
               width: 1,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.6),
-                blurRadius: 70,
-                offset: const Offset(0, 25),
+          ),
+          child: Row(
+            children: [
+              const HugeIcon(
+                icon: HugeIcons.strokeRoundedAlertCircle,
+                color: NgamAuthPalette.errorRed,
+                size: 18,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  auth.error!,
+                  style: GoogleFonts.inter(
+                    color: NgamAuthPalette.errorRed,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
+                  ),
+                ),
               ),
             ],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 26),
-          child: child,
-        ),
-      ),
+        );
+      },
     );
   }
 
-  InputDecoration _inputDecoration({
-    required String hintText,
-    List<List<dynamic>>? prefixIcon,
-    bool isPassword = false,
-    bool obscure = false,
-    VoidCallback? onToggle,
-  }) {
-    return InputDecoration(
-      hintText: hintText,
-      hintStyle: GoogleFonts.inter(
-        color: Colors.white.withValues(alpha: 0.3),
-        fontSize: 13,
-      ),
-      filled: true,
-      fillColor: Colors.white.withValues(alpha: 0.05),
-      prefixIconConstraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-      prefixIcon: prefixIcon != null
-          ? UnconstrainedBox(
-              child: HugeIcon(
-                icon: prefixIcon,
-                color: textSecondary,
-                size: 18,
-              ),
-            )
-          : null,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      suffixIcon: isPassword
-          ? IconButton(
-              icon: HugeIcon(
-                icon: obscure ? HugeIcons.strokeRoundedViewOffSlash : HugeIcons.strokeRoundedView,
-                color: textSecondary,
-                size: 18,
-              ),
-              onPressed: onToggle,
-            )
-          : null,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: accentBlue, width: 1.5),
-      ),
-    );
-  }
-
-  Widget _buildDivider() {
+  Widget _buildDivider(NgamAuthPalette palette) {
     return Row(
       children: [
-        Expanded(child: Container(height: 1, color: Colors.white.withValues(alpha: 0.1))),
+        Expanded(child: Container(height: 1, color: palette.dividerColor)),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           child: Text(
             'auth.or'.tr(),
             style: GoogleFonts.inter(
-              color: textSecondary.withValues(alpha: 0.6),
-              fontSize: 11,
+              color: palette.textMuted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
             ),
           ),
         ),
-        Expanded(child: Container(height: 1, color: Colors.white.withValues(alpha: 0.1))),
+        Expanded(child: Container(height: 1, color: palette.dividerColor)),
       ],
     );
   }
 
-  Widget _buildGoogleButton() {
+  Widget _buildGoogleButton(NgamAuthPalette palette) {
     return SizedBox(
-      height: 46,
+      height: 48,
       child: OutlinedButton(
         onPressed: () async {
           final authProvider = context.read<AuthProvider>();
@@ -1372,33 +872,25 @@ class _LoginScreenState extends State<LoginScreen>
           }
         },
         style: OutlinedButton.styleFrom(
-          foregroundColor: Colors.white,
+          foregroundColor: palette.textPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          backgroundColor: Colors.white.withValues(alpha: 0.04),
-          side: BorderSide(
-            color: Colors.white.withValues(alpha: 0.15),
-            width: 1,
-          ),
+          backgroundColor: palette.secondaryBtnBg,
+          side: BorderSide(color: palette.secondaryBtnBorder, width: 1),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Image.asset(
-              'assets/google_logo.png',
-              width: 18,
-              height: 18,
-            ),
+            Image.asset('assets/google_logo.png', width: 18, height: 18),
             const SizedBox(width: 10),
             Text(
               'auth.continue_with_google'.tr(),
               style: GoogleFonts.inter(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600,
-                color: textPrimary,
+                color: palette.textPrimary,
               ),
             ),
           ],
