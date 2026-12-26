@@ -1,6 +1,6 @@
 {
-  "version": "1.0.411",
-  "build_number": 384,
-  "released_at": "2026-12-26T08:04:12Z",
-  "changelog": "Baiki teks butang terpotong, pin hak cipta 2 baris di bawah, panjangkan Aurora dari bawah, perkemas glassmorphism Mod Cerah, dan kekalkan logo Ngam solo."
+  "version": "1.0.412",
+  "build_number": 385,
+  "released_at": "2026-12-26T11:02:38Z",
+  "changelog": "Aurora penuh skrin tanpa garisan (70%/40%), glassmorphism Dark (5%/5px) & Light (20%/5px), dan kembalikan teks Ngam sebelah logo."
 }
