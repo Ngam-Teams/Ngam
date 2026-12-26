@@ -27,6 +27,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
   bool _obscureNew = true;
   bool _obscureConfirm = true;
   bool _isLoading = false;
+  bool _isSuccess = false;
 
   late AnimationController _fadeController;
   late Animation<double> _fadeAnimation;
@@ -36,7 +37,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
   static const Color accentBlue = Color(0xFF2196F3);
   static const Color textPrimary = Color(0xFFFFFFFF);
   static const Color textSecondary = Color(0xFFB3B3B3);
-  static const Color bgDark = Color(0xFF0A0A0A);
+  static const Color bgDark = Color(0xFF0C0C0C);
 
   @override
   void initState() {
@@ -68,6 +69,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
   }
 
   Future<void> _handleUpdatePassword() async {
+    if (_isLoading) return;
+    FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
@@ -86,18 +89,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
     });
 
     if (error == null) {
-      showGlassToast(
-        context,
-        'auth.reset_password_success'.tr(),
-        type: GlassToastType.success,
-      );
-
-      // Navigasi terus ke Customer Home kerana recovery session sudah aktif
-      Navigator.pushNamedAndRemoveUntil(
-        context,
-        '/customer-home',
-        (route) => false,
-      );
+      setState(() => _isSuccess = true);
     } else {
       showGlassToast(
         context,
@@ -334,7 +326,108 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen>
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 460),
                       child: _buildCardShell(
-                        child: Form(
+                        child: _isSuccess
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Center(
+                                    child: Container(
+                                      width: 66,
+                                      height: 66,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: const Color(0xFF10B981)
+                                            .withValues(alpha: 0.16),
+                                        border: Border.all(
+                                          color: const Color(0xFF10B981)
+                                              .withValues(alpha: 0.45),
+                                        ),
+                                      ),
+                                      child: const Center(
+                                        child: HugeIcon(
+                                          icon: HugeIcons
+                                              .strokeRoundedCheckmarkCircle02,
+                                          color: Color(0xFF10B981),
+                                          size: 32,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                  Text(
+                                    'auth.reset_success_title'.tr(),
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.outfit(
+                                      fontSize: 21,
+                                      fontWeight: FontWeight.w800,
+                                      color: textPrimary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'auth.reset_success_subtitle'.tr(),
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.inter(
+                                      fontSize: 13,
+                                      color: textSecondary,
+                                      height: 1.45,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 26),
+                                  SizedBox(
+                                    height: 48,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: [
+                                            Color(0xFF2196F3),
+                                            Color(0xFF1976D2),
+                                          ],
+                                        ),
+                                        borderRadius: BorderRadius.circular(14),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: accentBlue
+                                                .withValues(alpha: 0.35),
+                                            blurRadius: 18,
+                                            offset: const Offset(0, 6),
+                                          ),
+                                        ],
+                                      ),
+                                      child: ElevatedButton(
+                                        onPressed: () {
+                                          Navigator.pushNamedAndRemoveUntil(
+                                            context,
+                                            '/customer-home',
+                                            (route) => false,
+                                          );
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: Colors.transparent,
+                                          shadowColor: Colors.transparent,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(14),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'auth.reset_success_cta'.tr(),
+                                          style: GoogleFonts.outfit(
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 1.2,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              )
+                            : Form(
                           key: _formKey,
                           child: Column(
                             mainAxisSize: MainAxisSize.min,

@@ -111,7 +111,10 @@
     "pw_strength_label": "Kekuatan kata laluan:",
     "pw_strength_weak": "lemah",
     "pw_strength_medium": "sederhana",
-    "pw_strength_strong": "kuat"
+    "pw_strength_strong": "kuat",
+    "reset_success_title": "Kata Laluan Dikemas Kini",
+    "reset_success_subtitle": "Kata laluan baharu anda kini aktif. Tekan butang di bawah untuk meneruskan ke akaun anda.",
+    "reset_success_cta": "Teruskan"
   },
   "nav": {
     "home": "Utama",

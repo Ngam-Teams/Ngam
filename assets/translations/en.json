@@ -111,7 +111,10 @@
     "pw_strength_label": "Password strength:",
     "pw_strength_weak": "weak",
     "pw_strength_medium": "medium",
-    "pw_strength_strong": "strong"
+    "pw_strength_strong": "strong",
+    "reset_success_title": "Password Updated",
+    "reset_success_subtitle": "Your new password is now active. Tap below to continue to your account.",
+    "reset_success_cta": "Continue"
   },
   "nav": {
     "home": "Home",

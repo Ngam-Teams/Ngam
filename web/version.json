@@ -1,6 +1,6 @@
 {
-  "version": "1.0.406",
-  "build_number": 379,
-  "released_at": "2026-12-26T04:22:00Z",
-  "changelog": "Tambah pilihan Tetapkan Kata Laluan dalam Privasi & Keselamatan serta Butiran Akaun untuk pengguna Google supaya boleh log masuk guna Emel + Kata Laluan juga."
+  "version": "1.0.407",
+  "build_number": 380,
+  "released_at": "2026-12-26T04:40:00Z",
+  "changelog": "Paparan kejayaan terus dalam kad Reset Kata Laluan dengan butang Teruskan (tiada lagi toast/snackbar melayang selepas tukar halaman)."
 }
