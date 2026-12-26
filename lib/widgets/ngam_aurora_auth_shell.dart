@@ -7,11 +7,10 @@ import 'package:hugeicons/hugeicons.dart';
 /// Ngam Aurora Auth Shell — 2-Column Desktop + Compact Mobile Glassmorphism
 /// ============================================================================
 /// Shared across Ngam, Ngam Business, Ngam Teams & Ngam Admin.
-/// - Raised 3-layer bottom RadialGradient Aurora inside RepaintBoundary
-/// - Authentic Glassmorphism auth card (frosted translucent glass + crisp rim)
-/// - Real Ngam logo (`assets/app.png`) + clean product title (no pill, no dup)
-/// - Full Light (`#F2F2F7`) & Dark (`#0C0C0C`) parity
-/// - Compact mobile layout designed to fit 100% in viewport without scrolling
+/// - Elongated full-bottom Aurora rising smoothly behind the glass card
+/// - Crisp Glassmorphism in BOTH Dark (`#0C0C0C`) & Light (`#F4F6FA`) modes
+/// - Real Ngam logo (`assets/app.png`) + clean product name (Business/Teams/Admin)
+/// - Pinned bottom copyright (never shifts when switching auth views)
 /// ============================================================================
 
 class NgamAuthPalette {
@@ -24,44 +23,44 @@ class NgamAuthPalette {
   static const Color successGreen = Color(0xFF22C55E);
 
   Color get scaffoldBg =>
-      isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF2F2F7);
+      isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF4F6FA);
 
   Color get cardBg => isDark
-      ? const Color(0xFF1A1A1E).withValues(alpha: 0.62)
-      : Colors.white.withValues(alpha: 0.68);
+      ? const Color(0xFF18181D).withValues(alpha: 0.64)
+      : Colors.white.withValues(alpha: 0.78);
 
   Color get cardBorder => isDark
       ? Colors.white.withValues(alpha: 0.16)
-      : Colors.white.withValues(alpha: 0.85);
+      : Colors.black.withValues(alpha: 0.08);
 
   Color get inputFill => isDark
       ? Colors.white.withValues(alpha: 0.07)
-      : Colors.black.withValues(alpha: 0.045);
+      : Colors.white.withValues(alpha: 0.88);
 
   Color get inputBorder => isDark
       ? Colors.white.withValues(alpha: 0.14)
-      : Colors.black.withValues(alpha: 0.10);
+      : const Color(0xFFDCE1EA);
 
   Color get textPrimary =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF111827);
+      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF0F172A);
 
   Color get textSecondary =>
-      isDark ? const Color(0xFFB4B4BC) : const Color(0xFF52525B);
+      isDark ? const Color(0xFFB4B4BC) : const Color(0xFF475569);
 
   Color get textMuted =>
-      isDark ? const Color(0xFF8A8A94) : const Color(0xFF71717A);
+      isDark ? const Color(0xFF8A8A94) : const Color(0xFF64748B);
 
   Color get dividerColor => isDark
       ? Colors.white.withValues(alpha: 0.14)
-      : Colors.black.withValues(alpha: 0.10);
+      : Colors.black.withValues(alpha: 0.09);
 
   Color get secondaryBtnBg => isDark
       ? Colors.white.withValues(alpha: 0.06)
-      : Colors.white.withValues(alpha: 0.55);
+      : Colors.white.withValues(alpha: 0.88);
 
   Color get secondaryBtnBorder => isDark
       ? Colors.white.withValues(alpha: 0.16)
-      : Colors.black.withValues(alpha: 0.10);
+      : const Color(0xFFDCE1EA);
 
   InputDecoration inputDecoration({
     required String hintText,
@@ -124,7 +123,8 @@ class NgamAuthFeatureItem {
   });
 }
 
-/// Raised bottom Aurora radial glow canvas wrapped in a [RepaintBoundary].
+/// Full-bottom elongated Aurora glow rising smoothly from the bottom edge
+/// up behind the glass card (zero bottom gap, RepaintBoundary-isolated).
 class NgamAuroraBackground extends StatelessWidget {
   final bool isDark;
 
@@ -136,10 +136,11 @@ class NgamAuroraBackground extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
-    final baseBg = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF2F2F7);
+    final baseBg = isDark ? const Color(0xFF0C0C0C) : const Color(0xFFF4F6FA);
 
-    // Larger, raised orbs so the Aurora rises clearly behind the glass card
-    final double orbSize = (size.width * 0.95).clamp(380.0, 860.0);
+    // Tall aurora band anchored at the very bottom so there's never a dead gap
+    final double auroraHeight = (size.height * 0.72).clamp(420.0, 760.0);
+    final double orbWidth = (size.width * 0.95).clamp(360.0, 900.0);
 
     return RepaintBoundary(
       child: ColoredBox(
@@ -147,87 +148,144 @@ class NgamAuroraBackground extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Bottom-left Teal glow (raised)
+            // 1. Continuous bottom-edge aurora wash (prevents any dark gap at bottom)
             Positioned(
-              left: -orbSize * 0.28,
-              bottom: -orbSize * 0.14,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: auroraHeight,
               child: IgnorePointer(
-                child: Container(
-                  width: orbSize,
-                  height: orbSize,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
+                    gradient: LinearGradient(
+                      begin: Alignment.bottomLeft,
+                      end: Alignment.bottomRight,
                       colors: isDark
                           ? [
-                              const Color(0xFF0D9488).withValues(alpha: 0.52),
-                              const Color(0xFF0D9488).withValues(alpha: 0.22),
-                              Colors.transparent,
+                              const Color(0xFF0D9488).withValues(alpha: 0.34),
+                              const Color(0xFF0284C7).withValues(alpha: 0.28),
+                              const Color(0xFF9333EA).withValues(alpha: 0.36),
                             ]
                           : [
-                              const Color(0xFF2DD4BF).withValues(alpha: 0.38),
-                              const Color(0xFF2DD4BF).withValues(alpha: 0.14),
-                              Colors.transparent,
+                              const Color(0xFF14B8A6).withValues(alpha: 0.20),
+                              const Color(0xFF38BDF8).withValues(alpha: 0.20),
+                              const Color(0xFFA855F7).withValues(alpha: 0.20),
                             ],
-                      stops: const [0.0, 0.50, 1.0],
                     ),
                   ),
                 ),
               ),
             ),
 
-            // Bottom-center Sky Blue glow (raised)
+            // 2. Smooth top-fade mask so the aurora melts cleanly into baseBg upwards
             Positioned(
-              left: (size.width - orbSize) / 2,
-              bottom: -orbSize * 0.18,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: auroraHeight,
               child: IgnorePointer(
-                child: Container(
-                  width: orbSize,
-                  height: orbSize,
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: isDark
-                          ? [
-                              const Color(0xFF38BDF8).withValues(alpha: 0.44),
-                              const Color(0xFF38BDF8).withValues(alpha: 0.18),
-                              Colors.transparent,
-                            ]
-                          : [
-                              const Color(0xFF38BDF8).withValues(alpha: 0.36),
-                              const Color(0xFF38BDF8).withValues(alpha: 0.14),
-                              Colors.transparent,
-                            ],
-                      stops: const [0.0, 0.50, 1.0],
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        baseBg,
+                        baseBg.withValues(alpha: 0.72),
+                        baseBg.withValues(alpha: 0.18),
+                        baseBg.withValues(alpha: 0.0),
+                      ],
+                      stops: const [0.0, 0.34, 0.70, 1.0],
                     ),
                   ),
                 ),
               ),
             ),
 
-            // Bottom-right Lavender / Violet glow (raised)
+            // 3. Soft vertical Teal plume (left)
             Positioned(
-              right: -orbSize * 0.28,
-              bottom: -orbSize * 0.10,
+              left: -orbWidth * 0.30,
+              bottom: -auroraHeight * 0.18,
               child: IgnorePointer(
                 child: Container(
-                  width: orbSize,
-                  height: orbSize,
+                  width: orbWidth,
+                  height: auroraHeight * 1.05,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
                     gradient: RadialGradient(
+                      center: const Alignment(0.0, 0.35),
+                      radius: 0.78,
                       colors: isDark
                           ? [
-                              const Color(0xFFA855F7).withValues(alpha: 0.54),
-                              const Color(0xFFA855F7).withValues(alpha: 0.22),
+                              const Color(0xFF14B8A6).withValues(alpha: 0.40),
+                              const Color(0xFF0D9488).withValues(alpha: 0.14),
                               Colors.transparent,
                             ]
                           : [
-                              const Color(0xFFC084FC).withValues(alpha: 0.40),
-                              const Color(0xFFC084FC).withValues(alpha: 0.15),
+                              const Color(0xFF2DD4BF).withValues(alpha: 0.26),
+                              const Color(0xFF2DD4BF).withValues(alpha: 0.08),
                               Colors.transparent,
                             ],
-                      stops: const [0.0, 0.50, 1.0],
+                      stops: const [0.0, 0.52, 1.0],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // 4. Soft vertical Sky Blue plume (center)
+            Positioned(
+              left: (size.width - orbWidth) / 2,
+              bottom: -auroraHeight * 0.14,
+              child: IgnorePointer(
+                child: Container(
+                  width: orbWidth,
+                  height: auroraHeight * 1.05,
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0.0, 0.30),
+                      radius: 0.75,
+                      colors: isDark
+                          ? [
+                              const Color(0xFF38BDF8).withValues(alpha: 0.34),
+                              const Color(0xFF38BDF8).withValues(alpha: 0.12),
+                              Colors.transparent,
+                            ]
+                          : [
+                              const Color(0xFF38BDF8).withValues(alpha: 0.24),
+                              const Color(0xFF38BDF8).withValues(alpha: 0.08),
+                              Colors.transparent,
+                            ],
+                      stops: const [0.0, 0.52, 1.0],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+            // 5. Soft vertical Violet plume (right)
+            Positioned(
+              right: -orbWidth * 0.30,
+              bottom: -auroraHeight * 0.16,
+              child: IgnorePointer(
+                child: Container(
+                  width: orbWidth,
+                  height: auroraHeight * 1.05,
+                  decoration: BoxDecoration(
+                    gradient: RadialGradient(
+                      center: const Alignment(0.0, 0.35),
+                      radius: 0.78,
+                      colors: isDark
+                          ? [
+                              const Color(0xFFA855F7).withValues(alpha: 0.44),
+                              const Color(0xFFA855F7).withValues(alpha: 0.16),
+                              Colors.transparent,
+                            ]
+                          : [
+                              const Color(0xFFC084FC).withValues(alpha: 0.26),
+                              const Color(0xFFC084FC).withValues(alpha: 0.09),
+                              Colors.transparent,
+                            ],
+                      stops: const [0.0, 0.52, 1.0],
                     ),
                   ),
                 ),
@@ -294,10 +352,26 @@ class NgamAuroraAuthShell extends StatelessWidget {
                     ? _buildDesktopSplit(palette)
                     : _buildMobileCentered(palette),
               ),
+              if (!isDesktop) _buildPinnedBottomCopyright(palette),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildPinnedBottomCopyright(NgamAuthPalette palette) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+      child: Text(
+        copyrightText,
+        textAlign: TextAlign.center,
+        style: GoogleFonts.inter(
+          fontSize: 10.5,
+          color: palette.textMuted,
+          height: 1.38,
+        ),
+      ),
     );
   }
 
@@ -343,10 +417,15 @@ class NgamAuroraAuthShell extends StatelessWidget {
     );
   }
 
-  /// Real Ngam app icon (already contains "Ngam") + clean product text (no pill).
+  /// Real Ngam app icon (already says "Ngam").
+  /// When [productPill] is empty (Ngam main app), renders the icon cleanly solo;
+  /// otherwise shows `[assets/app.png]` + clean product title (`Business` / `Teams` / `Admin`).
   Widget _buildBrandLockup(NgamAuthPalette palette, {required bool compact}) {
-    final double logoSize = compact ? 38 : 46;
-    final double radius = compact ? 11 : 14;
+    final bool hasProduct = productPill.trim().isNotEmpty;
+    final double logoSize = hasProduct
+        ? (compact ? 38 : 46)
+        : (compact ? 44 : 52);
+    final double radius = compact ? 12 : 14;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -381,7 +460,7 @@ class NgamAuroraAuthShell extends StatelessWidget {
             ),
           ),
         ),
-        if (productPill.isNotEmpty) ...[
+        if (hasProduct) ...[
           const SizedBox(width: 11),
           Text(
             productPill,
@@ -524,10 +603,10 @@ class NgamAuroraAuthShell extends StatelessWidget {
       builder: (context, constraints) {
         return SingleChildScrollView(
           physics: const ClampingScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(18, 2, 18, 12),
+          padding: const EdgeInsets.fromLTRB(18, 2, 18, 8),
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: (constraints.maxHeight - 14).clamp(0.0, double.infinity),
+              minHeight: (constraints.maxHeight - 10).clamp(0.0, double.infinity),
             ),
             child: Center(
               child: ConstrainedBox(
@@ -537,7 +616,7 @@ class NgamAuroraAuthShell extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     _buildBrandLockup(palette, compact: true),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: Text(
@@ -553,16 +632,6 @@ class NgamAuroraAuthShell extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     _buildGlassCard(palette, card, compact: true),
-                    const SizedBox(height: 12),
-                    Text(
-                      copyrightText,
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
-                        fontSize: 10.5,
-                        color: palette.textMuted,
-                        height: 1.35,
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -581,7 +650,7 @@ class NgamAuroraAuthShell extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
           width: double.infinity,
           padding: EdgeInsets.symmetric(
@@ -594,8 +663,8 @@ class NgamAuroraAuthShell extends StatelessWidget {
             border: Border.all(color: palette.cardBorder, width: 1),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.07),
-                blurRadius: 28,
+                color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.06),
+                blurRadius: 32,
                 offset: const Offset(0, 12),
               ),
             ],

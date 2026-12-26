@@ -372,7 +372,7 @@ class _LoginScreenState extends State<LoginScreen>
 
             // Guest Mode Button
             SizedBox(
-              height: 42,
+              height: 44,
               child: OutlinedButton(
                 onPressed: () {
                   if (Navigator.of(context).canPop()) {
@@ -383,6 +383,9 @@ class _LoginScreenState extends State<LoginScreen>
                   }
                 },
                 style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   side: BorderSide(color: palette.secondaryBtnBorder),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
@@ -391,9 +394,9 @@ class _LoginScreenState extends State<LoginScreen>
                 child: Text(
                   'auth.explore_as_guest'.tr(),
                   style: GoogleFonts.inter(
-                    fontSize: 13,
+                    fontSize: 13.5,
                     fontWeight: FontWeight.w600,
-                    color: palette.textPrimary.withValues(alpha: 0.88),
+                    color: palette.textPrimary.withValues(alpha: 0.90),
                   ),
                 ),
               ),
@@ -770,6 +773,9 @@ class _LoginScreenState extends State<LoginScreen>
           backgroundColor: NgamAuthPalette.accentBlue,
           foregroundColor: Colors.white,
           elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -874,6 +880,8 @@ class _LoginScreenState extends State<LoginScreen>
         style: OutlinedButton.styleFrom(
           foregroundColor: palette.textPrimary,
           padding: const EdgeInsets.symmetric(horizontal: 16),
+          minimumSize: Size.zero,
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           backgroundColor: palette.secondaryBtnBg,
           side: BorderSide(color: palette.secondaryBtnBorder, width: 1),
           shape: RoundedRectangleBorder(
