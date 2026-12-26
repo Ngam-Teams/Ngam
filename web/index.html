@@ -22,7 +22,18 @@
   <link rel="preconnect" href="https://pub-223cf565e08d4abe8b90f8d07ba9be34.r2.dev" crossorigin>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="preload" href="flutter_bootstrap.js" as="script">
+  <script>
+    // Clean up cache-busting _v query param after a PWA update reload so URL stays clean
+    (function() {
+      try {
+        var url = new URL(window.location.href);
+        if (url.searchParams.has('_v') && window.history && window.history.replaceState) {
+          url.searchParams.delete('_v');
+          window.history.replaceState(null, '', url.toString());
+        }
+      } catch (_) {}
+    })();
+  </script>
 
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   
@@ -670,53 +681,59 @@
     };
 
     window.ngamReloadPwa = function(versionTag) {
+      if (window.__ngamReloading) return;
+      window.__ngamReloading = true;
+      var reloaded = false;
+      var baseTag = versionTag ? String(versionTag) : 'latest';
+      var ver = baseTag.indexOf('_') !== -1 ? baseTag : (baseTag + '_' + Date.now());
+      var doReload = function() {
+        if (reloaded) return;
+        reloaded = true;
+        try {
+          var url = new URL(window.location.href);
+          url.searchParams.set('_v', ver);
+          window.location.replace(url.toString());
+        } catch (e) {
+          window.location.reload();
+        }
+      };
+      // Hard failsafe so slow mobile networks or stuck SWs never freeze the update button
+      setTimeout(doReload, 2500);
+
       try {
-        var ver = versionTag || Date.now().toString();
-        var doReload = function() {
-          try {
-            var url = new URL(window.location.href);
-            url.searchParams.set("_v", ver);
-            window.location.replace(url.toString());
-          } catch (e) {
-            window.location.reload();
-          }
-        };
-        var tasks = [];
-        if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
-          tasks.push(
-            navigator.serviceWorker.getRegistrations().then(function(regs) {
+        // Step 1: Unregister all Service Workers FIRST so they stop intercepting network requests
+        var swStep = ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations)
+          ? navigator.serviceWorker.getRegistrations().then(function(regs) {
               return Promise.all(regs.map(function(reg) {
-                return reg.unregister();
+                return reg.unregister().catch(function() {});
               }));
             }).catch(function() {})
-          );
-        }
-        if ("caches" in window && window.caches && window.caches.keys) {
-          tasks.push(
-            window.caches.keys().then(function(keys) {
+          : Promise.resolve();
+
+        // Step 2: Wipe all CacheStorage buckets AFTER SWs are unregistered
+        swStep.then(function() {
+          if ('caches' in window && window.caches && window.caches.keys) {
+            return window.caches.keys().then(function(keys) {
               return Promise.all(keys.map(function(k) {
-                return window.caches.delete(k);
+                return window.caches.delete(k).catch(function() {});
               }));
-            }).catch(function() {})
-          );
-        }
-        if ("fetch" in window) {
-          var bustPaths = ["/", "/index.html", "/flutter_bootstrap.js", "/main.dart.js", "/version.json"];
-          var bsScript = document.querySelector('script[src*="flutter_bootstrap.js"]');
-          if (bsScript && bsScript.getAttribute("src")) {
-            bustPaths.push("/" + bsScript.getAttribute("src").replace(/^\/+/, ""));
+            }).catch(function() {});
           }
-          bustPaths.forEach(function(p) {
-            tasks.push(fetch(p, { cache: "reload" }).catch(function() {}));
-          });
-        }
-        if (tasks.length > 0) {
-          Promise.all(tasks).finally(doReload);
-        } else {
-          doReload();
-        }
+        }).then(function() {
+          // Step 3: Revalidate small entrypoint files directly against network
+          if ('fetch' in window) {
+            var entryPaths = ['/', '/index.html', '/version.json', '/flutter_bootstrap.js'];
+            var bsScript = document.querySelector('script[src*="flutter_bootstrap.js"]');
+            if (bsScript && bsScript.getAttribute('src')) {
+              entryPaths.push('/' + bsScript.getAttribute('src').replace(/^\/+/, ''));
+            }
+            return Promise.all(entryPaths.map(function(p) {
+              return fetch(p, { cache: 'reload' }).catch(function() {});
+            }));
+          }
+        }).finally(doReload);
       } catch (e) {
-        window.location.reload();
+        doReload();
       }
     };
   </script>

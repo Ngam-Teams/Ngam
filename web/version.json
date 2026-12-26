@@ -1,6 +1,6 @@
 {
-  "version": "1.0.403",
-  "build_number": 376,
-  "released_at": "2026-12-26T02:16:00Z",
-  "changelog": "Ikon Mod Gelap kini putih/gelap neutral (bukan biru) dan suis ditukar kepada CupertinoSwitch 1:1 gaya Ngam Teams."
+  "version": "1.0.404",
+  "build_number": 377,
+  "released_at": "2026-12-26T02:49:00Z",
+  "changelog": "Pembaikan menyeluruh sistem Kemas Kini PWA: segerak versi kompilasi (--dart-define=APP_VERSION), buang cache WASM/MJS & Service Worker secara berurutan, URL cache-bust unik, serta paparan loading semasa memuat semula."
 }

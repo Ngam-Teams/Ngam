@@ -32,16 +32,20 @@ class AppReleaseInfo {
 }
 
 class AppUpdateService {
-  static const String fallbackVersion = '1.0.402';
+  static const String fallbackVersion = '1.0.404';
+  static const String _compiledVersion = String.fromEnvironment('APP_VERSION');
+  static String get _bundledVersion =>
+      _compiledVersion.isNotEmpty ? _compiledVersion : fallbackVersion;
+
   static String? _cachedVersion;
   static bool _startupDialogShown = false;
   static String? _lastNotifiedVersion;
   static Timer? _periodicTimer;
 
-  static final ValueNotifier<String> versionNotifier = ValueNotifier<String>(fallbackVersion);
+  static final ValueNotifier<String> versionNotifier = ValueNotifier<String>(_bundledVersion);
   static final ValueNotifier<AppReleaseInfo?> availableUpdateNotifier = ValueNotifier<AppReleaseInfo?>(null);
 
-  static String get currentVersion => _cachedVersion ?? fallbackVersion;
+  static String get currentVersion => _cachedVersion ?? _bundledVersion;
 
   static const String appName = 'Ngam';
   static const String repoName = 'Ngam';
@@ -49,16 +53,16 @@ class AppUpdateService {
 
   /// Get active installed app version dynamically from platform.
   /// On Web/PWA, PackageInfo.fromPlatform() fetches /version.json from the server,
-  /// which would return the NEW server version instead of the running JS bundle!
-  /// Always use the compiled-in fallbackVersion on Web.
+  /// which would return the NEW server version instead of the running JS/WASM bundle!
+  /// Always use the compiled-in version on Web (--dart-define=APP_VERSION or fallbackVersion).
   static Future<String> getAppVersion() async {
     if (_cachedVersion != null && _cachedVersion!.isNotEmpty) {
       return _cachedVersion!;
     }
     if (kIsWeb) {
-      _cachedVersion = fallbackVersion;
-      versionNotifier.value = fallbackVersion;
-      return fallbackVersion;
+      _cachedVersion = _bundledVersion;
+      versionNotifier.value = _bundledVersion;
+      return _bundledVersion;
     }
     try {
       final info = await PackageInfo.fromPlatform();
@@ -70,8 +74,8 @@ class AppUpdateService {
     } catch (e) {
       debugPrint('[AppUpdateService] Error fetching package version: $e');
     }
-    versionNotifier.value = fallbackVersion;
-    return fallbackVersion;
+    versionNotifier.value = _bundledVersion;
+    return _bundledVersion;
   }
 
   /// Compare semantic versions (e.g. "1.0.28" vs "1.0.27")
@@ -129,7 +133,7 @@ class AppUpdateService {
     return null;
   }
 
-  /// Check live Web /version.json and GitHub Releases API for latest update
+  /// Check live Web /version.json (on Web) or GitHub Releases API (on native) for latest update
   static Future<AppReleaseInfo?> checkForUpdate({
     String? current,
     String repo = repoName,
@@ -137,44 +141,32 @@ class AppUpdateService {
     try {
       final activeVersion = current ?? await getAppVersion();
 
-      final futures = await Future.wait([
-        (kIsWeb && repo == repoName)
-            ? _fetchWebLiveVersion()
-            : Future<({String version, String changelog})?>.value(null),
-        _fetchGitHubRelease(repo),
-      ]);
-
-      final webInfo = futures[0] as ({String version, String changelog})?;
-      final ghRelease = futures[1] as AppReleaseInfo?;
-
-      final bool hasWebNewer = webInfo != null && isNewerVersion(webInfo.version, activeVersion);
-      final bool hasGhNewer = ghRelease != null && isNewerVersion(ghRelease.version, activeVersion);
-
       AppReleaseInfo? result;
-      if (hasWebNewer) {
-        final bool sameGhVersion =
-            ghRelease != null && !isNewerVersion(ghRelease.version, webInfo.version) && !isNewerVersion(webInfo.version, ghRelease.version);
-        result = AppReleaseInfo(
-          version: webInfo.version,
-          title: sameGhVersion ? ghRelease.title : '$appName v${webInfo.version}',
-          changelog: webInfo.changelog.isNotEmpty
-              ? webInfo.changelog
-              : (sameGhVersion ? ghRelease.changelog : ''),
-          downloadUrl: ghRelease?.downloadUrl ?? 'https://github.com/$orgName/$repo/releases',
-          releaseUrl: ghRelease?.releaseUrl ?? 'https://github.com/$orgName/$repo/releases',
-          publishedAt: ghRelease?.publishedAt,
-          isWebReloadReady: true,
-        );
-      } else if (hasGhNewer) {
-        result = AppReleaseInfo(
-          version: ghRelease.version,
-          title: ghRelease.title,
-          changelog: ghRelease.changelog,
-          downloadUrl: ghRelease.downloadUrl,
-          releaseUrl: ghRelease.releaseUrl,
-          publishedAt: ghRelease.publishedAt,
-          isWebReloadReady: false,
-        );
+      if (kIsWeb && repo == repoName) {
+        final webInfo = await _fetchWebLiveVersion();
+        if (webInfo != null && isNewerVersion(webInfo.version, activeVersion)) {
+          result = AppReleaseInfo(
+            version: webInfo.version,
+            title: '$appName v${webInfo.version}',
+            changelog: webInfo.changelog,
+            downloadUrl: 'https://github.com/$orgName/$repo/releases',
+            releaseUrl: 'https://github.com/$orgName/$repo/releases',
+            isWebReloadReady: true,
+          );
+        }
+      } else {
+        final ghRelease = await _fetchGitHubRelease(repo);
+        if (ghRelease != null && isNewerVersion(ghRelease.version, activeVersion)) {
+          result = AppReleaseInfo(
+            version: ghRelease.version,
+            title: ghRelease.title,
+            changelog: ghRelease.changelog,
+            downloadUrl: ghRelease.downloadUrl,
+            releaseUrl: ghRelease.releaseUrl,
+            publishedAt: ghRelease.publishedAt,
+            isWebReloadReady: false,
+          );
+        }
       }
 
       if (repo == repoName) {
@@ -280,339 +272,363 @@ class AppUpdateService {
       barrierDismissible: true,
       barrierColor: Colors.black.withValues(alpha: 0.55),
       builder: (ctx) {
-        return Dialog(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxWidth: 400,
-                maxHeight: MediaQuery.of(ctx).size.height * 0.85,
-              ),
-              child: GlassContainer(
-                useOwnLayer: true,
-                quality: GlassQuality.standard,
-                shape: const LiquidRoundedSuperellipse(borderRadius: 24.0),
-                settings: const LiquidGlassSettings(
-                  thickness: 0.1,
-                  blur: 16.0,
-                  glassColor: Colors.transparent,
-                  lightAngle: 45.0,
-                  lightIntensity: 0.1,
-                  ambientStrength: 1.0,
-                  saturation: 1.0,
-                  chromaticAberration: 0.0,
-                ),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      width: 1.0,
+        bool isReloading = false;
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return PopScope(
+              canPop: !isReloading,
+              child: Dialog(
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                insetPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 24),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: 400,
+                      maxHeight: MediaQuery.of(ctx).size.height * 0.85,
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.28),
-                        blurRadius: 20,
-                        offset: const Offset(0, 8),
+                    child: GlassContainer(
+                      useOwnLayer: true,
+                      quality: GlassQuality.standard,
+                      shape: const LiquidRoundedSuperellipse(borderRadius: 24.0),
+                      settings: const LiquidGlassSettings(
+                        thickness: 0.1,
+                        blur: 16.0,
+                        glassColor: Colors.transparent,
+                        lightAngle: 45.0,
+                        lightIntensity: 0.1,
+                        ambientStrength: 1.0,
+                        saturation: 1.0,
+                        chromaticAberration: 0.0,
                       ),
-                    ],
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Top header with glowing rocket icon & title
-                        Row(
-                          children: [
-                            const HugeIcon(
-                              icon: HugeIcons.strokeRoundedRocket,
-                              color: Color(0xFF38BDF8),
-                              size: 22,
-                              strokeWidth: 2.2,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'app_update.update_available'.tr(),
-                                    style: TextStyle(
-                                      fontSize: 16.5,
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white,
-                                      shadows: frostedGlow,
-                                      letterSpacing: -0.2,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    kIsWeb && update.isWebReloadReady
-                                        ? 'app_update.web_update_ready_subtitle'.tr()
-                                        : 'app_update.update_ready_subtitle'.tr(),
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.white.withValues(alpha: 0.65),
-                                    ),
-                                  ),
-                                ],
-                              ),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.22),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            width: 1.0,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.28),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 16),
-
-                        // Version Pill Badge + optional release link on Web
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.06),
-                                borderRadius: BorderRadius.circular(100),
-                                border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.14),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
+                        child: SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Top header with glowing rocket icon & title
+                              Row(
                                 children: [
-                                  Flexible(
-                                    child: Text(
-                                      'app_update.current_version_label'.tr(args: [activeCurrent]),
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        color: Colors.white.withValues(alpha: 0.7),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
                                   const HugeIcon(
-                                    icon: HugeIcons.strokeRoundedArrowRight01,
-                                    size: 14,
-                                    color: Color(0xFF0284C7),
+                                    icon: HugeIcons.strokeRoundedRocket,
+                                    color: Color(0xFF38BDF8),
+                                    size: 22,
+                                    strokeWidth: 2.2,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF0284C7).withValues(alpha: 0.2),
-                                      borderRadius: BorderRadius.circular(100),
-                                    ),
-                                    child: Text(
-                                      'v${update.version}',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.bold,
-                                        color: Color(0xFF38BDF8),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            if (kIsWeb && update.releaseUrl.isNotEmpty)
-                              InkWell(
-                                borderRadius: BorderRadius.circular(100),
-                                onTap: () => launchDownload(update.releaseUrl),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.06),
-                                    borderRadius: BorderRadius.circular(100),
-                                    border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const HugeIcon(icon: HugeIcons.strokeRoundedLinkSquare02, size: 13, color: Color(0xFF38BDF8)),
-                                      const SizedBox(width: 5),
-                                      Text(
-                                        'app_update.view_release'.tr(),
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w600,
-                                          color: Color(0xFF38BDF8),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          'app_update.update_available'.tr(),
+                                          style: TextStyle(
+                                            fontSize: 16.5,
+                                            fontWeight: FontWeight.w900,
+                                            color: Colors.white,
+                                            shadows: frostedGlow,
+                                            letterSpacing: -0.2,
+                                          ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Description
-                        Text(
-                          kIsWeb
-                              ? 'app_update.web_update_desc'.tr(args: [appName, update.version])
-                              : 'app_update.update_desc'.tr(args: [appName]),
-                          style: TextStyle(
-                            fontSize: 13.5,
-                            color: Colors.white.withValues(alpha: 0.78),
-                            height: 1.45,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-
-                        // Changelog Box
-                        if (changelogText.isNotEmpty) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            constraints: const BoxConstraints(maxHeight: 110),
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.25),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.10),
-                              ),
-                            ),
-                            child: SingleChildScrollView(
-                              child: Text(
-                                changelogText,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: Colors.white.withValues(alpha: 0.65),
-                                  fontFamily: 'monospace',
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 20),
-
-                        // Action buttons (Frosted Glass Pill + Vibrant Pill)
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Flexible(
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () => Navigator.of(ctx).pop(),
-                                  borderRadius: BorderRadius.circular(100),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(100),
-                                      color: Colors.white.withValues(alpha: 0.08),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(alpha: 0.15),
-                                        width: 1.0,
-                                      ),
-                                    ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        'app_update.remind_later'.tr(),
-                                        maxLines: 1,
-                                        style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Flexible(
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  onTap: () {
-                                    Navigator.of(ctx).pop();
-                                    if (kIsWeb) {
-                                      if (context.mounted) {
-                                        showGlassToast(
-                                          context,
-                                          'app_update.reloading_web'.tr(),
-                                          type: GlassToastType.info,
-                                          color: const Color(0xFF0284C7),
-                                        );
-                                      }
-                                      reloadWebPwa(update.version);
-                                    } else {
-                                      launchDownload(update.downloadUrl);
-                                    }
-                                  },
-                                  borderRadius: BorderRadius.circular(100),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(100),
-                                      gradient: LinearGradient(
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
-                                        colors: [
-                                          const Color(0xFF0284C7).withValues(alpha: 0.90),
-                                          const Color(0xFF0369A1).withValues(alpha: 0.78),
-                                        ],
-                                      ),
-                                      border: Border.all(
-                                        color: const Color(0xFF38BDF8).withValues(alpha: 0.60),
-                                        width: 1.0,
-                                      ),
-                                      boxShadow: [
-                                        BoxShadow(
-                                          color: const Color(0xFF0284C7).withValues(alpha: 0.30),
-                                          blurRadius: 12,
-                                          offset: const Offset(0, 3),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          kIsWeb && update.isWebReloadReady
+                                              ? 'app_update.web_update_ready_subtitle'.tr()
+                                              : 'app_update.update_ready_subtitle'.tr(),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.white.withValues(alpha: 0.65),
+                                          ),
                                         ),
                                       ],
                                     ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          if (kIsWeb)
-                                            const HugeIcon(icon: HugeIcons.strokeRoundedRefresh, color: Colors.white, size: 16)
-                                          else
-                                            const HugeIcon(icon: HugeIcons.strokeRoundedDownload01, color: Colors.white, size: 16),
-                                          const SizedBox(width: 6),
-                                          Text(
-                                            kIsWeb ? 'app_update.reload_now'.tr() : 'app_update.update_now'.tr(),
-                                            maxLines: 1,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w700,
-                                              letterSpacing: 0.1,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+
+                              // Version Pill Badge + optional release link on Web
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.06),
+                                      borderRadius: BorderRadius.circular(100),
+                                      border: Border.all(
+                                        color: Colors.white.withValues(alpha: 0.14),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            'app_update.current_version_label'.tr(args: [activeCurrent]),
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: Colors.white.withValues(alpha: 0.7),
                                             ),
                                           ),
-                                        ],
+                                        ),
+                                        const SizedBox(width: 8),
+                                        const HugeIcon(
+                                          icon: HugeIcons.strokeRoundedArrowRight01,
+                                          size: 14,
+                                          color: Color(0xFF0284C7),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFF0284C7).withValues(alpha: 0.2),
+                                            borderRadius: BorderRadius.circular(100),
+                                          ),
+                                          child: Text(
+                                            'v${update.version}',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.bold,
+                                              color: Color(0xFF38BDF8),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  if (kIsWeb && update.releaseUrl.isNotEmpty)
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(100),
+                                      onTap: isReloading ? null : () => launchDownload(update.releaseUrl),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                                        decoration: BoxDecoration(
+                                          color: Colors.white.withValues(alpha: 0.06),
+                                          borderRadius: BorderRadius.circular(100),
+                                          border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const HugeIcon(icon: HugeIcons.strokeRoundedLinkSquare02, size: 13, color: Color(0xFF38BDF8)),
+                                            const SizedBox(width: 5),
+                                            Text(
+                                              'app_update.view_release'.tr(),
+                                              style: const TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: Color(0xFF38BDF8),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+
+                              // Description
+                              Text(
+                                kIsWeb
+                                    ? 'app_update.web_update_desc'.tr(args: [appName, update.version])
+                                    : 'app_update.update_desc'.tr(args: [appName]),
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  color: Colors.white.withValues(alpha: 0.78),
+                                  height: 1.45,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+
+                              // Changelog Box
+                              if (changelogText.isNotEmpty) ...[
+                                const SizedBox(height: 12),
+                                Container(
+                                  constraints: const BoxConstraints(maxHeight: 110),
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withValues(alpha: 0.25),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.10),
+                                    ),
+                                  ),
+                                  child: SingleChildScrollView(
+                                    child: Text(
+                                      changelogText,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: Colors.white.withValues(alpha: 0.65),
+                                        fontFamily: 'monospace',
+                                        height: 1.35,
                                       ),
                                     ),
                                   ),
                                 ),
+                              ],
+                              const SizedBox(height: 20),
+
+                              // Action buttons (Frosted Glass Pill + Vibrant Pill)
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  if (!isReloading) ...[
+                                    Flexible(
+                                      child: Material(
+                                        color: Colors.transparent,
+                                        child: InkWell(
+                                          onTap: () => Navigator.of(ctx).pop(),
+                                          borderRadius: BorderRadius.circular(100),
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                                            decoration: BoxDecoration(
+                                              borderRadius: BorderRadius.circular(100),
+                                              color: Colors.white.withValues(alpha: 0.08),
+                                              border: Border.all(
+                                                color: Colors.white.withValues(alpha: 0.15),
+                                                width: 1.0,
+                                              ),
+                                            ),
+                                            child: FittedBox(
+                                              fit: BoxFit.scaleDown,
+                                              child: Text(
+                                                'app_update.remind_later'.tr(),
+                                                maxLines: 1,
+                                                style: const TextStyle(
+                                                  color: Colors.white70,
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                  ],
+                                  Flexible(
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        onTap: isReloading
+                                            ? null
+                                            : () {
+                                                if (kIsWeb) {
+                                                  setDialogState(() => isReloading = true);
+                                                  if (context.mounted) {
+                                                    showGlassToast(
+                                                      context,
+                                                      'app_update.reloading_web'.tr(),
+                                                      type: GlassToastType.info,
+                                                      color: const Color(0xFF0284C7),
+                                                    );
+                                                  }
+                                                  reloadWebPwa(update.version);
+                                                } else {
+                                                  Navigator.of(ctx).pop();
+                                                  launchDownload(update.downloadUrl);
+                                                }
+                                              },
+                                        borderRadius: BorderRadius.circular(100),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(100),
+                                            gradient: LinearGradient(
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                              colors: [
+                                                const Color(0xFF0284C7).withValues(alpha: 0.90),
+                                                const Color(0xFF0369A1).withValues(alpha: 0.78),
+                                              ],
+                                            ),
+                                            border: Border.all(
+                                              color: const Color(0xFF38BDF8).withValues(alpha: 0.60),
+                                              width: 1.0,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: const Color(0xFF0284C7).withValues(alpha: 0.30),
+                                                blurRadius: 12,
+                                                offset: const Offset(0, 3),
+                                              ),
+                                            ],
+                                          ),
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                if (isReloading)
+                                                  const SizedBox(
+                                                    width: 15,
+                                                    height: 15,
+                                                    child: CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: Colors.white,
+                                                    ),
+                                                  )
+                                                else if (kIsWeb)
+                                                  const HugeIcon(icon: HugeIcons.strokeRoundedRefresh, color: Colors.white, size: 16)
+                                                else
+                                                  const HugeIcon(icon: HugeIcons.strokeRoundedDownload01, color: Colors.white, size: 16),
+                                                const SizedBox(width: 6),
+                                                Text(
+                                                  isReloading
+                                                      ? 'app_update.reloading_web'.tr()
+                                                      : (kIsWeb ? 'app_update.reload_now'.tr() : 'app_update.update_now'.tr()),
+                                                  maxLines: 1,
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w700,
+                                                    letterSpacing: 0.1,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );

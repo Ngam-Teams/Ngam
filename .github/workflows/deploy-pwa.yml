@@ -49,7 +49,11 @@ jobs:
         run: flutter pub get
 
       - name: Build Web Release
-        run: flutter build web --release --wasm
+        run: |
+          APP_VER=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | tr -d '[:space:]')
+          echo "Building Ngam Web v${APP_VER}"
+          flutter build web --release --wasm --dart-define=APP_VERSION="${APP_VER}"
+        shell: bash
 
       - name: Copy Cloudflare Redirects & Well-Known Assets
         run: |

@@ -1111,12 +1111,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
-  void _showAppUpdateSheet(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  void _showAppUpdateSheet(BuildContext parentContext) {
+    final isDark = Theme.of(parentContext).brightness == Brightness.dark;
     bool checking = false;
 
     showModalBottomSheet(
-      context: context,
+      context: parentContext,
       backgroundColor: NgamSurfaceTokens.cardBg(isDark),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
@@ -1129,10 +1129,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 28),
               child: ValueListenableBuilder<String>(
                 valueListenable: AppUpdateService.versionNotifier,
-                builder: (context, ver, _) {
+                builder: (_, ver, __) {
                   return ValueListenableBuilder<AppReleaseInfo?>(
                     valueListenable: AppUpdateService.availableUpdateNotifier,
-                    builder: (context, update, _) {
+                    builder: (_, update, __) {
                       final hasUpdate = update != null;
                       final accent = hasUpdate
                           ? Colors.amber
@@ -1235,17 +1235,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   : () async {
                                       if (hasUpdate) {
                                         Navigator.pop(sheetCtx);
-                                        await AppUpdateService.showUpdateDialog(
-                                          context,
-                                          update,
-                                        );
+                                        if (parentContext.mounted) {
+                                          await AppUpdateService.showUpdateDialog(
+                                            parentContext,
+                                            update,
+                                          );
+                                        }
                                         return;
                                       }
                                       setSheetState(() => checking = true);
                                       try {
-                                        await AppUpdateService.checkManually(
-                                          context,
-                                        );
+                                        final found = await AppUpdateService.checkForUpdate();
+                                        if (found != null) {
+                                          if (sheetCtx.mounted) {
+                                            Navigator.pop(sheetCtx);
+                                          }
+                                          if (parentContext.mounted) {
+                                            await AppUpdateService.showUpdateDialog(
+                                              parentContext,
+                                              found,
+                                            );
+                                          }
+                                        } else if (parentContext.mounted) {
+                                          showGlassToast(
+                                            parentContext,
+                                            'app_update.latest_version'.tr(args: ['Ngam', ver]),
+                                            type: GlassToastType.success,
+                                            duration: const Duration(seconds: 3),
+                                          );
+                                        }
                                       } finally {
                                         if (sheetCtx.mounted) {
                                           setSheetState(() => checking = false);
