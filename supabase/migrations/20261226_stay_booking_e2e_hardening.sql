@@ -192,7 +192,7 @@ EXECUTE FUNCTION public.enforce_voucher_quota_and_increment();
 -- Kemas kini `validate_voucher_discount` untuk semak `new_customers` pada orders + bookings
 CREATE OR REPLACE FUNCTION public.validate_voucher_discount(
   p_business_id UUID,
-  p_voucher_code TEXT,
+  p_code TEXT,
   p_subtotal NUMERIC,
   p_user_id UUID DEFAULT NULL,
   p_customer_phone TEXT DEFAULT NULL
@@ -207,7 +207,7 @@ DECLARE
   v_user_uses INTEGER := 0;
   v_prior_count INTEGER := 0;
   v_discount NUMERIC := 0;
-  v_code TEXT := UPPER(TRIM(COALESCE(p_voucher_code, '')));
+  v_code TEXT := UPPER(TRIM(COALESCE(p_code, '')));
 BEGIN
   IF v_code = '' THEN
     RETURN jsonb_build_object('valid', false, 'error', 'Kod baucar kosong.');
@@ -777,6 +777,7 @@ EXECUTE FUNCTION public.prevent_booking_overlap();
 -- ==============================================================================
 -- 4. KEMAS KINI `get_booked_slots` (PULANGKAN rooms_count, source, assigned_units, MYT)
 -- ==============================================================================
+DROP FUNCTION IF EXISTS public.get_booked_slots(UUID);
 CREATE OR REPLACE FUNCTION public.get_booked_slots(p_business_id UUID)
 RETURNS TABLE (
   booking_date DATE,
@@ -796,10 +797,10 @@ BEGIN
   RETURN QUERY
   SELECT
     b.booking_date,
-    b.booking_time,
+    b.booking_time::text,
     b.staff_id,
-    b.service_name,
-    b.status,
+    b.service_name::text,
+    b.status::text,
     jsonb_build_object(
       'court_id', b.booking_metadata->'court_id',
       'court_name', b.booking_metadata->'court_name',
@@ -842,7 +843,8 @@ BEGIN
 END;
 $$;
 
-GRANT EXECUTE ON FUNCTION public.get_booked_slots(UUID) TO anon, authenticated;
+REVOKE ALL ON FUNCTION public.get_booked_slots(UUID) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_booked_slots(UUID) TO anon, authenticated, service_role;
 
 -- ==============================================================================
 -- 5. PENGAWAL INTEGRITI HARGA & KUNCI MUTASI PASCA-BAYARAN (`guard_booking_payment_fields`)
@@ -982,6 +984,7 @@ BEGIN
 END;
 $$;
 
+DROP TRIGGER IF EXISTS trg_00_guard_booking_payment_fields ON public.bookings;
 DROP TRIGGER IF EXISTS trg_guard_booking_payment_fields ON public.bookings;
 CREATE TRIGGER trg_guard_booking_payment_fields
 BEFORE INSERT OR UPDATE ON public.bookings
@@ -2259,6 +2262,7 @@ GRANT EXECUTE ON FUNCTION public.process_verified_chip_webhook(TEXT, TEXT, TEXT,
 -- ==============================================================================
 -- 10. LINDUNGI SWEEPER HOLD DARIPADA PENYALAHGUNAAN MASA PENDEK
 -- ==============================================================================
+DROP FUNCTION IF EXISTS public.expire_unpaid_booking_holds(INTEGER);
 CREATE OR REPLACE FUNCTION public.expire_unpaid_booking_holds(p_hold_minutes INTEGER DEFAULT 10)
 RETURNS INTEGER
 LANGUAGE plpgsql
@@ -2294,6 +2298,24 @@ BEGIN
   RETURN v_expired_count;
 END;
 $$;
+
+-- Standardize EXECUTE ACLs for newly created/updated functions & triggers
+REVOKE ALL ON FUNCTION public.enforce_voucher_quota_and_increment() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.prevent_booking_overlap() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.guard_booking_payment_fields() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.strip_stay_secrets_from_business_settings() FROM PUBLIC, anon, authenticated;
+
+REVOKE ALL ON FUNCTION public.compute_stay_booking_authoritative_total(UUID, DATE, JSONB, UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.compute_stay_booking_authoritative_total(UUID, DATE, JSONB, UUID) TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.cancel_customer_booking(UUID, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.cancel_customer_booking(UUID, TEXT) TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.get_booking_checkin_secrets(UUID) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_booking_checkin_secrets(UUID) TO authenticated, service_role;
+
+REVOKE ALL ON FUNCTION public.expire_unpaid_booking_holds(INTEGER) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.expire_unpaid_booking_holds(INTEGER) TO authenticated, service_role;
 
 COMMIT;
 
