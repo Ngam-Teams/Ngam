@@ -615,12 +615,33 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                               final biz = _businessCache[bizId];
 
                               String displayDate = dbItem['booking_date'] ?? '';
+                              final rawOutStr = (meta['check_out_date'] ?? '').toString().trim();
+                              final nightsNum = int.tryParse((meta['nights_count'] ?? '').toString()) ?? 0;
+                              final bool isStayBooking =
+                                  rawOutStr.isNotEmpty ||
+                                  nightsNum > 0 ||
+                                  (meta['room_id'] ?? '').toString().trim().isNotEmpty ||
+                                  (meta['room_name'] ?? '').toString().trim().isNotEmpty ||
+                                  (meta['stay_kind'] ?? '').toString().trim().isNotEmpty ||
+                                  (meta['booking_type']?.toString().toLowerCase() == 'hospitality') ||
+                                  (meta['booking_type']?.toString().toLowerCase() == 'pethotel');
                               if (displayDate.isNotEmpty) {
                                 try {
                                   DateTime parsed = DateTime.parse(displayDate);
                                   const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
                                   const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-                                  displayDate = "${weekdays[parsed.weekday - 1]}, ${parsed.day} ${months[parsed.month - 1]}";
+                                  final inFmt = "${weekdays[parsed.weekday - 1]}, ${parsed.day} ${months[parsed.month - 1]}";
+                                  DateTime? parsedOut = rawOutStr.isNotEmpty ? DateTime.tryParse(rawOutStr) : null;
+                                  if (parsedOut == null && nightsNum > 0) {
+                                    parsedOut = parsed.add(Duration(days: nightsNum));
+                                  }
+                                  if (parsedOut != null && parsedOut.isAfter(parsed)) {
+                                    final outFmt = "${weekdays[parsedOut.weekday - 1]}, ${parsedOut.day} ${months[parsedOut.month - 1]}";
+                                    final effN = nightsNum > 0 ? nightsNum : parsedOut.difference(parsed).inDays;
+                                    displayDate = "$inFmt → $outFmt (${'booking.nights_unit'.tr(args: ['$effN'])})";
+                                  } else {
+                                    displayDate = inFmt;
+                                  }
                                 } catch (_) {}
                               }
 
@@ -695,6 +716,8 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                                 'rawMeta': meta,
                                 'pax': dbItem['pax'] ?? meta['pax'],
                                 'checkOutDate': meta['check_out_date'],
+                                'nightsCount': nightsNum,
+                                'isStay': isStayBooking,
                               };
                             }).toList();
 
@@ -2104,6 +2127,19 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
   }
 
   Future<void> _showRescheduleDialog(BuildContext context, Map<String, dynamic> item, bool isDark) async {
+    final rawMeta = item['rawMeta'] is Map ? item['rawMeta'] as Map : const {};
+    final bool isStay = item['isStay'] == true ||
+        (item['checkOutDate']?.toString().trim().isNotEmpty ?? false) ||
+        (rawMeta['room_id']?.toString().trim().isNotEmpty ?? false) ||
+        ((int.tryParse((rawMeta['nights_count'] ?? '').toString()) ?? 0) > 0);
+    if (isStay) {
+      showGlassToast(
+        context,
+        'stay_booking_extra.stay_reschedule_contact_host'.tr(),
+      );
+      return;
+    }
+
     final now = DateTime.now();
     final minDate = DateTime(now.year, now.month, now.day);
     final maxDate = minDate.add(const Duration(days: 90));
@@ -2615,7 +2651,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
             ? const Color(0xFF10B981)
             : (statusLower == 'disputed' ? const Color(0xFFEF4444) : const Color(0xFF2196F3));
     final String statusBadgeLabel = isAwaitingPayment
-        ? 'my_bookings.status_pending'.tr()
+        ? 'my_bookings.awaiting_payment'.tr()
         : (statusLower == 'confirmed' || statusLower == 'accepted')
             ? 'my_bookings.status_confirmed'.tr()
             : (statusLower == 'checked_in' || statusLower == 'in_progress')

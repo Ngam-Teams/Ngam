@@ -64,6 +64,7 @@ class ChipPaymentService {
     String? clientEmail,
     String? clientPhone,
     List<String>? paymentMethodWhitelist,
+    String? paymentChannel,
   }) async {
     if (!isAvailable) {
       throw ChipPaymentException('Pembayaran dalam talian belum tersedia.');
@@ -92,6 +93,18 @@ class ChipPaymentService {
                   ? authUser.phone!.trim()
                   : '+601115892468');
 
+      final String resolvedChannel = (paymentChannel != null && paymentChannel.trim().isNotEmpty)
+          ? paymentChannel.trim().toLowerCase()
+          : ((paymentMethodWhitelist != null && paymentMethodWhitelist.contains('duitnow_qr'))
+              ? 'duitnow_qr'
+              : ((paymentMethodWhitelist != null &&
+                      paymentMethodWhitelist.any((m) {
+                        final lm = m.toLowerCase();
+                        return lm.contains('card') || lm.contains('visa') || lm.contains('master');
+                      }))
+                  ? 'card'
+                  : 'fpx'));
+
       final edgeRes = await http.post(
         Uri.parse(_edgeFunctionUrl),
         headers: {'Content-Type': 'application/json'},
@@ -100,9 +113,7 @@ class ChipPaymentService {
           'order_title': orderTitle,
           'reference': reference ?? '',
           'order_id': reference ?? '',
-          'payment_channel': (paymentMethodWhitelist != null && paymentMethodWhitelist.contains('duitnow_qr'))
-              ? 'duitnow_qr'
-              : 'fpx',
+          'payment_channel': resolvedChannel,
           'client_name': resolvedName.isNotEmpty ? resolvedName : 'Pelanggan Ngam',
           'client_email': resolvedEmail,
           'client_phone': resolvedPhone,

@@ -26,6 +26,7 @@ import 'stay_room_detail_screen.dart';
 import '../shared/my_queue_ticket_screen.dart';
 import '../../services/chat_service.dart';
 import '../../services/store_membership_service.dart';
+import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/stay_date_range_picker_sheet.dart';
 import '../../widgets/promo_claim_sheet.dart';
@@ -47,6 +48,7 @@ class BusinessStoreView extends StatefulWidget {
   final DateTime? stayCheckIn;
   final int? stayNights;
   final int? stayGuests;
+  final int? initialRoomsCount;
 
   const BusinessStoreView({
     super.key,
@@ -57,6 +59,7 @@ class BusinessStoreView extends StatefulWidget {
     this.stayCheckIn,
     this.stayNights,
     this.stayGuests,
+    this.initialRoomsCount,
   });
 
   @override
@@ -152,13 +155,15 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
   // ── Ketersediaan bilik untuk tarikh carian (dibawa dari Stay Hub atau dipilih terus) ──
   List<Map<String, dynamic>> _stayBookings = [];
+  bool _stayBookingsLoaded = false;
   DateTime? _stayCheckIn;
   int _stayNights = 1;
   int _stayGuests = 2;
+  int _stayRoomsCount = 1;
 
   Future<void> _loadStayBookings() async {
     final bid = widget.shop['id']?.toString();
-    if (bid == null || _stayCheckIn == null) return;
+    if (bid == null || bid.isEmpty) return;
     try {
       final rows = await Supabase.instance.client.rpc(
         'get_booked_slots',
@@ -168,77 +173,52 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           .whereType<Map>()
           .map((e) {
             final row = Map<String, dynamic>.from(e);
-            final meta = row['booking_metadata'] is Map
-                ? Map<String, dynamic>.from(row['booking_metadata'] as Map)
-                : const <String, dynamic>{};
+            final rawMeta = row['booking_metadata'];
+            final meta = rawMeta is Map
+                ? Map<String, dynamic>.from(rawMeta)
+                : <String, dynamic>{};
+            if ((meta['room_id'] ?? '').toString().trim().isEmpty &&
+                (row['staff_id'] ?? '').toString().trim().isNotEmpty) {
+              meta['room_id'] = row['staff_id'].toString().trim();
+            }
             return {
               ...row,
-              'room_id': (meta['room_id'] ?? row['staff_id'] ?? '').toString(),
-              'room_name': (meta['room_name'] ?? meta['provider_name'] ?? '').toString(),
-              'end_date': (meta['check_out_date'] ?? '').toString(),
-              'duration_nights': (meta['nights_count'] as num?)?.toInt() ?? 1,
+              'booking_metadata': meta,
             };
           })
-          .where((b) {
-        final st = (b['status'] ?? '').toString().toLowerCase();
-        return st != 'cancelled' && st != 'rejected' && st != 'no_show';
-      }).toList();
-      if (mounted) setState(() => _stayBookings = list);
+          .toList();
+      if (mounted) {
+        setState(() {
+          _stayBookings = list;
+          _stayBookingsLoaded = true;
+        });
+      }
     } catch (e) {
       debugPrint('[Store] stay bookings fetch failed: $e');
     }
   }
 
-  bool _isRoomAvailableForStayDates(Map<String, dynamic> room) {
+  int _remainingUnitsForStayDates(Map<String, dynamic> room) {
     final ci = _stayCheckIn;
-    if (ci == null) return true;
-    final nights = _stayNights;
-    final roomId = (room['id'] ?? '').toString();
-    final roomName = (room['name'] ?? '').toString().toLowerCase();
-    final total = ((room['units_count'] as num?)?.toInt() ?? 1).clamp(1, 99);
-    final checkIn = DateTime(ci.year, ci.month, ci.day);
-    int blockedUnits(DateTime night) {
-      int n = 0;
-      final bl = room['blocked_dates'];
-      if (bl is List) {
-        for (final r in bl.whereType<Map>()) {
-          final f = DateTime.tryParse((r['from'] ?? r['start'] ?? '').toString());
-          final t = DateTime.tryParse((r['to'] ?? r['end'] ?? '').toString());
-          if (f == null || t == null) continue;
-          final fd = DateTime(f.year, f.month, f.day);
-          final td = DateTime(t.year, t.month, t.day);
-          if (!night.isBefore(fd) && !night.isAfter(td)) {
-            n += ((r['units'] as num?)?.toInt() ?? 1).clamp(1, 99);
-          }
-        }
-      }
-      return n;
-    }
+    if (ci == null) return StayAvailabilityHelper.effectiveUnitsCount(room);
+    return StayAvailabilityHelper.remainingUnitsForRange(
+      room,
+      ci,
+      _stayNights,
+      _stayBookings,
+    );
+  }
 
-    int worst = 0;
-    for (int d = 0; d < nights; d++) {
-      final night = checkIn.add(Duration(days: d));
-      int booked = blockedUnits(night);
-      for (final b in _stayBookings) {
-        final bRoomId = (b['room_id'] ?? b['staff_id'] ?? '').toString();
-        final bRoomName = (b['room_name'] ?? b['service_name'] ?? '').toString().toLowerCase();
-        final isWholePropertyBlock = bRoomId.isEmpty && bRoomName.isEmpty;
-        final matches = isWholePropertyBlock ||
-            (roomId.isNotEmpty && bRoomId == roomId) ||
-            (roomName.isNotEmpty && bRoomName.isNotEmpty &&
-                (bRoomName.contains(roomName) || roomName.contains(bRoomName)));
-        if (!matches) continue;
-        final st = DateTime.tryParse((b['booking_date'] ?? '').toString());
-        if (st == null) continue;
-        final ps = DateTime(st.year, st.month, st.day);
-        final dn = ((b['duration_nights'] as num?)?.toInt() ?? 1).clamp(1, 30);
-        final en = DateTime.tryParse((b['end_date'] ?? '').toString()) ?? ps.add(Duration(days: dn));
-        final pe = DateTime(en.year, en.month, en.day);
-        if (!night.isBefore(ps) && night.isBefore(pe)) booked++;
-      }
-      if (booked > worst) worst = booked;
-    }
-    return worst < total;
+  bool _isRoomAvailableForStayDates(Map<String, dynamic> room) {
+    return _remainingUnitsForStayDates(room) >= _stayRoomsCount;
+  }
+
+  bool _isAllStayRoomsUnavailableOnNight(DateTime date) {
+    final rooms = _activeRooms;
+    if (rooms.isEmpty) return false;
+    return rooms.every(
+      (r) => StayAvailabilityHelper.remainingUnitsForNight(r, date, _stayBookings) <= 0,
+    );
   }
 
   Widget _buildAvailabilityWrapped(Map<String, dynamic> room, bool isDark, Color tp, Color ts) {
@@ -266,11 +246,15 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     );
   }
 
-  void _openStayDatePicker() {
+  Future<void> _openStayDatePicker() async {
+    if (!_stayBookingsLoaded) {
+      await _loadStayBookings();
+      if (!mounted) return;
+    }
     final profile = _stayProfile ?? StayProfileConfig.homestay;
     final now = DateTime.now();
     final initIn = _stayCheckIn ?? DateTime(now.year, now.month, now.day);
-    final initOut = initIn.add(Duration(days: _stayNights));
+    final initOut = StayAvailabilityHelper.addDays(initIn, _stayNights);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -296,6 +280,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             accentSecondary: profile.accentSecondary,
             accentSoft: profile.accentSoft,
             showAvailabilityBadge: false,
+            isDateDisabled: _isAllStayRoomsUnavailableOnNight,
             onRangeChanged: (res) {
               Navigator.of(ctx).pop();
               setState(() {
@@ -315,7 +300,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     final accent = profile.accentColor;
     final accentDark = profile.accentSecondary;
     final hasDates = _stayCheckIn != null;
-    String f(DateTime d) => DateFormat('d MMM').format(d);
+    final localeStr = context.locale.toString();
+    String f(DateTime d) => DateFormat('d MMM', localeStr).format(d);
     final firstAvail = _activeRooms.where(_isRoomAvailableForStayDates).toList();
 
     return Padding(
@@ -371,7 +357,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                 children: [
                   Text(
                     hasDates
-                        ? '${f(_stayCheckIn!)} – ${f(_stayCheckIn!.add(Duration(days: _stayNights)))}'
+                        ? '${f(_stayCheckIn!)} – ${f(StayAvailabilityHelper.addDays(_stayCheckIn!, _stayNights))}'
                         : 'stay_booking_extra.ask_dates_title'.tr(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -390,16 +376,18 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             : '',
                         style: TextStyle(color: ts, fontSize: 12),
                       ),
-                      Text(
-                        hasDates
-                            ? 'stay_booking_extra.change_dates'.tr()
-                            : 'stay_booking_extra.ask_dates_sub'.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: hasDates ? accent : ts,
-                          fontSize: 12,
-                          fontWeight: hasDates ? FontWeight.w700 : FontWeight.w500,
+                      Flexible(
+                        child: Text(
+                          hasDates
+                              ? 'stay_booking_extra.change_dates'.tr()
+                              : 'stay_booking_extra.ask_dates_sub'.tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: hasDates ? accent : ts,
+                            fontSize: 12,
+                            fontWeight: hasDates ? FontWeight.w700 : FontWeight.w500,
+                          ),
                         ),
                       ),
                     ],
@@ -525,8 +513,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     }
 
     final ci = _stayCheckIn!;
-    final co = ci.add(Duration(days: _stayNights));
-    String f(DateTime d) => DateFormat('d MMM').format(d);
+    final co = StayAvailabilityHelper.addDays(ci, _stayNights);
+    final localeStr = context.locale.toString();
+    String f(DateTime d) => DateFormat('d MMM', localeStr).format(d);
     final firstAvail = _activeRooms.where(_isRoomAvailableForStayDates).toList();
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
@@ -1031,8 +1020,11 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     _stayCheckIn = widget.stayCheckIn;
     _stayNights = (widget.stayNights ?? 1).clamp(1, 30);
     _stayGuests = (widget.stayGuests ?? 2).clamp(1, 30);
+    _stayRoomsCount = (widget.initialRoomsCount ?? 1).clamp(1, 20);
     _initStream();
-    _loadStayBookings();
+    if (_stayCheckIn != null || _stayProfile != null) {
+      _loadStayBookings();
+    }
     _startStatusTicker();
     _checkStoreMembership();
     final promo = widget.promoCode?.trim() ?? '';
@@ -1216,6 +1208,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         setState(() {
           _isSettingsLoaded = true;
         });
+        if (!_stayBookingsLoaded && (_stayProfile != null || _activeRooms.isNotEmpty)) {
+          _loadStayBookings();
+        }
       }
     }
   }

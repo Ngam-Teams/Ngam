@@ -38,6 +38,11 @@ class VoucherService {
       'retail', 'shopping', 'store', 'shop', 'mart', 'groceries', 'pasar',
       'kedai', 'supermarket', 'convenience', 'pasar mini'
     },
+    'stay': {
+      'stay', 'homestay', 'hotel', 'resort', 'chalet', 'roomstay', 'glamping',
+      'villa', 'pet_hotel', 'cat_hotel', 'accommodation', 'hospitality',
+      'penginapan', 'inap', 'bilik', 'resort & chalet'
+    },
   };
 
   /// Default curated community & platform promo vouchers.
@@ -280,6 +285,7 @@ class VoucherService {
     String? businessId,
     required double subtotal,
     String? category,
+    List<String>? cartItemIds,
   }) {
     final vBizId = voucher['business_id']?.toString();
     final bool isPlatform = voucher['is_platform'] == true || vBizId == null || vBizId.isEmpty;
@@ -307,6 +313,30 @@ class VoucherService {
       allowedCats = (voucher['applicable_ids'] as List).map((e) => e.toString().toLowerCase()).toList();
     } else if (voucher['category'] != null && voucher['category'].toString().isNotEmpty) {
       allowedCats = [voucher['category'].toString().toLowerCase()];
+    }
+
+    if (scope == 'specific_products') {
+      final rawIds = voucher['applicable_ids'];
+      if (rawIds is List && rawIds.isNotEmpty) {
+        final allowedIds = rawIds.map((e) => e.toString().trim().toLowerCase()).toSet();
+        if (cartItemIds == null || cartItemIds.isEmpty) {
+          return {
+            'isEligible': false,
+            'discountAmount': 0.0,
+            'shortfall': 0.0,
+            'reason': 'Baucar ini hanya sah untuk produk terpilih sahaja.',
+          };
+        }
+        final hasMatch = cartItemIds.any((id) => allowedIds.contains(id.trim().toLowerCase()));
+        if (!hasMatch) {
+          return {
+            'isEligible': false,
+            'discountAmount': 0.0,
+            'shortfall': 0.0,
+            'reason': 'Baucar ini hanya sah untuk produk terpilih sahaja.',
+          };
+        }
+      }
     }
 
     if (allowedCats.isNotEmpty || scope == 'category') {
@@ -515,7 +545,7 @@ class VoucherService {
       combined.add(Map<String, dynamic>.from(p));
     }
 
-    // Semak sejarah pesanan (Pelanggan Baru) & kad keahlian kedai ini (Ahli Sahaja)
+    // Semak sejarah pesanan & tempahan (Pelanggan Baru) serta kad keahlian kedai ini (Ahli Sahaja)
     final currentUid = Supabase.instance.client.auth.currentUser?.id;
     bool hasPriorOrderAtBusiness = false;
     bool isStoreMember = false;
@@ -525,11 +555,23 @@ class VoucherService {
             .from('orders')
             .select('id')
             .eq('business_id', businessId)
-            .eq('user_id', currentUid)
+            .eq('customer_id', currentUid)
             .neq('status', 'cancelled')
             .limit(1);
         hasPriorOrderAtBusiness = (prior as List).isNotEmpty;
       } catch (_) {}
+      if (!hasPriorOrderAtBusiness) {
+        try {
+          final priorBk = await Supabase.instance.client
+              .from('bookings')
+              .select('id')
+              .eq('business_id', businessId)
+              .eq('customer_id', currentUid)
+              .not('status', 'in', '("cancelled","rejected","holding")')
+              .limit(1);
+          hasPriorOrderAtBusiness = (priorBk as List).isNotEmpty;
+        } catch (_) {}
+      }
       try {
         final memberCard = await Supabase.instance.client
             .from('customer_loyalty_cards')
@@ -635,9 +677,24 @@ class VoucherService {
     );
 
     if (match.isEmpty) {
-      // Cuba semak & simpan dari kod fallback/supabase
+      // Cuba semak & simpan dari kod fallback/supabase, kemudian jalankan semakan kelayakan penuh
       final saveRes = await saveVoucherByCode(cleanCode);
       if (saveRes['success'] == true && saveRes['voucher'] != null) {
+        final refreshedList = await getAvailableVouchersForCheckout(
+          businessId: businessId,
+          subtotal: subtotal,
+          category: resolvedCategory,
+        );
+        final verified = refreshedList.firstWhere(
+          (v) => (v['code'] ?? '').toString().toUpperCase() == cleanCode,
+          orElse: () => <String, dynamic>{},
+        );
+        if (verified.isNotEmpty) {
+          if (verified['is_eligible'] == true) {
+            return {'success': true, 'voucher': verified, 'message': 'Baucar $cleanCode berjaya digunakan!'};
+          }
+          return {'success': false, 'message': verified['eligibility_reason'] ?? 'Baucar ini tidak layak untuk pesanan ini.'};
+        }
         final v = Map<String, dynamic>.from(saveRes['voucher'] as Map);
         final status = checkVoucherEligibility(
           v,
@@ -729,7 +786,12 @@ class VoucherService {
           'discount_value': (v['discount_value'] as num?)?.toDouble() ?? 0.0,
           'min_spend': (v['min_spend'] as num?)?.toDouble() ?? 0.0,
           'max_discount_amount': (v['max_discount_amount'] as num?)?.toDouble(),
+          'start_date': v['start_date'],
           'end_date': v['end_date'],
+          'total_usage_limit': (v['total_usage_limit'] as num?)?.toInt(),
+          'usage_limit_per_user': (v['usage_limit_per_user'] as num?)?.toInt(),
+          'times_used': (v['times_used'] as num?)?.toInt() ?? 0,
+          'customer_eligibility': v['customer_eligibility'] ?? 'all',
           'applicable_scope': rawScope,
           'applicable_categories': appCats,
           'applicable_ids': v['applicable_ids'],
@@ -750,13 +812,16 @@ class VoucherService {
     };
   }
 
-  /// Rekod penebusan baucar dalam Supabase & buang baucar sekali guna dari simpanan
+  /// Rekod penebusan baucar dalam Supabase & buang baucar sekali guna dari simpanan.
+  /// Guna `bookingId` untuk tempahan (bookings.id) atau `orderId` untuk pesanan produk (orders.id).
+  /// `times_used` ditambah secara atomik oleh trigger DB `trg_enforce_voucher_quota_and_increment`.
   static Future<void> recordVoucherRedemption({
     required Map<String, dynamic> voucher,
     required double discountAmount,
     required double orderSubtotal,
     String? businessId,
     String? orderId,
+    String? bookingId,
     String? customerPhone,
   }) async {
     try {
@@ -773,25 +838,14 @@ class VoucherService {
           'discount_amount': discountAmount,
           'order_subtotal': orderSubtotal,
           if (orderId != null && orderId.isNotEmpty) 'order_id': orderId,
+          if (bookingId != null && bookingId.isNotEmpty) 'booking_id': bookingId,
           if (customerPhone != null && customerPhone.isNotEmpty) 'customer_phone': customerPhone,
           if (userId != null) 'user_id': userId,
           'used_at': DateTime.now().toUtc().toIso8601String(),
         });
-
-        final vRow = await Supabase.instance.client
-            .from('vouchers')
-            .select('times_used')
-            .eq('id', vId)
-            .maybeSingle();
-        final currentTimes = (vRow?['times_used'] as num?)?.toInt() ?? 0;
-
-        await Supabase.instance.client.from('vouchers').update({
-          'times_used': currentTimes + 1,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        }).eq('id', vId);
       }
 
-      // Jika baucar sekali guna (usage_limit_per_user == 1 atau promo_ngam_welcome), keluarkan dari dompet simpanan
+      // Jika baucar sekali guna (usage_limit_per_user == 1), keluarkan dari dompet simpanan
       final perUser = (voucher['usage_limit_per_user'] as num?)?.toInt() ?? 1;
       if (perUser <= 1 && code.isNotEmpty) {
         await removeSavedVoucher(code);

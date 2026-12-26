@@ -138,28 +138,9 @@ async function resolveCanonicalReferenceId(
   chipPurchaseId: string,
   fallbackOrderId = ""
 ): Promise<string> {
-  const candidates = [String(fallbackOrderId || "").trim(), String(rawRef || "").trim()];
-  for (const cand of candidates) {
-    if (cand && (UUID_REGEX.test(cand) || cand.startsWith("RZRV-"))) {
-      return cand;
-    }
-  }
-
-  for (const cand of candidates) {
-    if (cand && NGAM_BOOKING_REF_REGEX.test(cand)) {
-      try {
-        const { data: bkByCode } = await supabase
-          .from("bookings")
-          .select("id")
-          .or(`booking_metadata->>booking_id.eq.${cand.toUpperCase()},booking_metadata->>short_ref.eq.${cand.toUpperCase()}`)
-          .maybeSingle();
-        if (bkByCode?.id) return String(bkByCode.id);
-      } catch (_) {}
-    }
-  }
-
+  // 1. Utamakan ikatan sah `chip_purchase_id` dalam pangkalan data (elak cross-target redirection)
   const cleanPurchaseId = String(chipPurchaseId || "").trim();
-  if (cleanPurchaseId) {
+  if (cleanPurchaseId && /^[A-Za-z0-9_-]{8,80}$/.test(cleanPurchaseId)) {
     try {
       const { data: ord } = await supabase
         .from("orders")
@@ -176,6 +157,28 @@ async function resolveCanonicalReferenceId(
       if (bk?.id) return String(bk.id);
     } catch (lookupErr) {
       console.warn("[payment-webhook] Canonical reference lookup warning:", lookupErr);
+    }
+  }
+
+  // 2. Seterusnya guna `rawRef` dari CHIP (ditandatangani oleh X-Signature), baru fallbackOrderId
+  const candidates = [String(rawRef || "").trim(), String(fallbackOrderId || "").trim()];
+  for (const cand of candidates) {
+    if (cand && (UUID_REGEX.test(cand) || /^RZRV-[A-Za-z0-9_-]{4,40}$/.test(cand))) {
+      return cand;
+    }
+  }
+
+  for (const cand of candidates) {
+    if (cand && NGAM_BOOKING_REF_REGEX.test(cand)) {
+      try {
+        const upperCand = cand.toUpperCase();
+        const { data: bkByCode } = await supabase
+          .from("bookings")
+          .select("id")
+          .or(`booking_metadata->>booking_id.eq.${upperCand},booking_metadata->>short_ref.eq.${upperCand}`)
+          .maybeSingle();
+        if (bkByCode?.id) return String(bkByCode.id);
+      } catch (_) {}
     }
   }
 
@@ -559,14 +562,17 @@ serve(async (req: Request) => {
         }
 
         if (!calcData) {
-          // Semak dalam jadual bookings (sama ada UUID atau short_ref)
+          // Semak dalam jadual bookings (hanya UUID, NB..., atau RZRV-... yang sah — elak PostgREST injection)
+          const isValidBookingRef = NGAM_BOOKING_REF_REGEX.test(orderId) || /^RZRV-[A-Za-z0-9_-]{4,40}$/.test(orderId);
           const bookingQuery = isUuid
-            ? supabase.from("bookings").select("id, business_id, total_price, booking_metadata").eq("id", orderId).maybeSingle()
-            : supabase
-                .from("bookings")
-                .select("id, business_id, total_price, booking_metadata")
-                .or(`booking_metadata->>short_ref.eq.${orderId},booking_metadata->>booking_id.eq.${orderId}`)
-                .maybeSingle();
+            ? supabase.from("bookings").select("id, business_id, status, total_price, booking_metadata").eq("id", orderId).maybeSingle()
+            : (isValidBookingRef
+                ? supabase
+                    .from("bookings")
+                    .select("id, business_id, status, total_price, booking_metadata")
+                    .or(`booking_metadata->>short_ref.eq.${orderId.toUpperCase()},booking_metadata->>booking_id.eq.${orderId.toUpperCase()}`)
+                    .maybeSingle()
+                : Promise.resolve({ data: null }));
 
           const { data: bkRow } = await bookingQuery;
           if (bkRow) {
@@ -580,6 +586,12 @@ serve(async (req: Request) => {
                   already_paid: true,
                   status: "paid",
                 }),
+                { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+              );
+            }
+            if (["cancelled", "rejected", "no_show"].includes(String(bkRow.status || "").toLowerCase())) {
+              return new Response(
+                JSON.stringify({ error: "Tempahan ini telah dibatalkan atau tamat tempoh." }),
                 { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
               );
             }
@@ -677,23 +689,31 @@ serve(async (req: Request) => {
       } else if (calcData.target_type === "booking" && resolvedBookingUuid) {
         const { data: existingBk } = await supabase
           .from("bookings")
-          .select("booking_metadata")
+          .select("status, booking_metadata")
           .eq("id", resolvedBookingUuid)
           .maybeSingle();
-        if (existingBk?.booking_metadata && typeof existingBk.booking_metadata === "object") {
-          existingBookingMeta = existingBk.booking_metadata as Record<string, unknown>;
-          if (String(existingBookingMeta.payment_status || "").toLowerCase() === "paid") {
+        if (existingBk) {
+          if (["cancelled", "rejected", "no_show"].includes(String(existingBk.status || "").toLowerCase())) {
             return new Response(
-              JSON.stringify({
-                id: String(existingBookingMeta.chip_purchase_id || ""),
-                status: "paid",
-                already_paid: true,
-                purchase: { total: verifiedCents },
-              }),
-              { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+              JSON.stringify({ error: "Tempahan ini telah dibatalkan atau tamat tempoh." }),
+              { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
             );
           }
-          existingPurchaseId = String(existingBookingMeta.chip_purchase_id || "").trim();
+          if (existingBk.booking_metadata && typeof existingBk.booking_metadata === "object") {
+            existingBookingMeta = existingBk.booking_metadata as Record<string, unknown>;
+            if (String(existingBookingMeta.payment_status || "").toLowerCase() === "paid") {
+              return new Response(
+                JSON.stringify({
+                  id: String(existingBookingMeta.chip_purchase_id || ""),
+                  status: "paid",
+                  already_paid: true,
+                  purchase: { total: verifiedCents },
+                }),
+                { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+              );
+            }
+            existingPurchaseId = String(existingBookingMeta.chip_purchase_id || "").trim();
+          }
         }
       }
 
@@ -941,12 +961,21 @@ serve(async (req: Request) => {
             .update({ chip_purchase_id: String(chipData.id) })
             .eq("id", calcData.order_id);
         } else if (calcData.target_type === "booking" && resolvedBookingUuid) {
+          const { data: freshBk } = await supabase
+            .from("bookings")
+            .select("booking_metadata")
+            .eq("id", resolvedBookingUuid)
+            .maybeSingle();
+          const freshMeta = (freshBk?.booking_metadata && typeof freshBk.booking_metadata === "object")
+            ? freshBk.booking_metadata as Record<string, unknown>
+            : (existingBookingMeta || {});
           await supabase
             .from("bookings")
             .update({
               booking_metadata: {
-                ...(existingBookingMeta || {}),
+                ...freshMeta,
                 chip_purchase_id: String(chipData.id),
+                expected_amount_cents: verifiedCents,
               },
             })
             .eq("id", resolvedBookingUuid);
@@ -963,8 +992,8 @@ serve(async (req: Request) => {
     // MOD 2: CHECK CHIP PURCHASE STATUS (Dipanggil oleh App semasa Polling)
     // =========================================================================
     if (payload.action === "check_status") {
-      const purchaseId = payload.purchase_id;
-      if (!purchaseId || !chipApiKey) {
+      const purchaseId = String(payload.purchase_id || "").trim();
+      if (!purchaseId || !chipApiKey || !/^[A-Za-z0-9_-]{8,80}$/.test(purchaseId)) {
         return new Response(JSON.stringify({ status: "pending" }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -1020,7 +1049,25 @@ serve(async (req: Request) => {
         }
       }
 
-      return new Response(JSON.stringify(chipData), {
+      // Tapis maklumat peribadi pelanggan (PDPA) sebelum pulangkan status kepada client
+      const safeStatusPayload = {
+        id: chipData?.id,
+        status: chipData?.status,
+        reference: chipData?.reference,
+        checkout_url: chipData?.checkout_url,
+        purchase: chipData?.purchase ? {
+          total: chipData.purchase.total,
+          currency: chipData.purchase.currency,
+        } : undefined,
+        payment: chipData?.payment ? {
+          payment_type: chipData.payment.payment_type,
+        } : undefined,
+        transaction_data: chipData?.transaction_data ? {
+          payment_method: chipData.transaction_data.payment_method,
+        } : undefined,
+      };
+
+      return new Response(JSON.stringify(safeStatusPayload), {
         status: chipRes.status,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
@@ -1042,6 +1089,29 @@ serve(async (req: Request) => {
             .eq("id", orderId)
             .maybeSingle();
           purchaseId = String(ord?.chip_purchase_id || "").trim();
+
+          if (!purchaseId) {
+            const { data: bk } = await supabase
+              .from("bookings")
+              .select("booking_metadata")
+              .eq("id", orderId)
+              .maybeSingle();
+            const bkMeta = (bk?.booking_metadata && typeof bk.booking_metadata === "object")
+              ? bk.booking_metadata as Record<string, unknown>
+              : {};
+            purchaseId = String(bkMeta.chip_purchase_id || "").trim();
+          }
+        } else if (NGAM_BOOKING_REF_REGEX.test(orderId)) {
+          const upperRef = orderId.toUpperCase();
+          const { data: bk } = await supabase
+            .from("bookings")
+            .select("booking_metadata")
+            .or(`booking_metadata->>short_ref.eq.${upperRef},booking_metadata->>booking_id.eq.${upperRef}`)
+            .maybeSingle();
+          const bkMeta = (bk?.booking_metadata && typeof bk.booking_metadata === "object")
+            ? bk.booking_metadata as Record<string, unknown>
+            : {};
+          purchaseId = String(bkMeta.chip_purchase_id || "").trim();
         }
       }
 

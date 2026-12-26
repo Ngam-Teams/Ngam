@@ -101,11 +101,13 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
     };
 
     if (stayCats.contains(low)) {
+      final String stayFilter =
+          (low == 'stay' || low == 'hospitality') ? 'all' : low;
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => StayDiscoveryHubScreen(
-            initialCategoryFilter: low == 'pet_hotel' ? 'pet_hotel' : 'all',
+            initialCategoryFilter: stayFilter,
           ),
         ),
       );

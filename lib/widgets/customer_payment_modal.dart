@@ -127,6 +127,9 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
   bool get _isOnlineBanking => _selectedMethod == 'fpx' || _selectedMethod == 'card' || _selectedMethod == 'fpx_card';
 
   ChipPurchaseResult? _purchase;
+  String? _lastActivePurchaseId;
+  String _lastOnlineMethodCode = 'duitnow_qr';
+  Future<String>? _pendingCancelFuture;
   bool _isLoadingQr = true;
   bool _isCreatingPurchase = false;
   bool _isCheckingStatus = false;
@@ -255,6 +258,16 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
         if (row?['payment_status']?.toString().toLowerCase() == 'paid') {
           return true;
         }
+        final bRow = await Supabase.instance.client
+            .from('bookings')
+            .select('booking_metadata')
+            .eq('id', oid)
+            .maybeSingle();
+        final bMeta = bRow?['booking_metadata'];
+        if (bMeta is Map &&
+            bMeta['payment_status']?.toString().toLowerCase() == 'paid') {
+          return true;
+        }
       } else {
         final row = await Supabase.instance.client
             .from('bookings')
@@ -269,6 +282,35 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
       }
     } catch (_) {}
     return false;
+  }
+
+  void _switchPaymentMethod() {
+    _statusTimer?.cancel();
+    _countdownTimer?.cancel();
+    final String prevPurchaseId = _purchase?.id ?? _lastActivePurchaseId ?? '';
+    final String prevMethodCode = _lastOnlineMethodCode;
+    setState(() {
+      _purchase = null;
+      _gatewayError = null;
+      _isLoadingQr = false;
+      _currentStep = PaymentStep.selectMethod;
+    });
+    if (prevPurchaseId.isNotEmpty) {
+      _lastActivePurchaseId = null;
+      final cancelFuture = ChipPaymentService.instance
+          .cancelPurchase(prevPurchaseId, orderId: widget.orderId);
+      _pendingCancelFuture = cancelFuture;
+      unawaited(
+        cancelFuture.then((status) async {
+          if (status == 'paid' && mounted && !_hasHandledSuccess) {
+            await _handleSuccessPayment(prevMethodCode, prevPurchaseId);
+            if (mounted) {
+              showGlassToast(context, 'payment_modal.already_paid_detected'.tr());
+            }
+          }
+        }).catchError((_) {}),
+      );
+    }
   }
 
   void _startCountdown() {
@@ -346,7 +388,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
     _statusTimer?.cancel();
     _countdownTimer?.cancel();
 
-    final purchaseId = _purchase?.id ?? '';
+    final purchaseId = _purchase?.id ?? _lastActivePurchaseId ?? '';
     if (mounted) {
       setState(() => _isCancelling = true);
     }
@@ -359,7 +401,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
         );
         if (!mounted || _hasHandledSuccess) return;
         if (cancelRes == 'paid') {
-          await _handleSuccessPayment(_canonicalMethodCode, purchaseId);
+          await _handleSuccessPayment(_lastOnlineMethodCode, purchaseId);
           if (mounted) {
             showGlassToast(context, 'payment_modal.already_paid_detected'.tr());
           }
@@ -371,7 +413,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
       if (!mounted || _hasHandledSuccess) return;
       if (paidInDb) {
         await _handleSuccessPayment(
-          _canonicalMethodCode,
+          _lastOnlineMethodCode,
           purchaseId.isNotEmpty ? purchaseId : widget.orderId,
         );
         if (mounted) {
@@ -396,6 +438,10 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
   Future<void> _startGatewayFlow() async {
     if (_isCreatingPurchase || _hasHandledSuccess) return;
     _isCreatingPurchase = true;
+    _lastOnlineMethodCode = _canonicalMethodCode;
+    final String paymentChannel = _selectedMethod == 'duitnow'
+        ? 'duitnow_qr'
+        : (_selectedMethod == 'card' ? 'card' : 'fpx');
     setState(() {
       _currentStep = PaymentStep.duitNowQr;
       _isLoadingQr = true;
@@ -416,9 +462,13 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
         clientEmail: resolvedEmail,
         clientPhone: widget.customerPhone,
         paymentMethodWhitelist: _selectedMethod == 'duitnow' ? const ['duitnow_qr'] : null,
+        paymentChannel: paymentChannel,
       );
 
       if (!mounted) return;
+      if (res.id.isNotEmpty) {
+        _lastActivePurchaseId = res.id;
+      }
       if (res.isPaid) {
         _purchase = res;
         await _handleSuccessPayment(_canonicalMethodCode, res.id);
@@ -845,16 +895,44 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
                               width: double.infinity,
                               child: _buildActionButton(
                                 label: 'payment_modal.proceed_payment'.tr(),
-                                onTap: () {
+                                onTap: () async {
                                   if (_isOnlineBanking && widget.amount < 10.0) {
                                     showGlassToast(context, 'cart.fpx_min_spend_error'.tr(), isError: true);
                                     return;
                                   }
                                   if (_selectedMethod == 'cash') {
+                                    if (_pendingCancelFuture != null) {
+                                      try {
+                                        final prevStatus = await _pendingCancelFuture;
+                                        if (prevStatus == 'paid' && mounted && !_hasHandledSuccess) {
+                                          await _handleSuccessPayment(
+                                            _lastOnlineMethodCode,
+                                            _lastActivePurchaseId ?? widget.orderId,
+                                          );
+                                          if (mounted) {
+                                            showGlassToast(context, 'payment_modal.already_paid_detected'.tr());
+                                          }
+                                          return;
+                                        }
+                                      } catch (_) {}
+                                    }
+                                    if (await _isOrderAlreadyPaidInDb()) {
+                                      if (mounted && !_hasHandledSuccess) {
+                                        await _handleSuccessPayment(
+                                          _lastOnlineMethodCode,
+                                          _purchase?.id ?? _lastActivePurchaseId ?? widget.orderId,
+                                        );
+                                        if (mounted) {
+                                          showGlassToast(context, 'payment_modal.already_paid_detected'.tr());
+                                        }
+                                      }
+                                      return;
+                                    }
+                                    if (!mounted || _hasHandledSuccess) return;
                                     final formattedRef = NgamRef.isBookingReference(widget.orderId)
                                         ? NgamRef.booking(widget.orderId)
                                         : NgamRef.order(widget.orderId);
-                                    _handleSuccessPayment('cash', formattedRef);
+                                    await _handleSuccessPayment('cash', formattedRef);
                                   } else {
                                     _startGatewayFlow();
                                   }
@@ -1083,13 +1161,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
 
                         _buildActionButton(
                           label: 'payment_modal.change_method_btn'.tr(),
-                          onTap: _isCancelling
-                              ? null
-                              : () {
-                                  _statusTimer?.cancel();
-                                  _countdownTimer?.cancel();
-                                  setState(() => _currentStep = PaymentStep.selectMethod);
-                                },
+                          onTap: _isCancelling ? null : _switchPaymentMethod,
                           isDark: isDark,
                           isPrimary: false,
                         ),
@@ -1349,13 +1421,7 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
 
                         _buildActionButton(
                           label: 'payment_modal.change_method_btn'.tr(),
-                          onTap: _isCancelling
-                              ? null
-                              : () {
-                                  _statusTimer?.cancel();
-                                  _countdownTimer?.cancel();
-                                  setState(() => _currentStep = PaymentStep.selectMethod);
-                                },
+                          onTap: _isCancelling ? null : _switchPaymentMethod,
                           isDark: isDark,
                           isPrimary: false,
                         ),

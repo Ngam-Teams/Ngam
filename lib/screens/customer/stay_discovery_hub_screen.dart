@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import 'package:hugeicons/hugeicons.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
@@ -40,18 +41,18 @@ String _formatStayPlaceName(String raw) {
 }
 
 const List<Map<String, String>> _kPopularMyStayPlaces = [
-  {'name': 'Pulau Pinang', 'sub': 'Pulau Pinang, Malaysia'},
-  {'name': 'Langkawi', 'sub': 'Kedah, Malaysia'},
-  {'name': 'Cameron Highlands', 'sub': 'Pahang, Malaysia'},
-  {'name': 'Melaka', 'sub': 'Melaka, Malaysia'},
-  {'name': 'Port Dickson', 'sub': 'Negeri Sembilan, Malaysia'},
-  {'name': 'Kuala Lumpur', 'sub': 'Wilayah Persekutuan, Malaysia'},
-  {'name': 'Ipoh', 'sub': 'Perak, Malaysia'},
-  {'name': 'Taiping', 'sub': 'Perak, Malaysia'},
-  {'name': 'Kundasang', 'sub': 'Sabah, Malaysia'},
-  {'name': 'Desaru', 'sub': 'Johor, Malaysia'},
-  {'name': 'Janda Baik', 'sub': 'Pahang, Malaysia'},
-  {'name': 'Cherating', 'sub': 'Pahang, Malaysia'},
+  {'name': 'Pulau Pinang', 'sub': 'Pulau Pinang, Malaysia', 'lat': '5.4141', 'lng': '100.3288'},
+  {'name': 'Langkawi', 'sub': 'Kedah, Malaysia', 'lat': '6.3500', 'lng': '99.8000'},
+  {'name': 'Cameron Highlands', 'sub': 'Pahang, Malaysia', 'lat': '4.4721', 'lng': '101.3801'},
+  {'name': 'Melaka', 'sub': 'Melaka, Malaysia', 'lat': '2.1896', 'lng': '102.2501'},
+  {'name': 'Port Dickson', 'sub': 'Negeri Sembilan, Malaysia', 'lat': '2.5225', 'lng': '101.7963'},
+  {'name': 'Kuala Lumpur', 'sub': 'Wilayah Persekutuan, Malaysia', 'lat': '3.1390', 'lng': '101.6869'},
+  {'name': 'Ipoh', 'sub': 'Perak, Malaysia', 'lat': '4.5975', 'lng': '101.0901'},
+  {'name': 'Taiping', 'sub': 'Perak, Malaysia', 'lat': '4.8519', 'lng': '100.7417'},
+  {'name': 'Kundasang', 'sub': 'Sabah, Malaysia', 'lat': '5.9844', 'lng': '116.5764'},
+  {'name': 'Desaru', 'sub': 'Johor, Malaysia', 'lat': '1.5453', 'lng': '104.2624'},
+  {'name': 'Janda Baik', 'sub': 'Pahang, Malaysia', 'lat': '3.3304', 'lng': '101.8602'},
+  {'name': 'Cherating', 'sub': 'Pahang, Malaysia', 'lat': '4.1257', 'lng': '103.3935'},
 ];
 
 /// ============================================================================
@@ -82,6 +83,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   bool _nearMeActive = false;
   double? _userLat;
   double? _userLng;
+  double? _selectedDestLat;
+  double? _selectedDestLng;
   List<Map<String, dynamic>> _hotStays = [];
   List<Map<String, dynamic>> _stayVouchers = [];
 
@@ -112,6 +115,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   }
 
   void _onSearchQueryChanged(String value) {
+    _selectedDestLat = null;
+    _selectedDestLng = null;
     if (_nearMeActive) {
       setState(() => _nearMeActive = false);
     }
@@ -191,7 +196,16 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                   .where((e) => e.isNotEmpty && e.toLowerCase() != cleanName.toLowerCase())
                   .toSet()
                   .toList();
-              merged.add({'name': cleanName, 'sub': subParts.join(', ')});
+              final geom = f['geometry'] is Map ? f['geometry'] as Map : const {};
+              final coords = geom['coordinates'] is List ? geom['coordinates'] as List : const [];
+              final sLng = coords.length >= 2 ? coords[0]?.toString() : null;
+              final sLat = coords.length >= 2 ? coords[1]?.toString() : null;
+              merged.add({
+                'name': cleanName,
+                'sub': subParts.join(', '),
+                if (sLat != null && sLng != null) 'lat': sLat,
+                if (sLat != null && sLng != null) 'lng': sLng,
+              });
               if (merged.length >= 6) break;
             }
           }
@@ -232,7 +246,14 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
               final cleanName = _formatStayPlaceName(primary);
               if (!seen.add(cleanName.toLowerCase())) continue;
               final sub = (item['display_name'] ?? '').toString().trim();
-              merged.add({'name': cleanName, 'sub': sub});
+              final sLat = item['lat']?.toString();
+              final sLng = item['lon']?.toString();
+              merged.add({
+                'name': cleanName,
+                'sub': sub,
+                if (sLat != null && sLng != null) 'lat': sLat,
+                if (sLat != null && sLng != null) 'lng': sLng,
+              });
             }
           }
         }
@@ -248,12 +269,17 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     if (mounted) setState(() => _isSuggestLoading = false);
   }
 
-  void _selectSuggestion(String name) {
+  void _selectSuggestion(Map<String, String> item) {
+    final name = item['name'] ?? '';
     _locationCtrl.text = name;
     _locationCtrl.selection = TextSelection.fromPosition(TextPosition(offset: name.length));
+    final lat = double.tryParse(item['lat'] ?? '');
+    final lng = double.tryParse(item['lng'] ?? '');
     setState(() {
       _nearMeActive = false;
       _isSearchMode = false;
+      _selectedDestLat = (lat != null && lat != 0) ? lat : null;
+      _selectedDestLng = (lng != null && lng != 0) ? lng : null;
     });
     _locationFocusNode.unfocus();
   }
@@ -261,7 +287,11 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   Future<void> _loadDiscoverHighlights() async {
     try {
       final client = Supabase.instance.client;
-      final bizRows = await client.from('businesses').select('*').eq('status', 'active').eq('is_published', true).limit(40);
+      final bizRows = await client
+          .from('businesses')
+          .select('*')
+          .eq('status', 'active')
+          .eq('is_published', true);
       final candidateStays = (bizRows as List)
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -295,21 +325,49 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
           }
         } catch (_) {}
       }
-      final stays = candidateStays
+      final allConfiguredStays = candidateStays
           .where((b) => configuredIds.contains(b['id'].toString()))
-          .take(8)
           .toList();
+      final stays = allConfiguredStays.take(8).toList();
+      final Map<String, String> bizNameById = {
+        for (final b in allConfiguredStays)
+          b['id'].toString(): (b['business_name'] ?? '').toString().trim(),
+      };
       List<Map<String, dynamic>> vouchers = [];
-      if (stays.isNotEmpty) {
+      if (allConfiguredStays.isNotEmpty) {
         try {
-          final ids = stays.map((b) => b['id'].toString()).toList();
+          final ids = allConfiguredStays.map((b) => b['id'].toString()).toList();
           final vRows = await client
               .from('vouchers')
-              .select('id, code, title, discount_type, discount_value, business_id')
+              .select('id, code, title, discount_type, discount_value, business_id, start_date, end_date, times_used, total_usage_limit')
               .inFilter('business_id', ids)
-              .eq('is_active', true)
-              .limit(8);
-          vouchers = (vRows as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+              .eq('is_active', true);
+          final nowUtc = DateTime.now().toUtc();
+          vouchers = (vRows as List)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((v) {
+                final sRaw = v['start_date']?.toString().trim() ?? '';
+                final eRaw = v['end_date']?.toString().trim() ?? '';
+                if (sRaw.isNotEmpty) {
+                  final sDt = DateTime.tryParse(sRaw)?.toUtc();
+                  if (sDt != null && nowUtc.isBefore(sDt)) return false;
+                }
+                if (eRaw.isNotEmpty) {
+                  final eDt = DateTime.tryParse(eRaw)?.toUtc();
+                  if (eDt != null && nowUtc.isAfter(eDt)) return false;
+                }
+                final limit = (v['total_usage_limit'] as num?)?.toInt();
+                final used = (v['times_used'] as num?)?.toInt() ?? 0;
+                if (limit != null && limit > 0 && used >= limit) return false;
+                return true;
+              })
+              .map((v) => {
+                    ...v,
+                    '_business_name': bizNameById[v['business_id']?.toString() ?? ''] ?? '',
+                  })
+              .take(8)
+              .toList();
         } catch (_) {}
       }
       if (mounted) {
@@ -556,8 +614,11 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
         ),
         IconButton(
           onPressed: value > min ? () => onChanged(value - 1) : null,
-          icon: const Icon(Icons.remove_circle_outline),
-          color: accent,
+          icon: HugeIcon(
+            icon: HugeIcons.strokeRoundedRemoveCircle,
+            color: value > min ? accent : accent.withValues(alpha: 0.3),
+            size: 22,
+          ),
         ),
         SizedBox(
           width: 28,
@@ -573,8 +634,11 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
         ),
         IconButton(
           onPressed: value < max ? () => onChanged(value + 1) : null,
-          icon: const Icon(Icons.add_circle_outline),
-          color: accent,
+          icon: HugeIcon(
+            icon: HugeIcons.strokeRoundedAddCircle,
+            color: value < max ? accent : accent.withValues(alpha: 0.3),
+            size: 22,
+          ),
         ),
       ],
     );
@@ -596,6 +660,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
           nearMe: _nearMeActive,
           userLat: _userLat,
           userLng: _userLng,
+          initialDestLat: _nearMeActive ? null : _selectedDestLat,
+          initialDestLng: _nearMeActive ? null : _selectedDestLng,
           initialType: widget.initialCategoryFilter ?? 'all',
         ),
       ),
@@ -698,8 +764,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                           _locationCtrl.clear();
                                           _onSearchQueryChanged('');
                                         },
-                                        child: Icon(
-                                          Icons.close_rounded,
+                                        child: HugeIcon(
+                                          icon: HugeIcons.strokeRoundedCancel01,
                                           size: 18,
                                           color: textSecondary,
                                         ),
@@ -873,7 +939,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                               ),
                                             )
                                           : null,
-                                      onTap: () => _selectSuggestion(item['name'] ?? ''),
+                                      onTap: () => _selectSuggestion(item),
                                     );
                                   },
                                 ),
@@ -1011,8 +1077,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                             ),
                                           )
                                         else
-                                          const Icon(
-                                            Icons.near_me_rounded,
+                                          const HugeIcon(
+                                            icon: HugeIcons.strokeRoundedNavigation03,
                                             color: Colors.white,
                                             size: 14,
                                           ),
@@ -1178,7 +1244,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                       ),
                       const SizedBox(height: 10),
                       SizedBox(
-                        height: 82,
+                        height: 92,
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: _stayVouchers.length,
@@ -1187,6 +1253,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                             final v = _stayVouchers[idx];
                             final code = (v['code'] ?? '').toString();
                             final title = (v['title'] ?? code).toString();
+                            final bizName = (v['_business_name'] ?? '').toString().trim();
                             final val = (v['discount_value'] as num?)?.toDouble() ?? 0;
                             final isPct = (v['discount_type'] ?? '').toString().toLowerCase().contains('percent');
                             final badge = isPct ? '${val.toInt()}% OFF' : 'RM${val.toInt()} OFF';
@@ -1196,8 +1263,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                 showGlassToast(context, 'stay_hub.voucher_copied'.tr(args: [code]));
                               },
                               child: Container(
-                                width: 196,
-                                padding: const EdgeInsets.all(12),
+                                width: 204,
+                                padding: const EdgeInsets.all(11),
                                 decoration: BoxDecoration(
                                   gradient: LinearGradient(
                                     colors: [accent.withValues(alpha: isDark ? 0.22 : 0.12), surface],
@@ -1231,6 +1298,13 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(color: textPrimary, fontSize: 12.5, fontWeight: FontWeight.w700),
                                     ),
+                                    if (bizName.isNotEmpty)
+                                      Text(
+                                        bizName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(color: textSecondary, fontSize: 10.5, fontWeight: FontWeight.w600),
+                                      ),
                                   ],
                                 ),
                               ),
@@ -1274,6 +1348,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                     stayCheckIn: _checkIn,
                                     stayNights: _nights,
                                     stayGuests: _guests,
+                                    initialRoomsCount: _roomsCount,
                                   ),
                                 ),
                               ),
@@ -1295,7 +1370,13 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                           ? NgamNetworkImage(imageUrl: img, fit: BoxFit.cover, cacheWidth: 360)
                                           : Container(
                                               color: accent.withValues(alpha: 0.14),
-                                              child: const Center(child: Icon(Icons.hotel_rounded, color: Colors.white54)),
+                                              child: const Center(
+                                                child: HugeIcon(
+                                                  icon: HugeIcons.strokeRoundedHotel01,
+                                                  color: Colors.white54,
+                                                  size: 26,
+                                                ),
+                                              ),
                                             ),
                                     ),
                                     Padding(
@@ -1352,6 +1433,8 @@ class StayResultsScreen extends StatefulWidget {
   final bool nearMe;
   final double? userLat;
   final double? userLng;
+  final double? initialDestLat;
+  final double? initialDestLng;
   final String initialType;
 
   const StayResultsScreen({
@@ -1364,6 +1447,8 @@ class StayResultsScreen extends StatefulWidget {
     this.nearMe = false,
     this.userLat,
     this.userLng,
+    this.initialDestLat,
+    this.initialDestLng,
     this.initialType = 'all',
   });
 
@@ -1375,11 +1460,13 @@ class _StayUnitCandidate {
   final Map<String, dynamic> business;
   final Map<String, dynamic> room;
   final StayProfileConfig profile;
+  final Map<String, dynamic> stayPolicies;
 
   const _StayUnitCandidate({
     required this.business,
     required this.room,
     required this.profile,
+    this.stayPolicies = const {},
   });
 }
 
@@ -1402,6 +1489,11 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
   void initState() {
     super.initState();
     _selectedType = widget.initialType;
+    _destLat = widget.initialDestLat;
+    _destLng = widget.initialDestLng;
+    if (_destLat != null && _destLng != null && widget.initialQuery.trim().isNotEmpty) {
+      _destLabel = _formatStayPlaceName(widget.initialQuery);
+    }
     if (widget.nearMe && widget.userLat != null && widget.userLng != null) {
       _sortBy = 'nearest';
     }
@@ -1409,6 +1501,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
   }
 
   Future<void> _geocodeDestination(String rawQuery) async {
+    if (_destLat != null && _destLng != null) return;
     final trimmed = rawQuery.trim();
     if (trimmed.isEmpty) return;
     try {
@@ -1594,10 +1687,18 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
             StayProfileConfig.homestay;
         final oh = settingsByBiz[bid]?['operating_hours'] ?? biz['operating_hours'];
         final rawRooms = (oh is Map && oh['rooms'] is List) ? (oh['rooms'] as List) : const [];
+        final policies = (oh is Map && oh['stay_policies'] is Map)
+            ? Map<String, dynamic>.from(oh['stay_policies'] as Map)
+            : const <String, dynamic>{};
         for (final r in rawRooms.whereType<Map>()) {
           final room = Map<String, dynamic>.from(r);
           if (room['is_active'] == false) continue;
-          units.add(_StayUnitCandidate(business: biz, room: room, profile: profile));
+          units.add(_StayUnitCandidate(
+            business: biz,
+            room: room,
+            profile: profile,
+            stayPolicies: policies,
+          ));
         }
       }
 
@@ -1613,52 +1714,45 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     }
   }
 
-  bool _isUnitAvailable(_StayUnitCandidate item) {
+  int _remainingUnitsForCandidate(_StayUnitCandidate item) {
     final bid = item.business['id'].toString();
-    final roomId = (item.room['id'] ?? '').toString();
-    final roomName = (item.room['name'] ?? '').toString().toLowerCase();
-    final int totalUnits = ((item.room['units_count'] as num?)?.toInt() ?? 1).clamp(1, 99);
+    final bizBookings = _activeBookings
+        .where((b) => b['business_id']?.toString() == bid)
+        .toList();
+    return StayAvailabilityHelper.remainingUnitsForRange(
+      item.room,
+      widget.checkIn,
+      widget.nights,
+      bizBookings,
+    );
+  }
 
-    int maxBookedOnAnyNight = 0;
-    for (int d = 0; d < widget.nights; d++) {
-      final night = widget.checkIn.add(Duration(days: d));
-      int booked = 0;
-      for (final b in _activeBookings) {
-        if (b['business_id']?.toString() != bid) continue;
-        final bStaff = (b['staff_id'] ?? '').toString();
-        final bSvc = (b['service_name'] ?? '').toString().toLowerCase();
-        final matchesRoom = (roomId.isNotEmpty && bStaff == roomId) ||
-            (roomName.isNotEmpty && bSvc.contains(roomName));
-        if (!matchesRoom) continue;
-        final startDt = DateTime.tryParse((b['booking_date'] ?? '').toString());
-        if (startDt == null) continue;
-        final pureStart = DateTime(startDt.year, startDt.month, startDt.day);
-        final durNights = ((b['duration_nights'] as num?)?.toInt() ?? 1).clamp(1, 30);
-        final endDt = DateTime.tryParse((b['end_date'] ?? '').toString()) ??
-            pureStart.add(Duration(days: durNights));
-        final pureEnd = DateTime(endDt.year, endDt.month, endDt.day);
-        if (!night.isBefore(pureStart) && night.isBefore(pureEnd)) booked++;
-      }
-      if (booked > maxBookedOnAnyNight) maxBookedOnAnyNight = booked;
-    }
-    return maxBookedOnAnyNight < totalUnits;
+  bool _isUnitAvailable(_StayUnitCandidate item) {
+    return _remainingUnitsForCandidate(item) >= widget.roomsCount;
+  }
+
+  double? _parseCoord(dynamic raw) {
+    if (raw == null) return null;
+    if (raw is num) return raw.toDouble();
+    return double.tryParse(raw.toString().trim());
   }
 
   double? _distanceKm(Map<String, dynamic> biz) {
     final refLat = _destLat ?? widget.userLat;
     final refLng = _destLng ?? widget.userLng;
     if (refLat == null || refLng == null) return null;
-    final lat = (biz['latitude'] as num?)?.toDouble();
-    final lng = (biz['longitude'] as num?)?.toDouble();
-    if (lat == null || lng == null) return null;
+    final lat = _parseCoord(biz['latitude']);
+    final lng = _parseCoord(biz['longitude']);
+    if (lat == null || lng == null || (lat == 0.0 && lng == 0.0)) return null;
     const r = 6371.0;
     final dLat = (lat - refLat) * math.pi / 180;
     final dLng = (lng - refLng) * math.pi / 180;
-    final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
-        math.cos(refLat * math.pi / 180) *
-            math.cos(lat * math.pi / 180) *
-            math.sin(dLng / 2) *
-            math.sin(dLng / 2);
+    final a = (math.sin(dLat / 2) * math.sin(dLat / 2) +
+            math.cos(refLat * math.pi / 180) *
+                math.cos(lat * math.pi / 180) *
+                math.sin(dLng / 2) *
+                math.sin(dLng / 2))
+        .clamp(0.0, 1.0);
     return r * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
   }
 
@@ -1737,16 +1831,20 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
   }
 
   double _totalPriceForStay(Map<String, dynamic> room) {
-    final double wkday = (room['night_rate'] as num?)?.toDouble() ?? 0.0;
-    final double wkend = (room['weekend_rate'] as num?)?.toDouble() ?? 0.0;
-    if (wkday <= 0) return 0.0;
-    double sum = 0.0;
-    for (int i = 0; i < widget.nights; i++) {
-      final d = widget.checkIn.add(Duration(days: i));
-      final isWknd = d.weekday == DateTime.friday || d.weekday == DateTime.saturday;
-      sum += (isWknd && wkend > 0) ? wkend : wkday;
-    }
-    return sum;
+    return StayAvailabilityHelper.calculateStayTotal(
+      room,
+      widget.checkIn,
+      widget.nights,
+      roomsCount: widget.roomsCount,
+    );
+  }
+
+  double _sortablePrice(Map<String, dynamic> room, {bool lowFirst = true}) {
+    final p = (room['night_rate'] as num?)?.toDouble() ??
+        double.tryParse((room['night_rate'] ?? '').toString()) ??
+        0.0;
+    if (p <= 0) return lowFirst ? 999999999.0 : -1.0;
+    return p;
   }
 
   String _fmtMoney(double v) =>
@@ -1767,11 +1865,12 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       if (_selectedType == 'hotel' && item.profile.kind != StayKind.hotel) continue;
       if (_selectedType == 'resort' &&
           item.profile.kind != StayKind.resort &&
+          item.profile.kind != StayKind.chalet &&
           item.profile.kind != StayKind.glamping) continue;
       if (_selectedType == 'pet_hotel' && item.profile.kind != StayKind.petHotel) continue;
 
       final maxG = (item.room['max_guests'] as num?)?.toInt() ?? 2;
-      if (maxG < widget.guests) continue;
+      if (maxG * widget.roomsCount < widget.guests) continue;
 
       final avail = _isUnitAvailable(item);
       if (_availableOnly && !avail) continue;
@@ -1815,7 +1914,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       }
     }
 
-    // Group 1 card per property (best available & lowest price)
+    // Group 1 card per property (best available & lowest valid price)
     final Map<String, (_StayUnitCandidate, bool)> grouped = {};
     for (final entry in out) {
       final bid = entry.$1.business['id'].toString();
@@ -1825,8 +1924,8 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       } else {
         final exAvail = existing.$2;
         final curAvail = entry.$2;
-        final exPrice = (existing.$1.room['night_rate'] as num?)?.toDouble() ?? 999999;
-        final curPrice = (entry.$1.room['night_rate'] as num?)?.toDouble() ?? 999999;
+        final exPrice = _sortablePrice(existing.$1.room, lowFirst: true);
+        final curPrice = _sortablePrice(entry.$1.room, lowFirst: true);
         if ((!exAvail && curAvail) || (exAvail == curAvail && curPrice < exPrice)) {
           grouped[bid] = entry;
         }
@@ -1836,14 +1935,12 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     final list = grouped.values.toList();
     list.sort((a, b) {
       if (_sortBy == 'price_low') {
-        final pa = (a.$1.room['night_rate'] as num?)?.toDouble() ?? 999999;
-        final pb = (b.$1.room['night_rate'] as num?)?.toDouble() ?? 999999;
-        return pa.compareTo(pb);
+        return _sortablePrice(a.$1.room, lowFirst: true)
+            .compareTo(_sortablePrice(b.$1.room, lowFirst: true));
       }
       if (_sortBy == 'price_high') {
-        final pa = (a.$1.room['night_rate'] as num?)?.toDouble() ?? 0;
-        final pb = (b.$1.room['night_rate'] as num?)?.toDouble() ?? 0;
-        return pb.compareTo(pa);
+        return _sortablePrice(b.$1.room, lowFirst: false)
+            .compareTo(_sortablePrice(a.$1.room, lowFirst: false));
       }
       if (_sortBy == 'nearest') {
         final da = _distanceKm(a.$1.business) ?? 999999;
@@ -1861,9 +1958,8 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
           if ((da - db).abs() > 0.5) return da.compareTo(db);
         }
       }
-      final pa = (a.$1.room['night_rate'] as num?)?.toDouble() ?? 999999;
-      final pb = (b.$1.room['night_rate'] as num?)?.toDouble() ?? 999999;
-      return pa.compareTo(pb);
+      return _sortablePrice(a.$1.room, lowFirst: true)
+          .compareTo(_sortablePrice(b.$1.room, lowFirst: true));
     });
     return list;
   }
@@ -1921,7 +2017,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                         ),
                       ),
                       trailing: _sortBy == o.$1
-                          ? const Icon(Icons.check_rounded, color: accent)
+                          ? const HugeIcon(icon: HugeIcons.strokeRoundedTick02, color: accent, size: 20)
                           : null,
                       onTap: () {
                         setState(() => _sortBy = o.$1);
@@ -2090,6 +2186,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
           stayCheckIn: widget.checkIn,
           stayNights: widget.nights,
           stayGuests: widget.guests,
+          initialRoomsCount: widget.roomsCount,
         ),
       ),
     );
@@ -2469,7 +2566,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     final total = _totalPriceForStay(room);
     final isVerified = biz['kyc_status'] == 'verified';
     final bedType = (room['bed_type'] ?? '').toString().trim();
-    final unitsCount = ((room['units_count'] as num?)?.toInt() ?? 1).clamp(1, 99);
+    final remainingUnits = _remainingUnitsForCandidate(item);
     final amenities = (room['amenities'] is List)
         ? (room['amenities'] as List)
             .map((a) => item.profile.amenityLabelKey(a.toString().trim()).tr())
@@ -2506,7 +2603,13 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                             )
                           : Container(
                               color: accent.withValues(alpha: 0.14),
-                              child: const Icon(Icons.hotel_rounded, color: Colors.white54),
+                              child: const Center(
+                                child: HugeIcon(
+                                  icon: HugeIcons.strokeRoundedHotel01,
+                                  color: Colors.white54,
+                                  size: 26,
+                                ),
+                              ),
                             ),
                       if (!isAvailable)
                         Positioned(
@@ -2515,11 +2618,11 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.74),
+                              color: Colors.black.withValues(alpha: 0.78),
                               borderRadius: BorderRadius.circular(100),
                             ),
                             child: Text(
-                              'stay_hub.booked_badge'.tr(),
+                              'stay_hub.booked_out_tag'.tr(),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 9.5,
@@ -2564,7 +2667,11 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                                   const SizedBox(width: 5),
                                   const Padding(
                                     padding: EdgeInsets.only(top: 1),
-                                    child: Icon(Icons.verified, color: Color(0xFF10B981), size: 16),
+                                    child: HugeIcon(
+                                      icon: HugeIcons.strokeRoundedCheckmarkBadge02,
+                                      color: Color(0xFF10B981),
+                                      size: 16,
+                                    ),
                                   ),
                                 ],
                               ],
@@ -2706,34 +2813,60 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                             ),
                             const SizedBox(height: 4),
 
-                            // Free cancellation + amenities (Trip.com / Booking.com teal green)
-                            Row(
-                              children: [
-                                const Icon(Icons.check_rounded, color: Color(0xFF10B981), size: 13),
-                                const SizedBox(width: 3),
-                                Expanded(
-                                  child: Text(
-                                    [
-                                      'stay_hub.free_cancel_tag'.tr(),
-                                      ...amenities,
-                                    ].join(' • '),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Color(0xFF10B981),
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
+                            // Cancellation policy + amenities (from real stay_policies, never hardcoded!)
+                            Builder(
+                              builder: (_) {
+                                final cancelKey = (item.stayPolicies['cancellation'] ?? '')
+                                    .toString()
+                                    .trim()
+                                    .toLowerCase();
+                                final bool isStrict = cancelKey == 'strict';
+                                final bool isModerate = cancelKey == 'moderate';
+                                final Color policyColor = isStrict
+                                    ? const Color(0xFFF97316)
+                                    : (isModerate
+                                        ? const Color(0xFF0EA5E9)
+                                        : const Color(0xFF10B981));
+                                final String policyText = isStrict
+                                    ? 'stay_hub.strict_cancel_tag'.tr()
+                                    : (isModerate
+                                        ? 'stay_hub.moderate_cancel_tag'.tr()
+                                        : 'stay_hub.free_cancel_tag'.tr());
+                                return Row(
+                                  children: [
+                                    HugeIcon(
+                                      icon: isStrict
+                                          ? HugeIcons.strokeRoundedAlert02
+                                          : HugeIcons.strokeRoundedTick02,
+                                      color: policyColor,
+                                      size: 13,
                                     ),
-                                  ),
-                                ),
-                              ],
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        [
+                                          policyText,
+                                          ...amenities,
+                                        ].join(' • '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          color: policyColor,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
                             ),
 
-                            // Urgency scarcity line (Agoda / Trip.com style)
-                            if (isAvailable && unitsCount <= 2) ...[
+                            // Urgency scarcity line using live remainingUnits
+                            if (isAvailable && remainingUnits > 0 && remainingUnits <= 2) ...[
                               const SizedBox(height: 3),
                               Text(
-                                'stay_hub.only_left'.tr(args: ['$unitsCount']),
+                                'stay_hub.only_n_left'.tr(args: ['$remainingUnits']),
                                 style: const TextStyle(
                                   color: Color(0xFFF97316),
                                   fontSize: 11,
@@ -2745,36 +2878,40 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                         ),
                         const SizedBox(height: 8),
 
-                        // Right-aligned Price block (Trip.com / Booking.com / Agoda style)
+                        // Right-aligned Price block (single authoritative total)
                         Align(
                           alignment: Alignment.centerRight,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.end,
                             children: [
                               Text(
-                                'stay_hub.price_for_nights_guests'.tr(
-                                  args: ['${widget.nights}', '${widget.guests}'],
-                                ),
+                                widget.roomsCount > 1
+                                    ? 'stay_hub.for_n_nights_rooms'.tr(
+                                        args: ['${widget.nights}', '${widget.roomsCount}'],
+                                      )
+                                    : 'stay_hub.for_n_nights_room'.tr(
+                                        args: ['${widget.nights}'],
+                                      ),
                                 style: TextStyle(
                                   color: textSecondary,
                                   fontSize: 10.5,
                                 ),
                               ),
                               const SizedBox(height: 1),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.baseline,
-                                textBaseline: TextBaseline.alphabetic,
-                                children: [
-                                  Text(
-                                    nightRate > 0 ? 'RM${_fmtMoney(nightRate)}' : '',
-                                    style: TextStyle(
-                                      color: textPrimary,
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
+                              if (nightRate > 0) ...[
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                                  textBaseline: TextBaseline.alphabetic,
+                                  children: [
+                                    Text(
+                                      'RM${_fmtMoney(nightRate)}',
+                                      style: TextStyle(
+                                        color: textPrimary,
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
-                                  ),
-                                  if (nightRate > 0)
                                     Text(
                                       ' / ${'stay_hub.per_night_word'.tr()}',
                                       style: TextStyle(
@@ -2783,29 +2920,35 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                ],
-                              ),
-                              if (nightRate > 0) ...[
-                                const SizedBox(height: 1),
-                                Text(
-                                  widget.nights > 1
-                                      ? 'stay_hub.total_incl_fees'.tr(
-                                          args: [_fmtMoney(nightRate * widget.nights)],
-                                        )
-                                      : 'stay_hub.incl_taxes_fees'.tr(),
-                                  style: TextStyle(
-                                    color: textSecondary,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w500,
-                                  ),
+                                  ],
                                 ),
-                              ],
-                              if (total > 0 && widget.nights > 1)
+                                const SizedBox(height: 1),
+                                if (total > 0 && (widget.nights > 1 || widget.roomsCount > 1))
+                                  Text(
+                                    'stay_hub.total_incl_fees'.tr(
+                                      args: [_fmtMoney(total)],
+                                    ),
+                                    style: TextStyle(
+                                      color: accent,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  )
+                                else
+                                  Text(
+                                    'stay_hub.incl_taxes_fees'.tr(),
+                                    style: TextStyle(
+                                      color: textSecondary,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                              ] else
                                 Text(
-                                  'stay_hub.total_price_label'.tr(args: ['RM${_fmtMoney(total)}']),
+                                  'stay_hub.price_on_request'.tr(),
                                   style: TextStyle(
                                     color: accent,
-                                    fontSize: 11,
+                                    fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -3282,9 +3425,10 @@ class _StayMapScreenState extends State<_StayMapScreen>
                   },
                   itemBuilder: (_, idx) {
                     final item = _mappable[idx].$1;
+                    final isAvail = _mappable[idx].$2;
                     final biz = item.business;
                     final name = (biz['business_name'] ?? '').toString().trim();
-                    final city = (biz['city'] ?? biz['state'] ?? '').toString().trim();
+                    final city = (biz['business_city'] ?? biz['city'] ?? biz['state'] ?? '').toString().trim();
                     final img = (biz['business_cover_url'] ??
                             biz['cover_image_url'] ??
                             biz['business_logo_url'] ??
@@ -3335,10 +3479,35 @@ class _StayMapScreenState extends State<_StayMapScreen>
                                     child: SizedBox(
                                       width: 96,
                                       height: 96,
-                                      child: NgamNetworkImage(
-                                        imageUrl: img,
-                                        fit: BoxFit.cover,
-                                        cacheWidth: 240,
+                                      child: Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          NgamNetworkImage(
+                                            imageUrl: img,
+                                            fit: BoxFit.cover,
+                                            cacheWidth: 240,
+                                          ),
+                                          if (!isAvail)
+                                            Positioned(
+                                              top: 6,
+                                              left: 6,
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.black.withValues(alpha: 0.78),
+                                                  borderRadius: BorderRadius.circular(100),
+                                                ),
+                                                child: Text(
+                                                  'stay_hub.booked_out_tag'.tr(),
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 8.5,
+                                                    fontWeight: FontWeight.w800,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ),
@@ -3373,14 +3542,18 @@ class _StayMapScreenState extends State<_StayMapScreen>
                                         const Spacer(),
                                         Row(
                                           children: [
-                                            Text(
-                                              price > 0
-                                                  ? 'RM ${price.toStringAsFixed(0)}'
-                                                  : 'Stay',
-                                              style: const TextStyle(
-                                                color: accent,
-                                                fontSize: 15,
-                                                fontWeight: FontWeight.w900,
+                                            Flexible(
+                                              child: Text(
+                                                price > 0
+                                                    ? 'RM ${price.toStringAsFixed(0)}'
+                                                    : 'stay_hub.price_on_request'.tr(),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: accent,
+                                                  fontSize: price > 0 ? 15 : 12,
+                                                  fontWeight: FontWeight.w900,
+                                                ),
                                               ),
                                             ),
                                             if (price > 0)
@@ -3397,10 +3570,10 @@ class _StayMapScreenState extends State<_StayMapScreen>
                                       ],
                                     ),
                                   ),
-                                  Icon(
-                                    Icons.chevron_right_rounded,
+                                  HugeIcon(
+                                    icon: HugeIcons.strokeRoundedArrowRight01,
                                     color: textSecondary,
-                                    size: 20,
+                                    size: 18,
                                   ),
                                 ],
                               ),

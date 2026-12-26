@@ -86,9 +86,25 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   StreamSubscription<List<Map<String, dynamic>>>? _statusSubscription;
   String? _shopPhoneNumber;
   String? _shopAddress;
+  double? _shopLat;
+  double? _shopLng;
   DateTime? _bookingCreatedAt;
   Map<String, dynamic> _checkinConfig = {};
   int _checkinCardTab = 1; // 0 = Guide & Access, 1 = QR Code
+
+  bool get _isStayBooking {
+    if ((_rawBookingMeta['room_id'] ?? '').toString().trim().isNotEmpty ||
+        (_rawBookingMeta['room_name'] ?? '').toString().trim().isNotEmpty ||
+        (_rawBookingMeta['check_out_date'] ?? '').toString().trim().isNotEmpty ||
+        (_rawBookingMeta['stay_kind'] ?? '').toString().trim().isNotEmpty) {
+      return true;
+    }
+    final bt = (_rawBookingMeta['booking_type'] ?? '').toString().toLowerCase().trim();
+    if (bt == 'hospitality' || bt == 'pethotel') return true;
+    final n = int.tryParse((_rawBookingMeta['nights_count'] ?? '').toString()) ?? 0;
+    if (n > 0) return true;
+    return false;
+  }
 
   bool get _isAwaitingPayment =>
       _currentStatus.toLowerCase() == 'holding' &&
@@ -186,11 +202,15 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   Timer? _unlockReminderTimer;
   List<Map<String, dynamic>> _stayRooms = [];
 
+  static final RegExp _uuidRe = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
   /// Ambil PIN/kod lockbox/kata laluan Wi-Fi daripada RPC pelayan (`get_booking_checkin_secrets`).
   /// Pelayan hanya pulangkan rahsia jika pengguna sah, tempahan disahkan, & masuk tetingkap masa.
   Future<void> _fetchSecureCheckinSecrets() async {
-    final bid = (widget.bookingDbId ?? widget.bookingId).trim();
-    if (bid.isEmpty) return;
+    final bid = (_resolvedBookingDbId ?? widget.bookingDbId ?? widget.bookingId).trim();
+    if (bid.isEmpty || !_uuidRe.hasMatch(bid)) return;
     try {
       final res = await Supabase.instance.client.rpc(
         'get_booking_checkin_secrets',
@@ -200,27 +220,62 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
       final data = Map<String, dynamic>.from(res);
       setState(() {
         final cfg = Map<String, dynamic>.from(_checkinConfig);
-        for (final k in const ['access_code', 'lockbox_code', 'lockbox_location', 'wifi_password']) {
+        for (final k in const [
+          'access_code',
+          'main_entrance_code',
+          'lockbox_code',
+          'lockbox_location',
+          'wifi_password',
+        ]) {
           final v = (data[k] ?? '').toString().trim();
           if (v.isNotEmpty) cfg[k] = v;
         }
         _checkinConfig = cfg;
 
         final unitSec = data['unit_secrets'];
-        if (unitSec is Map && _matchedStayRoom != null && _matchedStayRoom!['unit_list'] is List) {
-          final room = Map<String, dynamic>.from(_matchedStayRoom!);
-          room['unit_list'] = (room['unit_list'] as List).map((u) {
-            if (u is! Map) return u;
-            final um = Map<String, dynamic>.from(u);
-            final uno = (um['unit_no'] ?? '').toString().trim();
-            final us = unitSec[uno];
-            if (us is Map) {
-              for (final k in const ['pin', 'lockbox_code', 'lockbox_location']) {
-                if (us[k] != null) um[k] = us[k];
+        if (unitSec is Map && unitSec.isNotEmpty) {
+          // 1) Write merged unit secrets back into _stayRooms so UI actually sees them
+          final matched = _matchedStayRoom;
+          if (matched != null && matched['unit_list'] is List) {
+            final idx = _stayRooms.indexOf(matched);
+            final room = Map<String, dynamic>.from(matched);
+            room['unit_list'] = (room['unit_list'] as List).map((u) {
+              if (u is! Map) return u;
+              final um = Map<String, dynamic>.from(u);
+              final uno = (um['unit_no'] ?? '').toString().trim();
+              final us = unitSec[uno];
+              if (us is Map) {
+                for (final k in const ['pin', 'lockbox_code', 'lockbox_location']) {
+                  final v = (us[k] ?? '').toString().trim();
+                  if (v.isNotEmpty) um[k] = v;
+                }
               }
+              return um;
+            }).toList();
+            if (idx >= 0) {
+              _stayRooms = List<Map<String, dynamic>>.from(_stayRooms)..[idx] = room;
             }
-            return um;
-          }).toList();
+          }
+
+          // 2) Also merge into _rawBookingMeta['assigned_units'] for per-unit PIN rendering
+          final assigned = _rawBookingMeta['assigned_units'];
+          if (assigned is List && assigned.isNotEmpty) {
+            final updatedMeta = Map<String, dynamic>.from(_rawBookingMeta);
+            updatedMeta['assigned_units'] = assigned.map((u) {
+              if (u is! Map) return u;
+              final um = Map<String, dynamic>.from(u);
+              final uno = (um['unit_no'] ?? '').toString().trim();
+              final us = unitSec[uno];
+              if (us is Map) {
+                for (final k in const ['pin', 'lockbox_code', 'lockbox_location']) {
+                  final v = (us[k] ?? '').toString().trim();
+                  if (v.isNotEmpty) um[k] = v;
+                }
+              }
+              return um;
+            }).toList();
+            _rawBookingMeta = updatedMeta;
+          }
         }
       });
     } catch (e) {
@@ -552,6 +607,8 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   }
 
   void _applyBookingRow(Map<String, dynamic> row) {
+    final prevStatus = _currentStatus.toLowerCase().trim();
+    final prevPayStatus = (_displayPaymentStatus ?? '').toLowerCase().trim();
     final dbStatus = row['status']?.toString();
     final createdStr = row['created_at']?.toString().trim() ?? '';
     if (createdStr.isNotEmpty) {
@@ -566,15 +623,59 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     final meta = row['booking_metadata'] is Map
         ? Map<String, dynamic>.from(row['booking_metadata'] as Map)
         : <String, dynamic>{};
-    if (meta.isNotEmpty) _rawBookingMeta = meta;
+    if (row['pax'] != null && meta['pax'] == null) {
+      meta['pax'] = row['pax'];
+    }
+    if (meta.isNotEmpty) {
+      // Preserve previously unlocked per-unit PIN secrets when realtime updates arrive
+      final oldAssigned = _rawBookingMeta['assigned_units'];
+      final newAssigned = meta['assigned_units'];
+      if (oldAssigned is List && newAssigned is List) {
+        final secretByNo = <String, Map<String, dynamic>>{};
+        for (final u in oldAssigned) {
+          if (u is Map) {
+            final no = (u['unit_no'] ?? '').toString().trim();
+            if (no.isNotEmpty) secretByNo[no] = Map<String, dynamic>.from(u);
+          }
+        }
+        meta['assigned_units'] = newAssigned.map((u) {
+          if (u is! Map) return u;
+          final um = Map<String, dynamic>.from(u);
+          final no = (um['unit_no'] ?? '').toString().trim();
+          final old = secretByNo[no];
+          if (old != null) {
+            for (final k in const ['pin', 'lockbox_code', 'lockbox_location']) {
+              if ((um[k] ?? '').toString().trim().isEmpty &&
+                  (old[k] ?? '').toString().trim().isNotEmpty) {
+                um[k] = old[k];
+              }
+            }
+          }
+          return um;
+        }).toList();
+      }
+      _rawBookingMeta = meta;
+    }
 
     bool dateOrTimeChanged = false;
     if (dbStatus != null && dbStatus.isNotEmpty) {
       _currentStatus = dbStatus;
     }
     if (dbDate.isNotEmpty) {
-      final parsed = DateTime.tryParse(dbDate);
-      final formatted = parsed != null ? DateFormat('EEE, d MMM').format(parsed) : dbDate;
+      final parsedIn = DateTime.tryParse(dbDate);
+      final rawOut = (meta['check_out_date'] ?? '').toString().trim();
+      DateTime? parsedOut = rawOut.isNotEmpty ? DateTime.tryParse(rawOut) : null;
+      if (parsedOut == null && parsedIn != null) {
+        final n = int.tryParse((meta['nights_count'] ?? '').toString()) ?? 0;
+        if (n > 0) parsedOut = parsedIn.add(Duration(days: n));
+      }
+      final String formatted;
+      if (parsedIn != null && parsedOut != null && parsedOut.isAfter(parsedIn)) {
+        formatted =
+            '${DateFormat('EEE, d MMM').format(parsedIn)} → ${DateFormat('EEE, d MMM').format(parsedOut)}';
+      } else {
+        formatted = parsedIn != null ? DateFormat('EEE, d MMM').format(parsedIn) : dbDate;
+      }
       if (formatted != _displayDate) {
         _displayDate = formatted;
         dateOrTimeChanged = true;
@@ -619,6 +720,22 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
       );
       _updateTimeLeft();
     }
+
+    final newStatus = _currentStatus.toLowerCase().trim();
+    final newPayStatus = (_displayPaymentStatus ?? '').toLowerCase().trim();
+    final becameEligible =
+        (newStatus != prevStatus || newPayStatus != prevPayStatus) &&
+        (newStatus == 'confirmed' ||
+            newStatus == 'in_progress' ||
+            newStatus == 'checked_in' ||
+            newPayStatus == 'paid');
+    if (becameEligible) {
+      Future.microtask(() {
+        if (!mounted) return;
+        _scheduleCheckinUnlockTimer();
+        _fetchSecureCheckinSecrets();
+      });
+    }
   }
 
   String? _resolvedBookingDbId;
@@ -631,19 +748,21 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
       if (_resolvedBookingDbId != null && _resolvedBookingDbId!.isNotEmpty) {
         found = await Supabase.instance.client
             .from('bookings')
-            .select('id, status, booking_date, booking_time, service_name, total_price, booking_metadata, created_at')
+            .select('id, status, booking_date, booking_time, service_name, total_price, pax, booking_metadata, created_at')
             .eq('id', _resolvedBookingDbId!)
             .maybeSingle();
       } else if (widget.bookingId.isNotEmpty) {
         found = await Supabase.instance.client
             .from('bookings')
-            .select('id, status, booking_date, booking_time, service_name, total_price, booking_metadata, created_at')
+            .select('id, status, booking_date, booking_time, service_name, total_price, pax, booking_metadata, created_at')
             .eq('booking_metadata->>booking_id', widget.bookingId)
             .maybeSingle();
       }
       if (found != null && mounted) {
         _resolvedBookingDbId = found['id']?.toString() ?? _resolvedBookingDbId;
         setState(() => _applyBookingRow(found!));
+        _scheduleCheckinUnlockTimer();
+        _fetchSecureCheckinSecrets();
       }
     } catch (_) {}
 
@@ -794,40 +913,53 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     return "$days$hours:$minutes:$seconds";
   }
 
+  void _applyShopInfo(Map<String, dynamic> res) {
+    if (res['business_phone'] != null) {
+      _shopPhoneNumber = res['business_phone']?.toString();
+    }
+    final rawAddr = (res['address'] ?? '').toString().trim();
+    if (rawAddr.isNotEmpty) {
+      _shopAddress = rawAddr;
+    } else {
+      final parts = [
+        res['address_line'],
+        res['postcode'],
+        res['business_city'],
+        res['state'],
+      ].map((e) => (e ?? '').toString().trim()).where((s) => s.isNotEmpty).toList();
+      if (parts.isNotEmpty) _shopAddress = parts.join(', ');
+    }
+    final lat = (res['latitude'] as num?)?.toDouble() ??
+        double.tryParse((res['latitude'] ?? '').toString());
+    final lng = (res['longitude'] as num?)?.toDouble() ??
+        double.tryParse((res['longitude'] ?? '').toString());
+    if (lat != null && lng != null && (lat != 0 || lng != 0)) {
+      _shopLat = lat;
+      _shopLng = lng;
+    }
+  }
+
   Future<void> _fetchShopPhone() async {
+    const cols = 'business_phone, address, address_line, postcode, business_city, state, latitude, longitude';
     try {
       if (widget.shopId.isNotEmpty) {
         final res = await Supabase.instance.client
             .from('businesses')
-            .select('business_phone, address')
+            .select(cols)
             .eq('id', widget.shopId)
             .maybeSingle();
         if (res != null && mounted) {
-          setState(() {
-            if (res['business_phone'] != null) {
-              _shopPhoneNumber = res['business_phone']?.toString();
-            }
-            if (res['address'] != null && res['address'].toString().trim().isNotEmpty) {
-              _shopAddress = res['address']?.toString().trim();
-            }
-          });
+          setState(() => _applyShopInfo(res));
           return;
         }
       }
       final byName = await Supabase.instance.client
           .from('businesses')
-          .select('business_phone, address')
+          .select(cols)
           .ilike('business_name', widget.shopName)
           .maybeSingle();
       if (byName != null && mounted) {
-        setState(() {
-          if (byName['business_phone'] != null) {
-            _shopPhoneNumber = byName['business_phone']?.toString();
-          }
-          if (byName['address'] != null && byName['address'].toString().trim().isNotEmpty) {
-            _shopAddress = byName['address']?.toString().trim();
-          }
-        });
+        setState(() => _applyShopInfo(byName));
       }
     } catch (e) {
       debugPrint('Error fetching shop phone: $e');
@@ -876,17 +1008,20 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
       cleanPhone = '60$cleanPhone';
     }
 
+    final cleanPrice = _displayTotalPrice.trim().toUpperCase().startsWith('RM')
+        ? _displayTotalPrice.trim()
+        : 'RM ${_displayTotalPrice.trim()}';
     final message = '''
 Hai ${widget.shopName}! 
 Saya ada tempahan melalui aplikasi *Ngam*:
  *No. Tempahan:* ${widget.bookingId}
- *Perkhidmatan:* ${widget.category}
- *Pakar/Staf:* ${widget.providerName}
- *Tarikh:* ${widget.date}
-⏰ *Masa:* ${widget.time}
- *Jumlah:* RM ${widget.totalPrice}
+ *Perkhidmatan:* $_displayCategory
+ *$_providerLabel:* $_displayProvider
+ *Tarikh:* $_displayDate
+⏰ *Masa:* $_displayTime
+ *Jumlah:* $cleanPrice
 
-Boleh saya sahkan slot tempahan saya? Terima kasih!
+Boleh saya sahkan tempahan saya? Terima kasih!
 ''';
 
     final waUrl = Uri.parse('https://wa.me/$cleanPhone?text=${Uri.encodeComponent(message)}');
@@ -1019,7 +1154,15 @@ Boleh saya sahkan slot tempahan saya? Terima kasih!
   }
 
   Future<void> _openDirections() async {
-    final query = Uri.encodeComponent(widget.shopName);
+    final String queryRaw;
+    if (_shopLat != null && _shopLng != null) {
+      queryRaw = '$_shopLat,$_shopLng';
+    } else if (_shopAddress != null && _shopAddress!.isNotEmpty) {
+      queryRaw = '${widget.shopName}, ${_shopAddress!}';
+    } else {
+      queryRaw = widget.shopName;
+    }
+    final query = Uri.encodeComponent(queryRaw);
     final mapUrl = Uri.parse('https://www.google.com/maps/search/?api=1&query=$query');
     try {
       if (await canLaunchUrl(mapUrl)) {
@@ -1154,71 +1297,142 @@ Boleh saya sahkan slot tempahan saya? Terima kasih!
 
   Future<void> _executeCancellation(String reason) async {
     try {
-      final user = Supabase.instance.client.auth.currentUser;
-      final targetId = _resolvedBookingDbId ?? widget.bookingDbId;
+      final db = Supabase.instance.client;
+      final user = db.auth.currentUser;
+      String? targetId = _resolvedBookingDbId ?? widget.bookingDbId;
 
-      Map<String, dynamic> existingMeta = {};
-      try {
-        final row = (targetId != null && targetId.isNotEmpty)
-            ? await Supabase.instance.client
-                .from('bookings')
-                .select('booking_metadata')
-                .eq('id', targetId)
-                .maybeSingle()
-            : await Supabase.instance.client
-                .from('bookings')
-                .select('booking_metadata')
-                .eq('booking_metadata->>booking_id', widget.bookingId)
-                .maybeSingle();
-        if (row != null && row['booking_metadata'] is Map) {
-          existingMeta = Map<String, dynamic>.from(row['booking_metadata'] as Map);
-        }
-      } catch (_) {}
-
-      final bool wasPaid = (existingMeta['payment_status']?.toString().toLowerCase() == 'paid') ||
-          (widget.paymentStatus?.toLowerCase() == 'paid');
-
-      final updatedMeta = {
-        ...existingMeta,
-        'booking_id': existingMeta['booking_id'] ?? widget.bookingId,
-        'shop_name': existingMeta['shop_name'] ?? widget.shopName,
-        'provider_name': existingMeta['provider_name'] ?? widget.providerName,
-        'total_price': existingMeta['total_price'] ?? widget.totalPrice,
-        'cancellation_reason': reason,
-        'cancelled_at': DateTime.now().toIso8601String(),
-        'cancelled_by': user?.id,
-        if (wasPaid) 'payment_status': 'refund_pending',
-      };
-
-      final List<dynamic> updatedRows;
-      if (targetId != null && targetId.isNotEmpty) {
-        updatedRows = await Supabase.instance.client.from('bookings').update({
-          'status': 'cancelled',
-          'booking_metadata': updatedMeta,
-        }).eq('id', targetId).select('id');
-      } else {
-        updatedRows = await Supabase.instance.client.from('bookings').update({
-          'status': 'cancelled',
-          'booking_metadata': updatedMeta,
-        }).eq('booking_metadata->>booking_id', widget.bookingId).select('id');
+      if ((targetId == null || !_uuidRe.hasMatch(targetId)) && widget.bookingId.isNotEmpty) {
+        try {
+          final found = await db
+              .from('bookings')
+              .select('id')
+              .eq('booking_metadata->>booking_id', widget.bookingId)
+              .maybeSingle();
+          if (found != null && found['id'] != null) {
+            targetId = found['id'].toString();
+            _resolvedBookingDbId = targetId;
+          }
+        } catch (_) {}
       }
-      if (updatedRows.isEmpty) {
-        throw Exception('Kedai telah mengesahkan tempahan ini. Sila hubungi kedai untuk membatalkannya.');
+
+      // 1) Prefer server-side RPC `cancel_customer_booking` (enforces strict/moderate/flexible
+      //    cancellation policy, restores voucher_usages quota, marks refund_pending if paid, & notifies host)
+      bool usedRpc = false;
+      bool rpcRefundPending = false;
+      if (targetId != null && _uuidRe.hasMatch(targetId)) {
+        try {
+          final res = await db.rpc(
+            'cancel_customer_booking',
+            params: {
+              'p_booking_id': targetId,
+              'p_reason': reason,
+            },
+          );
+          usedRpc = true;
+          if (res is Map) {
+            final map = Map<String, dynamic>.from(res);
+            if (map['success'] != true) {
+              final errCode = (map['error'] ?? '').toString().toUpperCase();
+              if (errCode.contains('STRICT')) {
+                throw Exception('stay_booking_extra.cancel_policy_strict_blocked'.tr());
+              }
+              if (errCode.contains('MODERATE') || errCode.contains('48')) {
+                throw Exception('stay_booking_extra.cancel_policy_moderate_blocked'.tr());
+              }
+              throw Exception((map['message'] ?? map['error'] ?? 'my_bookings.cancel_order_error'.tr()).toString());
+            }
+            rpcRefundPending = map['refund_pending'] == true;
+          }
+        } on PostgrestException catch (pe) {
+          // Only fall back to legacy UPDATE if the RPC function does not exist yet
+          if (pe.code != 'PGRST202' && pe.code != '42883') {
+            final msg = pe.message.toUpperCase();
+            if (msg.contains('STRICT')) {
+              throw Exception('stay_booking_extra.cancel_policy_strict_blocked'.tr());
+            }
+            if (msg.contains('MODERATE')) {
+              throw Exception('stay_booking_extra.cancel_policy_moderate_blocked'.tr());
+            }
+            rethrow;
+          }
+        }
+      }
+
+      // 2) Graceful fallback if RPC isn't deployed yet
+      if (!usedRpc) {
+        Map<String, dynamic> existingMeta = {};
+        try {
+          final row = (targetId != null && targetId.isNotEmpty)
+              ? await db
+                  .from('bookings')
+                  .select('booking_metadata')
+                  .eq('id', targetId)
+                  .maybeSingle()
+              : await db
+                  .from('bookings')
+                  .select('booking_metadata')
+                  .eq('booking_metadata->>booking_id', widget.bookingId)
+                  .maybeSingle();
+          if (row != null && row['booking_metadata'] is Map) {
+            existingMeta = Map<String, dynamic>.from(row['booking_metadata'] as Map);
+          }
+        } catch (_) {}
+
+        final bool wasPaid = (existingMeta['payment_status']?.toString().toLowerCase() == 'paid') ||
+            (widget.paymentStatus?.toLowerCase() == 'paid');
+        rpcRefundPending = wasPaid;
+
+        final updatedMeta = {
+          ...existingMeta,
+          'booking_id': existingMeta['booking_id'] ?? widget.bookingId,
+          'shop_name': existingMeta['shop_name'] ?? widget.shopName,
+          'provider_name': existingMeta['provider_name'] ?? widget.providerName,
+          'total_price': existingMeta['total_price'] ?? widget.totalPrice,
+          'cancellation_reason': reason,
+          'cancelled_at': DateTime.now().toIso8601String(),
+          'cancelled_by': user?.id,
+          if (wasPaid) 'payment_status': 'refund_pending',
+        };
+
+        final List<dynamic> updatedRows;
+        if (targetId != null && targetId.isNotEmpty) {
+          updatedRows = await db.from('bookings').update({
+            'status': 'cancelled',
+            'booking_metadata': updatedMeta,
+          }).eq('id', targetId).select('id');
+        } else {
+          updatedRows = await db.from('bookings').update({
+            'status': 'cancelled',
+            'booking_metadata': updatedMeta,
+          }).eq('booking_metadata->>booking_id', widget.bookingId).select('id');
+        }
+        if (updatedRows.isEmpty) {
+          throw Exception('my_bookings.cancel_order_error'.tr());
+        }
       }
 
       if (mounted) {
         setState(() {
           _currentStatus = 'cancelled';
+          if (rpcRefundPending) {
+            _displayPaymentStatus = 'refund_pending';
+          }
         });
         showGlassToast(
           context,
-          'Tempahan telah berjaya dibatalkan.',
+          rpcRefundPending
+              ? 'stay_booking_extra.cancel_refund_pending'.tr()
+              : 'my_bookings.cancel_order_success'.tr(),
           type: GlassToastType.success,
         );
       }
     } catch (e) {
       if (mounted) {
-        showGlassToast(context, 'Gagal membatalkan tempahan: ${e.toString().replaceFirst('Exception: ', '')}', isError: true);
+        showGlassToast(
+          context,
+          e.toString().replaceFirst('Exception: ', ''),
+          isError: true,
+        );
       }
     }
   }
@@ -1265,7 +1479,13 @@ Boleh saya sahkan slot tempahan saya? Terima kasih!
   }
 
   String get _providerLabel {
-    final cat = widget.category.toLowerCase();
+    if (_isStayBooking) {
+      return 'stay_booking_extra.room_unit_label'.tr();
+    }
+    final cat = _displayCategory.toLowerCase();
+    if (cat.contains('hotel') || cat.contains('homestay') || cat.contains('resort') || cat.contains('chalet') || cat.contains('stay') || cat.contains('bilik') || cat.contains('penginapan')) {
+      return 'stay_booking_extra.room_unit_label'.tr();
+    }
     if (cat.contains('food') || cat.contains('restaurant') || cat.contains('cafe') || cat.contains('makan') || cat.contains('fnb') || cat.contains('dining')) {
       return "Zon / Meja";
     }
@@ -2083,20 +2303,117 @@ Disahkan melalui aplikasi *Ngam*.
                               ),
                             ],
 
-                            _thinDivider(isDark),
-                            _buildDetailRow(
-                              l10n.ticketDate,
-                              _displayDate,
-                              isDark,
-                            ),
+                            if (_isStayBooking) ...(() {
+                              final rawIn = (_rawBookingMeta['check_in_date'] ?? _rawBookingDate ?? '').toString().trim();
+                              final rawOut = (_rawBookingMeta['check_out_date'] ?? '').toString().trim();
+                              final parsedIn = rawIn.isNotEmpty ? DateTime.tryParse(rawIn) : null;
+                              DateTime? parsedOut = rawOut.isNotEmpty ? DateTime.tryParse(rawOut) : null;
+                              final nightsMeta = int.tryParse((_rawBookingMeta['nights_count'] ?? '').toString()) ?? 0;
+                              if (parsedOut == null && parsedIn != null && nightsMeta > 0) {
+                                parsedOut = parsedIn.add(Duration(days: nightsMeta));
+                              }
+                              final effNights = nightsMeta > 0
+                                  ? nightsMeta
+                                  : (parsedIn != null && parsedOut != null && parsedOut.isAfter(parsedIn)
+                                      ? parsedOut.difference(parsedIn).inDays
+                                      : 1);
+                              final roomsCount = int.tryParse((_rawBookingMeta['rooms_count'] ?? '1').toString()) ?? 1;
+                              final paxCount = int.tryParse((_rawBookingMeta['pax'] ?? '').toString()) ?? 0;
+                              final checkInStr = parsedIn != null
+                                  ? '${DateFormat('EEE, d MMM yyyy').format(parsedIn)} • $_displayTime'
+                                  : '$_displayDate • $_displayTime';
+                              final checkOutTime = (_matchedStayRoom?['check_out_time'] ?? '12:00').toString().trim();
+                              final checkOutStr = parsedOut != null
+                                  ? '${DateFormat('EEE, d MMM yyyy').format(parsedOut)} • ${checkOutTime.isNotEmpty ? checkOutTime : '12:00'}'
+                                  : null;
+                              final voucherCode = (_rawBookingMeta['voucher_code'] ?? '').toString().trim();
+                              final discountVal = (_rawBookingMeta['discount_amount'] as num?)?.toDouble() ??
+                                  double.tryParse((_rawBookingMeta['discount_amount'] ?? '').toString()) ??
+                                  0.0;
+                              final depositRaw = (_rawBookingMeta['security_deposit'] ?? '').toString().trim();
+                              final depositVal = double.tryParse(depositRaw.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
+                              final stayEta = (_rawBookingMeta['stay_eta'] ?? '').toString().trim();
+                              String fmtRm(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
-                            _thinDivider(isDark),
-                            _buildDetailRow(
-                              l10n.ticketTime,
-                              _displayTime,
-                              isDark,
-                              isHighlight: true,
-                            ),
+                              return <Widget>[
+                                _thinDivider(isDark),
+                                _buildDetailRow(
+                                  'stay_booking_extra.check_in_label'.tr(),
+                                  checkInStr,
+                                  isDark,
+                                  isHighlight: true,
+                                ),
+                                if (checkOutStr != null) ...[
+                                  _thinDivider(isDark),
+                                  _buildDetailRow(
+                                    'stay_booking_extra.check_out_label'.tr(),
+                                    checkOutStr,
+                                    isDark,
+                                  ),
+                                ],
+                                _thinDivider(isDark),
+                                _buildDetailRow(
+                                  'stay_booking_extra.nights_label'.tr(),
+                                  'booking.nights_unit'.tr(args: ['$effNights']),
+                                  isDark,
+                                ),
+                                _thinDivider(isDark),
+                                _buildDetailRow(
+                                  'stay_booking_extra.rooms_label'.tr(),
+                                  'stay_booking_extra.rooms_count_badge'.tr(args: ['$roomsCount']),
+                                  isDark,
+                                ),
+                                if (paxCount > 0) ...[
+                                  _thinDivider(isDark),
+                                  _buildDetailRow(
+                                    'stay_booking_extra.guests_label'.tr(),
+                                    'stay_booking_extra.guests_short'.tr(args: ['$paxCount']),
+                                    isDark,
+                                  ),
+                                ],
+                                if (stayEta.isNotEmpty) ...[
+                                  _thinDivider(isDark),
+                                  _buildDetailRow(
+                                    'stay_booking_extra.eta_label'.tr(),
+                                    stayEta,
+                                    isDark,
+                                  ),
+                                ],
+                                if (discountVal > 0) ...[
+                                  _thinDivider(isDark),
+                                  _buildDetailRow(
+                                    voucherCode.isNotEmpty
+                                        ? '${'stay_booking_extra.voucher_discount_label'.tr()} ($voucherCode)'
+                                        : 'stay_booking_extra.voucher_discount_label'.tr(),
+                                    '-RM${fmtRm(discountVal)}',
+                                    isDark,
+                                  ),
+                                ],
+                                if (depositVal > 0) ...[
+                                  _thinDivider(isDark),
+                                  _buildDetailRow(
+                                    'stay_booking_extra.security_deposit_checkout'.tr(),
+                                    'RM${fmtRm(depositVal)} (${'stay_booking_extra.security_deposit_pay_property'.tr()})',
+                                    isDark,
+                                  ),
+                                ],
+                              ];
+                            })() else ...[
+                              _thinDivider(isDark),
+                              _buildDetailRow(
+                                l10n.ticketDate,
+                                _displayDate,
+                                isDark,
+                              ),
+
+                              _thinDivider(isDark),
+                              _buildDetailRow(
+                                l10n.ticketTime,
+                                _displayTime,
+                                isDark,
+                                isHighlight: true,
+                              ),
+                            ],
 
                             if (rawNote.isNotEmpty) ...[
                               _thinDivider(isDark),

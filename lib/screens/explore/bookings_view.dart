@@ -21,6 +21,7 @@ import '../../widgets/hold_repeat_button.dart';
 import '../../widgets/ngam_network_image.dart';
 import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
+import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/stay_date_range_picker_sheet.dart';
 import '../../widgets/stay_photo_tour_gallery.dart';
@@ -54,6 +55,7 @@ class BookingsView extends StatefulWidget {
   final DateTime? initialCheckIn;
   final int? initialNights;
   final int? initialPax;
+  final int? initialRoomsCount;
   final String? initialTimeSlot;
   final int? initialDurationHours;
 
@@ -70,6 +72,7 @@ class BookingsView extends StatefulWidget {
     this.initialCheckIn,
     this.initialNights,
     this.initialPax,
+    this.initialRoomsCount,
     this.initialTimeSlot,
     this.initialDurationHours,
   });
@@ -1550,82 +1553,78 @@ class _BookingsViewState extends State<BookingsView> {
     return timeToCompare.isAfter(now);
   }
 
-  /// Checks whether the currently selected stay room / cabin has at least 1 unit
-  /// available across `_selectedCalendarDate` .. `_checkOutDate` (date-range only,
-  /// independent of hourly time slots).
-  bool _isOvernightRangeAvailable() {
-    if (!_isOvernightBooking) return true;
-    if (_staffs.isEmpty) return false;
-    final int nights = _nightsCount > 0 ? _nightsCount : 1;
-    for (int d = 0; d < nights; d++) {
-      final night = DateTime(
-        _selectedCalendarDate.year,
-        _selectedCalendarDate.month,
-        _selectedCalendarDate.day + d,
-      );
-      if (_isOvernightNightBooked(night)) return false;
-    }
-    return true;
-  }
-
-  /// Returns true if a specific calendar night [date] is fully booked for the
-  /// currently selected stay room/unit so the calendar can fade & disable it.
-  bool _isOvernightNightBooked(DateTime date, {int? staffIndex}) {
-    if (!_isOvernightBooking || _staffs.isEmpty) return false;
-    final int targetIdx = (staffIndex ?? _frontCardIndex).clamp(0, _staffs.length - 1);
-    final staff = _staffs[targetIdx];
-    final String selectedId = (staff['id'] ?? '').trim();
-    final String selectedName = (staff['name'] ?? '').trim();
-    final int roomUnits = (int.tryParse(staff['units_count'] ?? '1') ?? 1).clamp(1, 99);
-    final String targetDate =
-        "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
-    int blockedUnits = 0;
+  /// Builds a normalized room Map suitable for [StayAvailabilityHelper] from
+  /// `_rawStayRooms` (preferred) or `_staffs[staffIdx]`.
+  Map<String, dynamic> _roomMapForHelper(int staffIdx) {
+    final idx = staffIdx.clamp(0, _staffs.length - 1);
+    final staff = _staffs[idx];
+    final key = (staff['id'] ?? staff['name'] ?? '').toString();
+    final raw = _rawStayRooms[key];
+    if (raw != null) return raw;
+    List<dynamic> decodedBlocked = const [];
     final blockedJson = (staff['blocked_dates_json'] ?? '').trim();
     if (blockedJson.isNotEmpty) {
       try {
-        final decoded = jsonDecode(blockedJson);
-        if (decoded is List) {
-          for (final item in decoded) {
-            if (item is Map) {
-              final s = (item['start'] ?? item['from'] ?? '').toString().trim();
-              final e = (item['end'] ?? item['to'] ?? '').toString().trim();
-              final bool inRange = s.isNotEmpty &&
-                  e.isNotEmpty &&
-                  targetDate.compareTo(s) >= 0 &&
-                  (s == e ? targetDate.compareTo(e) <= 0 : targetDate.compareTo(e) < 0);
-              if (inRange) {
-                final u = (item['units'] as num?)?.toInt() ??
-                    (item['units_blocked'] as num?)?.toInt() ??
-                    1;
-                blockedUnits += u.clamp(1, 99);
-              }
-            }
-          }
-        }
+        final d = jsonDecode(blockedJson);
+        if (d is List) decodedBlocked = d;
       } catch (_) {}
     }
-    final String targetTime = _stayCheckInTime;
+    List<dynamic> decodedUnits = const [];
+    final unitJson = (staff['unit_list_json'] ?? '').trim();
+    if (unitJson.isNotEmpty) {
+      try {
+        final d = jsonDecode(unitJson);
+        if (d is List) decodedUnits = d;
+      } catch (_) {}
+    }
+    return {
+      'id': staff['id'],
+      'name': staff['name'],
+      'units_count': int.tryParse(staff['units_count'] ?? '1') ?? 1,
+      'night_rate': double.tryParse(staff['night_rate'] ?? '0') ?? 0.0,
+      'weekend_rate': double.tryParse(staff['weekend_rate'] ?? '0') ?? 0.0,
+      if ((staff['security_deposit'] ?? '').isNotEmpty)
+        'security_deposit': double.tryParse(staff['security_deposit']!) ?? 0.0,
+      if (decodedBlocked.isNotEmpty) 'blocked_dates': decodedBlocked,
+      if (decodedUnits.isNotEmpty) 'unit_list': decodedUnits,
+    };
+  }
 
-    final int overlappingCount = _slotRows.where((b) {
-      if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
-        return false;
-      }
-      final meta = b['booking_metadata'] is Map ? b['booking_metadata'] as Map : const {};
-      if (meta['source']?.toString() == 'manual_block' && blockedJson.isNotEmpty) {
-        return false;
-      }
-      return _rowTakesSlot(
-        b,
-        targetDate,
-        targetTime,
-        true,
-        selectedId,
-        selectedName,
-        checkNights: 1,
-      );
-    }).length;
+  /// Minimum remaining bookable units across the currently selected stay range.
+  int _remainingStayUnits({int? staffIndex}) {
+    if (!_isOvernightBooking || _staffs.isEmpty) return 0;
+    final room = _roomMapForHelper(staffIndex ?? _frontCardIndex);
+    return StayAvailabilityHelper.remainingUnitsForRange(
+      room,
+      _selectedCalendarDate,
+      _nightsCount.clamp(1, 30),
+      _slotRows,
+      excludeBookingId: _holdingRecordId,
+    );
+  }
 
-    return (overlappingCount + blockedUnits) >= roomUnits;
+  /// Authoritative security deposit for the currently selected room/property.
+  double get _resolvedStaySecurityDeposit {
+    if (!_isOvernightBooking || _staffs.isEmpty) return 0.0;
+    return StayAvailabilityHelper.resolveSecurityDeposit(
+      _roomMapForHelper(_frontCardIndex),
+      _stayPoliciesRaw,
+    );
+  }
+
+  /// Returns true if a specific calendar night [date] has fewer than
+  /// `_stayRoomsCount` available units for the selected stay room/unit.
+  bool _isOvernightNightBooked(DateTime date, {int? staffIndex}) {
+    if (!_isOvernightBooking || _staffs.isEmpty) return false;
+    final room = _roomMapForHelper(staffIndex ?? _frontCardIndex);
+    final rem = StayAvailabilityHelper.remainingUnitsForNight(
+      room,
+      date,
+      _slotRows,
+      excludeBookingId: _holdingRecordId,
+    );
+    final need = staffIndex != null ? 1 : _stayRoomsCount.clamp(1, 20);
+    return rem < need;
   }
 
   /// Checks whether a booking starting at [timeStr] on [dateIndex] can fit
@@ -2303,9 +2302,20 @@ class _BookingsViewState extends State<BookingsView> {
                 if (found >= 0) initialIdx = found;
               }
               _frontCardIndex = initialIdx;
-              final maxG = int.tryParse(dbRooms[initialIdx]['max_guests'] ?? '') ?? 2;
-              final defaultPax = stayProf.isPetHotel ? 1 : (2 > maxG ? maxG : 2);
-              _paxCount = defaultPax.clamp(1, maxG > 0 ? maxG : 1);
+              final maxG = (int.tryParse(dbRooms[initialIdx]['max_guests'] ?? '') ?? 2).clamp(1, 50);
+              final availU = (int.tryParse(dbRooms[initialIdx]['units_count'] ?? '') ?? 1).clamp(1, 20);
+              final desiredRooms = (widget.initialRoomsCount ?? _stayRoomsCount).clamp(1, availU);
+              _stayRoomsCount = desiredRooms;
+              final cap = maxG * _stayRoomsCount;
+              final int desiredPax;
+              if (widget.initialPax != null && widget.initialPax! >= 1) {
+                desiredPax = widget.initialPax!.clamp(1, cap);
+              } else {
+                desiredPax = (stayProf.isPetHotel ? 1 : (2 > cap ? cap : 2)).clamp(1, cap);
+              }
+              _stayAdults = desiredPax;
+              _stayChildren = 0;
+              _paxCount = desiredPax;
             }
           }
         }
@@ -2498,8 +2508,17 @@ class _BookingsViewState extends State<BookingsView> {
     if (widget.initialNights != null && widget.initialNights! >= 1) {
       _nightsCount = widget.initialNights!.clamp(1, 30);
     }
+    if (widget.initialRoomsCount != null && widget.initialRoomsCount! >= 1) {
+      _stayRoomsCount = widget.initialRoomsCount!.clamp(1, 20);
+    }
     if (widget.initialPax != null && widget.initialPax! >= 1) {
-      _paxCount = widget.initialPax!.clamp(1, 30);
+      _paxCount = widget.initialPax!.clamp(1, 50);
+      _stayAdults = _paxCount;
+      _stayChildren = 0;
+    } else if (_bookingType == BookingType.petHotel) {
+      _stayAdults = 1;
+      _stayChildren = 0;
+      _paxCount = 1;
     }
     if (widget.initialDurationHours != null && widget.initialDurationHours! >= 1) {
       _facilityDurationHours = widget.initialDurationHours!.clamp(1, 4);
@@ -3321,12 +3340,7 @@ class _BookingsViewState extends State<BookingsView> {
     }
     bool isStayRoomAvail(int idx) {
       if (!_isOvernightBooking) return true;
-      final base = _selectedCalendarDate;
-      for (int d = 0; d < _nightsCount; d++) {
-        final night = DateTime(base.year, base.month, base.day + d);
-        if (_isOvernightNightBooked(night, staffIndex: idx)) return false;
-      }
-      return true;
+      return _remainingStayUnits(staffIndex: idx) >= 1;
     }
 
     final List<int> orderedIndices = List.generate(_staffs.length, (i) => i);
@@ -3369,12 +3383,22 @@ class _BookingsViewState extends State<BookingsView> {
                     final mp = int.tryParse(staff['max_players'] ?? '');
                     if (mp != null && mp > 0) _paxCount = mp;
                   } else if (_isOvernightBooking) {
-                    final mg = int.tryParse(staff['max_guests'] ?? '');
-                    if (mg != null && mg > 0 && _paxCount > mg) {
-                      _paxCount = _paxCount.clamp(1, mg);
+                    _incompleteStayStart = null;
+                    final rem = _remainingStayUnits(staffIndex: index);
+                    final maxU = rem > 0
+                        ? rem.clamp(1, 20)
+                        : (int.tryParse(staff['units_count'] ?? '1') ?? 1).clamp(1, 20);
+                    _stayRoomsCount = _stayRoomsCount.clamp(1, maxU);
+                    final mg = (int.tryParse(staff['max_guests'] ?? '2') ?? 2).clamp(1, 50);
+                    final cap = mg * _stayRoomsCount;
+                    if (_stayAdults + _stayChildren > cap) {
+                      _stayChildren = 0;
+                      _stayAdults = _stayAdults.clamp(1, cap);
                     }
+                    _paxCount = (_stayAdults + _stayChildren).clamp(1, cap);
                   }
-                  if (_selectedTimeIndex >= 0 &&
+                  if (!_isOvernightBooking &&
+                      _selectedTimeIndex >= 0 &&
                       _selectedTimeIndex < _times.length &&
                       !_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
                     _selectedTimeIndex = -1;
@@ -3853,6 +3877,38 @@ class _BookingsViewState extends State<BookingsView> {
     return raw;
   }
 
+  /// Re-fetches fresh `business_settings.operating_hours` (`rooms` & `stay_policies`)
+  /// and latest `get_booked_slots` right before Step 3 checkout/payment so stale
+  /// cache cannot allow double-booking or bypassing newly blocked dates.
+  Future<void> _refreshStayLiveAvailability() async {
+    if (!_isOvernightBooking || widget.shopId.length <= 20) return;
+    try {
+      final settings = await Supabase.instance.client
+          .from('business_settings')
+          .select('operating_hours')
+          .eq('business_id', widget.shopId)
+          .maybeSingle();
+      if (settings != null && settings['operating_hours'] is Map) {
+        final opHours = Map<String, dynamic>.from(settings['operating_hours'] as Map);
+        if (opHours['stay_policies'] is Map) {
+          _stayPoliciesRaw = Map<String, dynamic>.from(opHours['stay_policies'] as Map);
+        }
+        final rawRooms = opHours['rooms'];
+        if (rawRooms is List) {
+          for (final item in rawRooms) {
+            if (item is! Map) continue;
+            final m = Map<String, dynamic>.from(item);
+            final key = (m['id'] ?? m['name'] ?? '').toString();
+            if (key.isNotEmpty) _rawStayRooms[key] = m;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('[BookingsView] Live stay settings refresh warning: $e');
+    }
+    await _refreshBookedSlots();
+  }
+
   Future<Map<String, dynamic>> _insertBooking(Map<String, dynamic> payload) async {
     final db = Supabase.instance.client;
     Future<Map<String, dynamic>> run(Map<String, dynamic> p) async =>
@@ -3860,7 +3916,8 @@ class _BookingsViewState extends State<BookingsView> {
     try {
       return await run(payload);
     } on PostgrestException catch (e) {
-      if (payload.containsKey('total_price') && (e.message.contains('total_price') || e.code == 'PGRST204' || e.code == '42703')) {
+      if (payload.containsKey('total_price') &&
+          e.message.toLowerCase().contains('total_price')) {
         return await _insertBooking({...payload}..remove('total_price'));
       }
       if (payload.containsKey('staff_id') &&
@@ -3879,7 +3936,8 @@ class _BookingsViewState extends State<BookingsView> {
     try {
       return await run(payload);
     } on PostgrestException catch (e) {
-      if (payload.containsKey('total_price') && (e.message.contains('total_price') || e.code == 'PGRST204' || e.code == '42703')) {
+      if (payload.containsKey('total_price') &&
+          e.message.toLowerCase().contains('total_price')) {
         return await _updateBooking(id, {...payload}..remove('total_price'));
       }
       if (payload.containsKey('staff_id') &&
@@ -3922,6 +3980,14 @@ class _BookingsViewState extends State<BookingsView> {
           );
           return;
         }
+        if (_incompleteStayStart != null) {
+          showGlassToast(
+            context,
+            'stay_booking_extra.pick_checkout_required'.tr(),
+            isError: true,
+          );
+          return;
+        }
       } else if (_selectedTimeIndex == -1) {
         showGlassToast(context, "Sila pilih slot masa yang tersedia terlebih dahulu.", isError: true);
         return;
@@ -3934,16 +4000,37 @@ class _BookingsViewState extends State<BookingsView> {
       var user = db.auth.currentUser;
       if (user == null) {
         if (!mounted) return;
-        showGlassToast(context, "Sila log masuk untuk membuat tempahan.", isError: true);
+        showGlassToast(context, 'stay_booking_extra.sign_in_to_book'.tr(), isError: true);
         Navigator.pushNamed(context, '/login');
         return;
       }
 
-      await _refreshBookedSlots();
+      if (_isOvernightBooking) {
+        await _refreshStayLiveAvailability();
+      } else {
+        await _refreshBookedSlots();
+      }
       if (!mounted) return;
       if (_isOvernightBooking) {
-        if (!_isOvernightRangeAvailable()) {
-          showGlassToast(context, 'booking.stay_dates_full'.tr(), isError: true);
+        final remUnits = _remainingStayUnits();
+        if (remUnits < _stayRoomsCount) {
+          showGlassToast(
+            context,
+            remUnits > 0
+                ? 'stay_booking_extra.insufficient_units'.tr(args: ['$remUnits'])
+                : 'stay_hub.room_unavailable_dates'.tr(),
+            isError: true,
+          );
+          return;
+        }
+        final mg = (int.tryParse(staff['max_guests'] ?? '2') ?? 2).clamp(1, 50);
+        final maxCap = mg * _stayRoomsCount;
+        if (_paxCount > maxCap) {
+          showGlassToast(
+            context,
+            'stay_booking_extra.max_capacity_exceeded'.tr(args: ['$maxCap']),
+            isError: true,
+          );
           return;
         }
       } else if (!_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
@@ -3953,7 +4040,7 @@ class _BookingsViewState extends State<BookingsView> {
       }
 
       final String targetDate = _isOvernightBooking
-          ? "${_selectedCalendarDate.year}-${_selectedCalendarDate.month.toString().padLeft(2, '0')}-${_selectedCalendarDate.day.toString().padLeft(2, '0')}"
+          ? StayAvailabilityHelper.formatIsoDate(_selectedCalendarDate)
           : _dates[_selectedDateIndex]['fullDate']!.substring(0, 10);
       final String targetTime = _effectiveTargetTime;
       final String holdName = _customerNameCtrl.text.trim().isNotEmpty
@@ -3982,10 +4069,13 @@ class _BookingsViewState extends State<BookingsView> {
               if (_isOvernightBooking) 'room_name': staff["name"],
               if (_isOvernightBooking && selectionId != null) 'room_id': selectionId,
               if (_stayProfile != null) 'stay_kind': _stayProfile!.id,
+              if (_isOvernightBooking) 'check_in_date': targetDate,
               if (_isOvernightBooking) 'nights_count': _nightsCount,
+              if (_isOvernightBooking) 'rooms_count': _stayRoomsCount,
+              if (_isOvernightBooking) 'stay_adults': _stayAdults,
+              if (_isOvernightBooking) 'stay_children': _stayChildren,
               if (holdCheckOutDate != null)
-                'check_out_date':
-                    "${holdCheckOutDate.year}-${holdCheckOutDate.month.toString().padLeft(2, '0')}-${holdCheckOutDate.day.toString().padLeft(2, '0')}",
+                'check_out_date': StayAvailabilityHelper.formatIsoDate(holdCheckOutDate),
               if (staffUuid != null) 'staff_id': staffUuid,
               if (_isFacilityBooking) 'estimated_duration_mins': _totalTime,
               'phone': _customerPhoneCtrl.text.trim(),
@@ -4007,11 +4097,15 @@ class _BookingsViewState extends State<BookingsView> {
         showGlassToast(
           context,
           e.code == '23505'
-              ? 'booking.slot_taken_choose_another'.tr()
+              ? (_isOvernightBooking
+                  ? 'stay_hub.room_unavailable_dates'.tr()
+                  : 'booking.slot_taken_choose_another'.tr())
               : 'booking.slot_reserve_failed'.tr(),
           isError: true,
         );
-        if (e.code == '23505') setState(() => _selectedTimeIndex = -1);
+        if (e.code == '23505' && !_isOvernightBooking) {
+          setState(() => _selectedTimeIndex = -1);
+        }
         return;
       } catch (e) {
         debugPrint('[BookingsView] hold error: $e');
@@ -4028,10 +4122,23 @@ class _BookingsViewState extends State<BookingsView> {
       final bool isSpecific = staffUuid != null ||
           ((_isFacilityBooking || _isOvernightBooking) && selectionId != null);
       final bool lostRace;
-      if (isSpecific) {
-        final int roomUnits = (_isOvernightBooking && _hasDbRoomPricing)
-            ? (int.tryParse(staff['units_count'] ?? '1') ?? 1).clamp(1, 99)
-            : 1;
+      if (_isOvernightBooking) {
+        final roomMap = _roomMapForHelper(_frontCardIndex);
+        final earlierRows = _slotRows.where((b) {
+          if (b['id']?.toString() == _holdingRecordId) return false;
+          final theirs = DateTime.tryParse('${b['created_at']}');
+          if (theirs == null || myCreated == null) return true;
+          return !theirs.isAfter(myCreated);
+        }).toList();
+        final remAfterEarlier = StayAvailabilityHelper.remainingUnitsForRange(
+          roomMap,
+          _selectedCalendarDate,
+          _nightsCount.clamp(1, 30),
+          earlierRows,
+          excludeBookingId: _holdingRecordId,
+        );
+        lostRace = remAfterEarlier < _stayRoomsCount;
+      } else if (isSpecific) {
         final int earlierSpecificCount = _slotRows.where((b) {
           if (b['id']?.toString() == _holdingRecordId) return false;
           if (!_rowTakesSlot(b, targetDate, targetTime, true, selectionId ?? '', staff["name"] ?? '')) return false;
@@ -4039,7 +4146,7 @@ class _BookingsViewState extends State<BookingsView> {
           if (theirs == null || myCreated == null) return false;
           return theirs.isBefore(myCreated);
         }).length;
-        lostRace = earlierSpecificCount >= roomUnits;
+        lostRace = earlierSpecificCount >= 1;
       } else {
         final int specificStaffCount = _staffs
             .where((s) =>
@@ -4058,8 +4165,14 @@ class _BookingsViewState extends State<BookingsView> {
       if (lostRace) {
         await _releaseHold();
         if (!mounted) return;
-        showGlassToast(context, 'booking.slot_taken_choose_another'.tr(), isError: true);
-        setState(() => _selectedTimeIndex = -1);
+        showGlassToast(
+          context,
+          _isOvernightBooking
+              ? 'stay_hub.room_unavailable_dates'.tr()
+              : 'booking.slot_taken_choose_another'.tr(),
+          isError: true,
+        );
+        if (!_isOvernightBooking) setState(() => _selectedTimeIndex = -1);
         return;
       }
 
@@ -4094,6 +4207,35 @@ class _BookingsViewState extends State<BookingsView> {
     }
     final String finalNotes = _bookingNotesCtrl.text.trim();
 
+    // Fresh server availability & capacity check right before checkout/CHIP
+    if (_isOvernightBooking) {
+      await _refreshStayLiveAvailability();
+      if (!mounted) return;
+      final remUnits = _remainingStayUnits();
+      if (remUnits < _stayRoomsCount) {
+        showGlassToast(
+          context,
+          remUnits > 0
+              ? 'stay_booking_extra.insufficient_units'.tr(args: ['$remUnits'])
+              : 'stay_hub.room_unavailable_dates'.tr(),
+          isError: true,
+        );
+        setState(() => _currentStep = 0);
+        return;
+      }
+      final mg = (int.tryParse(staff['max_guests'] ?? '2') ?? 2).clamp(1, 50);
+      final maxCap = mg * _stayRoomsCount;
+      if (_paxCount > maxCap) {
+        showGlassToast(
+          context,
+          'stay_booking_extra.max_capacity_exceeded'.tr(args: ['$maxCap']),
+          isError: true,
+        );
+        setState(() => _currentStep = 0);
+        return;
+      }
+    }
+
     // Simpan nama & telefon untuk kemudahan tempahan seterusnya
     UserData.userName.value = finalCustomerName;
     UserData.userPhone.value = finalCustomerPhone;
@@ -4102,7 +4244,7 @@ class _BookingsViewState extends State<BookingsView> {
     final String shortBookingId = NgamRef.booking();
 
     final String targetDate = _isOvernightBooking
-        ? "${_selectedCalendarDate.year}-${_selectedCalendarDate.month.toString().padLeft(2, '0')}-${_selectedCalendarDate.day.toString().padLeft(2, '0')}"
+        ? StayAvailabilityHelper.formatIsoDate(_selectedCalendarDate)
         : _dates[_selectedDateIndex]['fullDate']!.substring(0, 10);
     final String targetTime = _effectiveTargetTime;
     final String combinedServiceTitle = _fullServiceSummary;
@@ -4142,6 +4284,20 @@ class _BookingsViewState extends State<BookingsView> {
     String transactionRef = '';
 
     final DateTime? checkOutDate = _isOvernightBooking ? _checkOutDate : null;
+    final double resolvedDeposit = _isOvernightBooking ? _resolvedStaySecurityDeposit : 0.0;
+    final List<String> stayReqLabels = _isOvernightBooking
+        ? _staySpecialRequests.map((k) => 'stay_booking_extra.$k'.tr()).toList()
+        : const <String>[];
+    final List<Map<String, dynamic>> assignedStayUnits = _isOvernightBooking && _staffs.isNotEmpty
+        ? StayAvailabilityHelper.selectAvailablePhysicalUnits(
+            _roomMapForHelper(_frontCardIndex),
+            _selectedCalendarDate,
+            _nightsCount.clamp(1, 30),
+            _stayRoomsCount,
+            _slotRows,
+            excludeBookingId: _holdingRecordId,
+          )
+        : const <Map<String, dynamic>>[];
 
     final String paxNoteText = _bookingType == BookingType.petHotel
         ? 'booking.pets_unit'.tr(args: ['$_paxCount'])
@@ -4153,6 +4309,21 @@ class _BookingsViewState extends State<BookingsView> {
         : null;
     final String? facilityTimeRange =
         facilityEndTime != null ? '$targetTime – $facilityEndTime' : null;
+
+    final List<String> noteParts = [
+      if (_bookingType == BookingType.dining || _isOvernightBooking || _bookingType == BookingType.facility)
+        paxNoteText,
+      if (_isOvernightBooking) 'booking.nights_unit'.tr(args: ['$_nightsCount']),
+      if (_isOvernightBooking && _stayRoomsCount > 1)
+        'stay_booking_extra.rooms_count_badge'.tr(args: ['$_stayRoomsCount']),
+      if (_isOvernightBooking && _stayEta.isNotEmpty)
+        '${'stay_booking_extra.eta_label'.tr()}: $_stayEta',
+      if (stayReqLabels.isNotEmpty) stayReqLabels.join(', '),
+      if (_isFacilityBooking && facilityTimeRange != null)
+        '$facilityTimeRange (${'booking.hours_unit'.tr(args: ['$_facilityDurationHours'])})',
+      if (_industryDetailCtrl.text.trim().isNotEmpty) _industryDetailCtrl.text.trim(),
+      if (combinedNotes.isNotEmpty) combinedNotes,
+    ];
 
     Map<String, dynamic> buildMetadataPayload(String currentPayStatus, String currentRef, {String? overrideMethodName, String? overrideMethodType}) => {
       'short_ref': shortBookingId,
@@ -4166,29 +4337,25 @@ class _BookingsViewState extends State<BookingsView> {
       if (_isFacilityBooking && selectionId != null) 'court_id': selectionId,
       if (_isOvernightBooking) 'room_name': staff["name"],
       if (_isOvernightBooking && selectionId != null) 'room_id': selectionId,
-      if (_isOvernightBooking && (staff['unit_list_json'] ?? '').isNotEmpty) ...() {
-        try {
-          final decoded = jsonDecode(staff['unit_list_json']!);
-          if (decoded is List && decoded.isNotEmpty) {
-            final picked = decoded
-                .whereType<Map>()
-                .take(_stayRoomsCount)
-                .map((u) => Map<String, dynamic>.from(u))
-                .toList();
-            final roomNos = picked
-                .map((u) => (u['unit_no'] ?? '').toString().trim())
-                .where((s) => s.isNotEmpty)
-                .toList();
-            return <String, dynamic>{
-              'assigned_units': picked,
-              if (roomNos.isNotEmpty) 'checkin_room_no': roomNos.join(', '),
-            };
-          }
-        } catch (_) {}
-        return const <String, dynamic>{};
+      if (_isOvernightBooking && assignedStayUnits.isNotEmpty) ...() {
+        final safeUnits = assignedStayUnits.map((u) {
+          final copy = Map<String, dynamic>.from(u);
+          copy.remove('access_code');
+          copy.remove('lockbox_code');
+          copy.remove('wifi_password');
+          return copy;
+        }).toList();
+        final roomNos = safeUnits
+            .map((u) => (u['unit_no'] ?? '').toString().trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+        return <String, dynamic>{
+          'assigned_units': safeUnits,
+          if (roomNos.isNotEmpty) 'checkin_room_no': roomNos.join(', '),
+        };
       }(),
-      if (_isOvernightBooking && (staff['security_deposit'] ?? '').isNotEmpty)
-        'security_deposit': staff['security_deposit'],
+      if (_isOvernightBooking && resolvedDeposit > 0)
+        'security_deposit': _fmtMoney(resolvedDeposit),
       if (_stayProfile != null) 'stay_kind': _stayProfile!.id,
       if (staffId != null) 'staff_id': staffId,
       if (serviceId != null && serviceId.isNotEmpty) 'service_id': serviceId,
@@ -4202,6 +4369,8 @@ class _BookingsViewState extends State<BookingsView> {
       'payment_status': currentPayStatus,
       if (currentRef.isNotEmpty) 'transaction_ref': currentRef,
       'total_price': "RM$_totalPriceLabel",
+      if (_selectedVoucher != null && (_selectedVoucher!['id']?.toString().isNotEmpty == true))
+        'voucher_id': _selectedVoucher!['id'].toString(),
       if (_selectedVoucher != null) 'voucher_code': _selectedVoucher!['code'],
       if (_voucherDiscount > 0) 'discount_amount': _voucherDiscount,
       if (_voucherDiscount > 0) 'original_subtotal': "RM${_fmtMoney(_subtotal)}",
@@ -4210,36 +4379,30 @@ class _BookingsViewState extends State<BookingsView> {
       'category': widget.category,
       'booking_type': _bookingType.name,
       'pax': _paxCount,
+      if (_isOvernightBooking) 'check_in_date': targetDate,
       if (_isOvernightBooking) 'nights_count': _nightsCount,
       if (_isOvernightBooking) 'rooms_count': _stayRoomsCount,
+      if (_isOvernightBooking) 'stay_adults': _stayAdults,
+      if (_isOvernightBooking) 'stay_children': _stayChildren,
+      if (_isOvernightBooking && _stayEta.isNotEmpty) 'stay_eta': _stayEta,
+      if (_isOvernightBooking && _staySpecialRequests.isNotEmpty)
+        'stay_special_requests': _staySpecialRequests.toList(),
       if (checkOutDate != null)
-        'check_out_date':
-            "${checkOutDate.year}-${checkOutDate.month.toString().padLeft(2, '0')}-${checkOutDate.day.toString().padLeft(2, '0')}",
+        'check_out_date': StayAvailabilityHelper.formatIsoDate(checkOutDate),
       if (_industryDetailCtrl.text.trim().isNotEmpty) 'industry_detail': _industryDetailCtrl.text.trim(),
       'has_allergies_or_notes': _hasAllergies,
-      'notes': [
-        if (_bookingType == BookingType.dining || _isOvernightBooking || _bookingType == BookingType.facility)
-          paxNoteText,
-        if (_isOvernightBooking) 'booking.nights_unit'.tr(args: ['$_nightsCount']),
-        if (_isFacilityBooking && facilityTimeRange != null)
-          '$facilityTimeRange (${'booking.hours_unit'.tr(args: ['$_facilityDurationHours'])})',
-        if (_industryDetailCtrl.text.trim().isNotEmpty) _industryDetailCtrl.text.trim(),
-        if (combinedNotes.isNotEmpty) combinedNotes,
-      ].join(' • ').isNotEmpty
-          ? [
-              if (_bookingType == BookingType.dining || _isOvernightBooking || _bookingType == BookingType.facility)
-                paxNoteText,
-              if (_isOvernightBooking) 'booking.nights_unit'.tr(args: ['$_nightsCount']),
-              if (_isFacilityBooking && facilityTimeRange != null)
-                '$facilityTimeRange (${'booking.hours_unit'.tr(args: ['$_facilityDurationHours'])})',
-              if (_industryDetailCtrl.text.trim().isNotEmpty) _industryDetailCtrl.text.trim(),
-              if (combinedNotes.isNotEmpty) combinedNotes,
-            ].join(' • ')
+      'notes': noteParts.isNotEmpty
+          ? noteParts.join(' • ')
           : 'Tempahan melalui Aplikasi Ngam',
     };
 
     String resolvedPayMethodName = chosenPaymentName;
     String resolvedPayMethodType = chosenPaymentType;
+    bool confirmedByWebhook = false;
+
+    final String formattedDateSummary = _isOvernightBooking
+        ? '${_fmtDayShortDate(_selectedCalendarDate)} → ${_fmtDayShortDate(_checkOutDate)}'
+        : "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}";
 
     // Jika pembayaran dalam talian (DuitNow QR atau FPX / Kad), kemas kini rekod 'holding' dahulu
     // dengan harga sebenar, short_ref & payment_expires_at (10 minit) supaya pelayan CHIP boleh
@@ -4270,10 +4433,16 @@ class _BookingsViewState extends State<BookingsView> {
           debugPrint('[BookingsView] pre-payment hold update warning: ${e.code} ${e.message}');
           if (e.code == '23505') {
             if (!mounted) return;
-            showGlassToast(context, 'booking.slot_taken_choose_another'.tr(), isError: true);
+            showGlassToast(
+              context,
+              _isOvernightBooking
+                  ? 'stay_hub.room_unavailable_dates'.tr()
+                  : 'booking.slot_taken_choose_another'.tr(),
+              isError: true,
+            );
             setState(() {
               _currentStep = 0;
-              _selectedTimeIndex = -1;
+              if (!_isOvernightBooking) _selectedTimeIndex = -1;
             });
             return;
           }
@@ -4300,10 +4469,16 @@ class _BookingsViewState extends State<BookingsView> {
           debugPrint('[BookingsView] pre-payment hold insert warning: ${e.code} ${e.message}');
           if (e.code == '23505') {
             if (!mounted) return;
-            showGlassToast(context, 'booking.slot_taken_choose_another'.tr(), isError: true);
+            showGlassToast(
+              context,
+              _isOvernightBooking
+                  ? 'stay_hub.room_unavailable_dates'.tr()
+                  : 'booking.slot_taken_choose_another'.tr(),
+              isError: true,
+            );
             setState(() {
               _currentStep = 0;
-              _selectedTimeIndex = -1;
+              if (!_isOvernightBooking) _selectedTimeIndex = -1;
             });
             return;
           }
@@ -4342,39 +4517,36 @@ class _BookingsViewState extends State<BookingsView> {
         },
       );
 
-      if (!paid) {
-        // Re-check DB in case CHIP webhook confirmed payment right as the modal was closed
-        bool alreadyPaid = false;
-        final checkHoldId = _holdingRecordId;
-        try {
-          Map<String, dynamic>? row;
-          if (checkHoldId != null && !checkHoldId.startsWith('local_')) {
-            row = await db
-                .from('bookings')
-                .select('status, booking_metadata')
-                .eq('id', checkHoldId)
-                .maybeSingle();
-          } else {
-            row = await db
-                .from('bookings')
-                .select('status, booking_metadata')
-                .eq('booking_metadata->>short_ref', shortBookingId)
-                .maybeSingle();
-          }
-          final meta = row?['booking_metadata'];
-          final dbPayStatus = (meta is Map ? meta['payment_status'] : null)?.toString().toLowerCase() ?? '';
-          if (dbPayStatus == 'paid') {
-            alreadyPaid = true;
-            final dbRef = (meta is Map ? (meta['transaction_ref'] ?? meta['chip_purchase_id']) : null)?.toString() ?? '';
-            if (dbRef.isNotEmpty) transactionRef = dbRef;
-          }
-        } catch (_) {}
+      // Re-check DB for webhook confirmation (both when paid==true and when modal dismissed)
+      final checkHoldId = _holdingRecordId;
+      try {
+        Map<String, dynamic>? row;
+        if (checkHoldId != null && !checkHoldId.startsWith('local_')) {
+          row = await db
+              .from('bookings')
+              .select('id, status, booking_metadata')
+              .eq('id', checkHoldId)
+              .maybeSingle();
+        } else {
+          row = await db
+              .from('bookings')
+              .select('id, status, booking_metadata')
+              .eq('booking_metadata->>short_ref', shortBookingId)
+              .maybeSingle();
+        }
+        final meta = row?['booking_metadata'];
+        final dbPayStatus = (meta is Map ? meta['payment_status'] : null)?.toString().toLowerCase() ?? '';
+        if (dbPayStatus == 'paid') {
+          confirmedByWebhook = true;
+          if (row?['id'] != null) _holdingRecordId = row!['id'].toString();
+          final dbRef = (meta is Map ? (meta['transaction_ref'] ?? meta['chip_purchase_id']) : null)?.toString() ?? '';
+          if (dbRef.isNotEmpty) transactionRef = dbRef;
+        }
+      } catch (_) {}
 
-        if (!alreadyPaid) {
+      if (!paid) {
+        if (!confirmedByWebhook) {
           if (CustomerPaymentModal.lastExitWasPending) {
-            // Kekalkan tempahan dalam DB (status 'holding', payment_status 'pending') dan terus
-            // bawa pelanggan ke skrin Tiket Tempahan (serta muncul dalam Tempahan & Pesanan)
-            // supaya dispose() TIDAK memadamkan tempahan yang sedang menunggu pembayaran!
             final String? persistedHoldId = _holdingRecordId;
             _isSubmitted = true;
             _holdingRecordId = null;
@@ -4389,8 +4561,7 @@ class _BookingsViewState extends State<BookingsView> {
                   category: combinedServiceTitle,
                   shopImage: widget.shopImage,
                   providerName: staff["name"] ?? '',
-                  date:
-                      "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}",
+                  date: formattedDateSummary,
                   time: targetTime,
                   totalPrice: "RM$_totalPriceLabel",
                   bookingId: shortBookingId,
@@ -4434,93 +4605,114 @@ class _BookingsViewState extends State<BookingsView> {
     String? savedId;
     final String? oldHold = _holdingRecordId;
 
-    // 1) Promote our hold → pending (works when RLS allows holding→pending)
-    if (oldHold != null && !oldHold.startsWith('local_')) {
-      try {
-        final rows = await _updateBooking(oldHold, {
-          'customer_name': finalCustomerName,
-          'service_name': combinedServiceTitle,
-          'booking_date': targetDate,
-          'booking_time': targetTime,
-          'pax': _paxCount,
-          'status': 'pending',
-          'total_price': _totalPrice,
-          if (staffId != null) 'staff_id': staffId,
-          'booking_metadata': metadataPayload,
-        });
-        if (rows.isNotEmpty) savedId = oldHold;
-      } catch (e) {
-        debugPrint('[BookingsView] promote hold failed: $e');
-      }
-    }
-
-    // 2) Fallback: release the hold and insert a fresh pending booking
-    if (savedId == null) {
-      await _releaseHold();
-      try {
-        final inserted = await _insertBooking({
-          'business_id': widget.shopId,
-          'customer_id': currentUser.id,
-          'customer_name': finalCustomerName,
-          'service_name': combinedServiceTitle,
-          'booking_date': targetDate,
-          'booking_time': targetTime,
-          'status': 'pending',
-          'pax': _paxCount,
-          'total_price': _totalPrice,
-          if (staffId != null) 'staff_id': staffId,
-          'booking_metadata': metadataPayload,
-        });
-        savedId = inserted['id'].toString();
-      } on PostgrestException catch (e) {
-        debugPrint('[BookingsView] insert pending failed: ${e.code} ${e.message}');
-        if (!mounted) return;
-        showGlassToast(
-          context,
-          e.code == '23505'
-              ? "Slot masa ini baru sahaja diambil. Sila pilih masa lain."
-              : "Tempahan gagal dihantar. Sila cuba lagi.",
-          isError: true,
-        );
-        if (e.code == '23505') {
-          setState(() {
-            _currentStep = 0;
-            _selectedTimeIndex = -1;
+    if (confirmedByWebhook && oldHold != null && !oldHold.startsWith('local_')) {
+      // Server webhook already verified & promoted the booking atomically — never overwrite or duplicate it!
+      savedId = oldHold;
+    } else {
+      // 1) Promote our hold → pending (works when RLS allows holding→pending for pay-at-counter)
+      if (oldHold != null && !oldHold.startsWith('local_')) {
+        try {
+          final rows = await _updateBooking(oldHold, {
+            'customer_name': finalCustomerName,
+            'service_name': combinedServiceTitle,
+            'booking_date': targetDate,
+            'booking_time': targetTime,
+            'pax': _paxCount,
+            'status': 'pending',
+            'total_price': _totalPrice,
+            if (staffId != null) 'staff_id': staffId,
+            'booking_metadata': metadataPayload,
           });
+          if (rows.isNotEmpty) savedId = oldHold;
+        } catch (e) {
+          debugPrint('[BookingsView] promote hold failed: $e');
         }
-        return;
-      } catch (e) {
-        debugPrint('[BookingsView] insert pending error: $e');
-        if (!mounted) return;
-        showGlassToast(context, "Tempahan gagal dihantar. Semak internet & cuba lagi.", isError: true);
-        return;
+      }
+
+      // 2) Fallback: release the hold and insert a fresh pending booking (cash/counter only)
+      if (savedId == null) {
+        if (paymentStatus == 'paid' && oldHold != null && !oldHold.startsWith('local_')) {
+          // Online payment completed on gateway; keep hold row intact while webhook finalizes
+          savedId = oldHold;
+        } else {
+          await _releaseHold();
+          try {
+            final inserted = await _insertBooking({
+              'business_id': widget.shopId,
+              'customer_id': currentUser.id,
+              'customer_name': finalCustomerName,
+              'service_name': combinedServiceTitle,
+              'booking_date': targetDate,
+              'booking_time': targetTime,
+              'status': 'pending',
+              'pax': _paxCount,
+              'total_price': _totalPrice,
+              if (staffId != null) 'staff_id': staffId,
+              'booking_metadata': metadataPayload,
+            });
+            savedId = inserted['id'].toString();
+          } on PostgrestException catch (e) {
+            debugPrint('[BookingsView] insert pending failed: ${e.code} ${e.message}');
+            if (!mounted) return;
+            showGlassToast(
+              context,
+              e.code == '23505'
+                  ? (_isOvernightBooking
+                      ? 'stay_hub.room_unavailable_dates'.tr()
+                      : 'booking.slot_taken_choose_another'.tr())
+                  : 'booking.slot_reserve_failed'.tr(),
+              isError: true,
+            );
+            if (e.code == '23505') {
+              setState(() {
+                _currentStep = 0;
+                if (!_isOvernightBooking) _selectedTimeIndex = -1;
+              });
+            }
+            return;
+          } catch (e) {
+            debugPrint('[BookingsView] insert pending error: $e');
+            if (!mounted) return;
+            showGlassToast(context, 'booking.slot_reserve_network_error'.tr(), isError: true);
+            return;
+          }
+        }
       }
     }
 
     _holdingRecordId = savedId;
 
     // Rekod penebusan baucar supaya tidak boleh diguna semula melebihi kuota
+    // (Jika disahkan melalui CHIP webhook, pelayan sudah merekod voucher_usages secara atomik)
     if (_selectedVoucher != null && _voucherDiscount > 0) {
-      await VoucherService.recordVoucherRedemption(
-        voucher: _selectedVoucher!,
-        discountAmount: _voucherDiscount,
-        orderSubtotal: _subtotal,
-        businessId: widget.shopId,
-        orderId: savedId,
-        customerPhone: finalCustomerPhone,
-      );
+      if (confirmedByWebhook) {
+        final perUser = (_selectedVoucher!['usage_limit_per_user'] as num?)?.toInt() ?? 1;
+        final code = (_selectedVoucher!['code'] ?? '').toString().toUpperCase();
+        if (perUser <= 1 && code.isNotEmpty) {
+          await VoucherService.removeSavedVoucher(code);
+        }
+      } else {
+        await VoucherService.recordVoucherRedemption(
+          voucher: _selectedVoucher!,
+          discountAmount: _voucherDiscount,
+          orderSubtotal: _subtotal,
+          businessId: widget.shopId,
+          bookingId: savedId,
+          customerPhone: finalCustomerPhone,
+        );
+      }
     }
 
-    final dateStr = "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}";
-    final timeStr = _times[_selectedTimeIndex];
+    final dateStr = formattedDateSummary;
+    final timeStr = targetTime;
 
     await _clearDraftProgress();
 
     LocalNotificationService.showBookingConfirmed(
-      shopName: widget.shopName,
+      shopName: _resolvedShopName,
       category: combinedServiceTitle,
       shopImage: widget.shopImage,
-      providerName: staff["name"]!,
+      providerName: staff["name"] ?? '',
       date: dateStr,
       time: timeStr,
       totalPrice: "RM$_totalPriceLabel",
@@ -4703,9 +4895,11 @@ class _BookingsViewState extends State<BookingsView> {
               final double wkday = double.tryParse(r?['night_rate'] ?? '') ?? 0.0;
               final double wkend = double.tryParse(r?['weekend_rate'] ?? '') ?? 0.0;
               final int maxGuestsPerUnit =
-                  (int.tryParse(r?['max_guests'] ?? '2') ?? 2).clamp(1, 30);
-              final int maxUnits =
+                  (int.tryParse(r?['max_guests'] ?? '2') ?? 2).clamp(1, 50);
+              final int liveRem = _remainingStayUnits();
+              final int cfgUnits =
                   (int.tryParse(r?['units_count'] ?? '1') ?? 1).clamp(1, 20);
+              final int maxUnits = (liveRem > 0 ? liveRem : cfgUnits).clamp(1, 20);
 
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -4735,9 +4929,18 @@ class _BookingsViewState extends State<BookingsView> {
                         _displayedMonth =
                             DateTime(result.checkIn.year, result.checkIn.month, 1);
                         _nightsCount = result.nights;
-                        final targetString = _selectedCalendarDate
-                            .toIso8601String()
-                            .substring(0, 10);
+                        final newRem = _remainingStayUnits();
+                        final effMaxU = (newRem > 0 ? newRem : cfgUnits).clamp(1, 20);
+                        if (_stayRoomsCount > effMaxU) {
+                          _stayRoomsCount = effMaxU;
+                          final cap = maxGuestsPerUnit * _stayRoomsCount;
+                          if (_stayAdults + _stayChildren > cap) {
+                            _stayChildren = 0;
+                            _stayAdults = _stayAdults.clamp(1, cap);
+                            _paxCount = _stayAdults;
+                          }
+                        }
+                        final targetString = StayAvailabilityHelper.formatIsoDate(_selectedCalendarDate);
                         _selectedDateIndex = _dates.indexWhere(
                           (d) => d['fullDate']!.substring(0, 10) == targetString,
                         );
@@ -6211,6 +6414,13 @@ class _BookingsViewState extends State<BookingsView> {
                 ),
                 const SizedBox(height: 10),
                 _buildSummaryRow(
+                  'stay_booking_extra.rooms_label'.tr(),
+                  'stay_booking_extra.rooms_count_badge'.tr(args: ['$_stayRoomsCount']),
+                  HugeIcons.strokeRoundedBedDouble,
+                  isDark,
+                ),
+                const SizedBox(height: 10),
+                _buildSummaryRow(
                   _bookingType == BookingType.petHotel
                       ? 'booking.stay_pets_summary_label'.tr()
                       : 'booking.stay_guests_summary_label'.tr(),
@@ -6219,6 +6429,15 @@ class _BookingsViewState extends State<BookingsView> {
                   HugeIcons.strokeRoundedUserGroup,
                   isDark,
                 ),
+                if (_resolvedStaySecurityDeposit > 0) ...[
+                  const SizedBox(height: 10),
+                  _buildSummaryRow(
+                    'stay_booking_extra.security_deposit_checkout'.tr(),
+                    'RM${_fmtMoney(_resolvedStaySecurityDeposit)} • ${'stay_booking_extra.security_deposit_pay_property'.tr()}',
+                    HugeIcons.strokeRoundedShield01,
+                    isDark,
+                  ),
+                ],
               ] else ...[
                 _buildSummaryRow(
                   "booking.date_label".tr(),
@@ -7346,37 +7565,57 @@ class _BookingsViewState extends State<BookingsView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-          _buildStayCounterRow(
-            isDark: isDark,
-            label: 'stay_booking_extra.adults'.tr(),
-            value: _stayAdults,
-            canDec: _stayAdults > 1,
-            canInc: totalGuests < maxTotalGuests,
-            onDec: () => setState(() {
-              _stayAdults--;
-              _paxCount = _stayAdults + _stayChildren;
-            }),
-            onInc: () => setState(() {
-              _stayAdults++;
-              _paxCount = _stayAdults + _stayChildren;
-            }),
-          ),
-          const SizedBox(height: 8),
-          _buildStayCounterRow(
-            isDark: isDark,
-            label: 'stay_booking_extra.children'.tr(),
-            value: _stayChildren,
-            canDec: _stayChildren > 0,
-            canInc: totalGuests < maxTotalGuests,
-            onDec: () => setState(() {
-              _stayChildren--;
-              _paxCount = _stayAdults + _stayChildren;
-            }),
-            onInc: () => setState(() {
-              _stayChildren++;
-              _paxCount = _stayAdults + _stayChildren;
-            }),
-          ),
+          if (_bookingType == BookingType.petHotel) ...[
+            _buildStayCounterRow(
+              isDark: isDark,
+              label: 'booking.stay_pets_summary_label'.tr(),
+              value: _stayAdults.clamp(1, maxTotalGuests),
+              canDec: _stayAdults > 1,
+              canInc: _stayAdults < maxTotalGuests,
+              onDec: () => setState(() {
+                _stayAdults--;
+                _stayChildren = 0;
+                _paxCount = _stayAdults;
+              }),
+              onInc: () => setState(() {
+                _stayAdults++;
+                _stayChildren = 0;
+                _paxCount = _stayAdults;
+              }),
+            ),
+          ] else ...[
+            _buildStayCounterRow(
+              isDark: isDark,
+              label: 'stay_booking_extra.adults'.tr(),
+              value: _stayAdults,
+              canDec: _stayAdults > 1,
+              canInc: totalGuests < maxTotalGuests,
+              onDec: () => setState(() {
+                _stayAdults--;
+                _paxCount = _stayAdults + _stayChildren;
+              }),
+              onInc: () => setState(() {
+                _stayAdults++;
+                _paxCount = _stayAdults + _stayChildren;
+              }),
+            ),
+            const SizedBox(height: 8),
+            _buildStayCounterRow(
+              isDark: isDark,
+              label: 'stay_booking_extra.children'.tr(),
+              value: _stayChildren,
+              canDec: _stayChildren > 0,
+              canInc: totalGuests < maxTotalGuests,
+              onDec: () => setState(() {
+                _stayChildren--;
+                _paxCount = _stayAdults + _stayChildren;
+              }),
+              onInc: () => setState(() {
+                _stayChildren++;
+                _paxCount = _stayAdults + _stayChildren;
+              }),
+            ),
+          ],
           if (maxUnits > 1) ...[
             const SizedBox(height: 8),
             _buildStayCounterRow(
@@ -7385,18 +7624,24 @@ class _BookingsViewState extends State<BookingsView> {
               value: safeRooms,
               canDec: safeRooms > 1,
               canInc: safeRooms < maxUnits,
-              onDec: () => setState(() {
-                _stayRoomsCount = (safeRooms - 1).clamp(1, maxUnits);
-                final cap = maxGuestsPerUnit * _stayRoomsCount;
-                if (_stayAdults + _stayChildren > cap) {
-                  _stayChildren = 0;
-                  _stayAdults = _stayAdults.clamp(1, cap);
-                  _paxCount = _stayAdults;
-                }
-              }),
-              onInc: () => setState(() {
-                _stayRoomsCount = (safeRooms + 1).clamp(1, maxUnits);
-              }),
+              onDec: () {
+                setState(() {
+                  _stayRoomsCount = (safeRooms - 1).clamp(1, maxUnits);
+                  final cap = maxGuestsPerUnit * _stayRoomsCount;
+                  if (_stayAdults + _stayChildren > cap) {
+                    _stayChildren = 0;
+                    _stayAdults = _stayAdults.clamp(1, cap);
+                    _paxCount = _stayAdults;
+                  }
+                });
+                _refreshBookingVoucher();
+              },
+              onInc: () {
+                setState(() {
+                  _stayRoomsCount = (safeRooms + 1).clamp(1, maxUnits);
+                });
+                _refreshBookingVoucher();
+              },
             ),
           ],
         ],

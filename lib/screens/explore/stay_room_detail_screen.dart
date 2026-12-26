@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/ngam_network_image.dart';
@@ -18,6 +19,11 @@ class StayRoomDetailScreen extends StatelessWidget {
   final List<Map<String, dynamic>> propertyGallery;
   final Map<String, dynamic>? stayPolicies;
   final bool hideBookingBar;
+  final DateTime? checkIn;
+  final int? nights;
+  final int? guests;
+  final int? roomsCount;
+  final int? remainingUnits;
 
   const StayRoomDetailScreen({
     super.key,
@@ -28,6 +34,11 @@ class StayRoomDetailScreen extends StatelessWidget {
     this.propertyGallery = const [],
     this.stayPolicies,
     this.hideBookingBar = false,
+    this.checkIn,
+    this.nights,
+    this.guests,
+    this.roomsCount,
+    this.remainingUnits,
   });
 
   String _fmtMoney(double v) =>
@@ -95,12 +106,36 @@ class StayRoomDetailScreen extends StatelessWidget {
     final String unitMode = (room['unit_mode'] ?? 'room').toString();
     final double nightRate = (room['night_rate'] as num?)?.toDouble() ?? 0.0;
     final double weekendRate = (room['weekend_rate'] as num?)?.toDouble() ?? 0.0;
-    final int maxGuests = (room['max_guests'] as num?)?.toInt() ?? 2;
+    final int maxGuests = (room['max_guests'] as num?)?.toInt() ?? (hideBookingBar ? 0 : 2);
     final int bedrooms = (room['bedrooms'] as num?)?.toInt() ?? 0;
     final int bathrooms = (room['bathrooms'] as num?)?.toInt() ?? 0;
-    final int unitsCount = (room['units_count'] as num?)?.toInt() ?? 1;
-    final String checkIn = (room['check_in_time'] ?? '15:00').toString().trim();
-    final String checkOut = (room['check_out_time'] ?? '12:00').toString().trim();
+    final int effectiveUnits = StayAvailabilityHelper.effectiveUnitsCount(room);
+    final int? displayedUnits =
+        hideBookingBar ? null : (remainingUnits ?? effectiveUnits);
+    final String checkInTime = (room['check_in_time'] ?? '15:00').toString().trim();
+    final String checkOutTime = (room['check_out_time'] ?? '12:00').toString().trim();
+    final int safeNights = (nights ?? 1).clamp(1, 30);
+    final int safeRooms = (roomsCount ?? 1).clamp(1, 20);
+    final bool hasDateContext = !hideBookingBar && checkIn != null;
+    final double stayTotal = (hasDateContext && nightRate > 0)
+        ? StayAvailabilityHelper.calculateStayTotal(
+            room,
+            checkIn!,
+            safeNights,
+            roomsCount: safeRooms,
+          )
+        : 0.0;
+    final double displayNightRate = (hasDateContext && safeNights == 1 && nightRate > 0)
+        ? StayAvailabilityHelper.calculateStayTotal(
+            room,
+            checkIn!,
+            1,
+            roomsCount: 1,
+          )
+        : nightRate;
+    final double resolvedDeposit =
+        StayAvailabilityHelper.resolveSecurityDeposit(room, stayPolicies);
+    final String localeStr = context.locale.toString();
     final String roomImg = (room['image_url'] ?? '').toString().trim();
     final List<String> heroImages = [
       if (roomImg.isNotEmpty) roomImg,
@@ -113,6 +148,52 @@ class StayRoomDetailScreen extends StatelessWidget {
         ? (room['amenities'] as List).map((e) => e.toString()).toList()
         : const [];
     final modeIcon = stayProfile.unitModeIcon(unitMode);
+
+    final List<Widget> specCards = [];
+    if (maxGuests > 0) {
+      specCards.add(
+        Expanded(
+          child: _specCard(
+            icon: HugeIcons.strokeRoundedUserGroup,
+            value: stayProfile.storeCapacityPillKey.tr(args: ['$maxGuests']),
+            tint: accent,
+            surface: surface,
+            textPrimary: textPrimary,
+            isDark: isDark,
+          ),
+        ),
+      );
+    }
+    if (stayProfile.showBedroomsAndBathrooms && unitMode == 'whole_unit' && bedrooms > 0) {
+      if (specCards.isNotEmpty) specCards.add(const SizedBox(width: 10));
+      specCards.add(
+        Expanded(
+          child: _specCard(
+            icon: HugeIcons.strokeRoundedBedDouble,
+            value: 'store.stay_bedrooms_pill'.tr(args: ['$bedrooms']),
+            tint: const Color(0xFF38BDF8),
+            surface: surface,
+            textPrimary: textPrimary,
+            isDark: isDark,
+          ),
+        ),
+      );
+    }
+    if (stayProfile.showBedroomsAndBathrooms && bathrooms > 0) {
+      if (specCards.isNotEmpty) specCards.add(const SizedBox(width: 10));
+      specCards.add(
+        Expanded(
+          child: _specCard(
+            icon: HugeIcons.strokeRoundedDroplet,
+            value: 'store.stay_bathrooms_pill'.tr(args: ['$bathrooms']),
+            tint: const Color(0xFF2DD4BF),
+            surface: surface,
+            textPrimary: textPrimary,
+            isDark: isDark,
+          ),
+        ),
+      );
+    }
 
     return Scaffold(
       backgroundColor: bg,
@@ -139,7 +220,7 @@ class StayRoomDetailScreen extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 6, 20, 128),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
-                    // Room label (left) & Units count (right) above room title
+                    // Room label (left) & live availability / units count (right) above room title
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -149,12 +230,26 @@ class StayRoomDetailScreen extends StatelessWidget {
                           label: stayProfile.unitModeTagKey(unitMode).tr(),
                           borderColor: accent.withValues(alpha: 0.4),
                         ),
-                        if (unitsCount > 0)
-                          _frostedHeroPill(
-                            dotColor: const Color(0xFF10B981),
-                            label: stayProfile.storeUnitsAvailPillKey.tr(args: ['$unitsCount']),
-                            borderColor: const Color(0xFF10B981).withValues(alpha: 0.4),
-                          ),
+                        if (displayedUnits != null)
+                          if (displayedUnits <= 0)
+                            _frostedHeroPill(
+                              dotColor: const Color(0xFFEF4444),
+                              label: 'stay_hub.booked_out_tag'.tr(),
+                              borderColor: const Color(0xFFEF4444).withValues(alpha: 0.45),
+                            )
+                          else if (remainingUnits != null && displayedUnits <= 2)
+                            _frostedHeroPill(
+                              dotColor: const Color(0xFFF97316),
+                              label: 'stay_hub.only_n_left'.tr(args: ['$displayedUnits']),
+                              borderColor: const Color(0xFFF97316).withValues(alpha: 0.45),
+                            )
+                          else
+                            _frostedHeroPill(
+                              dotColor: const Color(0xFF10B981),
+                              label: stayProfile.storeUnitsAvailPillKey
+                                  .tr(args: ['$displayedUnits']),
+                              borderColor: const Color(0xFF10B981).withValues(alpha: 0.4),
+                            ),
                       ],
                     ),
                     const SizedBox(height: 10),
@@ -194,49 +289,46 @@ class StayRoomDetailScreen extends StatelessWidget {
                         ],
                       ),
                     ],
-                    const SizedBox(height: 20),
-
-                    // Color-Coded Hospitality Specs Cards
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _specCard(
-                            icon: HugeIcons.strokeRoundedUserGroup,
-                            value: stayProfile.storeCapacityPillKey.tr(args: ['$maxGuests']),
-                            tint: accent,
-                            surface: surface,
-                            textPrimary: textPrimary,
-                            isDark: isDark,
+                    if (hasDateContext) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: isDark ? 0.14 : 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: accent.withValues(alpha: isDark ? 0.30 : 0.22),
                           ),
                         ),
-                        if (stayProfile.showBedroomsAndBathrooms && unitMode == 'whole_unit' && bedrooms > 0) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _specCard(
-                              icon: HugeIcons.strokeRoundedBedDouble,
-                              value: 'store.stay_bedrooms_pill'.tr(args: ['$bedrooms']),
-                              tint: const Color(0xFF38BDF8),
-                              surface: surface,
-                              textPrimary: textPrimary,
-                              isDark: isDark,
+                        child: Row(
+                          children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedCalendar03,
+                              color: accent,
+                              size: 16,
                             ),
-                          ),
-                        ],
-                        if (stayProfile.showBedroomsAndBathrooms && bathrooms > 0) ...[
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _specCard(
-                              icon: HugeIcons.strokeRoundedDroplet,
-                              value: 'store.stay_bathrooms_pill'.tr(args: ['$bathrooms']),
-                              tint: const Color(0xFF2DD4BF),
-                              surface: surface,
-                              textPrimary: textPrimary,
-                              isDark: isDark,
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                '${DateFormat('d MMM', localeStr).format(checkIn!)} → ${DateFormat('d MMM', localeStr).format(StayAvailabilityHelper.addDays(checkIn!, safeNights))} · ${safeRooms > 1 ? 'stay_hub.for_n_nights_rooms'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_room'.tr(args: ['$safeNights'])}${guests != null ? ' · ${'stay_hub.guests_short'.tr(args: ['$guests'])}' : ''}',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: textPrimary,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ],
-                    ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (specCards.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      // Color-Coded Hospitality Specs Cards
+                      Row(children: specCards),
+                    ],
                     const SizedBox(height: 14),
 
                     // Vibrant Check-In / Check-Out Timeline Card
@@ -263,7 +355,7 @@ class StayRoomDetailScreen extends StatelessWidget {
                               icon: HugeIcons.strokeRoundedLogin03,
                               tint: const Color(0xFF10B981),
                               label: 'store.stay_checkin_label'.tr(),
-                              time: checkIn,
+                              time: checkInTime,
                               textPrimary: textPrimary,
                               textSecondary: textSecondary,
                               isDark: isDark,
@@ -282,7 +374,7 @@ class StayRoomDetailScreen extends StatelessWidget {
                               icon: HugeIcons.strokeRoundedLogout03,
                               tint: const Color(0xFFF59E0B),
                               label: 'store.stay_checkout_label'.tr(),
-                              time: checkOut,
+                              time: checkOutTime,
                               textPrimary: textPrimary,
                               textSecondary: textSecondary,
                               isDark: isDark,
@@ -372,10 +464,15 @@ class StayRoomDetailScreen extends StatelessWidget {
                                   itemBuilder: (_, idx) {
                                     final item = srcList[idx];
                                     if (item is! Map) return const SizedBox.shrink();
-                                    final bName = (item['name'] ?? 'Bilik ${idx + 1}').toString();
+                                    final rawBName = (item['name'] ?? '').toString().trim();
+                                    final bName = rawBName.isNotEmpty
+                                        ? rawBName
+                                        : 'stay_booking_extra.bedroom_label'
+                                            .tr(args: ['${idx + 1}']);
                                     final bBeds = (item['bed_type'] ?? item['beds'] ?? '').toString().trim();
                                     final bBaths = (item['bathrooms'] as num?)?.toInt() ?? 0;
                                     final bImg = (item['image_url'] ?? '').toString().trim();
+                                    final childMaxGuests = (item['max_guests'] as num?)?.toInt() ?? 0;
                                     final rawAm = (item['amenities'] is List)
                                         ? (item['amenities'] as List)
                                             .map((e) => e.toString().trim())
@@ -417,11 +514,11 @@ class StayRoomDetailScreen extends StatelessWidget {
                                               'unit_mode': 'room',
                                               'image_url': bImg.isNotEmpty ? bImg : roomImg,
                                               if (item['gallery_urls'] is List) 'gallery_urls': item['gallery_urls'],
-                                              'max_guests': item['max_guests'] ?? room['max_guests'] ?? 2,
+                                              if (childMaxGuests > 0) 'max_guests': childMaxGuests,
                                               'bathrooms': bBaths,
                                               'units_count': 0,
-                                              'check_in_time': checkIn,
-                                              'check_out_time': checkOut,
+                                              'check_in_time': checkInTime,
+                                              'check_out_time': checkOutTime,
                                               'amenities': rawAm.isNotEmpty ? rawAm : amenities,
                                               if ((item['description'] ?? '').toString().trim().isNotEmpty)
                                                 'description': item['description'],
@@ -580,17 +677,19 @@ class StayRoomDetailScreen extends StatelessWidget {
                       );
                     }),
 
-                    if (stayPolicies != null) ...[
+                    if (stayPolicies != null || resolvedDeposit > 0) ...[
                       const SizedBox(height: 20),
                       Builder(
                         builder: (_) {
-                          final cancel =
-                              (stayPolicies!['cancellation'] ?? 'flexible').toString();
-                          final num dep = (stayPolicies!['security_deposit'] is num)
-                              ? stayPolicies!['security_deposit'] as num
-                              : (num.tryParse(
-                                      (stayPolicies!['security_deposit'] ?? '0').toString()) ??
-                                  0);
+                          final rawCancel = (stayPolicies?['cancellation'] ?? '')
+                              .toString()
+                              .trim()
+                              .toLowerCase();
+                          final cancel = (rawCancel == 'flexible' ||
+                                  rawCancel == 'moderate' ||
+                                  rawCancel == 'strict')
+                              ? rawCancel
+                              : (stayPolicies != null ? 'flexible' : '');
                           return Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
@@ -615,30 +714,36 @@ class StayRoomDetailScreen extends StatelessWidget {
                                       size: 16,
                                     ),
                                     const SizedBox(width: 8),
-                                    Text(
-                                      'stay_booking_extra.policy_title'.tr(),
-                                      style: TextStyle(
-                                        color: textPrimary,
-                                        fontSize: 13.5,
-                                        fontWeight: FontWeight.w800,
+                                    Expanded(
+                                      child: Text(
+                                        stayPolicies != null
+                                            ? 'stay_booking_extra.policy_title'.tr()
+                                            : 'stay_booking_extra.security_deposit_checkout'.tr(),
+                                        style: TextStyle(
+                                          color: textPrimary,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
                                       ),
                                     ),
                                   ],
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'stay_booking_extra.policy_$cancel'.tr(),
-                                  style: TextStyle(
-                                    color: textSecondary,
-                                    fontSize: 12.5,
-                                    height: 1.4,
+                                if (cancel.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'stay_booking_extra.policy_$cancel'.tr(),
+                                    style: TextStyle(
+                                      color: textSecondary,
+                                      fontSize: 12.5,
+                                      height: 1.4,
+                                    ),
                                   ),
-                                ),
-                                if (dep > 0) ...[
+                                ],
+                                if (resolvedDeposit > 0) ...[
                                   const SizedBox(height: 6),
                                   Text(
                                     'stay_booking_extra.deposit_notice'
-                                        .tr(args: [dep.toStringAsFixed(0)]),
+                                        .tr(args: [_fmtMoney(resolvedDeposit)]),
                                     style: TextStyle(
                                       color: accent,
                                       fontSize: 12,
@@ -760,15 +865,19 @@ class StayRoomDetailScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.baseline,
                               textBaseline: TextBaseline.alphabetic,
                               children: [
-                                Text(
-                                  nightRate > 0
-                                      ? 'RM${_fmtMoney(nightRate)}'
-                                      : 'store.stay_contact_price'.tr(),
-                                  style: TextStyle(
-                                    color: textPrimary,
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.4,
+                                Flexible(
+                                  child: Text(
+                                    nightRate > 0
+                                        ? 'RM${_fmtMoney(displayNightRate)}'
+                                        : 'stay_hub.price_on_request'.tr(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: textPrimary,
+                                      fontSize: nightRate > 0 ? 22 : 16,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: -0.4,
+                                    ),
                                   ),
                                 ),
                                 if (nightRate > 0) ...[
@@ -784,7 +893,21 @@ class StayRoomDetailScreen extends StatelessWidget {
                                 ],
                               ],
                             ),
-                            if (weekendRate > 0) ...[
+                            if (hasDateContext &&
+                                stayTotal > 0 &&
+                                (safeNights > 1 || safeRooms > 1)) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                '${'stay_hub.total_incl_fees'.tr(args: [_fmtMoney(stayTotal)])} · ${safeRooms > 1 ? 'stay_hub.for_n_nights_rooms'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_room'.tr(args: ['$safeNights'])}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: accentSoft,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ] else if (weekendRate > 0) ...[
                               const SizedBox(height: 3),
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),

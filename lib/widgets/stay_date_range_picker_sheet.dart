@@ -2,6 +2,8 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
+import '../utils/glass_toast.dart';
+import '../utils/stay_availability_helper.dart';
 
 /// Result returned when the user selects a check-in / check-out date range.
 class StayDateRangeResult {
@@ -68,7 +70,7 @@ class StayScrollableCalendarCard extends StatefulWidget {
 
 class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard> {
   late DateTime _today;
-  late DateTime _startDate;
+  DateTime? _startDate;
   DateTime? _endDate;
   late List<DateTime> _months;
 
@@ -87,34 +89,76 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
   @override
   void didUpdateWidget(covariant StayScrollableCalendarCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.monthsToShow != widget.monthsToShow) {
+      _months = List.generate(
+        widget.monthsToShow,
+        (i) => DateTime(_today.year, _today.month + i, 1),
+      );
+    }
     if (oldWidget.checkIn != widget.checkIn ||
         oldWidget.checkOut != widget.checkOut) {
-      if (_endDate != null) {
+      if (_endDate != null || _startDate == null) {
         _syncFromWidget();
+        return;
       }
+    }
+    // Always revalidate active selection against widget.isDateDisabled on room/parent update
+    if (_startDate != null) {
+      final bool startInvalid = _isNightUnavailable(_startDate!);
+      final bool rangeInvalid = _endDate != null &&
+          _hasUnavailableNightInRange(_startDate!, _endDate!);
+      if (startInvalid || rangeInvalid) {
+        _startDate = null;
+        _endDate = null;
+      }
+    } else {
+      _syncFromWidget();
     }
   }
 
+  int _daysBetween(DateTime a, DateTime b) =>
+      DateTime.utc(b.year, b.month, b.day)
+          .difference(DateTime.utc(a.year, a.month, a.day))
+          .inDays;
+
+  DateTime? _findFirstAvailableNight({int horizonDays = 180}) {
+    for (int i = 0; i < horizonDays; i++) {
+      final d = StayAvailabilityHelper.addDays(_today, i);
+      if (!_isNightUnavailable(d)) return d;
+    }
+    return null;
+  }
+
   void _syncFromWidget() {
-    _startDate = DateTime(
+    DateTime candidateStart = DateTime(
       widget.checkIn.year,
       widget.checkIn.month,
       widget.checkIn.day,
     );
-    if (_startDate.isBefore(_today)) _startDate = _today;
+    if (candidateStart.isBefore(_today)) candidateStart = _today;
     final out = DateTime(
       widget.checkOut.year,
       widget.checkOut.month,
       widget.checkOut.day,
     );
-    _endDate = out.isAfter(_startDate)
+    final DateTime candidateEnd = out.isAfter(candidateStart)
         ? out
-        : _startDate.add(const Duration(days: 1));
+        : StayAvailabilityHelper.addDays(candidateStart, 1);
+
+    if (widget.isDateDisabled != null &&
+        (_isNightUnavailable(candidateStart) ||
+            _hasUnavailableNightInRange(candidateStart, candidateEnd))) {
+      _startDate = null;
+      _endDate = null;
+    } else {
+      _startDate = candidateStart;
+      _endDate = candidateEnd;
+    }
   }
 
   int get _nightsCount {
-    if (_endDate == null) return 0;
-    return _endDate!.difference(_startDate).inDays;
+    if (_startDate == null || _endDate == null) return 0;
+    return _daysBetween(_startDate!, _endDate!);
   }
 
   double _rateForDate(DateTime date) {
@@ -131,17 +175,18 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
       widget.isDateDisabled?.call(date) ?? false;
 
   bool _hasUnavailableNightInRange(DateTime start, DateTime end) {
-    DateTime cursor = start;
-    while (cursor.isBefore(end)) {
+    DateTime cursor = DateTime(start.year, start.month, start.day);
+    final pureEnd = DateTime(end.year, end.month, end.day);
+    while (cursor.isBefore(pureEnd)) {
       if (_isNightUnavailable(cursor)) return true;
-      cursor = cursor.add(const Duration(days: 1));
+      cursor = StayAvailabilityHelper.addDays(cursor, 1);
     }
     return false;
   }
 
   void _onTapDate(DateTime date) {
     final bool unavailable = _isNightUnavailable(date);
-    if (_endDate != null) {
+    if (_startDate == null || _endDate != null) {
       // Starting a new selection: cannot check in on an unavailable night
       if (unavailable) return;
       HapticFeedback.selectionClick();
@@ -155,10 +200,26 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
 
     // Picking check-out date: check-out day itself may be booked for the next guest,
     // as long as every night in [_startDate, date) is available.
-    final diff = date.difference(_startDate).inDays;
-    if (diff >= 1 &&
-        diff <= widget.maxNights &&
-        !_hasUnavailableNightInRange(_startDate, date)) {
+    final diff = _daysBetween(_startDate!, date);
+    if (diff >= 1) {
+      if (diff > widget.maxNights) {
+        HapticFeedback.heavyImpact();
+        showGlassToast(
+          context,
+          'stay_hub.max_nights_exceeded'.tr(args: ['${widget.maxNights}']),
+          isError: true,
+        );
+        return;
+      }
+      if (_hasUnavailableNightInRange(_startDate!, date)) {
+        HapticFeedback.heavyImpact();
+        showGlassToast(
+          context,
+          'stay_hub.range_contains_unavailable'.tr(),
+          isError: true,
+        );
+        return;
+      }
       HapticFeedback.selectionClick();
       setState(() {
         _endDate = date;
@@ -166,7 +227,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
       widget.onIncompleteStartSelected?.call(null);
       widget.onRangeChanged(
         StayDateRangeResult(
-          checkIn: _startDate,
+          checkIn: _startDate!,
           checkOut: _endDate!,
           nights: diff,
         ),
@@ -183,14 +244,23 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
 
   void _resetSelection() {
     HapticFeedback.lightImpact();
-    final nextDay = _today.add(const Duration(days: 1));
+    final firstAvail = _findFirstAvailableNight(horizonDays: 180);
+    if (firstAvail == null) {
+      setState(() {
+        _startDate = null;
+        _endDate = null;
+      });
+      widget.onIncompleteStartSelected?.call(null);
+      return;
+    }
+    final nextDay = StayAvailabilityHelper.addDays(firstAvail, 1);
     setState(() {
-      _startDate = _today;
+      _startDate = firstAvail;
       _endDate = nextDay;
     });
     widget.onIncompleteStartSelected?.call(null);
     widget.onRangeChanged(
-      StayDateRangeResult(checkIn: _today, checkOut: nextDay, nights: 1),
+      StayDateRangeResult(checkIn: firstAvail, checkOut: nextDay, nights: 1),
     );
   }
 
@@ -206,6 +276,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
     final softAccent = isDark ? widget.accentSoft : widget.accentSecondary;
 
     final locale = context.locale.languageCode;
+    final localeStr = context.locale.toString();
     final weekdays = locale == 'ms'
         ? const ['I', 'S', 'R', 'K', 'J', 'S', 'A']
         : const ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -279,140 +350,169 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
             children: [
               const SizedBox(height: 12),
 
-              // 2. Sticky Weekday Strip inside card (Airbnb style)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-            child: Row(
-              children: List.generate(7, (i) {
-                final isWeekendCol = i == 5 || i == 6;
-                return Expanded(
-                  child: Center(
-                    child: Text(
-                      weekdays[i],
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: isWeekendCol ? softAccent : textSecondary,
+              // 2. Sticky Weekday Strip inside card (Airbnb style — Fri & Sat highlighted to match weekend pricing)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                child: Row(
+                  children: List.generate(7, (i) {
+                    final isWeekendCol = i == 4 || i == 5;
+                    return Expanded(
+                      child: Center(
+                        child: Text(
+                          weekdays[i],
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: isWeekendCol ? softAccent : textSecondary,
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+              if (widget.isDateDisabled != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white24 : Colors.black26,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'stay_hub.calendar_booked_blocked'.tr(),
+                        style: TextStyle(
+                          color: textSecondary,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              Divider(height: 1, color: borderColor),
+
+              // 3. Compact Scrollable Multi-Month Viewport (fits ~1 month cleanly, scroll smoothly for next months)
+              SizedBox(
+                height: showPrices ? 316 : 292,
+                child: ListView.builder(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
+                  itemCount: _months.length,
+                  itemBuilder: (ctx, monthIdx) {
+                    return _buildMonthSection(
+                      monthDate: _months[monthIdx],
+                      localeStr: localeStr,
+                      isDark: isDark,
+                      textPrimary: textPrimary,
+                      textSecondary: textSecondary,
+                      showPrices: showPrices,
+                    );
+                  },
+                ),
+              ),
+
+              // 4. Compact Check-in -> Nights -> Check-out Footer Strip inside card
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.03)
+                      : const Color(0xFFF8FAFC),
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(25)),
+                  border: Border(top: BorderSide(color: borderColor)),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${'booking.stay_checkin_label'.tr()} • ${widget.checkInTime}',
+                            style: TextStyle(
+                              color: textSecondary,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _startDate != null
+                                ? DateFormat('EEE, d MMM', localeStr).format(_startDate!)
+                                : '—',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _startDate != null ? textPrimary : textSecondary,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                );
-              }),
-            ),
-          ),
-          Divider(height: 1, color: borderColor),
-
-          // 3. Compact Scrollable Multi-Month Viewport (fits ~1 month cleanly, scroll smoothly for next months)
-          SizedBox(
-            height: showPrices ? 316 : 292,
-            child: ListView.builder(
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-              itemCount: _months.length,
-              itemBuilder: (ctx, monthIdx) {
-                return _buildMonthSection(
-                  monthDate: _months[monthIdx],
-                  isDark: isDark,
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                  showPrices: showPrices,
-                );
-              },
-            ),
-          ),
-
-          // 4. Compact Check-in -> Nights -> Check-out Footer Strip inside card
-          Container(
-            padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
-            decoration: BoxDecoration(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.03)
-                  : const Color(0xFFF8FAFC),
-              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(25)),
-              border: Border(top: BorderSide(color: borderColor)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${'booking.stay_checkin_label'.tr()} • ${widget.checkInTime}',
-                        style: TextStyle(
-                          color: textSecondary,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
+                      decoration: BoxDecoration(
+                        color: widget.accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
+                        borderRadius: BorderRadius.circular(100),
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        DateFormat('EEE, d MMM').format(_startDate),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: textPrimary,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4.5),
-                  decoration: BoxDecoration(
-                    color: widget.accentColor.withValues(alpha: isDark ? 0.22 : 0.12),
-                    borderRadius: BorderRadius.circular(100),
-                  ),
-                  child: _endDate != null
-                      ? Text(
-                          'booking.nights_unit'.tr(args: ['$_nightsCount']),
-                          style: TextStyle(
-                            color: softAccent,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                      child: _startDate != null && _endDate != null
+                          ? Text(
+                              'booking.nights_unit'.tr(args: ['$_nightsCount']),
+                              style: TextStyle(
+                                color: softAccent,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            )
+                          : HugeIcon(
+                              icon: HugeIcons.strokeRoundedArrowRight01,
+                              size: 14,
+                              color: softAccent,
+                            ),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            '${'booking.stay_checkout_label'.tr()} • ${widget.checkOutTime}',
+                            style: TextStyle(
+                              color: textSecondary,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
-                        )
-                      : HugeIcon(
-                          icon: HugeIcons.strokeRoundedArrowRight01,
-                          size: 14,
-                          color: softAccent,
-                        ),
-                ),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${'booking.stay_checkout_label'.tr()} • ${widget.checkOutTime}',
-                        style: TextStyle(
-                          color: textSecondary,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                        ),
+                          const SizedBox(height: 2),
+                          Text(
+                            _endDate != null
+                                ? DateFormat('EEE, d MMM', localeStr).format(_endDate!)
+                                : '—',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _endDate != null ? textPrimary : textSecondary,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _endDate != null
-                            ? DateFormat('EEE, d MMM').format(_endDate!)
-                            : '—',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: _endDate != null ? textPrimary : textSecondary,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
         ),
       ],
     );
@@ -420,6 +520,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
 
   Widget _buildMonthSection({
     required DateTime monthDate,
+    required String localeStr,
     required bool isDark,
     required Color textPrimary,
     required Color textSecondary,
@@ -428,7 +529,7 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
     final daysInMonth = DateUtils.getDaysInMonth(monthDate.year, monthDate.month);
     final firstWeekday = DateTime(monthDate.year, monthDate.month, 1).weekday;
     final totalCells = daysInMonth + firstWeekday - 1;
-    final monthTitle = DateFormat('MMMM yyyy').format(monthDate);
+    final monthTitle = DateFormat('MMMM yyyy', localeStr).format(monthDate);
     final rangeBandColor = widget.accentColor.withValues(alpha: isDark ? 0.24 : 0.14);
 
     return Padding(
@@ -466,29 +567,32 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
               final isPast = date.isBefore(_today);
               final isUnavailable = !isPast && _isNightUnavailable(date);
               final isToday = date == _today;
-              final hasRange = _endDate != null && _nightsCount >= 1;
-              final isStart = date == _startDate && !isUnavailable;
-              final isEnd = hasRange && date == _endDate && !_isNightUnavailable(_startDate);
+              final hasStart = _startDate != null;
+              final startValid = hasStart && !_isNightUnavailable(_startDate!);
+              final hasRange = hasStart && _endDate != null && _nightsCount >= 1 && startValid;
+              final isStart = hasStart && date == _startDate && !isUnavailable;
+              final isEnd = hasRange && date == _endDate;
               final isInRange = hasRange &&
                   !isUnavailable &&
-                  !_isNightUnavailable(_startDate) &&
-                  date.isAfter(_startDate) &&
+                  date.isAfter(_startDate!) &&
                   date.isBefore(_endDate!);
               final isEndpoint = isStart || isEnd;
-              final bool canBeCheckoutOnly = _endDate == null &&
+              final bool isPickingCheckoutAfterStart =
+                  hasStart && _endDate == null && date.isAfter(_startDate!);
+              final bool canBeCheckoutOnly = isPickingCheckoutAfterStart &&
                   isUnavailable &&
-                  date.isAfter(_startDate) &&
-                  date.difference(_startDate).inDays <= widget.maxNights &&
-                  !_hasUnavailableNightInRange(_startDate, date);
-              final bool isFaded = isPast || (isUnavailable && !isEnd && !canBeCheckoutOnly);
+                  _daysBetween(_startDate!, date) <= widget.maxNights &&
+                  !_hasUnavailableNightInRange(_startDate!, date);
+              final bool isFaded =
+                  isPast || (isUnavailable && !isEnd && !canBeCheckoutOnly);
+              final bool canTap = !isPast &&
+                  (!isUnavailable || isPickingCheckoutAfterStart);
               final rate = showPrices ? _rateForDate(date) : 0.0;
               final double pillSize = showPrices ? 36 : 34;
 
               return GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: (isPast || (isUnavailable && !canBeCheckoutOnly))
-                    ? null
-                    : () => _onTapDate(date),
+                onTap: canTap ? () => _onTapDate(date) : null,
                 child: Stack(
                   alignment: Alignment.center,
                   children: [

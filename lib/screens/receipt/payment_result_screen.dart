@@ -36,12 +36,22 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
   String? _fulfillmentLabel;
   bool _verifiedPaidOverride = false;
   bool _isBookingRecord = false;
+  bool _isVerifying = false;
+  bool _showUnverifiedNotice = false;
 
-  bool get isSuccess =>
-      _verifiedPaidOverride ||
-      widget.status.toLowerCase() == 'success' ||
-      widget.status.toLowerCase() == 'paid' ||
-      (_orderData?['payment_status']?.toString().toLowerCase() == 'paid');
+  bool _isRowPaid(Map<String, dynamic>? row, bool isBooking) {
+    if (row == null) return false;
+    if (isBooking) {
+      final meta = row['booking_metadata'];
+      if (meta is Map && meta['payment_status']?.toString().toLowerCase() == 'paid') {
+        return true;
+      }
+      return false;
+    }
+    return row['payment_status']?.toString().toLowerCase() == 'paid';
+  }
+
+  bool get isSuccess => _verifiedPaidOverride || _isRowPaid(_orderData, _isBookingRecord);
   bool get isOrderCancelled =>
       !isSuccess &&
       (_orderData?['status']?.toString().toLowerCase() == 'cancelled');
@@ -50,20 +60,62 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.orderId != null && widget.orderId!.isNotEmpty) {
+    if (widget.orderId != null && widget.orderId!.trim().isNotEmpty) {
+      _isVerifying = true;
       _fetchOrderDetails();
+    } else if (widget.status.toLowerCase() == 'success' ||
+        widget.status.toLowerCase() == 'paid') {
+      _showUnverifiedNotice = true;
     }
+  }
+
+  Future<Map<String, dynamic>?> _reloadTargetRow(
+    SupabaseClient db,
+    String targetId,
+    bool isBooking,
+  ) async {
+    try {
+      if (isBooking) {
+        final fresh = await db
+            .from('bookings')
+            .select('*, businesses(*)')
+            .eq('id', targetId)
+            .maybeSingle();
+        if (fresh != null) {
+          return {
+            ...fresh,
+            'total': fresh['total_price'],
+          };
+        }
+      } else {
+        final fresh = await db
+            .from('orders')
+            .select('*, businesses(*)')
+            .eq('id', targetId)
+            .maybeSingle();
+        if (fresh != null) {
+          return Map<String, dynamic>.from(fresh);
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   Future<void> _fetchOrderDetails() async {
     final rawId = widget.orderId!.trim();
-    if (rawId.isEmpty) return;
+    if (rawId.isEmpty) {
+      if (mounted) setState(() => _isVerifying = false);
+      return;
+    }
 
     final db = Supabase.instance.client;
     Map<String, dynamic>? orderRow;
     Map<String, dynamic>? bizRow;
     List<Map<String, dynamic>> items = [];
     bool isBookingRecord = false;
+    bool serverVerifiedPaid = false;
+    final bool returnedSuccess = widget.status.toLowerCase() == 'success' ||
+        widget.status.toLowerCase() == 'paid';
 
     // 1. Fetch order row (joined with valid businesses columns; fallback to plain select)
     try {
@@ -90,7 +142,7 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
       }
     }
 
-    // 2. Fallback to bookings table if not found in orders (e.g. RZRV-... booking checkout redirect)
+    // 2. Fallback to bookings table if not found in orders (e.g. NB... / RZRV-... booking checkout redirect)
     if (orderRow == null) {
       try {
         Map<String, dynamic>? bRes;
@@ -147,7 +199,9 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
         } catch (_) {}
       }
 
-      // 4. Verify & settle CHIP purchase status on Same-Tab Redirect (_self)
+      // 4. Strictly verify payment status via CHIP Edge Function & authoritative DB row
+      //    NEVER trust widget.status == 'success' alone and NEVER promote unpaid rows client-side!
+      final String targetRowId = orderRow['id']?.toString() ?? '';
       final String chipPurchaseId = isBookingRecord
           ? ((orderRow['booking_metadata'] is Map
                       ? (orderRow['booking_metadata'] as Map)['chip_purchase_id']
@@ -157,70 +211,66 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
               '')
           : (orderRow['chip_purchase_id']?.toString().trim() ?? '');
 
-      bool confirmedPaid = widget.status.toLowerCase() == 'success' ||
-          widget.status.toLowerCase() == 'paid' ||
-          orderRow['payment_status']?.toString().toLowerCase() == 'paid';
+      bool confirmedPaid = _isRowPaid(orderRow, isBookingRecord);
+      if (confirmedPaid) {
+        serverVerifiedPaid = true;
+      }
 
-      if (chipPurchaseId.isNotEmpty) {
-        if (confirmedPaid) {
-          // Trigger server-side verification & settlement in case webhook is still in flight
+      if (!confirmedPaid && chipPurchaseId.isNotEmpty) {
+        if (returnedSuccess) {
           try {
-            await ChipPaymentService.instance.checkPurchaseStatus(chipPurchaseId);
+            final liveStatus =
+                await ChipPaymentService.instance.checkPurchaseStatus(chipPurchaseId);
+            if (liveStatus.toLowerCase() == 'paid') {
+              confirmedPaid = true;
+              serverVerifiedPaid = true;
+            }
           } catch (_) {}
+
+          // Re-read authoritative DB row after server-side check_status settlement
+          if (targetRowId.isNotEmpty) {
+            final freshRow = await _reloadTargetRow(db, targetRowId, isBookingRecord);
+            if (freshRow != null) {
+              orderRow = freshRow;
+              if (_isRowPaid(orderRow, isBookingRecord)) {
+                confirmedPaid = true;
+                serverVerifiedPaid = true;
+              }
+            }
+          }
         } else {
           // User returned via /receipt/cancel or /receipt/failed -> check & cancel CHIP session safely
           try {
             final cancelStatus = await ChipPaymentService.instance.cancelPurchase(
               chipPurchaseId,
-              orderId: orderRow['id']?.toString() ?? rawId,
+              orderId: targetRowId.isNotEmpty ? targetRowId : rawId,
             );
-            if (cancelStatus == 'paid') {
+            if (cancelStatus.toLowerCase() == 'paid') {
               confirmedPaid = true;
-              _verifiedPaidOverride = true;
+              serverVerifiedPaid = true;
+              if (targetRowId.isNotEmpty) {
+                final freshRow = await _reloadTargetRow(db, targetRowId, isBookingRecord);
+                if (freshRow != null) orderRow = freshRow;
+              }
             }
           } catch (_) {}
         }
-      }
-
-      final bizId = orderRow['business_id']?.toString() ?? '';
-      if (confirmedPaid) {
-        if (!isBookingRecord && orderRow['payment_status']?.toString().toLowerCase() != 'paid') {
-          try {
-            await db
-                .from('orders')
-                .update({'payment_status': 'paid'})
-                .eq('id', orderRow['id'].toString());
-            orderRow['payment_status'] = 'paid';
-          } catch (_) {}
-        } else if (isBookingRecord) {
-          final existingMeta = orderRow['booking_metadata'] is Map
-              ? Map<String, dynamic>.from(orderRow['booking_metadata'] as Map)
-              : <String, dynamic>{};
-          final curStatus = (orderRow['status'] ?? '').toString().toLowerCase();
-          final curPayStatus = (existingMeta['payment_status'] ?? '').toString().toLowerCase();
-          if (curStatus == 'holding' || curPayStatus != 'paid') {
-            final updatedMeta = {
-              ...existingMeta,
-              'payment_status': 'paid',
-            };
-            try {
-              await db.from('bookings').update({
-                if (curStatus == 'holding') 'status': 'pending',
-                'booking_metadata': updatedMeta,
-              }).eq('id', orderRow['id'].toString());
-              if (curStatus == 'holding') orderRow['status'] = 'pending';
-              orderRow['booking_metadata'] = updatedMeta;
-            } catch (_) {}
+      } else if (!confirmedPaid && returnedSuccess && targetRowId.isNotEmpty) {
+        // Webhook may still be settling; re-read DB row once after a short grace period
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        final freshRow = await _reloadTargetRow(db, targetRowId, isBookingRecord);
+        if (freshRow != null) {
+          orderRow = freshRow;
+          if (_isRowPaid(orderRow, isBookingRecord)) {
+            confirmedPaid = true;
+            serverVerifiedPaid = true;
           }
         }
+      }
+
+      final bizId = orderRow?['business_id']?.toString() ?? '';
+      if (confirmedPaid || !isBookingRecord) {
         if (bizId.isNotEmpty) {
-          StoreCartService.clearShop(bizId);
-        }
-      } else {
-        // Gaya Shopee & TikTok Shop:
-        // Kekalkan pesanan produk & tempahan prabayar sebagai Menunggu Pembayaran (JANGAN padam)
-        // supaya pelanggan boleh sambung bayar semula atau batalkan di Tempahan & Pesanan.
-        if (!isBookingRecord && bizId.isNotEmpty) {
           StoreCartService.clearShop(bizId);
         }
       }
@@ -242,6 +292,9 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
         _orderItems = items;
         _fulfillmentLabel = parsedFulfillment;
         _isBookingRecord = isBookingRecord;
+        _verifiedPaidOverride = serverVerifiedPaid;
+        _showUnverifiedNotice = !serverVerifiedPaid && returnedSuccess;
+        _isVerifying = false;
       });
     }
   }
@@ -276,21 +329,29 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
                 ? NgamRef.pos(rawRefId, orderCreatedDt)
                 : NgamRef.order(rawRefId, createdAt: orderCreatedDt)));
 
-    final Color statusColor = isSuccess
-        ? const Color(0xFF10B981)
-        : (isAwaitingPayment ? const Color(0xFFF59E0B) : const Color(0xFFEF4444));
+    final Color statusColor = _isVerifying
+        ? const Color(0xFF38BDF8)
+        : (isSuccess
+            ? const Color(0xFF10B981)
+            : (isAwaitingPayment ? const Color(0xFFF59E0B) : const Color(0xFFEF4444)));
 
-    final String titleText = isSuccess
-        ? 'payment_result.success_title'.tr()
-        : (isAwaitingPayment
-            ? 'payment_result.pending_title'.tr()
-            : 'payment_result.cancelled_title'.tr());
+    final String titleText = _isVerifying
+        ? 'payment_modal.checking_status'.tr()
+        : (isSuccess
+            ? 'payment_result.success_title'.tr()
+            : (isAwaitingPayment
+                ? 'payment_result.pending_title'.tr()
+                : 'payment_result.cancelled_title'.tr()));
 
-    final String subtitleText = isSuccess
-        ? 'payment_result.success_subtitle'.tr()
-        : (isAwaitingPayment
-            ? 'payment_result.pending_subtitle'.tr()
-            : 'payment_result.cancelled_subtitle'.tr());
+    final String subtitleText = _isVerifying
+        ? 'payment_modal.waiting_realtime_conf'.tr()
+        : (isSuccess
+            ? 'payment_result.success_subtitle'.tr()
+            : (_showUnverifiedNotice
+                ? 'stay_booking_extra.payment_unverified_notice'.tr()
+                : (isAwaitingPayment
+                    ? 'payment_result.pending_subtitle'.tr()
+                    : 'payment_result.cancelled_subtitle'.tr())));
 
     return PopScope(
       canPop: false,
