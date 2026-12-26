@@ -226,27 +226,27 @@ class _LoginScreenState extends State<LoginScreen>
               'auth.login_title'.tr(),
               textAlign: TextAlign.center,
               style: GoogleFonts.outfit(
-                fontSize: 22,
+                fontSize: 21,
                 fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
+                letterSpacing: 0.2,
                 color: palette.textPrimary,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               'auth.login_subtitle'.tr(),
               textAlign: TextAlign.center,
               style: GoogleFonts.inter(
-                fontSize: 13,
+                fontSize: 12.5,
                 color: palette.textSecondary,
-                height: 1.4,
+                height: 1.35,
               ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
 
             // Email
             _fieldLabel('auth.email_label'.tr(), palette),
-            const SizedBox(height: 6),
+            const SizedBox(height: 5),
             TextFormField(
               controller: _emailController,
               style: GoogleFonts.inter(color: palette.textPrimary, fontSize: 14),
@@ -264,7 +264,7 @@ class _LoginScreenState extends State<LoginScreen>
                 return null;
               },
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
 
             // Password
             Row(
@@ -293,7 +293,7 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 5),
             TextFormField(
               controller: _passwordController,
               obscureText: _obscurePassword,
@@ -319,7 +319,7 @@ class _LoginScreenState extends State<LoginScreen>
                   ? 'auth.val_enter_password'.tr()
                   : null,
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
 
             _buildErrorConsumer(),
 
@@ -331,13 +331,13 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: _handleLogin,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 11),
 
             _buildDivider(palette),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
 
             _buildGoogleButton(palette),
-            const SizedBox(height: 18),
+            const SizedBox(height: 11),
 
             // Switch to Register
             Row(
@@ -368,11 +368,11 @@ class _LoginScreenState extends State<LoginScreen>
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
 
             // Guest Mode Button
             SizedBox(
-              height: 46,
+              height: 42,
               child: OutlinedButton(
                 onPressed: () {
                   if (Navigator.of(context).canPop()) {
@@ -763,7 +763,7 @@ class _LoginScreenState extends State<LoginScreen>
     required VoidCallback onPressed,
   }) {
     return SizedBox(
-      height: 50,
+      height: 46,
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
@@ -786,9 +786,9 @@ class _LoginScreenState extends State<LoginScreen>
             : Text(
                 label,
                 style: GoogleFonts.outfit(
-                  fontSize: 14,
+                  fontSize: 14.5,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 0.8,
+                  letterSpacing: 0.3,
                   color: Colors.white,
                 ),
               ),
@@ -861,7 +861,7 @@ class _LoginScreenState extends State<LoginScreen>
 
   Widget _buildGoogleButton(NgamAuthPalette palette) {
     return SizedBox(
-      height: 48,
+      height: 44,
       child: OutlinedButton(
         onPressed: () async {
           final authProvider = context.read<AuthProvider>();

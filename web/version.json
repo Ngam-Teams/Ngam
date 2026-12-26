@@ -1,6 +1,6 @@
 {
-  "version": "1.0.409",
-  "build_number": 382,
-  "released_at": "2026-12-26T05:27:30Z",
-  "changelog": "Reka bentuk semula skrin Log Masuk Aurora 60fps (2 lajur desktop + mudah alih, mod Gelap & Cerah, logo rasmi Ngam)."
+  "version": "1.0.410",
+  "build_number": 383,
+  "released_at": "2026-12-26T07:09:51Z",
+  "changelog": "Naikkan latar Aurora, tambah glassmorphism kad auth, buang pill label & versi bawah, seragamkan 2 baris l10n, Title Case, serta padatkan skrin mudah alih tanpa perlu tatal."
 }
