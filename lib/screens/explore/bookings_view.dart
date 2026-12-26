@@ -2660,23 +2660,33 @@ class _BookingsViewState extends State<BookingsView> {
                   top: -90,
                   left: -80,
                   child: Container(
-                    width: 300,
-                    height: 300,
+                    width: 340,
+                    height: 340,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF3B82F6).withValues(alpha: 0.24),
+                      gradient: RadialGradient(
+                        colors: [
+                          const Color(0xFF3B82F6).withValues(alpha: 0.16),
+                          const Color(0xFF3B82F6).withValues(alpha: 0.0),
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 Positioned(
-                  top: 180,
+                  top: 160,
                   right: -90,
                   child: Container(
-                    width: 240,
-                    height: 240,
+                    width: 280,
+                    height: 280,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.18),
+                      gradient: RadialGradient(
+                        colors: [
+                          const Color(0xFF6366F1).withValues(alpha: 0.12),
+                          const Color(0xFF6366F1).withValues(alpha: 0.0),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -2684,18 +2694,17 @@ class _BookingsViewState extends State<BookingsView> {
                   bottom: 60,
                   left: -60,
                   child: Container(
-                    width: 220,
-                    height: 220,
+                    width: 260,
+                    height: 260,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF0EA5E9).withValues(alpha: 0.16),
+                      gradient: RadialGradient(
+                        colors: [
+                          const Color(0xFF0EA5E9).withValues(alpha: 0.11),
+                          const Color(0xFF0EA5E9).withValues(alpha: 0.0),
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: BackdropFilter(
-                    filter: ui.ImageFilter.blur(sigmaX: 70, sigmaY: 70),
-                    child: const SizedBox.expand(),
                   ),
                 ),
               ],
@@ -2832,38 +2841,28 @@ class _BookingsViewState extends State<BookingsView> {
     Color? borderColor,
     Color? fillColor,
   }) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 14 * opacity, sigmaY: 14 * opacity),
-        child: Container(
-          height: height,
-          width: width,
-          padding: padding,
-          decoration: BoxDecoration(
-            color: fillColor ??
-                (isDark
-                    ? Colors.white.withValues(alpha: 0.07 * opacity)
-                    : Colors.white.withValues(alpha: 0.68 * opacity)),
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(
-              color: borderColor ??
-                  (isDark
-                      ? Colors.white.withValues(alpha: 0.14)
-                      : Colors.white.withValues(alpha: 0.85)),
-              width: 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.05),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: child,
-        ),
+    return Container(
+      height: height,
+      width: width,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: fillColor ??
+            (isDark ? const Color(0xFF1E1E1E) : Colors.white),
+        borderRadius: BorderRadius.circular(radius),
+        border: borderColor != null
+            ? Border.all(color: borderColor, width: 1.0)
+            : null,
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
+      child: child,
     );
   }
 

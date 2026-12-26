@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../../widgets/ngam_network_image.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:ngam/widgets/glass_box.dart';
@@ -1521,7 +1522,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         Image.network(
                           thumbUrl,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildFallbackHero(isDark),
+                          errorBuilder: (_, __, ___) => _buildFallbackHero(isDark), cacheWidth: 600, gaplessPlayback: true
                         )
                       else
                         Container(color: Colors.black87),
@@ -2501,7 +2502,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     width: 26,
                     height: 26,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(), cacheWidth: 600, gaplessPlayback: true
                   ),
                 ),
               ),
@@ -2816,9 +2817,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ),
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                  child: Container(
+                child: Container(
                     decoration: BoxDecoration(
                       color: isDark
                           ? const Color(0xFF1E1E1E).withValues(alpha: 0.94)
@@ -2866,7 +2865,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                             height: 84,
                                             color: isDark ? Colors.white10 : Colors.black12,
                                             child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01),
-                                          ),
+                                          ), cacheWidth: 600, gaplessPlayback: true
                                         )
                                       : Container(
                                           width: 84,
@@ -3101,7 +3100,6 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ),
                     ),
                   ),
-                ),
               ),
             );
           },
@@ -3587,7 +3585,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                         width: 52,
                         height: 52,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildAvatarFallback(isDark),
+                        errorBuilder: (_, __, ___) => _buildAvatarFallback(isDark), cacheWidth: 600, gaplessPlayback: true
                       )
                     : _buildAvatarFallback(isDark),
               ),
@@ -4068,7 +4066,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       width: 32,
                       height: 32,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _buildAvatarFallback(isDark),
+                      errorBuilder: (_, __, ___) => _buildAvatarFallback(isDark), cacheWidth: 600, gaplessPlayback: true
                     )
                   : _buildAvatarFallback(isDark),
             ),
@@ -4137,10 +4135,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               itemBuilder: (_, imgIdx) {
                 return ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: Image.network(
-                    imgs[imgIdx],
+                  child: NgamNetworkImage(
+                    imageUrl: imgs[imgIdx],
                     width: 64,
                     height: 64,
+                    cacheWidth: 200,
                     fit: BoxFit.cover,
                   ),
                 );
@@ -4196,12 +4195,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   width: 136,
                   decoration: BoxDecoration(
                     color: isDark
-                        ? Colors.white.withValues(alpha: 0.04)
+                        ? const Color(0xFF1E1E1E)
                         : Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: isDark ? Colors.white12 : Colors.black12,
-                    ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -4209,11 +4205,25 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                       ClipRRect(
                         borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
                         child: item.imageUrl.isNotEmpty
-                            ? Image.network(
-                                item.imageUrl,
+                            ? NgamNetworkImage(
+                                imageUrl: item.imageUrl,
                                 width: 136,
                                 height: 105,
+                                cacheWidth: 360,
                                 fit: BoxFit.cover,
+                                preserveTransparentCutout: true,
+                                errorBuilder: (_) => Container(
+                                  width: 136,
+                                  height: 105,
+                                  color: isDark ? Colors.white12 : Colors.black12,
+                                  child: const Center(
+                                    child: HugeIcon(
+                                      icon: HugeIcons.strokeRoundedImage01,
+                                      size: 24,
+                                      color: Colors.grey,
+                                    ),
+                                  ),
+                                ),
                               )
                             : Container(
                                 width: 136,
@@ -4327,7 +4337,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return ClipRRect(
       borderRadius: barRadius,
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+        filter: ImageFilter.blur(
+          sigmaX: isInlineDesktop ? 0.0 : 2.0,
+          sigmaY: isInlineDesktop ? 0.0 : 2.0,
+        ),
         child: Container(
           padding: EdgeInsets.fromLTRB(
             12,
@@ -4336,25 +4349,39 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             bottomPadding > 0 ? bottomPadding + 6 : 12,
           ),
           decoration: BoxDecoration(
-            color: isDark
-                ? const Color(0xFF10131C).withValues(alpha: 0.88)
-                : Colors.white.withValues(alpha: 0.92),
+            color: isInlineDesktop
+                ? (isDark ? const Color(0xFF1E1E1E) : Colors.white)
+                : (isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.white.withValues(alpha: 0.72)),
             borderRadius: barRadius,
             border: isInlineDesktop
-                ? Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.10)
-                        : Colors.black.withValues(alpha: 0.07),
-                    width: 1.0,
-                  )
+                ? null
                 : Border(
                     top: BorderSide(
                       color: isDark
-                          ? Colors.white.withValues(alpha: 0.09)
-                          : Colors.black.withValues(alpha: 0.07),
-                      width: 1.0,
+                          ? Colors.white.withValues(alpha: 0.15)
+                          : Colors.white.withValues(alpha: 0.65),
+                      width: 0.9,
                     ),
                   ),
+            boxShadow: isInlineDesktop
+                ? (isDark
+                    ? null
+                    : [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.04),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ])
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
+                      blurRadius: 24,
+                      offset: const Offset(0, -4),
+                    ),
+                  ],
           ),
           child: Row(
             children: [

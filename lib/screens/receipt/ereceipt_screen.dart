@@ -1180,7 +1180,7 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
                     fontSize: 20,
                   ),
                 ),
-              ),
+              ), cacheWidth: 600, gaplessPlayback: true
             )
           : Center(
               child: Text(

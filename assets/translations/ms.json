@@ -1433,7 +1433,11 @@
     "pay_cod_title": "Tunai Semasa Penghantaran (COD)",
     "pay_counter_title": "Bayar di Kaunter (Tunai)",
     "pay_cod_sub": "Bayar tunai kepada penghantar apabila pesanan tiba",
-    "pay_counter_sub": "Bayar secara tunai terus di kaunter premis"
+    "pay_counter_sub": "Bayar secara tunai terus di kaunter premis",
+    "join_to_apply": "Daftar untuk Guna",
+    "clear_cart_title": "Kosongkan Bakul?",
+    "clear_cart_confirm": "Adakah anda pasti mahu membuang semua item daripada bakul?",
+    "clear_action": "Kosongkan"
   },
   "store": {
     "call": "Hubungi Kedai",
@@ -2597,5 +2601,10 @@
     "success_set": "Kata laluan ditetapkan! Anda kini boleh log masuk guna Emel atau Google di Ngam & Ngam Business.",
     "success_changed": "Kata laluan berjaya dikemas kini.",
     "google_linked_note": "Log masuk dengan Google ({}). Tetapkan kata laluan supaya anda boleh log masuk guna Emel dan Kata Laluan juga."
+  },
+  "shop": {
+    "default_address": "Lokasi tersedia di peta",
+    "default_hours": "Semak waktu operasi",
+    "default_about": "Terokai servis dan produk tempatan yang dipercayai daripada peniaga ini di Ngam."
   }
 }

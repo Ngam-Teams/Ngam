@@ -360,11 +360,14 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
         Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
       },
       child: Scaffold(
-        backgroundColor: dark ? const Color(0xFF0A0E17) : const Color(0xFFF8FAFC),
+        backgroundColor: dark ? const Color(0xFF0C0C0C) : const Color(0xFFF2F2F7),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+            padding: EdgeInsets.symmetric(
+              horizontal: ((MediaQuery.sizeOf(context).width - 680.0) / 2).clamp(24.0, double.infinity),
+              vertical: 32,
+            ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -429,13 +432,11 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
                 // Digital Receipt Card (Glassmorphism)
                 ClipRRect(
                   borderRadius: BorderRadius.circular(24),
-                  child: BackdropFilter(
-                    filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                    child: Container(
+                  child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(22),
                       decoration: BoxDecoration(
-                        color: dark ? const Color(0xFF131D2E).withValues(alpha: 0.75) : Colors.white,
+                        color: dark ? const Color(0xFF1E1E1E).withValues(alpha: 0.75) : Colors.white,
                         borderRadius: BorderRadius.circular(24),
                         border: Border.all(
                           color: dark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06),
@@ -582,7 +583,6 @@ class _PaymentResultScreenState extends State<PaymentResultScreen> {
                         ],
                       ),
                     ),
-                  ),
                 ),
                 const SizedBox(height: 32),
 

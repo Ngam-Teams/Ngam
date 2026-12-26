@@ -1,9 +1,8 @@
-import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 
-import '../../utils/glass_toast.dart';
+import '../../core/router/route_back_observer.dart';
 import '../../widgets/bottom_nav_customer.dart';
 import '../../widgets/customer_desktop_sidebar.dart';
 import 'customer_home_feed_view.dart';
@@ -34,6 +33,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     final start = widget.initialIndex.clamp(0, 4);
     _currentIndex = start;
     _initializedPages[start] = true;
+    NgamRouteBackObserver.instance.setRootBackHandler(_handleRootBack);
     // Buang splash screen lepas frame pertama di-render & panaskan (pre-warm) Feed di latar belakang
     WidgetsBinding.instance.addPostFrameCallback((_) {
       FlutterNativeSplash.remove();
@@ -55,6 +55,14 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     });
   }
 
+  @override
+  void dispose() {
+    NgamRouteBackObserver.instance.setRootBackHandler(null);
+    _homeRefreshTrigger.dispose();
+    _feedRefreshTrigger.dispose();
+    super.dispose();
+  }
+
   static const List<String> _tabPaths = [
     '/customer-home',
     '/tab/discover',
@@ -63,7 +71,6 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
     '/tab/profile',
   ];
 
-  DateTime? _lastBackPressTime;
   final List<int> _tabHistory = [];
   final ValueNotifier<int> _homeRefreshTrigger = ValueNotifier<int>(0);
   final ValueNotifier<int> _feedRefreshTrigger = ValueNotifier<int>(0);
@@ -90,16 +97,42 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       _initializedPages[index] = true;
     });
 
-    // Update browser URL on web so browser history and deep links reflect active tab
-    final path = _tabPaths[index];
-    try {
-      SystemNavigator.routeInformationUpdated(uri: Uri.parse(path));
-    } catch (_) {
-      try {
-        // ignore: deprecated_member_use
-        SystemNavigator.routeInformationUpdated(location: path);
-      } catch (_) {}
+    // Keep browser URL & history sentinel in sync cleanly without fighting Flutter's Navigator
+    NgamRouteBackObserver.instance.onTabChanged(
+      _tabPaths[index],
+      recordHistory: recordHistory,
+    );
+  }
+
+  void _handleRootBack() {
+    if (!mounted) return;
+
+    // 1. Let the currently active tab close its own in-tab overlay first
+    // (e.g., Explore search/business panel or Feed comments sheet).
+    if (_currentIndex == 1 && (ExploreView.activeBackHandler?.call() ?? false)) {
+      return;
     }
+    if (_currentIndex == 2 && (CustomerFeedScreen.activeBackHandler?.call() ?? false)) {
+      return;
+    }
+
+    // 2. Pop back through previously visited tabs in history
+    while (_tabHistory.isNotEmpty) {
+      final prevIndex = _tabHistory.removeLast();
+      if (prevIndex != _currentIndex && prevIndex >= 0 && prevIndex < _tabPaths.length) {
+        _onTabTapped(prevIndex, recordHistory: false);
+        return;
+      }
+    }
+
+    // 3. If on a non-zero tab without history, return smoothly to Home overview
+    if (_currentIndex != 0) {
+      _onTabTapped(0, recordHistory: false);
+      return;
+    }
+
+    // 4. Already on Home tab (0): stay safely on Home and NEVER exit the app
+    // on single or double system back press.
   }
 
   /// Memastikan laman selain peta mempunyai anjakan (offset) mengikut kelebaran sidebar desktop
@@ -147,31 +180,7 @@ class _CustomerHomeScreenState extends State<CustomerHomeScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-
-        // 1. If we have tab history, pop back through previously visited tabs
-        if (_tabHistory.isNotEmpty) {
-          final prevIndex = _tabHistory.removeLast();
-          _onTabTapped(prevIndex, recordHistory: false);
-          return;
-        }
-
-        // 2. If on a non-zero tab without history, return smoothly to Home overview
-        if (_currentIndex != 0) {
-          _onTabTapped(0, recordHistory: false);
-          return;
-        }
-
-        // 3. If on Home tab (0), require double back tap within 2 seconds
-        final now = DateTime.now();
-        if (_lastBackPressTime == null ||
-            now.difference(_lastBackPressTime!) > const Duration(seconds: 2)) {
-          _lastBackPressTime = now;
-          showGlassToast(context, 'common.press_back_again_to_exit'.tr());
-          return;
-        }
-
-        // Double back confirmed -> close app
-        SystemNavigator.pop();
+        _handleRootBack();
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(

@@ -277,7 +277,12 @@ class _GlobalCartScreenState extends State<GlobalCartScreen> {
                 )
               : ListView.builder(
                   physics: const BouncingScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 76, 16, 32),
+                  padding: EdgeInsets.fromLTRB(
+                    ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(16.0, double.infinity),
+                    76,
+                    ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(16.0, double.infinity),
+                    32,
+                  ),
                   itemCount: shopIds.length,
                   itemBuilder: (context, idx) {
                     final shopId = shopIds[idx];

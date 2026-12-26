@@ -139,7 +139,7 @@ Widget _buildFeedAvatar({
         height: size,
         fit: BoxFit.cover,
         errorWidget: (_, __, ___) => _buildFeedAlphabetCircle(initial, size, fontSize),
-        placeholder: (_, __) => _buildFeedAlphabetCircle(initial, size, fontSize),
+        placeholder: (_, __) => _buildFeedAlphabetCircle(initial, size, fontSize), memCacheWidth: 600
       ),
     );
   } else {
@@ -199,6 +199,10 @@ Widget _buildFeedAlphabetCircle(String initial, double size, [double? fontSize])
 // =============================================================================
 
 class CustomerFeedScreen extends StatefulWidget {
+  /// Registered by the active CustomerFeedScreen state so CustomerHomeScreen
+  /// closes the mobile comments overlay on system back when Feed tab is active.
+  static bool Function()? activeBackHandler;
+
   final void Function(int index)? onSwitchTab;
   final bool isTabActive;
   final ValueNotifier<int>? refreshTrigger;
@@ -738,7 +742,17 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
       curve: Curves.easeOutCubic,
       reverseCurve: Curves.easeInCubic,
     );
+    CustomerFeedScreen.activeBackHandler = _handleInTabBack;
     _fetchLivePosts();
+  }
+
+  bool _handleInTabBack() {
+    if (!mounted) return false;
+    if (_mobileCommentsPost != null) {
+      _closeMobileComments();
+      return true;
+    }
+    return false;
   }
 
   void _onExternalRefresh() {
@@ -766,6 +780,9 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
 
   @override
   void dispose() {
+    if (CustomerFeedScreen.activeBackHandler == _handleInTabBack) {
+      CustomerFeedScreen.activeBackHandler = null;
+    }
     widget.refreshTrigger?.removeListener(_onExternalRefresh);
     if (_mobileCommentsPost != null) {
       BottomNavCustomer.isVisible.value = true;
@@ -1748,15 +1765,8 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
               ? math.min(mobileSheetBaseH, math.max(200.0, screenH - bottomInset - safeTop - 8))
               : mobileSheetBaseH;
 
-          return PopScope(
-            canPop: _mobileCommentsPost == null,
-            onPopInvokedWithResult: (didPop, _) {
-              if (!didPop && _mobileCommentsPost != null) {
-                _closeMobileComments();
-              }
-            },
-            child: Scaffold(
-              backgroundColor: scaffoldBg,
+          return Scaffold(
+            backgroundColor: scaffoldBg,
               resizeToAvoidBottomInset: false,
               body: AnimatedBuilder(
                 animation: _mobileCommentsCurve,
@@ -2216,8 +2226,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                   );
                 },
               ),
-            ),
-          );
+            );
         },
       ),
     );
@@ -2311,7 +2320,7 @@ class _CustomerFeedScreenState extends State<CustomerFeedScreen>
                     child: CachedNetworkImage(
                       imageUrl: backdropImageUrl,
                       fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                      errorWidget: (_, __, ___) => const SizedBox.shrink(), memCacheWidth: 600
                     ),
                   ),
                 ),
@@ -3475,7 +3484,7 @@ class _MiniCommentPostStageState extends State<_MiniCommentPostStage> {
                         fit: BoxFit.contain,
                         errorWidget: (_, __, ___) => const Center(
                           child: HugeIcon(icon: HugeIcons.strokeRoundedPlayCircle, color: Colors.white54, size: 32),
-                        ),
+                        ), memCacheWidth: 600
                       )
                     : const Center(
                         child: HugeIcon(icon: HugeIcons.strokeRoundedPlayCircle, color: Colors.white54, size: 32),
@@ -4260,7 +4269,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                     strokeWidth: 2,
                     color: Color(0xFF00E5FF),
                   ),
-                ),
+                ), memCacheWidth: 600
               ),
             ),
           ),
@@ -4530,7 +4539,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dlgCtx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF141424) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           'feed_comments.delete_comment_title'.tr(),
@@ -4627,7 +4636,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dlgCtx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF141424) : Colors.white,
+        backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           'feed_comments.delete_reply_title'.tr(),
@@ -5043,7 +5052,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                             height: 80,
                             color: isDark ? Colors.white10 : Colors.black12,
                             child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, size: 22),
-                          ),
+                          ), memCacheWidth: 600
                         ),
                       ),
                     ),
@@ -5598,7 +5607,7 @@ class _FeedCommentsViewState extends State<_FeedCommentsView> {
                                                           .broken_image_outlined,
                                                       size: 24,
                                                     ),
-                                                  ),
+                                                  ), memCacheWidth: 600
                                                 ),
                                               ),
                                             ),

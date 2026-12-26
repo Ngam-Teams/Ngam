@@ -209,7 +209,12 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
             // Layer 1: Scrollable Body
             SingleChildScrollView(
               controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(16, 72, 16, 36),
+              padding: EdgeInsets.fromLTRB(
+                ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(16.0, double.infinity),
+                72,
+                ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(16.0, double.infinity),
+                36,
+              ),
               physics: const BouncingScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -924,7 +929,12 @@ class ContactUsScreen extends StatelessWidget {
           child: Stack(
             children: [
             SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 72, 20, 28),
+              padding: EdgeInsets.fromLTRB(
+                ((MediaQuery.sizeOf(context).width - 780.0) / 2).clamp(20.0, double.infinity),
+                72,
+                ((MediaQuery.sizeOf(context).width - 780.0) / 2).clamp(20.0, double.infinity),
+                28,
+              ),
               physics: const BouncingScrollPhysics(),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

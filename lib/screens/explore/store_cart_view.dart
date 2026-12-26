@@ -1338,7 +1338,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0B0E1A).withValues(alpha: 0.40),
+                    color: const Color(0xFF0C0C0C).withValues(alpha: 0.40),
                     borderRadius: BorderRadius.circular(28.0),
                     border: Border.all(color: Colors.white.withValues(alpha: 0.20), width: 1.0),
                     boxShadow: [
@@ -1394,7 +1394,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                               ),
-                              child: const Text('Batal', style: TextStyle(fontWeight: FontWeight.w600)),
+                              child: Text('common.cancel'.tr(), style: const TextStyle(fontWeight: FontWeight.w600)),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -1409,7 +1409,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                               ),
                               onPressed: () => Navigator.of(ctx).pop(true),
-                              child: const Text('Daftar Ahli & Guna', style: TextStyle(fontWeight: FontWeight.bold)),
+                              child: Text('cart.join_to_apply'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
                             ),
                           ),
                         ],
@@ -2331,7 +2331,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                                                 errorBuilder: (_, __, ___) => Container(
                                                   color: Colors.blue.withValues(alpha: 0.1),
                                                   child: const HugeIcon(icon: HugeIcons.strokeRoundedShoppingCart02, color: Colors.blue),
-                                                ),
+                                                ), cacheWidth: 600, gaplessPlayback: true
                                               )
                                             : Container(
                                                 color: Colors.blue.withValues(alpha: 0.1),
@@ -2635,17 +2635,17 @@ class _StoreCartViewState extends State<StoreCartView> {
                               backgroundColor: isDark ? const Color(0xFF1E1E1E) : Colors.white,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                               title: Text(
-                                'Kosongkan Bakul?',
+                                'cart.clear_cart_title'.tr(),
                                 style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 16, fontWeight: FontWeight.bold),
                               ),
                               content: Text(
-                                'Adakah anda pasti mahu membuang semua item daripada bakul?',
+                                'cart.clear_cart_confirm'.tr(),
                                 style: TextStyle(color: isDark ? Colors.white70 : Colors.black54, fontSize: 13.5),
                               ),
                               actions: [
                                 TextButton(
                                   onPressed: () => Navigator.pop(dlgCtx, false),
-                                  child: Text('Batal', style: TextStyle(color: isDark ? Colors.white54 : Colors.black54)),
+                                  child: Text('common.cancel'.tr(), style: TextStyle(color: isDark ? Colors.white54 : Colors.black54)),
                                 ),
                                 ElevatedButton(
                                   style: ElevatedButton.styleFrom(
@@ -2654,7 +2654,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                   ),
                                   onPressed: () => Navigator.pop(dlgCtx, true),
-                                  child: const Text('Kosongkan', style: TextStyle(fontWeight: FontWeight.bold)),
+                                  child: Text('cart.clear_action'.tr(), style: const TextStyle(fontWeight: FontWeight.bold)),
                                 ),
                               ],
                             ),
@@ -3623,7 +3623,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                                 errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedDeliveryTruck01,
                                   size: 18,
                                   color: epPink,
-                                ),
+                                ), cacheWidth: 600, gaplessPlayback: true
                               )
                             : const HugeIcon(icon: HugeIcons.strokeRoundedDeliveryTruck01,
                                 size: 18,

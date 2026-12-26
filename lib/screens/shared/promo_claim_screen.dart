@@ -363,7 +363,7 @@ class _PromoClaimScreenState extends State<PromoClaimScreen> {
                                                         fontSize: 26,
                                                       ),
                                                     ),
-                                                  ),
+                                                  ), cacheWidth: 600, gaplessPlayback: true
                                                 )
                                               : Center(
                                                   child: Text(

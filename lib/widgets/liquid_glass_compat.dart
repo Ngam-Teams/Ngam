@@ -87,24 +87,34 @@ class GlassContainer extends StatelessWidget {
     }
 
     double blurVal = 15.0;
+    Color? settingsGlassColor;
     if (settings is LiquidGlassSettings) {
-      blurVal = (settings as LiquidGlassSettings).blur;
+      final s = settings as LiquidGlassSettings;
+      blurVal = s.blur;
+      if (s.glassColor != Colors.transparent) {
+        settingsGlassColor = s.glassColor;
+      }
     }
+
+    final Color? effectiveColor = color ?? settingsGlassColor;
+    final Widget surface = Container(
+      width: width,
+      height: height,
+      padding: padding,
+      color: effectiveColor,
+      child: child,
+    );
 
     return Container(
       margin: margin,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radius),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: blurVal, sigmaY: blurVal),
-          child: Container(
-            width: width,
-            height: height,
-            padding: padding,
-            color: color,
-            child: child,
-          ),
-        ),
+        child: blurVal > 0
+            ? BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: blurVal, sigmaY: blurVal),
+                child: surface,
+              )
+            : surface,
       ),
     );
   }

@@ -228,7 +228,9 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
                   child: Center(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: Container(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Container(
                         padding: const EdgeInsets.all(24),
                         decoration: BoxDecoration(
                           color: cardBg,
@@ -275,6 +277,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
                             ),
                           ],
                         ),
+                      ),
                       ),
                     ),
                   ),
@@ -757,7 +760,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
     const fallback = Center(child: HugeIcon(icon: HugeIcons.strokeRoundedQrCode, color: Colors.black87, size: 60));
     if (qrSource == null || qrSource.isEmpty) return fallback;
     if (qrSource.startsWith('http://') || qrSource.startsWith('https://')) {
-      return Image.network(qrSource, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback);
+      return Image.network(qrSource, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback, cacheWidth: 600, gaplessPlayback: true);
     }
     try {
       final raw = qrSource.startsWith('data:image')

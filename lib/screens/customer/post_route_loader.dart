@@ -387,7 +387,7 @@ class _PostRouteLoaderState extends State<PostRouteLoader> {
                         color: Colors.white54,
                         size: 40,
                       ),
-                    ),
+                    ), memCacheWidth: 600
                   ),
           ),
 
