@@ -1737,7 +1737,7 @@ class _MyQueueTicketScreenState extends State<MyQueueTicketScreen>
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? const Color(0xFF0F0F1B)
+                          ? const Color(0xFF0C0C0C)
                           : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(

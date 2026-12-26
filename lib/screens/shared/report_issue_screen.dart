@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hugeicons/hugeicons.dart';
+import '../../widgets/ngam_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:ngam/widgets/glass_box.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -176,7 +177,11 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
             children: [
               Center(
                 child: InteractiveViewer(
-                  child: Image.network(url, fit: BoxFit.contain),
+                  child: NgamNetworkImage(
+                    imageUrl: url,
+                    cacheWidth: 1080,
+                    fit: BoxFit.contain,
+                  ),
                 ),
               ),
               Positioned(
@@ -1008,7 +1013,7 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                         url,
                         width: 60,
                         height: 60,
-                        fit: BoxFit.cover,
+                        fit: BoxFit.cover, cacheWidth: 600, gaplessPlayback: true
                       ),
                     ),
                   );

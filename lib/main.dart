@@ -38,10 +38,26 @@ import 'screens/receipt/ereceipt_screen.dart';
 import 'screens/receipt/my_receipts_screen.dart';
 import 'services/ereceipt_service.dart';
 import 'core/router/url_strategy.dart';
+import 'core/router/route_back_observer.dart';
 
 import 'widgets/app_lock_wrapper.dart';
 import 'widgets/natural_aspect_image.dart';
 import 'widgets/responsive_landscape_scale.dart';
+
+/// Enables click-and-drag scrolling on desktop/web carousels & lists
+/// alongside touch, trackpad, and stylus gestures.
+class _NgamScrollBehavior extends MaterialScrollBehavior {
+  const _NgamScrollBehavior();
+
+  @override
+  Set<ui.PointerDeviceKind> get dragDevices => const {
+        ui.PointerDeviceKind.touch,
+        ui.PointerDeviceKind.mouse,
+        ui.PointerDeviceKind.trackpad,
+        ui.PointerDeviceKind.stylus,
+        ui.PointerDeviceKind.unknown,
+      };
+}
 
 // ============================================================
 // Ngam — Local Errands, Powered by Community
@@ -207,6 +223,8 @@ class NgamApp extends StatelessWidget {
         builder: (context, themeProvider, _) {
           return MaterialApp(
             navigatorKey: navigatorKey,
+            navigatorObservers: [NgamRouteBackObserver.instance],
+            scrollBehavior: const _NgamScrollBehavior(),
             title: (kIsWeb && Uri.base.host.contains('staging'))
                 ? '[STAGING] Ngam'
                 : 'Ngam',

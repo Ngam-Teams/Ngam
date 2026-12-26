@@ -2810,7 +2810,7 @@ class _MessageBubbleState extends State<_MessageBubble> {
                                 color: isDark ? Colors.white10 : Colors.black12,
                                 child: const Center(child: CircularProgressIndicator()),
                               ),
-                              errorWidget: (context, url, error) => const HugeIcon(icon: HugeIcons.strokeRoundedAlert02, size: 24, color: Colors.red),
+                              errorWidget: (context, url, error) => const HugeIcon(icon: HugeIcons.strokeRoundedAlert02, size: 24, color: Colors.red), memCacheWidth: 600
                             ),
                           ),
                         ),
@@ -3212,7 +3212,7 @@ class _ImageViewerDialogState extends State<_ImageViewerDialog> {
                     imageUrl: widget.imageUrls[index],
                     fit: BoxFit.contain,
                     placeholder: (context, url) => const Center(child: CircularProgressIndicator()),
-                    errorWidget: (context, url, error) => const HugeIcon(icon: HugeIcons.strokeRoundedAlert02, color: Colors.white, size: 24),
+                    errorWidget: (context, url, error) => const HugeIcon(icon: HugeIcons.strokeRoundedAlert02, color: Colors.white, size: 24), memCacheWidth: 600
                   ),
                 ),
               );

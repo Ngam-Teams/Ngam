@@ -1,9 +1,10 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
+import '../utils/ngam_surface_tokens.dart';
 export 'liquid_glass_compat.dart';
 export 'glass_card.dart';
 
-/// Direct container with frosted backdrop styling (maintained for legacy compatibility)
+/// Clean borderless Graphite Neutral card container (zero BackdropFilter blur lag).
+/// Liquid Glassmorphism is reserved strictly for floating navbars, headers & buttons.
 class GlassBox extends StatelessWidget {
   final Widget child;
   final double borderRadius;
@@ -18,8 +19,8 @@ class GlassBox extends StatelessWidget {
   const GlassBox({
     super.key,
     required this.child,
-    this.borderRadius = 24.0,
-    this.blur = 16.0,
+    this.borderRadius = 22.0,
+    this.blur = 0.0,
     this.color,
     this.border,
     this.boxShadow,
@@ -32,37 +33,26 @@ class GlassBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-        child: Container(
-          width: width,
-          height: height,
-          padding: padding,
-          decoration: BoxDecoration(
-            color: color ??
-                (isDark
-                    ? Colors.black.withValues(alpha: 0.45)
-                    : Colors.white.withValues(alpha: 0.65)),
-            borderRadius: BorderRadius.circular(borderRadius),
-            border: border ??
-                Border.all(
-                  color: Colors.white.withValues(alpha: isDark ? 0.12 : 0.4),
-                  width: 1.0,
-                ),
-            boxShadow: boxShadow ??
-                [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.08),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-          ),
-          child: child,
-        ),
+    return Container(
+      width: width,
+      height: height,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color ?? NgamSurfaceTokens.card(isDark),
+        borderRadius: BorderRadius.circular(borderRadius),
+        border: border,
+        boxShadow: boxShadow ??
+            (isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
+                    ),
+                  ]),
       ),
+      child: child,
     );
   }
 }

@@ -791,7 +791,7 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
                                     padding: const EdgeInsets.symmetric(horizontal: 14),
                                     decoration: BoxDecoration(
                                       color: isDark
-                                          ? const Color(0xFF0B0E1A).withValues(alpha: 0.80)
+                                          ? const Color(0xFF0C0C0C).withValues(alpha: 0.80)
                                           : Colors.white.withValues(alpha: 0.90),
                                       borderRadius: BorderRadius.circular(100),
                                       border: Border.all(
@@ -1033,7 +1033,7 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF0A0D18).withValues(alpha: 0.72),
+        color: const Color(0xFF0C0C0C).withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(100),
       ),
       child: Text(

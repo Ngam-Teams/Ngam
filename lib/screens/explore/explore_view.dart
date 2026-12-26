@@ -45,6 +45,9 @@ class ExploreView extends StatefulWidget {
   /// Set this, then switch to the Discover tab. ExploreView consumes it.
   static final ValueNotifier<ExploreSearchRequest?> pendingSearch = ValueNotifier<ExploreSearchRequest?>(null);
   static bool isMobileProfileSheetOpen = false;
+  /// Registered by the active ExploreView state so CustomerHomeScreen handles
+  /// in-tab overlays (search, navigation, desktop shop panel) only when active.
+  static bool Function()? activeBackHandler;
 
   const ExploreView({super.key});
 
@@ -278,6 +281,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     //  1. Initialize the PageController for your bottom carousel
     _pageController = PageController(viewportFraction: 0.85);
     _desktopCarouselController = ScrollController();
+    ExploreView.activeBackHandler = _handleInTabBack;
 
     ExploreView.pendingSearch.addListener(_consumePendingSearch);
     WidgetsBinding.instance.addPostFrameCallback((_) => _consumePendingSearch());
@@ -436,8 +440,31 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     }
   }
 
+  bool _handleInTabBack() {
+    if (!mounted) return false;
+    if (_isNavigating) {
+      _stopNavigation();
+      return true;
+    }
+    if (_isProfileOpen) {
+      setState(() => _isProfileOpen = false);
+      ExploreView.isMobileProfileSheetOpen = false;
+      BottomNavCustomer.isVisible.value = true;
+      return true;
+    }
+    if (_searchFocus.hasFocus || _searchController.text.isNotEmpty || _isSearchPanelOpen) {
+      _killFocus();
+      _clearSearch();
+      return true;
+    }
+    return false;
+  }
+
   @override
   void dispose() {
+    if (ExploreView.activeBackHandler == _handleInTabBack) {
+      ExploreView.activeBackHandler = null;
+    }
     ExploreView.isMobileProfileSheetOpen = false;
     BottomNavCustomer.isVisible.value = true;
     _shopsSubscription?.cancel();
@@ -1555,7 +1582,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                         ? Image.network(
                             logoUrl,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)),
+                            errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)), cacheWidth: 600, gaplessPlayback: true
                           )
                         : const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)),
                   ),
@@ -1872,16 +1899,8 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                 ? MediaQuery.of(context).viewInsets.bottom + 20
                 : 90.0));
 
-    return PopScope(
-      canPop: !_searchFocus.hasFocus && _searchController.text.isEmpty,
-      onPopInvokedWithResult: (didPop, result) {
-        if (!didPop) {
-          _killFocus();
-          _clearSearch();
-        }
-      },
-      child: GestureDetector(
-        onTap: () {
+    return GestureDetector(
+      onTap: () {
           FocusScope.of(context).unfocus();
           _killFocus();
         },
@@ -2218,8 +2237,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
             ],
           ),
         ),
-      ),
-    );
+      );
   }
 
   // --- 4. UI BUILDERS ---
@@ -3200,7 +3218,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Center(child: HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: isDark ? Colors.white54 : Colors.blue, size: 28, strokeWidth: 2.0)),
-                          ),
+                          ), cacheWidth: 600, gaplessPlayback: true
                         )
                       : Container(
                           width: 70, height: 70,
@@ -3456,7 +3474,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                       Image.network(
                         coverUrl,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildCoverFallback(isDark),
+                        errorBuilder: (_, __, ___) => _buildCoverFallback(isDark), cacheWidth: 600, gaplessPlayback: true
                       )
                     else
                       _buildCoverFallback(isDark),
@@ -3503,7 +3521,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                       ? Image.network(
                           logoUrl,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildShopAlphabetCircle(initial, logoSize),
+                          errorBuilder: (_, __, ___) => _buildShopAlphabetCircle(initial, logoSize), cacheWidth: 600, gaplessPlayback: true
                         )
                       : _buildShopAlphabetCircle(initial, logoSize),
                 ),
@@ -3540,7 +3558,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                     errorBuilder: (_, __, ___) => const Padding(
                       padding: EdgeInsets.all(32),
                       child: HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white54, size: 54),
-                    ),
+                    ), cacheWidth: 600, gaplessPlayback: true
                   ),
                 ),
               ),
@@ -4004,7 +4022,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                                   height: 72,
                                                   color: Colors.white12,
                                                   child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white38, size: 22),
-                                                ),
+                                                ), cacheWidth: 600, gaplessPlayback: true
                                               ),
                                               Positioned(
                                                 bottom: 4,
@@ -4050,7 +4068,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                                 child: const Center(
                                                   child: HugeIcon(icon: HugeIcons.strokeRoundedVideo01, color: Colors.white38, size: 28),
                                                 ),
-                                              ),
+                                              ), cacheWidth: 600, gaplessPlayback: true
                                             )
                                           else
                                             Container(color: const Color(0xFF1E1E1E)),

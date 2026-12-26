@@ -32,7 +32,7 @@ class NgamSkeletonShimmer extends StatefulWidget {
     return Builder(
       builder: (context) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final cardBg = isDark ? const Color(0xFF141827) : Colors.white;
+        final cardBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
         final border = isDark
             ? Colors.white.withValues(alpha: 0.08)
             : Colors.black.withValues(alpha: 0.06);
@@ -117,7 +117,7 @@ class NgamSkeletonShimmer extends StatefulWidget {
     return Builder(
       builder: (context) {
         final isDark = Theme.of(context).brightness == Brightness.dark;
-        final cardBg = isDark ? const Color(0xFF141827) : Colors.white;
+        final cardBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
         final border = isDark
             ? Colors.white.withValues(alpha: 0.08)
             : Colors.black.withValues(alpha: 0.06);

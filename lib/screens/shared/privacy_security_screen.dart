@@ -268,7 +268,7 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF262626) : Colors.white;
+    final cardColor = isDark ? const Color(0xFF1E1E1E) : Colors.white;
 
     return PopScope(
       canPop: false,
@@ -283,7 +283,12 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
             children: [
             SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(24, 68, 24, 24),
+              padding: EdgeInsets.fromLTRB(
+                ((MediaQuery.sizeOf(context).width - 780.0) / 2).clamp(24.0, double.infinity),
+                68,
+                ((MediaQuery.sizeOf(context).width - 780.0) / 2).clamp(24.0, double.infinity),
+                24,
+              ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

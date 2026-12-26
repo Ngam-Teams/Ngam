@@ -1,4 +1,5 @@
 import '../../widgets/glass_nav_button.dart';
+import '../../widgets/ngam_network_image.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -807,22 +808,29 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                                     .withValues(alpha: 0.7),
                                 width: 2,
                               ),
-                              image: (avatarUrl != null && avatarUrl.isNotEmpty)
-                                  ? DecorationImage(
-                                      image: NetworkImage(avatarUrl),
-                                      fit: BoxFit.cover,
-                                    )
-                                  : null,
                             ),
-                            child: (avatarUrl == null || avatarUrl.isEmpty)
-                                ? const Center(
+                            child: (avatarUrl != null && avatarUrl.isNotEmpty)
+                                ? ClipOval(
+                                    child: NgamNetworkImage(
+                                      imageUrl: avatarUrl,
+                                      cacheWidth: 240,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_) => const Center(
+                                        child: HugeIcon(
+                                          icon: HugeIcons.strokeRoundedUser,
+                                          color: Color(0xFF38BDF8),
+                                          size: 36,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                : const Center(
                                     child: HugeIcon(
                                       icon: HugeIcons.strokeRoundedUser,
                                       color: Color(0xFF38BDF8),
                                       size: 36,
                                     ),
-                                  )
-                                : null,
+                                  ),
                           ),
                         ),
                         if (_isUploadingAvatar)
@@ -1164,27 +1172,35 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                   Container(
                     width: 130,
                     height: 130,
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
                       color: isDark
                           ? const Color(0xFF303030)
                           : const Color(0xFFE2E8F0),
                       borderRadius: BorderRadius.circular(14),
-                      image: (qrUrl != null && qrUrl.isNotEmpty)
-                          ? DecorationImage(
-                              image: NetworkImage(qrUrl),
-                              fit: BoxFit.cover,
-                            )
-                          : null,
                     ),
-                    child: (qrUrl == null || qrUrl.isEmpty)
-                        ? const Center(
+                    child: (qrUrl != null && qrUrl.isNotEmpty)
+                        ? NgamNetworkImage(
+                            imageUrl: qrUrl,
+                            width: 130,
+                            height: 130,
+                            cacheWidth: 320,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_) => const Center(
+                              child: HugeIcon(
+                                icon: HugeIcons.strokeRoundedQrCode01,
+                                color: Color(0xFF38BDF8),
+                                size: 48,
+                              ),
+                            ),
+                          )
+                        : const Center(
                             child: HugeIcon(
                               icon: HugeIcons.strokeRoundedQrCode01,
                               color: Color(0xFF38BDF8),
                               size: 48,
                             ),
-                          )
-                        : null,
+                          ),
                   ),
                   if (_isUploadingQrCode)
                     Container(

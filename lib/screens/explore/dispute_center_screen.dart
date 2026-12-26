@@ -378,7 +378,7 @@ class _OpenDisputeModalState extends State<_OpenDisputeModal> {
                               imageUrl: e.value,
                               width: 72,
                               height: 72,
-                              fit: BoxFit.cover,
+                              fit: BoxFit.cover, memCacheWidth: 600
                             ),
                           ),
                           Positioned(
@@ -679,7 +679,7 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
           children: [
             InteractiveViewer(
               child: Center(
-                child: CachedNetworkImage(imageUrl: url, fit: BoxFit.contain),
+                child: CachedNetworkImage(imageUrl: url, fit: BoxFit.contain, memCacheWidth: 600),
               ),
             ),
             Positioned(
@@ -881,9 +881,7 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
                   // ── Message Composer ──
                   if (!dispute.isResolved)
                     ClipRRect(
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                        child: Container(
+                      child: Container(
                           padding: EdgeInsets.fromLTRB(
                             12,
                             10,
@@ -893,7 +891,7 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
                                 : 12,
                           ),
                           decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF121624).withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.92),
+                            color: isDark ? const Color(0xFF1E1E1E).withValues(alpha: 0.9) : Colors.white.withValues(alpha: 0.92),
                             border: Border(top: BorderSide(color: isDark ? Colors.white12 : Colors.black12)),
                           ),
                           child: Row(
@@ -936,7 +934,6 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
                             ],
                           ),
                         ),
-                      ),
                     ),
                 ],
               ),
@@ -944,7 +941,7 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
               FloatingTopBar(
                 isDark: isDark,
                 top: MediaQuery.of(context).padding.top + 10,
-                onBack: () => Navigator.pop(context),
+                onBack: () => safeNavBack(context, fallbackRoute: '/customer-home'),
                 title: 'dispute.case_prefix'.tr(args: [dispute.caseNumber]),
                 subtitle: dispute.businessName,
               ),
@@ -967,7 +964,7 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(8),
-          child: CachedNetworkImage(imageUrl: url, width: 44, height: 44, fit: BoxFit.cover),
+          child: CachedNetworkImage(imageUrl: url, width: 44, height: 44, fit: BoxFit.cover, memCacheWidth: 600),
         ),
       ),
     );
@@ -1086,7 +1083,7 @@ class _DisputeRoomScreenState extends State<DisputeRoomScreen> {
                           onTap: () => _openLightbox(u),
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(10),
-                            child: CachedNetworkImage(imageUrl: u, width: 120, height: 120, fit: BoxFit.cover),
+                            child: CachedNetworkImage(imageUrl: u, width: 120, height: 120, fit: BoxFit.cover, memCacheWidth: 600),
                           ),
                         ))
                     .toList(),
