@@ -174,7 +174,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
             child: Container(
               padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
               decoration: BoxDecoration(
-                color: const Color(0xFF0B0E1A).withValues(alpha: 0.40),
+                color: const Color(0xFF0C0C0C).withValues(alpha: 0.40),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                 border: Border.all(color: Colors.white.withValues(alpha: 0.20), width: 1.0),
               ),
@@ -509,7 +509,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                   decoration: BoxDecoration(
                     color: isStamped
                         ? (isRewardSlot ? const Color(0xFFF59E0B) : accent)
-                        : (isDark ? const Color(0xFF1A1A2E) : const Color(0xFFF1F5F9)),
+                        : (isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF1F5F9)),
                     shape: BoxShape.circle,
                     border: Border.all(
                       color: isStamped ? Colors.white : (isDark ? Colors.white24 : Colors.black12),

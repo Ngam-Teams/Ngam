@@ -204,7 +204,12 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
               // 2. Court Details Body
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
+                padding: EdgeInsets.fromLTRB(
+                  ((MediaQuery.sizeOf(context).width - 920.0) / 2).clamp(16.0, double.infinity),
+                  16,
+                  ((MediaQuery.sizeOf(context).width - 920.0) / 2).clamp(16.0, double.infinity),
+                  110,
+                ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     // Title & Pricing Card
@@ -525,7 +530,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                   ),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF10131C).withValues(alpha: 0.90)
+                        ? const Color(0xFF0C0C0C).withValues(alpha: 0.90)
                         : Colors.white.withValues(alpha: 0.92),
                     border: Border(top: BorderSide(color: border)),
                   ),

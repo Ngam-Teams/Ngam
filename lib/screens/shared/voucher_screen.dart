@@ -547,7 +547,10 @@ class _VoucherScreenState extends State<VoucherScreen> {
                 const SizedBox(height: 68),
                 // Claim Voucher Code Box
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(16.0, double.infinity),
+                    vertical: 6,
+                  ),
                   child: Container(
                     height: 48,
                     padding: const EdgeInsets.only(left: 16, right: 6),

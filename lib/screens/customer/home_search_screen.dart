@@ -1939,7 +1939,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
                           if (sync || frame != null) return child;
                           return _buildImageShimmer(isDark, 220);
                         },
-                        errorBuilder: (_, __, ___) => _buildVideoFallbackPoster(isVideo),
+                        errorBuilder: (_, __, ___) => _buildVideoFallbackPoster(isVideo), cacheWidth: 600
                       )
                     : CachedNetworkImage(
                         imageUrl: thumb,
@@ -2155,7 +2155,7 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
                               if (sync || frame != null) return child;
                               return _buildImageShimmer(isDark, 60);
                             },
-                            errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01),
+                            errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01), cacheWidth: 600
                           )
                         : CachedNetworkImage(
                             imageUrl: imgUrl,

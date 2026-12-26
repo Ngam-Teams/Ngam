@@ -272,7 +272,7 @@ class _TikTokVideoCoverPreviewState extends State<TikTokVideoCoverPreview> {
         thumb,
         fit: BoxFit.cover,
         gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => widget.fallbackWidget,
+        errorBuilder: (_, __, ___) => widget.fallbackWidget, cacheWidth: 600
       );
     }
     return CachedNetworkImage(

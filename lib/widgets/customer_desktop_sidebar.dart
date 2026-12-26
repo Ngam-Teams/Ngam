@@ -1,8 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
-import '../l10n/generated/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'ngam_network_image.dart';
 import 'package:provider/provider.dart';
 
 import '../providers/auth_provider.dart';
@@ -57,14 +56,12 @@ class CustomerDesktopSidebar extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final authProvider = context.watch<AuthProvider>();
     final user = authProvider.user;
-    final l10n = AppLocalizations.of(context);
-
     final localizedNavItems = [
-      (icon: HugeIcons.strokeRoundedHome11, label: l10n?.navHome ?? 'Utama'),
-      (icon: HugeIcons.strokeRoundedMaps, label: l10n?.navDiscover ?? 'Terokai Peta'),
-      (icon: HugeIcons.strokeRoundedPlayCircle02, label: l10n?.navFeed ?? 'Ngam Feed'),
+      (icon: HugeIcons.strokeRoundedHome11, label: 'nav.home'.tr()),
+      (icon: HugeIcons.strokeRoundedMaps, label: 'nav.discover'.tr()),
+      (icon: HugeIcons.strokeRoundedPlayCircle02, label: 'nav.feed'.tr()),
       (icon: HugeIcons.strokeRoundedInvoice01, label: 'nav.activity'.tr()),
-      (icon: HugeIcons.strokeRoundedUser, label: l10n?.navProfile ?? 'Profil Saya'),
+      (icon: HugeIcons.strokeRoundedUser, label: 'nav.profile'.tr()),
     ];
 
     final double screenHeight = MediaQuery.of(context).size.height;
@@ -353,7 +350,7 @@ class CustomerDesktopSidebar extends StatelessWidget {
                     if (user != null)
                       _SidebarNavItem(
                         icon: HugeIcons.strokeRoundedLogout02,
-                        label: l10n?.logOut ?? 'common.log_out'.tr(),
+                        label: 'common.log_out'.tr(),
                         selected: false,
                         isExpanded: isExpanded,
                         isCompactHeight: isCompactHeight,
@@ -428,16 +425,28 @@ class CustomerDesktopSidebar extends StatelessWidget {
               color: Colors.white.withValues(alpha: 0.16),
               width: 1.2,
             ),
-            image: hasImage
-                ? DecorationImage(
-                    image: CachedNetworkImageProvider(user.userAvatarUrl!),
-                    fit: BoxFit.cover,
-                  )
-                : null,
           ),
           alignment: Alignment.center,
-          child: !hasImage
-              ? Text(
+          child: hasImage
+              ? ClipOval(
+                  child: NgamNetworkImage(
+                    imageUrl: user.userAvatarUrl!,
+                    width: radius * 2,
+                    height: radius * 2,
+                    cacheWidth: 160,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_) => Text(
+                      initial,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: radius * 0.95,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ),
+                )
+              : Text(
                   initial,
                   style: TextStyle(
                     color: Colors.white,
@@ -445,8 +454,7 @@ class CustomerDesktopSidebar extends StatelessWidget {
                     fontSize: radius * 0.95,
                     letterSpacing: -0.5,
                   ),
-                )
-              : null,
+                ),
         ),
       ],
     );

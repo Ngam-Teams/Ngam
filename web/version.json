@@ -1,6 +1,6 @@
 {
-  "version": "1.0.413",
-  "build_number": 386,
-  "released_at": "2026-12-26T12:43:30Z",
-  "changelog": "Pembaikan menyeluruh aliran tempahan Stay (A-Z): ketersediaan bilik tepat, sekat tarikh, harga hujung minggu, baucar kedai, deposit keselamatan, PIN daftar masuk selamat, polisi pembatalan & keselamatan pembayaran CHIP."
+  "version": "1.0.414",
+  "build_number": 387,
+  "released_at": "2026-12-26T16:45:21Z",
+  "changelog": "Penambahbaikan UI/UX menyeluruh & navigasi Back: betulkan butang/gerak isyarat Back sistem supaya sentiasa kembali ke halaman/tab sebelumnya dan tidak lagi menutup app, kurangkan lag dengan Liquid Glassmorphism ringan hanya pada bar terapung, seragamkan tema Graphite Neutral (Mod Gelap & Cerah), lindungi imej WebGL/PWA, tambah sokongan skrol tetikus serta susun atur tengah untuk Desktop, dan baiki paparan butiran kedai & terjemahan."
 }

@@ -69,35 +69,25 @@ class _StoreInfoViewState extends State<StoreInfoView> {
   Widget _liquidGlassBox({
     required bool isDark,
     required Widget child,
-    double radius = 20,
+    double radius = 22,
     EdgeInsetsGeometry? padding,
   }) {
-    return GlassContainer(
-      useOwnLayer: true,
-      quality: GlassQuality.standard,
-      shape: LiquidRoundedSuperellipse(borderRadius: radius),
-      settings: _glassSettings(isDark),
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.white.withValues(alpha: 0.4),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.5),
-            width: 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: child,
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
+      child: child,
     );
   }
 
@@ -269,7 +259,12 @@ class _StoreInfoViewState extends State<StoreInfoView> {
                 physics: const AlwaysScrollableScrollPhysics(
                   parent: BouncingScrollPhysics(),
                 ),
-                padding: const EdgeInsets.fromLTRB(20, 68, 20, 12),
+                padding: EdgeInsets.fromLTRB(
+                  ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(20.0, double.infinity),
+                  68,
+                  ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(20.0, double.infinity),
+                  12,
+                ),
                 children: [
                   // Store Hero Card
                   _liquidGlassBox(
@@ -287,7 +282,7 @@ class _StoreInfoViewState extends State<StoreInfoView> {
                                 width: 56,
                                 height: 56,
                                 child: shop['image'] != null && shop['image'].toString().isNotEmpty
-                                    ? Image.network(shop['image'], fit: BoxFit.cover, errorBuilder: (_, __, ___) => _fallbackAvatar())
+                                    ? Image.network(shop['image'], fit: BoxFit.cover, errorBuilder: (_, __, ___) => _fallbackAvatar(), cacheWidth: 600, gaplessPlayback: true)
                                     : _fallbackAvatar(),
                               ),
                             ),

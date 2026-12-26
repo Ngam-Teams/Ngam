@@ -1292,35 +1292,25 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
   Widget _liquidGlassBox({
     required bool isDark,
     required Widget child,
-    double radius = 20,
+    double radius = 22,
     EdgeInsetsGeometry? padding,
   }) {
-    return GlassContainer(
-      useOwnLayer: true,
-      quality: GlassQuality.standard,
-      shape: LiquidRoundedSuperellipse(borderRadius: radius),
-      settings: _glassSettings(isDark),
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.white.withValues(alpha: 0.4),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.5),
-            width: 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: child,
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
+      child: child,
     );
   }
 
@@ -2551,7 +2541,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                       ? Image.network(
                           _coverUrl,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildCoverFallback(isDark),
+                          errorBuilder: (_, __, ___) => _buildCoverFallback(isDark), cacheWidth: 600, gaplessPlayback: true
                         )
                       : _buildCoverFallback(isDark),
                   Container(
@@ -2588,7 +2578,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             ? Image.network(
                                 _logoUrl,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _logoFallback(isDark),
+                                errorBuilder: (_, __, ___) => _logoFallback(isDark), cacheWidth: 600, gaplessPlayback: true
                               )
                             : _logoFallback(isDark),
                       ),
@@ -2824,7 +2814,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   ? Image.network(
                       _coverUrl,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _buildCoverFallback(isDark),
+                      errorBuilder: (_, __, ___) => _buildCoverFallback(isDark), cacheWidth: 600, gaplessPlayback: true
                     )
                   : _buildCoverFallback(isDark),
             ),
@@ -2870,7 +2860,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                           ? Image.network(
                               _logoUrl,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _logoFallback(isDark),
+                              errorBuilder: (_, __, ___) => _logoFallback(isDark), cacheWidth: 600, gaplessPlayback: true
                             )
                           : _logoFallback(isDark),
                     ),

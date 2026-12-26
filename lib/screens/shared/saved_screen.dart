@@ -335,7 +335,7 @@ class _SavedScreenState extends State<SavedScreen> {
                     width: 76,
                     height: 76,
                     fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => _buildShopPlaceholder(isDark),
+                    errorWidget: (_, __, ___) => _buildShopPlaceholder(isDark), memCacheWidth: 600
                   )
                 : _buildShopPlaceholder(isDark),
           ),
@@ -417,7 +417,7 @@ class _SavedScreenState extends State<SavedScreen> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    Text('â€¢', style: TextStyle(color: isDark ? Colors.white24 : Colors.black26)),
+                    Text('•', style: TextStyle(color: isDark ? Colors.white24 : Colors.black26)),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
@@ -946,7 +946,7 @@ class _SavedPostThumbnailState extends State<_SavedPostThumbnail> {
       return CachedNetworkImage(
         imageUrl: cleanCover,
         fit: BoxFit.cover,
-        errorWidget: (_, __, ___) => _buildFallbackImage(),
+        errorWidget: (_, __, ___) => _buildFallbackImage(), memCacheWidth: 600
       );
     }
 
@@ -981,7 +981,7 @@ class _SavedPostThumbnailState extends State<_SavedPostThumbnail> {
             size: 24,
           ),
         ),
-      ),
+      ), memCacheWidth: 600
     );
   }
 }
@@ -1108,7 +1108,7 @@ class _SavedPostViewerModalState extends State<_SavedPostViewerModal> {
                           fit: BoxFit.contain,
                           errorWidget: (_, __, ___) => const Center(
                             child: CircularProgressIndicator(color: Colors.blueAccent),
-                          ),
+                          ), memCacheWidth: 600
                         ),
                 ),
               ),

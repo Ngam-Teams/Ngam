@@ -217,7 +217,12 @@ class StayRoomDetailScreen extends StatelessWidget {
 
               // 2. Soulful Content Body
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 128),
+                padding: EdgeInsets.fromLTRB(
+                  ((MediaQuery.sizeOf(context).width - 920.0) / 2).clamp(20.0, double.infinity),
+                  6,
+                  ((MediaQuery.sizeOf(context).width - 920.0) / 2).clamp(20.0, double.infinity),
+                  128,
+                ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
                     // Room label (left) & live availability / units count (right) above room title
@@ -832,27 +837,35 @@ class StayRoomDetailScreen extends StatelessWidget {
           // 4. Signature Gradient Sticky Bottom Booking Bar (disembunyikan untuk sub-bilik Unit Penuh)
           if (!hideBookingBar)
           Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
+            left: 14,
+            right: 14,
+            bottom: MediaQuery.paddingOf(context).bottom > 0
+                ? MediaQuery.paddingOf(context).bottom * 0.5 + 8
+                : 12,
             child: ClipRRect(
+              borderRadius: BorderRadius.circular(28),
               child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+                filter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
                 child: Container(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    14,
-                    20,
-                    MediaQuery.paddingOf(context).bottom + 14,
-                  ),
+                  padding: const EdgeInsets.fromLTRB(18, 12, 14, 12),
                   decoration: BoxDecoration(
-                    color: (isDark ? const Color(0xFF0C0F1D) : Colors.white)
-                        .withValues(alpha: 0.88),
-                    border: Border(
-                      top: BorderSide(
-                        color: accent.withValues(alpha: isDark ? 0.28 : 0.16),
-                      ),
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.white.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.16)
+                          : Colors.white.withValues(alpha: 0.65),
+                      width: 0.9,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
                   ),
                   child: Row(
                     children: [
@@ -1016,7 +1029,7 @@ class StayRoomDetailScreen extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFF0A0D18).withValues(alpha: 0.62),
+            color: const Color(0xFF0C0C0C).withValues(alpha: 0.62),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: borderColor),
           ),

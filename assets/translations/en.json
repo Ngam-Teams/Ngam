@@ -1433,7 +1433,11 @@
     "pay_cod_title": "Cash on Delivery (COD)",
     "pay_counter_title": "Pay at Counter (Cash)",
     "pay_cod_sub": "Pay cash to the rider when your order arrives",
-    "pay_counter_sub": "Pay by cash directly at the store counter"
+    "pay_counter_sub": "Pay by cash directly at the store counter",
+    "join_to_apply": "Join to Apply",
+    "clear_cart_title": "Clear Cart?",
+    "clear_cart_confirm": "Are you sure you want to remove all items from your cart?",
+    "clear_action": "Clear"
   },
   "store": {
     "call": "Call Store",
@@ -2597,5 +2601,10 @@
     "success_set": "Password set! You can now sign in with Email or Google on Ngam & Ngam Business.",
     "success_changed": "Password updated successfully.",
     "google_linked_note": "Signed in with Google ({}). Setting a password lets you sign in with Email and Password too."
+  },
+  "shop": {
+    "default_address": "Location available on map",
+    "default_hours": "Check store hours",
+    "default_about": "Explore trusted local services and products from this merchant on Ngam."
   }
 }

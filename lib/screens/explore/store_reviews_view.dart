@@ -228,7 +228,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                     errorBuilder: (_, __, ___) => const Padding(
                       padding: EdgeInsets.all(32),
                       child: HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white54, size: 54),
-                    ),
+                    ), cacheWidth: 600, gaplessPlayback: true
                   ),
                 ),
               ),
@@ -507,7 +507,12 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
             // Scrollable list
             ListView(
               physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 68, 20, 12),
+              padding: EdgeInsets.fromLTRB(
+                ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(20.0, double.infinity),
+                68,
+                ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(20.0, double.infinity),
+                12,
+              ),
                 children: [
                   // Overall Rating Box
                   _liquidGlassBox(
@@ -759,7 +764,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                                                   height: 72,
                                                   color: Colors.white12,
                                                   child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white38, size: 22),
-                                                ),
+                                                ), cacheWidth: 600, gaplessPlayback: true
                                               ),
                                               Positioned(
                                                 bottom: 4,
@@ -799,7 +804,7 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                                             Image.network(
                                               rev['videoThumbnail'].toString(),
                                               fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1E1E1E)),
+                                              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1E1E1E)), cacheWidth: 600, gaplessPlayback: true
                                             )
                                           else
                                             Container(color: const Color(0xFF1E1E1E)),

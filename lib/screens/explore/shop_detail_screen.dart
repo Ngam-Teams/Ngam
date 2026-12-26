@@ -1,11 +1,11 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'bookings_view.dart'; //  Make sure this points to your Bookings checkout screen!
 import '../../widgets/glass_toast.dart';
 import '../../widgets/glass_nav_button.dart';
+import '../../widgets/ngam_network_image.dart';
 import '../../services/saved_service.dart';
 // Make sure this matches your Auth Screen file name!
 
@@ -22,6 +22,9 @@ class ShopDetailScreen extends StatelessWidget {
     final String rating = shop["rating"]?.toString() ?? "0.0";
     final String reviews = shop["reviews"]?.toString() ?? "0";
     final String imgUrl = shop["image"] ?? "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=400";
+    final String address = (shop["address"] ?? shop["location_address"] ?? '').toString().trim();
+    final String hours = (shop["operating_hours"] ?? shop["hours"] ?? '').toString().trim();
+    final String description = (shop["description"] ?? shop["about"] ?? '').toString().trim();
     final List<dynamic>? serviceList = shop["services"];
 
     return PopScope(
@@ -37,11 +40,15 @@ class ShopDetailScreen extends StatelessWidget {
           // --- 1. HERO BACKGROUND IMAGE ---
           Positioned(
             top: 0, left: 0, right: 0,
-            height: MediaQuery.of(context).size.height * 0.45,
+            height: MediaQuery.sizeOf(context).height * 0.45,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.network(imgUrl, fit: BoxFit.cover),
+                NgamNetworkImage(
+                  imageUrl: imgUrl,
+                  fit: BoxFit.cover,
+                  cacheWidth: 960,
+                ),
                 // Gradient fade to blend image into the background
                 Container(
                   decoration: BoxDecoration(
@@ -72,7 +79,7 @@ class ShopDetailScreen extends StatelessWidget {
                     SliverToBoxAdapter(
                       child: Padding(
                         padding: EdgeInsets.only(
-                          top: MediaQuery.of(context).size.height * 0.15 + 56,
+                          top: MediaQuery.sizeOf(context).height * 0.15 + 56,
                           left: 20, right: 20, bottom: 120, // Space for bottom button
                         ),
                     child: Column(
@@ -106,7 +113,12 @@ class ShopDetailScreen extends StatelessWidget {
                                 children: [
                                   HugeIcon(icon: HugeIcons.strokeRoundedLocation01, color: isDark ? Colors.white54 : Colors.black54, size: 18),
                                   const SizedBox(width: 8),
-                                  Expanded(child: Text("123 Main Street, City Center", style: TextStyle(color: isDark ? Colors.white70 : Colors.black87, fontSize: 14))),
+                                  Expanded(
+                                    child: Text(
+                                      address.isNotEmpty ? address : 'shop.default_address'.tr(),
+                                      style: TextStyle(color: isDark ? Colors.white70 : Colors.black87, fontSize: 14),
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 12),
@@ -114,7 +126,12 @@ class ShopDetailScreen extends StatelessWidget {
                                 children: [
                                   HugeIcon(icon: HugeIcons.strokeRoundedTime02, color: isDark ? Colors.white54 : Colors.black54, size: 18),
                                   const SizedBox(width: 8),
-                                  Text("Open Now • Closes at 10:00 PM", style: TextStyle(color: isDark ? Colors.white70 : Colors.black87, fontSize: 14)),
+                                  Expanded(
+                                    child: Text(
+                                      hours.isNotEmpty ? hours : 'shop.default_hours'.tr(),
+                                      style: TextStyle(color: isDark ? Colors.white70 : Colors.black87, fontSize: 14),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ],
@@ -125,7 +142,7 @@ class ShopDetailScreen extends StatelessWidget {
                         Text("booking.about".tr(), style: TextStyle(color: isDark ? Colors.white : Colors.black, fontSize: 20, fontWeight: FontWeight.bold)),
                         const SizedBox(height: 12),
                         Text(
-                          "Experience premium grooming and wellness services in a relaxing environment. Our professionals are dedicated to making you look and feel your absolute best.",
+                          description.isNotEmpty ? description : 'shop.default_about'.tr(),
                           style: TextStyle(color: isDark ? Colors.white60 : Colors.black54, fontSize: 15, height: 1.5),
                         ),
 
@@ -271,22 +288,23 @@ class ShopDetailScreen extends StatelessWidget {
 
   // --- UI HELPERS ---
 
-  Widget _buildGlassCard({required bool isDark, required Widget child, EdgeInsetsGeometry? padding, double radius = 24}) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          padding: padding,
-          decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: Colors.white.withValues(alpha: isDark ? 0.1 : 0.6), width: 1.5),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05), blurRadius: 16, offset: const Offset(0, 6))],
-          ),
-          child: child,
-        ),
+  Widget _buildGlassCard({required bool isDark, required Widget child, EdgeInsetsGeometry? padding, double radius = 22}) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+        borderRadius: BorderRadius.circular(radius),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
+      child: child,
     );
   }
 }

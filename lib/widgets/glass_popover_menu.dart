@@ -75,7 +75,7 @@ Future<void> showGlassPopoverMenu({
                       padding: const EdgeInsets.all(6),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? const Color(0xFF0B0E1A).withValues(alpha: 0.40)
+                            ? const Color(0xFF0C0C0C).withValues(alpha: 0.40)
                             : Colors.white.withValues(alpha: 0.72),
                         borderRadius: BorderRadius.circular(20.0),
                         border: Border.all(
