@@ -226,6 +226,7 @@ class NgamApp extends StatelessWidget {
             theme: AppTheme.lightTheme,
             darkTheme: AppTheme.darkTheme,
             themeMode: themeProvider.themeMode,
+            themeAnimationDuration: Duration.zero,
 
             // ─── Dynamic Route Resolution (PWA & Deep Links) ───
             onGenerateInitialRoutes: (String initialRoute) {
