@@ -17,7 +17,6 @@ import 'package:ngam/l10n/generated/app_localizations.dart';
 import '../../widgets/glass_box.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'business_store_view.dart';
-import 'store_reviews_view.dart';
 import '../../utils/qr_route_helper.dart';
 import 'package:flutter_map_marker_cluster/flutter_map_marker_cluster.dart';
 import '../../widgets/glass_toast.dart';
@@ -29,6 +28,7 @@ import '../../widgets/ngam_maps_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/review_video_dialog.dart';
 import '../../widgets/customer_desktop_sidebar.dart';
+import '../../widgets/property_reviews_section.dart';
 import '../../utils/ngam_category_catalog.dart';
 
 enum ShopStatus { open, closingSoon, closed }
@@ -416,8 +416,12 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
           'closeHour': parsedCloseHour,
           'closeMinute': parsedCloseMin,
           'operating_hours': opHours,
-          'rating': (row['rating_average'] as num?)?.toDouble() ?? 4.8,
-          'reviews': (row['total_reviews'] as num?)?.toInt() ?? 0,
+          'rating': (row['rating_average'] as num?)?.toDouble() ??
+              (row['rating'] as num?)?.toDouble() ??
+              0.0,
+          'reviews': (row['total_reviews'] as num?)?.toInt() ??
+              (row['review_count'] as num?)?.toInt() ??
+              0,
           'services': ['General Services'],
         };
       }).toList();
@@ -3012,7 +3016,9 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                 icon: HugeIcons.strokeRoundedStar, color: Colors.amber, size: 10),
                             const SizedBox(width: 4),
                             Text(
-                                "${shop['rating']} (${shop['reviews']})",
+                                (((shop['rating'] as num?)?.toDouble() ?? 0.0) > 0)
+                                    ? "${((shop['rating'] as num).toDouble()).toStringAsFixed(1)} (${shop['reviews'] ?? 0})"
+                                    : 'review.new_listing_badge'.tr(),
                                 style: TextStyle(
                                   fontSize: 10,
                                   color: isDark
@@ -3265,7 +3271,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                 ),
                               ),
                             ),
-                            if (shop['rating'] != null) ...[
+                            if (((shop['rating'] as num?)?.toDouble() ?? 0.0) > 0) ...[
                               Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 4),
                                 child: Text(
@@ -3283,7 +3289,9 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                               ),
                               const SizedBox(width: 2),
                               Text(
-                                '${shop['rating']}',
+                                ((shop['reviews'] as num?)?.toInt() ?? 0) > 0
+                                    ? '${((shop['rating'] as num).toDouble()).toStringAsFixed(1)} (${shop['reviews']})'
+                                    : ((shop['rating'] as num).toDouble()).toStringAsFixed(1),
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
@@ -3592,597 +3600,16 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     );
   }
 
-  // ─── Desktop Store Review Section & Rating Breakdown ─────────────
+  // ─── Store & Stay Verified Reviews Section (Live from Supabase) ─────────────
   Widget _buildDesktopReviewsSection(Map<String, dynamic> shop, bool isDark) {
-    final l10n = AppLocalizations.of(context);
-    final double rating = (shop['rating'] is num)
-        ? (shop['rating'] as num).toDouble()
-        : (double.tryParse(shop['rating']?.toString() ?? '5.0') ?? 5.0);
-    final int reviewsCount = (shop['reviews'] is num)
-        ? (shop['reviews'] as num).toInt()
-        : (int.tryParse(shop['reviews']?.toString() ?? '0') ?? 0);
-
-    // Kategori kedai untuk menghasilkan ulasan komuniti yang tepat dan realistik
-    final String cat = (shop['category'] ?? '').toString().toLowerCase();
-
-    // Sediakan 3 ulasan terperinci lengkap dengan gambar dan video
-    List<Map<String, dynamic>> verifiedReviews = [];
-
-    // Ambil ulasan dari database jika ada
-    final List<dynamic>? rawRecent = shop['recentReviews'] as List<dynamic>?;
-    if (rawRecent != null && rawRecent.isNotEmpty) {
-      verifiedReviews = rawRecent.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-    }
-
-    // Default sample reviews mengikut kategori sekiranya review kurang dari 3
-    final List<Map<String, dynamic>> defaultReviews;
-    if (cat.contains('barber') || cat.contains('rambut') || cat.contains('gunting') || cat.contains('salun')) {
-      defaultReviews = [
-        {
-          'userName': 'Afiq Danish',
-          'rating': 5.0,
-          'date': 'Semalam',
-          'comment': 'Servis memang terbaik! Barber potong kemas dan ikut bentuk kepala. Ruang menunggu pun sejuk dan wangi.',
-          'images': [
-            'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?q=80&w=400',
-            'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?q=80&w=400',
-          ],
-          'hasVideo': false,
-        },
-        {
-          'userName': 'Hafizudin',
-          'rating': 5.0,
-          'date': '3 hari lepas',
-          'comment': 'Fade cut memang tajam dan teliti. Tengok video hasil potongan rambut ni, kemas gila!',
-          'images': <String>[],
-          'hasVideo': true,
-          'videoDuration': '0:18',
-          'videoThumbnail': 'https://images.unsplash.com/photo-1622286342621-4bd786c2447c?q=80&w=400',
-          'videoUrl': 'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
-        },
-        {
-          'userName': 'Syazwan Nazmi',
-          'rating': 4.9,
-          'date': '1 minggu lepas',
-          'comment': 'Layanan peramah dan tak perlu tunggu lama bila dah booking awal guna Ngam. Sangat puas hati!',
-          'images': [
-            'https://images.unsplash.com/photo-1517832606589-715753d4f323?q=80&w=400',
-          ],
-          'hasVideo': false,
-        },
-      ];
-    } else if (cat.contains('car') || cat.contains('cuci') || cat.contains('kereta') || cat.contains('auto') || cat.contains('bengkel')) {
-      defaultReviews = [
-        {
-          'userName': 'Megat Zikri',
-          'rating': 5.0,
-          'date': 'Semalam',
-          'comment': 'Cuci kereta sampai berkilat ke celah rim dan pintu. Cermin depan pun tak ada kesan watermark langsung.',
-          'images': [
-            'https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?q=80&w=400',
-            'https://images.unsplash.com/photo-1601362840469-51e4d8d58785?q=80&w=400',
-          ],
-          'hasVideo': false,
-        },
-        {
-          'userName': 'Amirul Syafiq',
-          'rating': 5.0,
-          'date': '4 hari lepas',
-          'comment': 'Detailing mantap. Tengok video air mengalir atas nano coating ni, licin habis macam cermin!',
-          'images': <String>[],
-          'hasVideo': true,
-          'videoDuration': '0:25',
-          'videoThumbnail': 'https://images.unsplash.com/photo-1607860108855-64acf2078ed9?q=80&w=400',
-          'videoUrl': 'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
-        },
-        {
-          'userName': 'Danial Hakim',
-          'rating': 4.8,
-          'date': '1 minggu lepas',
-          'comment': 'Staf jujur dan terangkan apa yang perlu diservis. Harga telus tanpa caj tersembunyi.',
-          'images': [
-            'https://images.unsplash.com/photo-1486006920555-c77dce18193b?q=80&w=400',
-          ],
-          'hasVideo': false,
-        },
-      ];
-    } else {
-      // Default F&B / Kafe / Kedai Makan / Servis Umum
-      defaultReviews = [
-        {
-          'userName': 'Farhan Akmal',
-          'rating': 5.0,
-          'date': 'Semalam',
-          'comment': 'Makanan memang rangup dan panas-panas! Sambal padu teruk. Sangat berbaloi singgah petang-petang.',
-          'images': [
-            'https://images.unsplash.com/photo-1541544741938-0af808871cc0?q=80&w=400',
-            'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=400',
-          ],
-          'hasVideo': false,
-        },
-        {
-          'userName': 'Nurul Ain',
-          'rating': 5.0,
-          'date': '3 hari lepas',
-          'comment': 'Staff peramah dan pantas siapkan pesanan. Suasana kedai bersih & kemas. Tengok video hidangan panas ni!',
-          'images': <String>[],
-          'hasVideo': true,
-          'videoDuration': '0:22',
-          'videoThumbnail': 'https://images.unsplash.com/photo-1509440159596-0249088772ff?q=80&w=400',
-          'videoUrl': 'https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4',
-        },
-        {
-          'userName': 'Khairul Azman',
-          'rating': 4.8,
-          'date': '1 minggu lepas',
-          'comment': 'Port lepak terbaik bersama kawan-kawan. Packaging kemas dan harga berpatutan. Recommended 10/10!',
-          'images': [
-            'https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?q=80&w=400',
-          ],
-          'hasVideo': false,
-        },
-      ];
-    }
-
-    // Gabungkan supaya sentiasa tepat 3 komen yang dipaparkan
-    final List<Map<String, dynamic>> displayReviews = [];
-    displayReviews.addAll(verifiedReviews);
-    for (final d in defaultReviews) {
-      if (displayReviews.length >= 3) break;
-      displayReviews.add(d);
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Section Header with View All Link
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              children: [
-                const HugeIcon(
-                  icon: HugeIcons.strokeRoundedStar,
-                  color: Colors.amber,
-                  size: 18,
-                ),
-                const SizedBox(width: 8),
-                Text(
-                  l10n?.reviews ?? 'Ulasan Pelanggan',
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Text(
-                    '${math.max(reviewsCount, 3)}',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? Colors.white70 : Colors.black54,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            InkWell(
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => StoreReviewsView(shop: shop)),
-                );
-              },
-              borderRadius: BorderRadius.circular(8),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                child: Row(
-                  children: [
-                    Text(
-                      'Lihat Semua',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.blue,
-                      ),
-                    ),
-                    SizedBox(width: 2),
-                    HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, size: 16, color: Colors.blue),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-
-        // Gabungan Bersatu: Rating Overview & Ulasan Pelanggan Dalam Satu Kad dengan Divider Ber-padding
-        Builder(
-          builder: (context) {
-            final reviewsToShow = displayReviews.take(3).toList();
-            return _buildInnerGlassCard(
-              isDark: isDark,
-              radius: 18,
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // 1. Ringkasan Rating Overview & Progress Breakdown
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        // Left score column
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(
-                                  rating.toStringAsFixed(1),
-                                  style: TextStyle(
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w900,
-                                    color: isDark ? Colors.white : Colors.black87,
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  '/ 5.0',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: isDark ? Colors.white38 : Colors.black38,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: List.generate(5, (index) {
-                                return Icon(
-                                  index < rating.floor() ? Icons.star_rounded : (index < rating ? Icons.star_half_rounded : Icons.star_outline_rounded),
-                                  size: 15,
-                                  color: Colors.amber,
-                                );
-                              }),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              'Rating komuniti',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isDark ? Colors.white54 : Colors.black45,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(width: 18),
-                        // Right progress bars breakdown
-                        Expanded(
-                          child: Column(
-                            children: [
-                              _buildDesktopRatingBar(5, 0.88, isDark),
-                              const SizedBox(height: 3),
-                              _buildDesktopRatingBar(4, 0.10, isDark),
-                              const SizedBox(height: 3),
-                              _buildDesktopRatingBar(3, 0.02, isDark),
-                              const SizedBox(height: 3),
-                              _buildDesktopRatingBar(2, 0.00, isDark),
-                              const SizedBox(height: 3),
-                              _buildDesktopRatingBar(1, 0.00, isDark),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // Divider antara Ringkasan Rating dan Senarai Komen
-                  if (reviewsToShow.isNotEmpty) ...[
-                    const SizedBox(height: 14),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Container(
-                        height: 1.0,
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.10)
-                            : Colors.black.withValues(alpha: 0.07),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                  ],
-                  for (int i = 0; i < reviewsToShow.length; i++) ...[
-                    Builder(
-                      builder: (context) {
-                        final rev = reviewsToShow[i];
-                        final userName = rev['userName']?.toString() ?? rev['name']?.toString() ?? 'Pengguna Ngam';
-                        final comment = rev['comment']?.toString() ?? 'Pengalaman yang sangat memuaskan!';
-                        final revRating = (rev['rating'] as num?)?.toDouble() ?? 5.0;
-                        final date = rev['date']?.toString() ?? 'Baru sahaja';
-                        final initial = userName.trim().isNotEmpty ? userName.trim()[0].toUpperCase() : 'U';
-
-                        final List<String> images = (rev['images'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];
-                        final bool hasVideo = rev['hasVideo'] == true || (rev['videoUrl'] != null && rev['videoUrl'].toString().isNotEmpty);
-                        final String? videoThumbnail = rev['videoThumbnail']?.toString();
-                        final String? videoUrl = rev['videoUrl']?.toString();
-                        final String videoDuration = rev['videoDuration']?.toString() ?? '0:20';
-
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  // User Avatar
-                                  Container(
-                                    width: 32,
-                                    height: 32,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: const LinearGradient(
-                                        colors: [Color(0xFF2A2B3D), Color(0xFF1E1E1E)],
-                                      ),
-                                      border: Border.all(
-                                        color: Colors.white.withValues(alpha: 0.16),
-                                        width: 1.0,
-                                      ),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      initial,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          userName,
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.bold,
-                                            color: isDark ? Colors.white : Colors.black87,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        Text(
-                                          date,
-                                          style: TextStyle(
-                                            fontSize: 10.5,
-                                            color: isDark ? Colors.white38 : Colors.black38,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Row(
-                                    children: List.generate(5, (sIdx) {
-                                      return Icon(
-                                        sIdx < revRating.floor() ? Icons.star_rounded : Icons.star_outline_rounded,
-                                        size: 13,
-                                        color: Colors.amber,
-                                      );
-                                    }),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                comment,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  height: 1.4,
-                                  color: isDark ? Colors.white.withValues(alpha: 0.90) : const Color(0xFF334155),
-                                ),
-                              ),
-
-                              // Foto Ulasan Pelanggan (Jika Ada)
-                              if (images.isNotEmpty) ...[
-                                const SizedBox(height: 10),
-                                SizedBox(
-                                  height: 72,
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    physics: const BouncingScrollPhysics(),
-                                    itemCount: images.length,
-                                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                                    itemBuilder: (context, imgIdx) {
-                                      final imgUrl = images[imgIdx];
-                                      return GestureDetector(
-                                        onTap: () => _openReviewImagePreview(context, imgUrl),
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(10),
-                                          child: Stack(
-                                            children: [
-                                              Image.network(
-                                                imgUrl,
-                                                width: 72,
-                                                height: 72,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) => Container(
-                                                  width: 72,
-                                                  height: 72,
-                                                  color: Colors.white12,
-                                                  child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white38, size: 22),
-                                                ), cacheWidth: 600, gaplessPlayback: true
-                                              ),
-                                              Positioned(
-                                                bottom: 4,
-                                                right: 4,
-                                                child: Container(
-                                                  padding: const EdgeInsets.all(3),
-                                                  decoration: BoxDecoration(
-                                                    color: Colors.black.withValues(alpha: 0.60),
-                                                    borderRadius: BorderRadius.circular(6),
-                                                  ),
-                                                  child: const HugeIcon(icon: HugeIcons.strokeRoundedZoomInArea, color: Colors.white, size: 12),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-
-                              // Video Ulasan Pelanggan (Jika Ada)
-                              if (hasVideo && videoUrl != null) ...[
-                                const SizedBox(height: 10),
-                                GestureDetector(
-                                  onTap: () => _openReviewVideoDialog(context, videoUrl, userName),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: Container(
-                                      width: 145,
-                                      height: 86,
-                                      color: Colors.black,
-                                      child: Stack(
-                                        fit: StackFit.expand,
-                                        children: [
-                                          if (videoThumbnail != null && videoThumbnail.isNotEmpty)
-                                            Image.network(
-                                              videoThumbnail,
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => Container(
-                                                color: const Color(0xFF1E1E1E),
-                                                child: const Center(
-                                                  child: HugeIcon(icon: HugeIcons.strokeRoundedVideo01, color: Colors.white38, size: 28),
-                                                ),
-                                              ), cacheWidth: 600, gaplessPlayback: true
-                                            )
-                                          else
-                                            Container(color: const Color(0xFF1E1E1E)),
-
-                                          // Dark overlay
-                                          Container(
-                                            decoration: BoxDecoration(
-                                              gradient: LinearGradient(
-                                                begin: Alignment.topCenter,
-                                                end: Alignment.bottomCenter,
-                                                colors: [
-                                                  Colors.transparent,
-                                                  Colors.black.withValues(alpha: 0.65),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-
-                                          // Play Button
-                                          Center(
-                                            child: Container(
-                                              padding: const EdgeInsets.all(7),
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color: Colors.black.withValues(alpha: 0.55),
-                                                border: Border.all(color: Colors.white.withValues(alpha: 0.40)),
-                                              ),
-                                              child: const HugeIcon(icon: HugeIcons.strokeRoundedPlay, color: Colors.white, size: 22),
-                                            ),
-                                          ),
-
-                                          // Duration Badge
-                                          Positioned(
-                                            bottom: 6,
-                                            right: 6,
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: Colors.black.withValues(alpha: 0.75),
-                                                borderRadius: BorderRadius.circular(4),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const HugeIcon(icon: HugeIcons.strokeRoundedVideo01, color: Colors.white70, size: 10),
-                                                  const SizedBox(width: 3),
-                                                  Text(
-                                                    videoDuration,
-                                                    style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                    if (i < reviewsToShow.length - 1) ...[
-                      const SizedBox(height: 14),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Container(
-                          height: 1.0,
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.10)
-                              : Colors.black.withValues(alpha: 0.07),
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-                  ],
-                ],
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-
-    Widget _buildDesktopRatingBar(int star, double pct, bool isDark) {
-    return Row(
-      children: [
-        Text(
-          '$star',
-          style: TextStyle(
-            fontSize: 9.5,
-            fontWeight: FontWeight.bold,
-            color: isDark ? Colors.white54 : Colors.black54,
-          ),
-        ),
-        const SizedBox(width: 3),
-        const Icon(Icons.star_rounded, size: 10, color: Colors.amber),
-        const SizedBox(width: 5),
-        Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: LinearProgressIndicator(
-              value: pct,
-              minHeight: 4.5,
-              backgroundColor: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06),
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.amber.withValues(alpha: 0.8)),
-            ),
-          ),
-        ),
-      ],
+    final bid = (shop['id'] ?? shop['business_id'] ?? '').toString().trim();
+    final bName = (shop['name'] ?? shop['business_name'] ?? '').toString().trim();
+    if (bid.isEmpty) return const SizedBox.shrink();
+    return PropertyReviewsSection(
+      businessId: bid,
+      businessName: bName,
+      shop: shop,
+      maxPreviewReviews: 3,
     );
   }
 
@@ -4327,7 +3754,16 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                           children: [
-                            Expanded(child: _buildStatItem(HugeIcons.strokeRoundedStar, shop['rating']?.toString() ?? '5.0', AppLocalizations.of(context)!.rating, isDark)),
+                            Expanded(
+                              child: _buildStatItem(
+                                HugeIcons.strokeRoundedStar,
+                                (((shop['rating'] as num?)?.toDouble() ?? 0.0) > 0)
+                                    ? ((shop['rating'] as num).toDouble()).toStringAsFixed(1)
+                                    : 'review.new_listing_badge'.tr(),
+                                AppLocalizations.of(context)!.rating,
+                                isDark,
+                              ),
+                            ),
                             _buildVerticalDivider(isDark),
                             Expanded(child: _buildStatItem(HugeIcons.strokeRoundedComment01, shop['reviews']?.toString() ?? '0', AppLocalizations.of(context)!.reviews, isDark)),
                             _buildVerticalDivider(isDark),

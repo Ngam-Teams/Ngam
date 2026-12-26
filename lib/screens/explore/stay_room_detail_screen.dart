@@ -6,16 +6,20 @@ import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/ngam_network_image.dart';
+import '../../widgets/property_reviews_section.dart';
 import '../../widgets/stay_photo_tour_gallery.dart';
 
 /// Boutique Hospitality Stay Unit Detail Screen.
 /// Memaparkan foto hero penuh dengan overlay kaca berfros, kad spesifikasi berwarna,
-/// garis masa daftar masuk/keluar, kemudahan berikon khusus, serta bar tempahan gradien.
+/// garis masa daftar masuk/keluar, kemudahan berikon khusus, ulasan tetamu disahkan,
+/// serta bar tempahan gradien.
 class StayRoomDetailScreen extends StatelessWidget {
   final Map<String, dynamic> room;
   final String shopName;
   final StayProfileConfig stayProfile;
   final VoidCallback onBookNow;
+  final String? businessId;
+  final Map<String, dynamic>? shop;
   final List<Map<String, dynamic>> propertyGallery;
   final Map<String, dynamic>? stayPolicies;
   final bool hideBookingBar;
@@ -31,6 +35,8 @@ class StayRoomDetailScreen extends StatelessWidget {
     required this.shopName,
     required this.stayProfile,
     required this.onBookNow,
+    this.businessId,
+    this.shop,
     this.propertyGallery = const [],
     this.stayPolicies,
     this.hideBookingBar = false,
@@ -814,6 +820,25 @@ class StayRoomDetailScreen extends StatelessWidget {
                             ),
                           );
                         }).toList(),
+                      ),
+                    ],
+
+                    // Booking.com / Airbnb-style Verified Guest Reviews Section
+                    if (!hideBookingBar &&
+                        businessId != null &&
+                        businessId!.trim().isNotEmpty) ...[
+                      const SizedBox(height: 24),
+                      PropertyReviewsSection(
+                        businessId: businessId!.trim(),
+                        businessName: shopName,
+                        shop: shop ??
+                            {
+                              'id': businessId!.trim(),
+                              'business_name': shopName,
+                            },
+                        roomId: (room['id'] ?? '').toString().trim(),
+                        accentColor: accent,
+                        maxPreviewReviews: 3,
                       ),
                     ],
                   ]),

@@ -3383,6 +3383,54 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                               ),
                             ),
                           ),
+                        Builder(
+                          builder: (_) {
+                            final double rAvg = ((shop['rating_average'] ??
+                                        shop['rating']) as num?)
+                                    ?.toDouble() ??
+                                0.0;
+                            final int rCnt = ((shop['total_reviews'] ??
+                                        shop['review_count']) as num?)
+                                    ?.toInt() ??
+                                0;
+                            if (rAvg <= 0) return const SizedBox.shrink();
+                            return Positioned(
+                              bottom: 7,
+                              left: 7,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.72),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const HugeIcon(
+                                      icon: HugeIcons.strokeRoundedStar,
+                                      color: Color(0xFFF59E0B),
+                                      size: 10.5,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      rCnt > 0
+                                          ? '${rAvg.toStringAsFixed(1)} ($rCnt)'
+                                          : rAvg.toStringAsFixed(1),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ),

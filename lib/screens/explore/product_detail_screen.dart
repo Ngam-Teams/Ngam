@@ -14,9 +14,9 @@ import 'package:video_player/video_player.dart';
 
 import '../../models/product_model.dart';
 import '../../services/chat_service.dart';
-import '../../services/r2_storage_service.dart';
 import '../../services/saved_service.dart';
 import '../../services/store_cart_service.dart';
+import '../../services/verified_review_service.dart';
 import '../../services/voucher_service.dart';
 import '../../utils/business_industry_helper.dart';
 import '../../utils/glass_toast.dart';
@@ -1074,32 +1074,50 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
                                   setModalState(() => isSubmitting = true);
                                   try {
-                                    final List<String> uploadedUrls = [];
-                                    for (final photo in attachedPhotos) {
-                                      final bytes = await photo.readAsBytes();
-                                      final url = await R2StorageService().uploadMedia(
-                                        bytes: bytes,
-                                        fileName: photo.name,
-                                        folder: 'reviews',
-                                        mimeType: photo.mimeType ?? 'image/jpeg',
-                                      );
-                                      if (url.isNotEmpty) uploadedUrls.add(url);
+                                    final sId = _shopId;
+                                    final eligibility = await VerifiedReviewService
+                                        .fetchEligibility(sId);
+                                    if (!eligibility.canReview ||
+                                        eligibility.items.isEmpty) {
+                                      setModalState(() => isSubmitting = false);
+                                      if (mounted) {
+                                        showGlassToast(
+                                          context,
+                                          eligibility.isOwner
+                                              ? 'review.err_self_review'.tr()
+                                              : (eligibility.hasReviewedBefore
+                                                  ? 'review.err_already_reviewed'.tr()
+                                                  : 'review.err_not_completed'.tr()),
+                                          isError: true,
+                                        );
+                                      }
+                                      return;
                                     }
 
-                                    final sId = _shopId;
-                                    await Supabase.instance.client.from('reviews').insert({
-                                      if (sId.isNotEmpty) 'business_id': sId,
-                                      'user_id': user.id,
-                                      'rating': rating,
-                                      'comment': comment,
-                                      if (uploadedUrls.isNotEmpty) 'images': uploadedUrls,
-                                      'service_name': _product.name,
-                                      'variant_name': _selectedOptionName ?? '',
-                                      'reviewer_name': user.userMetadata?['full_name'] ??
-                                          user.userMetadata?['name'] ??
-                                          'Pelanggan Ngam',
-                                      'reviewer_avatar': user.userMetadata?['avatar_url'] ?? '',
-                                    });
+                                    final tx = eligibility.items.first;
+                                    final res = await VerifiedReviewService
+                                        .submitVerifiedReview(
+                                      businessId: sId,
+                                      rating: rating,
+                                      comment: comment,
+                                      bookingId: tx.bookingId,
+                                      orderId: tx.orderId,
+                                      photos: attachedPhotos,
+                                      variantName: _selectedOptionName ?? '',
+                                    );
+
+                                    if (!res.ok) {
+                                      setModalState(() => isSubmitting = false);
+                                      if (mounted) {
+                                        showGlassToast(
+                                          context,
+                                          res.message ??
+                                              'review.submit_error'.tr(),
+                                          isError: true,
+                                        );
+                                      }
+                                      return;
+                                    }
 
                                     if (modalCtx.mounted) Navigator.pop(modalCtx);
                                     if (mounted) {

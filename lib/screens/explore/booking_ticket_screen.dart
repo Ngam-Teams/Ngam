@@ -14,12 +14,14 @@ import 'package:ngam/l10n/generated/app_localizations.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/chat_service.dart';
 import '../../services/dispute_service.dart';
+import '../../services/verified_review_service.dart';
 import '../../utils/glass_toast.dart';
 import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import '../../utils/payment_method_formatter.dart';
 import '../shared/chat_screen.dart';
 import '../../widgets/customer_payment_modal.dart';
+import '../../widgets/verified_review_sheet.dart';
 import 'bookings_view.dart';
 import 'dispute_center_screen.dart';
 
@@ -91,6 +93,28 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
   DateTime? _bookingCreatedAt;
   Map<String, dynamic> _checkinConfig = {};
   int _checkinCardTab = 1; // 0 = Guide & Access, 1 = QR Code
+  bool _hasReviewedThisBooking = false;
+
+  static final RegExp _uuidPattern = RegExp(
+    r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$',
+  );
+
+  String? get _resolvedBookingUuid {
+    final dbId = (widget.bookingDbId ?? '').trim();
+    if (_uuidPattern.hasMatch(dbId)) return dbId;
+    final raw = widget.bookingId.trim();
+    if (_uuidPattern.hasMatch(raw)) return raw;
+    return null;
+  }
+
+  Future<void> _checkReviewStatus() async {
+    final uuid = _resolvedBookingUuid;
+    if (uuid == null) return;
+    final res = await VerifiedReviewService.fetchMyReviewedIds();
+    if (mounted && res.bookingIds.contains(uuid)) {
+      setState(() => _hasReviewedThisBooking = true);
+    }
+  }
 
   bool get _isStayBooking {
     if ((_rawBookingMeta['room_id'] ?? '').toString().trim().isNotEmpty ||
@@ -381,6 +405,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     _displayPaymentStatus = widget.paymentStatus;
     _fetchShopPhone();
     _loadCheckinConfig();
+    _checkReviewStatus();
 
     //  Realtime Supabase status sync with merchant
     _initRealtimeBookingStatusSync();
@@ -2538,34 +2563,101 @@ Disahkan melalui aplikasi *Ngam*.
                   else if (_currentStatus == 'completed')
                     SizedBox(
                       width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.pushNamed(
-                            context,
-                            '/review',
-                            arguments: {
-                              'shop_id': widget.shopId,
-                              'shop_name': widget.shopName,
-                              'service_name': widget.category,
-                              'booking_id': widget.bookingId,
-                            },
-                          );
-                        },
-                        icon: const HugeIcon(icon: HugeIcons.strokeRoundedStar, size: 18, color: Colors.white),
-                        label: Text(
-                          'booking.give_review'.tr(),
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.amber.shade700,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                      ),
+                      child: _hasReviewedThisBooking
+                          ? Container(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const HugeIcon(
+                                    icon: HugeIcons.strokeRoundedCheckmarkBadge02,
+                                    size: 18,
+                                    color: Color(0xFF10B981),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'review.reviewed_badge'.tr(),
+                                    style: const TextStyle(
+                                      color: Color(0xFF10B981),
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : ElevatedButton.icon(
+                              onPressed: () async {
+                                final uuid = _resolvedBookingUuid;
+                                if (uuid == null || widget.shopId.trim().isEmpty) {
+                                  showGlassToast(
+                                    context,
+                                    'review.err_not_completed'.tr(),
+                                    isError: true,
+                                  );
+                                  return;
+                                }
+                                final roomName =
+                                    (_rawBookingMeta['room_name'] ?? '').toString().trim();
+                                final nights = int.tryParse(
+                                      (_rawBookingMeta['nights_count'] ?? '').toString(),
+                                    ) ??
+                                    1;
+                                final tx = ReviewableTransaction(
+                                  kind: _isStayBooking ? 'stay' : 'booking',
+                                  bookingId: uuid,
+                                  title: roomName.isNotEmpty
+                                      ? roomName
+                                      : (_displayCategory.isNotEmpty
+                                          ? _displayCategory
+                                          : widget.shopName),
+                                  roomId: (_rawBookingMeta['room_id'] ?? '').toString().trim(),
+                                  roomName: roomName,
+                                  date: _parseBookingDate(_rawBookingDate ?? _displayDate),
+                                  nights: _isStayBooking ? nights : null,
+                                  shortRef: widget.bookingId,
+                                );
+                                final ok = await VerifiedReviewSheet.show(
+                                  context,
+                                  businessId: widget.shopId,
+                                  businessName: widget.shopName,
+                                  eligibleItems: [tx],
+                                );
+                                if (ok && mounted) {
+                                  setState(() => _hasReviewedThisBooking = true);
+                                }
+                              },
+                              icon: const HugeIcon(
+                                icon: HugeIcons.strokeRoundedStar,
+                                size: 18,
+                                color: Colors.white,
+                              ),
+                              label: Text(
+                                _isStayBooking
+                                    ? 'review.write_stay_review_btn'.tr()
+                                    : 'booking.give_review'.tr(),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.amber.shade700,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                            ),
                     )
                   else if (_currentStatus != 'disputed')
                     SizedBox(

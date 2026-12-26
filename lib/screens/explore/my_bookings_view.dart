@@ -10,9 +10,11 @@ import '../../utils/business_industry_helper.dart';
 import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import '../../utils/payment_method_formatter.dart';
+import '../../services/verified_review_service.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/liquid_glass_compat.dart';
+import '../../widgets/verified_review_sheet.dart';
 import 'booking_ticket_screen.dart';
 import 'store_route_loader.dart';
 import 'order_status_tracker_screen.dart';
@@ -190,11 +192,21 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
     );
   }
 
+  Set<String> _reviewedBookingIds = {};
+
+  Future<void> _loadReviewedBookingIds() async {
+    final res = await VerifiedReviewService.fetchMyReviewedIds();
+    if (mounted) {
+      setState(() => _reviewedBookingIds = res.bookingIds);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _categoryFilter = widget.initialCategoryFilter;
+    _loadReviewedBookingIds();
 
     final uid = Supabase.instance.client.auth.currentUser?.id;
     if (uid != null && uid == _cachedUid) {
@@ -3259,20 +3271,111 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
             ),
             Padding(
               padding: const EdgeInsets.only(left: 8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isCancelled ? Colors.redAccent.withValues(alpha: 0.1) : (isDark ? Colors.white10 : Colors.grey[300]),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  isCancelled ? 'my_bookings.status_cancelled'.tr() : 'my_bookings.status_completed'.tr(),
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    color: isCancelled ? Colors.redAccent : (isDark ? Colors.white70 : Colors.black87),
-                  ),
-                ),
+              child: Builder(
+                builder: (_) {
+                  final dbId = (item['db_id'] ?? '').toString().trim();
+                  final shopId = (item['shopId'] ?? '').toString().trim();
+                  final statusLow = (item['status'] ?? '').toString().toLowerCase();
+                  final bool isTrulyCompleted = !isCancelled && statusLow == 'completed' && dbId.isNotEmpty && shopId.isNotEmpty;
+                  final bool alreadyReviewed = dbId.isNotEmpty && _reviewedBookingIds.contains(dbId);
+
+                  if (isTrulyCompleted && alreadyReviewed) {
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF10B981).withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedCheckmarkBadge02,
+                            color: Color(0xFF10B981),
+                            size: 12,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'review.reviewed_badge'.tr(),
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  if (isTrulyCompleted) {
+                    return GestureDetector(
+                      onTap: () async {
+                        final bool isStay = item['isStay'] == true;
+                        final tx = ReviewableTransaction(
+                          kind: isStay ? 'stay' : 'booking',
+                          bookingId: dbId,
+                          title: serviceName,
+                          shortRef: (item['id'] ?? '').toString(),
+                        );
+                        final ok = await VerifiedReviewSheet.show(
+                          context,
+                          businessId: shopId,
+                          businessName: (item['title'] ?? 'my_bookings.default_store'.tr()).toString(),
+                          eligibleItems: [tx],
+                        );
+                        if (ok && mounted) {
+                          setState(() => _reviewedBookingIds.add(dbId));
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFF59E0B).withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const HugeIcon(
+                              icon: HugeIcons.strokeRoundedStar,
+                              color: Color(0xFFF59E0B),
+                              size: 12,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'review.write_review_btn'.tr(),
+                              style: const TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFFF59E0B),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: isCancelled ? Colors.redAccent.withValues(alpha: 0.1) : (isDark ? Colors.white10 : Colors.grey[300]),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      isCancelled ? 'my_bookings.status_cancelled'.tr() : 'my_bookings.status_completed'.tr(),
+                      style: TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                        color: isCancelled ? Colors.redAccent : (isDark ? Colors.white70 : Colors.black87),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],

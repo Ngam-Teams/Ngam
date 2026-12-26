@@ -22,12 +22,15 @@ import 'bookings_view.dart';
 import 'product_detail_screen.dart';
 import 'store_cart_view.dart';
 import 'store_info_view.dart';
+import 'store_reviews_view.dart';
 import 'stay_room_detail_screen.dart';
 import '../shared/my_queue_ticket_screen.dart';
 import '../../services/chat_service.dart';
 import '../../services/store_membership_service.dart';
+import '../../services/verified_review_service.dart';
 import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_profile_config.dart';
+import '../../widgets/property_reviews_section.dart';
 import '../../widgets/stay_date_range_picker_sheet.dart';
 import '../../widgets/promo_claim_sheet.dart';
 import '../shared/chat_screen.dart';
@@ -1011,6 +1014,95 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     }
   }
 
+  BusinessReviewSummary _reviewSummary = const BusinessReviewSummary();
+
+  Future<void> _loadReviewSummary() async {
+    final sid = _shopId.trim();
+    if (sid.isEmpty) return;
+    final summary = await VerifiedReviewService.fetchBusinessSummary(sid);
+    if (mounted) {
+      setState(() => _reviewSummary = summary);
+    }
+  }
+
+  void _openStoreReviews() {
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => StoreReviewsView(
+              shop: {
+                ...widget.shop,
+                'id': _shopId,
+                'business_name': _shopName,
+              },
+            ),
+          ),
+        )
+        .then((_) {
+      if (mounted) _loadReviewSummary();
+    });
+  }
+
+  Widget _buildHeaderRatingPill({bool onDarkHero = false}) {
+    final double avg = _reviewSummary.totalReviews > 0
+        ? _reviewSummary.averageRating
+        : ((widget.shop['rating_average'] ??
+                    widget.shop['rating'] ??
+                    widget.shop['_avg_rating']) as num?)
+                ?.toDouble() ??
+            0.0;
+    final int count = _reviewSummary.totalReviews > 0
+        ? _reviewSummary.totalReviews
+        : ((widget.shop['total_reviews'] ??
+                    widget.shop['review_count'] ??
+                    widget.shop['_review_count'] ??
+                    widget.shop['reviews']) as num?)
+                ?.toInt() ??
+            0;
+
+    final accent = _stayProfile?.accentColor ?? const Color(0xFF4F46E5);
+    return GestureDetector(
+      onTap: _openStoreReviews,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: onDarkHero
+              ? Colors.black.withValues(alpha: 0.48)
+              : accent.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: onDarkHero
+                ? Colors.white.withValues(alpha: 0.22)
+                : accent.withValues(alpha: 0.3),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const HugeIcon(
+              icon: HugeIcons.strokeRoundedStar,
+              color: Color(0xFFF59E0B),
+              size: 13,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              avg > 0
+                  ? (count > 0
+                      ? '${avg.toStringAsFixed(1)} ($count)'
+                      : avg.toStringAsFixed(1))
+                  : 'review.new_listing_badge'.tr(),
+              style: TextStyle(
+                color: onDarkHero ? Colors.white : accent,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1022,6 +1114,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     _stayGuests = (widget.stayGuests ?? 2).clamp(1, 30);
     _stayRoomsCount = (widget.initialRoomsCount ?? 1).clamp(1, 20);
     _initStream();
+    _loadReviewSummary();
     if (_stayCheckIn != null || _stayProfile != null) {
       _loadStayBookings();
     }
@@ -1980,6 +2073,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               room: room,
               shopName: _shopName,
               stayProfile: stayProfile,
+              businessId: _shopId,
+              shop: widget.shop,
               propertyGallery: gallery,
               stayPolicies: policies,
               onBookNow: () => _openBookings(initialRoomId: roomId),
@@ -2412,14 +2507,28 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         return ListView.separated(
           physics: const BouncingScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 40),
-          itemCount: _activeRooms.length,
+          itemCount: _activeRooms.length + 1,
           separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (context, index) => _buildAvailabilityWrapped(
-            _activeRooms[index],
-            isDark,
-            textPrimary,
-            textSecondary,
-          ),
+          itemBuilder: (context, index) {
+            if (index == _activeRooms.length) {
+              return Padding(
+                padding: const EdgeInsets.only(top: 12, bottom: 24),
+                child: PropertyReviewsSection(
+                  businessId: _shopId,
+                  businessName: _shopName,
+                  shop: widget.shop,
+                  accentColor: _stayProfile?.accentColor ?? const Color(0xFF4F46E5),
+                  onReviewSubmitted: _loadReviewSummary,
+                ),
+              );
+            }
+            return _buildAvailabilityWrapped(
+              _activeRooms[index],
+              isDark,
+              textPrimary,
+              textSecondary,
+            );
+          },
         );
       }
       if (_enableBooking && !_enableWalkIn && _selectedCategory == 'All items') {
@@ -2626,10 +2735,18 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   ],
                   const SizedBox(height: 10),
 
-                  // Status Badge
-                  GestureDetector(
-                    onTap: _openStoreInfo,
-                    child: _buildStatusBadge(isDark),
+                  // Status Badge + Star Rating Pill
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      GestureDetector(
+                        onTap: _openStoreInfo,
+                        child: _buildStatusBadge(isDark),
+                      ),
+                      _buildHeaderRatingPill(),
+                    ],
                   ),
 
                   if (widget.tableNumber != null && widget.tableNumber!.isNotEmpty) ...[
@@ -2900,9 +3017,17 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                           _buildTableBadge(),
                         ],
                         const SizedBox(height: 8),
-                        GestureDetector(
-                          onTap: _openStoreInfo,
-                          child: _buildStatusBadge(isDark),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            GestureDetector(
+                              onTap: _openStoreInfo,
+                              child: _buildStatusBadge(isDark),
+                            ),
+                            _buildHeaderRatingPill(onDarkHero: true),
+                          ],
                         ),
                       ],
                     ),
@@ -3228,6 +3353,21 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   ),
                 );
               },
+            ),
+          ),
+
+        // 3. Verified Guest Reviews Section (Booking.com / Airbnb style at bottom of Stay / Store view)
+        if (_isSettingsLoaded && !_isLoading && _shopId.trim().isNotEmpty)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 120),
+            sliver: SliverToBoxAdapter(
+              child: PropertyReviewsSection(
+                businessId: _shopId,
+                businessName: _shopName,
+                shop: widget.shop,
+                accentColor: _stayProfile?.accentColor ?? const Color(0xFF4F46E5),
+                onReviewSubmitted: _loadReviewSummary,
+              ),
             ),
           ),
       ],

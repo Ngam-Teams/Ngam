@@ -1,6 +1,6 @@
 {
-  "version": "1.0.415",
-  "build_number": 388,
-  "released_at": "2026-12-26T17:11:24Z",
-  "changelog": "Persediaan pra-pelancaran Penginapan (Stay) & keselamatan: Edge Function delete-account sebenar (patuh PDPA & Play Store), pemantauan ralat automatik (client_error_logs), pengukuhan notifikasi tolak Stay/Pesanan (send-notification), suis tutup sementara kurier EasyParcel, preconnect media.ngam.dev, build Play Store .aab, serta penambahbaikan UI/UX & navigasi Back."
+  "version": "1.0.416",
+  "build_number": 389,
+  "released_at": "2026-12-26T17:51:42Z",
+  "changelog": "Sistem Ulasan Tetamu Disahkan (gaya Booking.com / Airbnb) untuk Penginapan & Pesanan: ulasan hanya dibuka selepas tempahan/pesanan benar-benar selesai (status completed, 1 ulasan setiap transaksi & penghadang anti-manipulasi SQL), sub-penilaian Penginapan (Kebersihan, Lokasi, Ketepatan, Nilai, Layanan), lencana bintang langsung pada kad hadapan, seksyen Ulasan Tetamu di halaman Penginapan & Butiran Bilik, muat naik foto R2, dan paparan balasan tuan rumah."
 }
