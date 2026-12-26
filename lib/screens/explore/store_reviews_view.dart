@@ -1,15 +1,18 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:ngam/widgets/glass_box.dart';
-import '../../widgets/glass_toast.dart';
+
+import '../../services/verified_review_service.dart';
+import '../../utils/ngam_surface_tokens.dart';
 import '../../widgets/glass_nav_button.dart';
-import 'package:image_picker/image_picker.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../widgets/review_video_dialog.dart';
+import '../../widgets/ngam_network_image.dart';
+import '../../widgets/verified_review_sheet.dart';
 
 // ============================================================
-// StoreReviewsView — Store Reviews, Ratings Breakdown & Feedback
+// StoreReviewsView — Verified Guest & Customer Reviews
+// Booking.com / Airbnb style with Stay sub-ratings, filters,
+// R2 photo lightbox, merchant replies, and strict completion-only
+// review submission via VerifiedReviewService.
 // ============================================================
 class StoreReviewsView extends StatefulWidget {
   final Map<String, dynamic> shop;
@@ -22,15 +25,22 @@ class StoreReviewsView extends StatefulWidget {
 
 class _StoreReviewsViewState extends State<StoreReviewsView> {
   int _selectedFilterIndex = 0;
-  final List<String> _filters = ['All', 'With Photos', '5 Stars', '4 Stars'];
 
-  List<Map<String, dynamic>> _reviews = [];
+  BusinessReviewSummary _summary = const BusinessReviewSummary();
+  List<VerifiedReview> _reviews = const [];
+  BusinessReviewEligibility _eligibility = const BusinessReviewEligibility();
   bool _isLoading = true;
-  bool _canWriteReview = false;
-  bool _hasAlreadyReviewed = false;
 
   String get _businessId =>
       (widget.shop['id'] ?? widget.shop['business_id'] ?? '').toString().trim();
+
+  String get _shopName =>
+      (widget.shop['business_name'] ??
+              widget.shop['trading_name'] ??
+              widget.shop['name'] ??
+              'review.default_store'.tr())
+          .toString()
+          .trim();
 
   @override
   void initState() {
@@ -44,433 +54,407 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
       if (mounted) setState(() => _isLoading = false);
       return;
     }
-    final client = Supabase.instance.client;
-    final user = client.auth.currentUser;
 
-    try {
-      final rawRows = await client
-          .from('reviews')
-          .select('id, user_id, rating, comment, created_at')
-          .eq('business_id', bid)
-          .order('created_at', ascending: false)
-          .limit(100);
+    final results = await Future.wait([
+      VerifiedReviewService.fetchBusinessSummary(bid),
+      VerifiedReviewService.fetchBusinessReviews(bid, limit: 100),
+      VerifiedReviewService.fetchEligibility(bid),
+    ]);
 
-      final rows = (rawRows as List)
-          .whereType<Map>()
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList();
+    if (!mounted) return;
+    setState(() {
+      _summary = results[0] as BusinessReviewSummary;
+      _reviews = results[1] as List<VerifiedReview>;
+      _eligibility = results[2] as BusinessReviewEligibility;
+      _isLoading = false;
+    });
+  }
 
-      final userIds = rows
-          .map((r) => (r['user_id'] ?? '').toString())
-          .where((id) => id.isNotEmpty)
-          .toSet()
-          .toList();
-
-      final Map<String, Map<String, dynamic>> profilesById = {};
-      if (userIds.isNotEmpty) {
-        try {
-          final pRows = await client
-              .from('profiles')
-              .select('id, full_name, avatar_url')
-              .inFilter('id', userIds);
-          for (final p in (pRows as List).whereType<Map>()) {
-            final pid = (p['id'] ?? '').toString();
-            if (pid.isNotEmpty) profilesById[pid] = Map<String, dynamic>.from(p);
-          }
-        } catch (_) {}
-      }
-
-      bool alreadyReviewed = false;
-      final List<Map<String, dynamic>> mapped = rows.map((r) {
-        final uid = (r['user_id'] ?? '').toString();
-        if (user != null && uid == user.id) alreadyReviewed = true;
-        final prof = profilesById[uid];
-        final createdAt = DateTime.tryParse((r['created_at'] ?? '').toString());
-        final dateStr = createdAt != null
-            ? DateFormat('d MMM yyyy').format(createdAt.toLocal())
-            : '';
-        return {
-          'id': (r['id'] ?? '').toString(),
-          'name': (prof?['full_name'] ?? 'review.verified_guest'.tr()).toString(),
-          'avatar': (prof?['avatar_url'] ?? '').toString(),
-          'rating': (r['rating'] as num?)?.toInt() ?? 5,
-          'date': dateStr,
-          'item': 'review.verified_guest'.tr(),
-          'comment': (r['comment'] ?? '').toString(),
-          'helpful': 0,
-          'isHelpful': false,
-          'images': <String>[],
-          'hasVideo': false,
-        };
-      }).toList();
-
-      bool hasVerifiedTx = false;
-      if (user != null && !alreadyReviewed) {
-        try {
-          final ordRows = await client
-              .from('orders')
-              .select('id, status, payment_status')
-              .eq('business_id', bid)
-              .eq('customer_id', user.id)
-              .limit(10);
-          hasVerifiedTx = (ordRows as List).whereType<Map>().any((o) {
-            final st = (o['status'] ?? '').toString().toLowerCase();
-            final ps = (o['payment_status'] ?? '').toString().toLowerCase();
-            return ps == 'paid' ||
-                st == 'completed' ||
-                st == 'delivered' ||
-                st == 'picked_up' ||
-                st == 'paid';
-          });
-        } catch (_) {}
-
-        if (!hasVerifiedTx) {
-          try {
-            final bkRows = await client
-                .from('bookings')
-                .select('id, status, payment_status')
-                .eq('business_id', bid)
-                .eq('user_id', user.id)
-                .limit(10);
-            hasVerifiedTx = (bkRows as List).whereType<Map>().any((b) {
-              final st = (b['status'] ?? '').toString().toLowerCase();
-              final ps = (b['payment_status'] ?? '').toString().toLowerCase();
-              return ps == 'paid' ||
-                  st == 'completed' ||
-                  st == 'checked_in' ||
-                  st == 'confirmed' ||
-                  st == 'in_progress';
-            });
-          } catch (_) {}
-        }
-      }
-
-      if (mounted) {
-        setState(() {
-          _reviews = mapped;
-          _hasAlreadyReviewed = alreadyReviewed;
-          _canWriteReview = hasVerifiedTx && !alreadyReviewed;
-          _isLoading = false;
-        });
-      }
-    } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+  List<VerifiedReview> get _filteredReviews {
+    switch (_selectedFilterIndex) {
+      case 1:
+        return _reviews.where((r) => r.images.isNotEmpty).toList();
+      case 2:
+        return _reviews.where((r) => r.rating == 5).toList();
+      case 3:
+        return _reviews.where((r) => r.rating == 4).toList();
+      case 4:
+        return _reviews.where((r) => r.rating <= 3).toList();
+      default:
+        return _reviews;
     }
   }
 
-  LiquidGlassSettings _glassSettings(bool isDark, {double blur = 2.0}) {
-    return LiquidGlassSettings(
-      thickness: 0.1,
-      blur: blur,
-      refractiveIndex: 1.0,
-      glassColor: Colors.transparent,
-      lightAngle: 45.0,
-      lightIntensity: isDark ? 0.1 : 0.2,
-      ambientStrength: 1.0,
-      saturation: 1.0,
-      chromaticAberration: 0.0,
+  Future<void> _openWriteReview() async {
+    if (!_eligibility.canReview || _eligibility.items.isEmpty) return;
+    final submitted = await VerifiedReviewSheet.show(
+      context,
+      businessId: _businessId,
+      businessName: _shopName,
+      eligibleItems: _eligibility.items,
     );
+    if (submitted && mounted) {
+      await _loadReviewsAndEligibility();
+    }
   }
 
-  Widget _liquidGlassBox({
-    required bool isDark,
-    required Widget child,
-    double radius = 20,
-    EdgeInsetsGeometry? padding,
-  }) {
-    return GlassContainer(
-      useOwnLayer: true,
-      quality: GlassQuality.standard,
-      shape: LiquidRoundedSuperellipse(borderRadius: radius),
-      settings: _glassSettings(isDark),
-      child: Container(
-        padding: padding,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(radius),
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.white.withValues(alpha: 0.4),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.5),
-            width: 1.0,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.15 : 0.04),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: child,
-      ),
-    );
-  }
-
-
-  void _openImagePreview(BuildContext context, String imageUrl) {
+  void _openPhotoLightbox(String imageUrl) {
     showDialog(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.black.withValues(alpha: 0.92),
-        insetPadding: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        child: Stack(
-          alignment: Alignment.topRight,
-          children: [
-            Center(
-              child: InteractiveViewer(
+      barrierColor: Colors.black.withValues(alpha: 0.9),
+      builder: (ctx) => GestureDetector(
+        onTap: () => Navigator.pop(ctx),
+        child: Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(16),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              InteractiveViewer(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
-                  child: Image.network(
-                    imageUrl,
+                  child: NgamNetworkImage(
+                    imageUrl: imageUrl,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Padding(
-                      padding: EdgeInsets.all(32),
-                      child: HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white54, size: 54),
-                    ), cacheWidth: 600, gaplessPlayback: true
+                    cacheWidth: 1080,
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              top: 12,
-              right: 12,
-              child: GestureDetector(
-                onTap: () => Navigator.pop(ctx),
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: const BoxDecoration(
-                    color: Colors.black54,
-                    shape: BoxShape.circle,
+              Positioned(
+                top: 8,
+                right: 8,
+                child: IconButton(
+                  style: IconButton.styleFrom(backgroundColor: Colors.black54),
+                  onPressed: () => Navigator.pop(ctx),
+                  icon: const HugeIcon(
+                    icon: HugeIcons.strokeRoundedCancel01,
+                    color: Colors.white,
+                    size: 20,
                   ),
-                  child: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, color: Colors.white, size: 22),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  void _openVideoDialog(BuildContext context, String videoUrl, String reviewerName) {
-    ReviewVideoDialog.show(
-      context,
-      videoUrl: videoUrl,
-      title: 'Video: $reviewerName',
+  Widget _buildStarRow(int star, double frac, bool isDark, Color textSecondary) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 14,
+            child: Text(
+              '$star',
+              style: TextStyle(
+                color: textSecondary,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          const HugeIcon(
+            icon: HugeIcons.strokeRoundedStar,
+            color: Color(0xFFF59E0B),
+            size: 12,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: frac.clamp(0.0, 1.0),
+                minHeight: 6,
+                backgroundColor: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.07),
+                valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFF59E0B)),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 26,
+            child: Text(
+              '${_summary.starCounts[star] ?? 0}',
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                color: textSecondary,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  void _openWriteReviewModal() {
-    int rating = 5;
-    final commentCtrl = TextEditingController();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final ImagePicker picker = ImagePicker();
-    final List<XFile> attachedImages = [];
-    XFile? attachedVideo;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setModalState) => Container(
-          padding: EdgeInsets.only(
-            left: 24,
-            right: 24,
-            top: 24,
-            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+  Widget _buildSubRatingBar(
+    String label,
+    double score,
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: textSecondary,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              score.toStringAsFixed(1),
+              style: TextStyle(
+                color: textPrimary,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: (score / 5.0).clamp(0.0, 1.0),
+            minHeight: 5,
+            backgroundColor: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.black.withValues(alpha: 0.07),
+            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF4F46E5)),
           ),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF1E2228) : Colors.white,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white24 : Colors.black12,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 18),
-                Text(
-                  'Beri Penilaian & Ulasan',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : Colors.black87,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  'Kongsi pengalaman anda di ${widget.shop['name'] ?? 'kedai ini'}',
-                  style: TextStyle(color: isDark ? Colors.white60 : Colors.black54, fontSize: 13),
-                ),
-                const SizedBox(height: 18),
-                // Star Selector
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(5, (idx) {
-                    final starVal = idx + 1;
-                    return IconButton(
-                      iconSize: 34,
-                      icon: HugeIcon(
-                        icon: HugeIcons.strokeRoundedStar,
-                        color: starVal <= rating ? Colors.amber : Colors.grey,
-                        size: 34,
-                      ),
-                      onPressed: () => setModalState(() => rating = starVal),
-                    );
-                  }),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: commentCtrl,
-                  maxLines: 4,
-                  style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 14),
-                  decoration: InputDecoration(
-                    hintText: 'Apa yang anda suka atau cadangan anda? Tulis ulasan di sini...',
-                    hintStyle: TextStyle(color: isDark ? Colors.white38 : Colors.black38, fontSize: 13.5),
-                    filled: true,
-                    fillColor: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                  ),
-                ),
-                const SizedBox(height: 14),
+        ),
+      ],
+    );
+  }
 
-                // Butang Tambah Foto & Video
-                Row(
+  Widget _buildReviewCard(
+    VerifiedReview review,
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    final displayName = review.reviewerName.isNotEmpty
+        ? review.reviewerName
+        : 'review.verified_guest'.tr();
+    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'G';
+    final dateStr = DateFormat('d MMM yyyy').format(review.createdAt.toLocal());
+    final verifiedBadge = review.isStay
+        ? 'review.verified_stay_badge'.tr()
+        : (review.reviewType == 'order'
+            ? 'review.verified_order_badge'.tr()
+            : 'review.verified_booking_badge'.tr());
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: NgamSurfaceTokens.cardDecoration(isDark: isDark, radius: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ClipOval(
+                child: SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: review.reviewerAvatar.isNotEmpty
+                      ? NgamNetworkImage(
+                          imageUrl: review.reviewerAvatar,
+                          cacheWidth: 120,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_) => _avatarInitial(initial),
+                        )
+                      : _avatarInitial(initial),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Tambah Foto
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.blue,
-                          side: BorderSide(color: Colors.blue.withValues(alpha: 0.4)),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            displayName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
                         ),
-                        icon: const HugeIcon(icon: HugeIcons.strokeRoundedImage01, color: Colors.blue, size: 18),
-                        label: Text('review.add_photo'.tr(), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
-                        onPressed: () async {
-                          try {
-                            final List<XFile> picked = await picker.pickMultiImage();
-                            if (picked.isNotEmpty) {
-                              setModalState(() {
-                                attachedImages.addAll(picked);
-                              });
-                            }
-                          } catch (e) {
-                            debugPrint('[WriteReview] Pick image error: $e');
-                          }
-                        },
-                      ),
+                        if (review.isVerified) ...[
+                          const SizedBox(width: 5),
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedCheckmarkBadge02,
+                            color: Color(0xFF10B981),
+                            size: 15,
+                          ),
+                        ],
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    // Tambah Video
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.purpleAccent,
-                          side: BorderSide(color: Colors.purpleAccent.withValues(alpha: 0.4)),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                        ),
-                        icon: const HugeIcon(icon: HugeIcons.strokeRoundedVideo01, color: Colors.purpleAccent, size: 18),
-                        label: Text('review.add_video'.tr(), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
-                        onPressed: () async {
-                          try {
-                            final XFile? vid = await picker.pickVideo(source: ImageSource.gallery);
-                            if (vid != null) {
-                              setModalState(() {
-                                attachedVideo = vid;
-                              });
-                            }
-                          } catch (e) {
-                            debugPrint('[WriteReview] Pick video error: $e');
-                          }
-                        },
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        verifiedBadge,
+                        if (review.displayLabel.isNotEmpty) review.displayLabel,
+                        if (review.isStay && (review.stayNights ?? 0) > 0)
+                          'review.stayed_nights'.tr(args: ['${review.stayNights}']),
+                        dateStr,
+                      ].join(' • '),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: textSecondary,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
                 ),
-
-                // Pratonton Lampiran Media Terpilih
-                if (attachedImages.isNotEmpty || attachedVideo != null) ...[
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      ...attachedImages.map((img) => Chip(
-                            avatar: const HugeIcon(icon: HugeIcons.strokeRoundedImage01, size: 16, color: Colors.blue),
-                            label: Text(img.name, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
-                            deleteIcon: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 14),
-                            onDeleted: () => setModalState(() => attachedImages.remove(img)),
-                          )),
-                      if (attachedVideo != null)
-                        Chip(
-                          avatar: const HugeIcon(icon: HugeIcons.strokeRoundedVideo01, size: 16, color: Colors.purpleAccent),
-                          label: Text(attachedVideo!.name, style: const TextStyle(fontSize: 11), overflow: TextOverflow.ellipsis),
-                          deleteIcon: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01, size: 14),
-                          onDeleted: () => setModalState(() => attachedVideo = null),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.22 : 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedStar,
+                      color: Color(0xFFF59E0B),
+                      size: 13,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '${review.rating}.0',
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (review.comment.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Text(
+              review.comment,
+              style: TextStyle(
+                color: textPrimary.withValues(alpha: 0.92),
+                fontSize: 13.5,
+                height: 1.55,
+              ),
+            ),
+          ],
+          if (review.images.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 78,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: review.images.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (_, idx) {
+                  final url = review.images[idx];
+                  return GestureDetector(
+                    onTap: () => _openPhotoLightbox(url),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: SizedBox(
+                        width: 78,
+                        height: 78,
+                        child: NgamNetworkImage(
+                          imageUrl: url,
+                          cacheWidth: 240,
+                          fit: BoxFit.cover,
                         ),
-                    ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+          if (review.merchantReply != null && review.merchantReply!.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFF4F46E5).withValues(alpha: isDark ? 0.12 : 0.07),
+                borderRadius: BorderRadius.circular(12),
+                border: const Border(
+                  left: BorderSide(color: Color(0xFF4F46E5), width: 3),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'review.host_reply_label'.tr(),
+                    style: const TextStyle(
+                      color: Color(0xFF4F46E5),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    review.merchantReply!,
+                    style: TextStyle(
+                      color: textSecondary,
+                      fontSize: 12.5,
+                      height: 1.45,
+                    ),
                   ),
                 ],
-
-                const SizedBox(height: 18),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    ),
-                    onPressed: () async {
-                      final text = commentCtrl.text.trim();
-                      if (text.isEmpty) {
-                        showGlassToast(context, 'Sila masukkan ulasan anda', isError: true);
-                        return;
-                      }
-
-                      final user = Supabase.instance.client.auth.currentUser;
-                      if (user == null || _businessId.isEmpty) return;
-                      try {
-                        await Supabase.instance.client.from('reviews').insert({
-                          'business_id': _businessId,
-                          'user_id': user.id,
-                          'rating': rating,
-                          'comment': text,
-                        });
-                        if (ctx.mounted) Navigator.pop(ctx);
-                        if (mounted) {
-                          showGlassToast(context, 'review.already_reviewed_hint'.tr());
-                          _loadReviewsAndEligibility();
-                        }
-                      } catch (_) {
-                        if (mounted) {
-                          showGlassToast(context, 'review.verified_only_hint'.tr(), isError: true);
-                        }
-                      }
-                    },
-                    child: Text('review.submit_review'.tr(), style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _avatarInitial(String initial) {
+    return Container(
+      color: const Color(0xFF4F46E5).withValues(alpha: 0.2),
+      alignment: Alignment.center,
+      child: Text(
+        initial,
+        style: const TextStyle(
+          color: Color(0xFF4F46E5),
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -479,19 +463,36 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color textPrimary = isDark ? Colors.white : const Color(0xFF1C1C1E);
-    final Color textSecondary = isDark ? Colors.white60 : const Color(0xFF3A3A3C).withValues(alpha: 0.7);
+    final Color textPrimary = NgamSurfaceTokens.textPrimary(isDark);
+    final Color textSecondary = NgamSurfaceTokens.textSecondary(isDark);
 
-    final String shopName = (widget.shop['business_name'] ?? widget.shop['trading_name'] ?? widget.shop['name'] ?? 'Store').toString();
-    final int reviewCount = _reviews.length;
-    final double ratingVal = reviewCount > 0
-        ? _reviews.fold<double>(0.0, (sum, r) => sum + ((r['rating'] as num?)?.toDouble() ?? 5.0)) / reviewCount
-        : 0.0;
-    double starFrac(int star) {
-      if (reviewCount == 0) return 0.0;
-      final c = _reviews.where((r) => ((r['rating'] as num?)?.toInt() ?? 0) == star).length;
-      return c / reviewCount;
-    }
+    final filterLabels = [
+      'review.filter_all'.tr(),
+      'review.filter_with_photos'.tr(),
+      'review.filter_5_stars'.tr(),
+      'review.filter_4_stars'.tr(),
+      'review.filter_3_below'.tr(),
+    ];
+
+    final subEntries = <(String, double)>[
+      if (_summary.avgCleanliness != null)
+        ('review.sub_cleanliness'.tr(), _summary.avgCleanliness!),
+      if (_summary.avgLocation != null)
+        ('review.sub_location'.tr(), _summary.avgLocation!),
+      if (_summary.avgAccuracy != null)
+        ('review.sub_accuracy'.tr(), _summary.avgAccuracy!),
+      if (_summary.avgValue != null)
+        ('review.sub_value'.tr(), _summary.avgValue!),
+      if (_summary.avgService != null)
+        ('review.sub_service'.tr(), _summary.avgService!),
+    ];
+
+    final filtered = _filteredReviews;
+    final hPad = NgamSurfaceTokens.desktopHorizontalPadding(
+      context,
+      maxWidth: 840,
+      minPadding: 20,
+    );
 
     return PopScope(
       canPop: false,
@@ -500,448 +501,363 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
         safeNavBack(context, fallbackRoute: '/customer-home');
       },
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: NgamSurfaceTokens.scaffoldBg(isDark),
         body: SafeArea(
-        child: Stack(
-          children: [
-            // Scrollable list
-            ListView(
-              physics: const BouncingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(20.0, double.infinity),
-                68,
-                ((MediaQuery.sizeOf(context).width - 840.0) / 2).clamp(20.0, double.infinity),
-                12,
-              ),
-                children: [
-                  // Overall Rating Box
-                  _liquidGlassBox(
-                    isDark: isDark,
-                    radius: 24,
-                    padding: const EdgeInsets.all(20),
-                    child: Row(
-                      children: [
-                        // Left Score
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              reviewCount > 0 ? ratingVal.toStringAsFixed(1) : '—',
-                              style: TextStyle(
-                                fontSize: 44,
-                                fontWeight: FontWeight.w900,
-                                color: textPrimary,
-                                letterSpacing: -1.0,
+          child: Stack(
+            children: [
+              RefreshIndicator(
+                onRefresh: _loadReviewsAndEligibility,
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(
+                    parent: BouncingScrollPhysics(),
+                  ),
+                  padding: EdgeInsets.fromLTRB(hPad, 72, hPad, 100),
+                  children: [
+                    // 1. Overall Score Hero + Star Distribution
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: NgamSurfaceTokens.cardDecoration(
+                        isDark: isDark,
+                        radius: 24,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Column(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 18,
+                                      vertical: 12,
+                                    ),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFF4F46E5),
+                                      borderRadius: BorderRadius.only(
+                                        topLeft: Radius.circular(18),
+                                        topRight: Radius.circular(18),
+                                        bottomRight: Radius.circular(18),
+                                        bottomLeft: Radius.circular(6),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _summary.totalReviews > 0
+                                          ? _summary.averageRating.toStringAsFixed(1)
+                                          : '—',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 28,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    _summary.totalReviews > 0
+                                        ? _summary.qualityLabelKey.tr()
+                                        : 'review.new_listing_badge'.tr(),
+                                    style: TextStyle(
+                                      color: textPrimary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    'review.based_on_reviews'
+                                        .tr(args: ['${_summary.totalReviews}']),
+                                    style: TextStyle(
+                                      color: textSecondary,
+                                      fontSize: 11,
+                                    ),
+                                  ),
+                                ],
                               ),
+                              const SizedBox(width: 20),
+                              Expanded(
+                                child: Column(
+                                  children: [
+                                    for (int s = 5; s >= 1; s--)
+                                      _buildStarRow(
+                                        s,
+                                        _summary.starFraction(s),
+                                        isDark,
+                                        textSecondary,
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+
+                          if (subEntries.isNotEmpty) ...[
+                            const SizedBox(height: 18),
+                            Divider(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : Colors.black.withValues(alpha: 0.06),
+                              height: 1,
                             ),
-                            Row(
-                              children: List.generate(
-                                5,
-                                (i) => HugeIcon(
-                                  icon: HugeIcons.strokeRoundedStar,
-                                  color: i < ratingVal.round() ? Colors.amber : Colors.grey.withValues(alpha: 0.3),
-                                  size: 18,
+                            const SizedBox(height: 16),
+                            LayoutBuilder(
+                              builder: (_, constraints) {
+                                final w = constraints.maxWidth >= 340
+                                    ? (constraints.maxWidth - 16) / 2
+                                    : constraints.maxWidth;
+                                return Wrap(
+                                  spacing: 16,
+                                  runSpacing: 12,
+                                  children: subEntries
+                                      .map(
+                                        (e) => SizedBox(
+                                          width: w,
+                                          child: _buildSubRatingBar(
+                                            e.$1,
+                                            e.$2,
+                                            isDark,
+                                            textPrimary,
+                                            textSecondary,
+                                          ),
+                                        ),
+                                      )
+                                      .toList(),
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // 2. Eligibility / Write Review Banner
+                    if (_eligibility.canReview)
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF4F46E5)
+                              .withValues(alpha: isDark ? 0.18 : 0.09),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Row(
+                          children: [
+                            const HugeIcon(
+                              icon: HugeIcons.strokeRoundedCheckmarkBadge02,
+                              color: Color(0xFF10B981),
+                              size: 22,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'review.completed_ready_banner'.tr(),
+                                style: TextStyle(
+                                  color: textPrimary,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'review.based_on_reviews'.tr(args: ['$reviewCount']),
-                              style: TextStyle(color: textSecondary, fontSize: 11),
+                            const SizedBox(width: 10),
+                            ElevatedButton(
+                              onPressed: _openWriteReview,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF4F46E5),
+                                foregroundColor: Colors.white,
+                                elevation: 0,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: Text(
+                                'review.write_review_btn'.tr(),
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                           ],
                         ),
-                        const SizedBox(width: 24),
-                        // Right Rating Bars
-                        Expanded(
-                          child: Column(
-                            children: [
-                              _ratingBar(5, starFrac(5), textSecondary),
-                              _ratingBar(4, starFrac(4), textSecondary),
-                              _ratingBar(3, starFrac(3), textSecondary),
-                              _ratingBar(2, starFrac(2), textSecondary),
-                              _ratingBar(1, starFrac(1), textSecondary),
-                            ],
-                          ),
+                      )
+                    else
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
                         ),
-                      ],
-                    ),
-                  ),
-
-                  if (!_isLoading && !_canWriteReview) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? Colors.white.withValues(alpha: 0.05)
-                            : Colors.black.withValues(alpha: 0.04),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: isDark ? Colors.white12 : Colors.black12,
+                        decoration: NgamSurfaceTokens.cardDecoration(
+                          isDark: isDark,
+                          radius: 16,
+                        ),
+                        child: Row(
+                          children: [
+                            HugeIcon(
+                              icon: _eligibility.hasReviewedBefore
+                                  ? HugeIcons.strokeRoundedCheckmarkCircle02
+                                  : HugeIcons.strokeRoundedShield01,
+                              color: _eligibility.hasReviewedBefore
+                                  ? const Color(0xFF10B981)
+                                  : textSecondary,
+                              size: 18,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                _eligibility.hasReviewedBefore
+                                    ? 'review.already_reviewed_banner'.tr()
+                                    : 'review.verified_only_banner'.tr(),
+                                style: TextStyle(
+                                  color: textSecondary,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          const HugeIcon(
-                            icon: HugeIcons.strokeRoundedShield01,
-                            color: Color(0xFF10B981),
-                            size: 16,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _hasAlreadyReviewed
-                                  ? 'review.already_reviewed_hint'.tr()
-                                  : 'review.verified_only_hint'.tr(),
+
+                    const SizedBox(height: 16),
+
+                    // 3. Filter Pills
+                    SizedBox(
+                      height: 38,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: filterLabels.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 8),
+                        itemBuilder: (_, idx) {
+                          final active = idx == _selectedFilterIndex;
+                          return ChoiceChip(
+                            selected: active,
+                            onSelected: (_) =>
+                                setState(() => _selectedFilterIndex = idx),
+                            label: Text(
+                              filterLabels[idx],
+                              style: TextStyle(
+                                color: active ? Colors.white : textPrimary,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            selectedColor: const Color(0xFF4F46E5),
+                            backgroundColor: NgamSurfaceTokens.cardBg(isDark),
+                            side: BorderSide.none,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+
+                    const SizedBox(height: 16),
+
+                    // 4. Reviews List
+                    if (_isLoading)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (filtered.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 36,
+                        ),
+                        decoration: NgamSurfaceTokens.cardDecoration(
+                          isDark: isDark,
+                          radius: 22,
+                        ),
+                        child: Column(
+                          children: [
+                            HugeIcon(
+                              icon: HugeIcons.strokeRoundedComment01,
+                              color: textSecondary.withValues(alpha: 0.6),
+                              size: 36,
+                            ),
+                            const SizedBox(height: 10),
+                            Text(
+                              'review.no_reviews_yet'.tr(),
+                              style: TextStyle(
+                                color: textPrimary,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'review.empty_subtitle'.tr(),
+                              textAlign: TextAlign.center,
                               style: TextStyle(
                                 color: textSecondary,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
+                                fontSize: 12.5,
                               ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      ...filtered.map(
+                        (r) => _buildReviewCard(
+                          r,
+                          isDark,
+                          textPrimary,
+                          textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+
+              // Floating Glass Header
+              Positioned(
+                top: 10,
+                left: 16,
+                right: 16,
+                child: Row(
+                  children: [
+                    GlassNavButton(
+                      icon: HugeIcons.strokeRoundedArrowLeft01,
+                      onTap: () =>
+                          safeNavBack(context, fallbackRoute: '/customer-home'),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'review.guest_reviews_title'.tr(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            _shopName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ],
                       ),
                     ),
                   ],
-
-                  const SizedBox(height: 18),
-
-                  // Filters
-                  SizedBox(
-                    height: 38,
-                    child: ListView.builder(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      itemCount: _filters.length,
-                      itemBuilder: (context, idx) {
-                        final isSelected = _selectedFilterIndex == idx;
-                        return GestureDetector(
-                          onTap: () => setState(() => _selectedFilterIndex = idx),
-                          child: Container(
-                            margin: const EdgeInsets.only(right: 10),
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? Colors.blue
-                                  : (isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05)),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Center(
-                              child: Text(
-                                _filters[idx],
-                                style: TextStyle(
-                                  color: isSelected ? Colors.white : textSecondary,
-                                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // Reviews List
-                  ..._reviews.where((rev) {
-                    if (_selectedFilterIndex == 1) {
-                      final imgs = rev['images'] as List?;
-                      return (imgs != null && imgs.isNotEmpty) || rev['hasVideo'] == true;
-                    }
-                    if (_selectedFilterIndex == 2) return rev['rating'] == 5;
-                    if (_selectedFilterIndex == 3) return rev['rating'] == 4;
-                    return true;
-                  }).map((rev) => Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: _liquidGlassBox(
-                          isDark: isDark,
-                          radius: 20,
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  CircleAvatar(
-                                    radius: 18,
-                                    backgroundColor: Colors.blue.withValues(alpha: 0.15),
-                                    backgroundImage: rev['avatar'].toString().isNotEmpty
-                                        ? NetworkImage(rev['avatar'])
-                                        : null,
-                                    child: rev['avatar'].toString().isEmpty
-                                        ? const HugeIcon(icon: HugeIcons.strokeRoundedUser, color: Colors.blue, size: 20)
-                                        : null,
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          rev['name'],
-                                          style: TextStyle(
-                                            color: textPrimary,
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 14,
-                                          ),
-                                        ),
-                                        Row(
-                                          children: [
-                                            Row(
-                                              children: List.generate(
-                                                rev['rating'] as int,
-                                                (i) => const HugeIcon(icon: HugeIcons.strokeRoundedStar, color: Colors.amber, size: 14),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              rev['date'],
-                                              style: TextStyle(color: textSecondary, fontSize: 11),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: Colors.green.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: Text('common.verified'.tr(), style: TextStyle(color: Colors.green, fontSize: 10, fontWeight: FontWeight.bold)),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              if (rev['item'] != null && rev['item'].toString().isNotEmpty) ...[
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                  decoration: BoxDecoration(
-                                    color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.04),
-                                    borderRadius: BorderRadius.circular(6),
-                                  ),
-                                  child: Text(
-                                    'Purchased: ${rev['item']}',
-                                    style: TextStyle(color: textSecondary, fontSize: 11, fontStyle: FontStyle.italic),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                              ],
-                              Text(
-                                rev['comment'],
-                                style: TextStyle(color: textPrimary, fontSize: 13, height: 1.4),
-                              ),
-                              // Foto Ulasan Pelanggan
-                              if (rev['images'] != null && (rev['images'] as List).isNotEmpty) ...[
-                                const SizedBox(height: 10),
-                                SizedBox(
-                                  height: 72,
-                                  child: ListView.separated(
-                                    scrollDirection: Axis.horizontal,
-                                    physics: const BouncingScrollPhysics(),
-                                    itemCount: (rev['images'] as List).length,
-                                    separatorBuilder: (_, __) => const SizedBox(width: 8),
-                                    itemBuilder: (context, imgIdx) {
-                                      final imgUrl = (rev['images'] as List)[imgIdx].toString();
-                                      return GestureDetector(
-                                        onTap: () => _openImagePreview(context, imgUrl),
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(10),
-                                          child: Stack(
-                                            children: [
-                                              Image.network(
-                                                imgUrl,
-                                                width: 72,
-                                                height: 72,
-                                                fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) => Container(
-                                                  width: 72,
-                                                  height: 72,
-                                                  color: Colors.white12,
-                                                  child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white38, size: 22),
-                                                ), cacheWidth: 600, gaplessPlayback: true
-                                              ),
-                                              Positioned(
-                                                bottom: 4,
-                                                right: 4,
-                                                child: Container(
-                                                  padding: const EdgeInsets.all(3),
-                                                  decoration: BoxDecoration(
-                                                    color: Colors.black.withValues(alpha: 0.60),
-                                                    borderRadius: BorderRadius.circular(6),
-                                                  ),
-                                                  child: const HugeIcon(icon: HugeIcons.strokeRoundedZoomInArea, color: Colors.white, size: 12),
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                  ),
-                                ),
-                              ],
-                              // Video Ulasan Pelanggan
-                              if (rev['hasVideo'] == true && rev['videoUrl'] != null) ...[
-                                const SizedBox(height: 10),
-                                GestureDetector(
-                                  onTap: () => _openVideoDialog(context, rev['videoUrl'].toString(), rev['name'].toString()),
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(12),
-                                    child: Container(
-                                      width: 145,
-                                      height: 86,
-                                      color: Colors.black,
-                                      child: Stack(
-                                        fit: StackFit.expand,
-                                        children: [
-                                          if (rev['videoThumbnail'] != null && rev['videoThumbnail'].toString().isNotEmpty)
-                                            Image.network(
-                                              rev['videoThumbnail'].toString(),
-                                              fit: BoxFit.cover,
-                                              errorBuilder: (_, __, ___) => Container(color: const Color(0xFF1E1E1E)), cacheWidth: 600, gaplessPlayback: true
-                                            )
-                                          else
-                                            Container(color: const Color(0xFF1E1E1E)),
-                                          Container(
-                                            decoration: BoxDecoration(
-                                              gradient: LinearGradient(
-                                                begin: Alignment.topCenter,
-                                                end: Alignment.bottomCenter,
-                                                colors: [
-                                                  Colors.transparent,
-                                                  Colors.black.withValues(alpha: 0.65),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                          Center(
-                                            child: Container(
-                                              padding: const EdgeInsets.all(7),
-                                              decoration: BoxDecoration(
-                                                shape: BoxShape.circle,
-                                                color: Colors.black.withValues(alpha: 0.55),
-                                                border: Border.all(color: Colors.white.withValues(alpha: 0.40)),
-                                              ),
-                                              child: const HugeIcon(icon: HugeIcons.strokeRoundedPlay, color: Colors.white, size: 22),
-                                            ),
-                                          ),
-                                          Positioned(
-                                            bottom: 6,
-                                            right: 6,
-                                            child: Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                                              decoration: BoxDecoration(
-                                                color: Colors.black.withValues(alpha: 0.75),
-                                                borderRadius: BorderRadius.circular(4),
-                                              ),
-                                              child: Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const HugeIcon(icon: HugeIcons.strokeRoundedVideo01, color: Colors.white70, size: 10),
-                                                  const SizedBox(width: 3),
-                                                  Text(
-                                                    rev['videoDuration']?.toString() ?? '0:20',
-                                                    style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.bold),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 12),
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                children: [
-                                  GestureDetector(
-                                    onTap: () {
-                                      setState(() {
-                                        rev['isHelpful'] = !(rev['isHelpful'] as bool);
-                                        rev['helpful'] = (rev['helpful'] as int) + (rev['isHelpful'] ? 1 : -1);
-                                      });
-                                    },
-                                    child: Row(
-                                      children: [
-                                        HugeIcon(
-                                          icon: HugeIcons.strokeRoundedThumbsUp,
-                                          size: 15,
-                                          color: rev['isHelpful'] ? Colors.blue : textSecondary,
-                                        ),
-                                        const SizedBox(width: 6),
-                                        Text(
-                                          'Helpful (${rev['helpful']})',
-                                          style: TextStyle(
-                                            color: rev['isHelpful'] ? Colors.blue : textSecondary,
-                                            fontSize: 12,
-                                            fontWeight: rev['isHelpful'] ? FontWeight.bold : FontWeight.normal,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                      )),
-
-                  const SizedBox(height: 30),
-                ],
+                ),
               ),
-            FloatingTopBar(
-              isDark: isDark,
-              fallbackRoute: '/customer-home',
-              title: 'review.screen_title'.tr(),
-              subtitle: shopName,
-              actions: [
-                if (_canWriteReview)
-                  GlassNavButton(
-                    icon: HugeIcons.strokeRoundedEdit02,
-                    iconColor: Colors.blue,
-                    isDark: isDark,
-                    size: 42,
-                    iconSize: 20,
-                    onTap: _openWriteReviewModal,
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    ),
-    );
-  }
-
-  Widget _ratingBar(int star, double fraction, Color labelColor) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          Text('$star', style: TextStyle(color: labelColor, fontSize: 11, fontWeight: FontWeight.bold)),
-          const SizedBox(width: 6),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: fraction,
-                minHeight: 6,
-                backgroundColor: Colors.grey.withValues(alpha: 0.2),
-                valueColor: const AlwaysStoppedAnimation<Color>(Colors.amber),
-              ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }

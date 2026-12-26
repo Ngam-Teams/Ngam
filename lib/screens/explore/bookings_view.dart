@@ -3218,6 +3218,8 @@ class _BookingsViewState extends State<BookingsView> {
         room: room,
         shopName: widget.shopName,
         stayProfile: _stayProfile ?? StayProfileConfig.homestay,
+        businessId: widget.shopId,
+        shop: {'id': widget.shopId, 'business_name': widget.shopName},
         propertyGallery: _stayPropertyGallery,
         stayPolicies: _stayPoliciesRaw,
         onBookNow: () {
