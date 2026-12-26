@@ -37,6 +37,11 @@ const epClientId = (Deno.env.get("EASYPARCEL_CLIENT_ID") || "").trim();
 const epClientSecret = (Deno.env.get("EASYPARCEL_CLIENT_SECRET") || "").trim();
 const epRedirectUriOverride = (Deno.env.get("EASYPARCEL_REDIRECT_URI") || "").trim();
 
+// Launch Feature Gate: Delivery is paused by default during the Stay-focused launch.
+// Set EASYPARCEL_ENABLED=true in Supabase Secrets when ready to open courier delivery.
+const easyParcelEnabled =
+  (Deno.env.get("EASYPARCEL_ENABLED") || "false").trim().toLowerCase() === "true";
+
 // Classic API fallback credentials
 const platformClassicKey = (Deno.env.get("EASYPARCEL_API_KEY") || "").trim();
 const platformClassicEnv =
@@ -522,6 +527,36 @@ serve(async (req: Request) => {
       return jsonResponse(
         { success: false, error: "Missing required fields: action, business_id" },
         400
+      );
+    }
+
+    // Delivery Pause Gate (fasa pelancaran fokus Penginapan / Stay)
+    if (!easyParcelEnabled && action !== "track_parcel") {
+      if (action === "customer_check_rates") {
+        return jsonResponse({
+          success: true,
+          easyparcel_enabled: false,
+          delivery_paused: true,
+          rates: [],
+        });
+      }
+      if (action === "platform_status") {
+        return jsonResponse({
+          success: true,
+          connected: false,
+          delivery_paused: true,
+          message:
+            "Penghantaran kurier ditutup sementara (fasa pelancaran Penginapan). Tetapkan EASYPARCEL_ENABLED=true apabila sedia.",
+        });
+      }
+      return jsonResponse(
+        {
+          success: false,
+          delivery_paused: true,
+          error:
+            "Perkhidmatan penghantaran EasyParcel ditutup sementara buat masa ini.",
+        },
+        503
       );
     }
 

@@ -11,7 +11,10 @@ import 'providers/auth_provider.dart';
 import 'providers/theme_provider.dart';
 import 'services/supabase_service.dart';
 import 'services/app_update_service.dart';
+import 'services/error_reporter_service.dart';
 import 'utils/app_theme.dart';
+import 'utils/ngam_surface_tokens.dart';
+import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'services/push_service.dart';
 import 'l10n/generated/app_localizations.dart';
@@ -167,7 +170,55 @@ void main() async {
 
   // Setup Supabase
   await SupabaseService.initialize();
+  NgamErrorReporter.install();
   EreceiptService.init();
+
+  // Graceful Graphite error boundary so users never see an ugly red/grey crash box
+  ErrorWidget.builder = (FlutterErrorDetails details) {
+    final isDark =
+        ui.PlatformDispatcher.instance.platformBrightness == Brightness.dark;
+    return Material(
+      color: NgamSurfaceTokens.scaffoldBg(isDark),
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 400),
+          margin: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(24),
+          decoration: NgamSurfaceTokens.cardDecoration(isDark: isDark, radius: 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const HugeIcon(
+                icon: HugeIcons.strokeRoundedAlert02,
+                color: Colors.amberAccent,
+                size: 38,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'error_boundary.title'.tr(),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: NgamSurfaceTokens.textPrimary(isDark),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'error_boundary.subtitle'.tr(),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: NgamSurfaceTokens.textSecondary(isDark),
+                  fontSize: 12.5,
+                  height: 1.45,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  };
 
   // Listen for Supabase password recovery event (bila user tekan link reset emel)
   SupabaseService.client.auth.onAuthStateChange.listen((data) {
