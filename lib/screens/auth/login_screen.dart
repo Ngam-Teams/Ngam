@@ -606,7 +606,12 @@ class _LoginScreenState extends State<LoginScreen>
                   ),
                   GestureDetector(
                     onTap: () {
+                      final frontEmail = _emailController.text.trim();
+                      if (frontEmail.isNotEmpty) {
+                        _forgotEmailController.text = frontEmail;
+                      }
                       setState(() {
+                        _forgotEmailSent = false;
                         _currentMode = AuthScreenMode.forgotPassword;
                       });
                     },

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.407",
-  "build_number": 380,
-  "released_at": "2026-12-26T04:40:00Z",
-  "changelog": "Paparan kejayaan terus dalam kad Reset Kata Laluan dengan butang Teruskan (tiada lagi toast/snackbar melayang selepas tukar halaman)."
+  "version": "1.0.408",
+  "build_number": 381,
+  "released_at": "2026-12-26T04:46:00Z",
+  "changelog": "Auto-isi e-mel dari skrin log masuk ke Lupa Kata Laluan supaya pengguna tidak perlu menaip dua kali."
 }
