@@ -1066,8 +1066,8 @@ class _StoreCartViewState extends State<StoreCartView> {
     if (_isFnbBusiness && widget.tableNumber != null && widget.tableNumber!.isNotEmpty) {
       _tableController.text = widget.tableNumber!;
       _fulfillmentMode = 1; // Dine-in (F&B only)
-    } else if (!_isFnbBusiness && cachedShipping != false) {
-      // Retail / Product stores: default to Delivery immediately (Shopee-style, zero pop-in)
+    } else if (shopShippingFlag && !_isFnbBusiness) {
+      // Only default to Delivery when the store explicitly enables shipping
       _fulfillmentMode = 3;
     } else {
       _fulfillmentMode = 0; // Self-Pickup (scheduled time)

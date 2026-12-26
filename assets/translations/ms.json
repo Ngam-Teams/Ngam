@@ -766,7 +766,16 @@
     "device": "Peranti",
     "ip_address": "Alamat IP",
     "delete_account": "Padam Akaun",
-    "delete_account_desc": "Padam akaun dan semua data peribadi anda"
+    "delete_account_desc": "Padam akaun dan semua data peribadi anda",
+    "delete_confirm_title": "Padam Akaun Secara Kekal?",
+    "delete_confirm_desc": "Tindakan ini adalah kekal dan tidak boleh diundur. Profil, data peribadi, dan kad ganjaran anda akan dipadamkan dari pelayan kami.",
+    "delete_confirm_btn": "Padam",
+    "delete_deleting": "Memadam akaun...",
+    "delete_success": "Akaun anda telah berjaya dipadamkan secara kekal.",
+    "delete_error_active_balance": "Sila keluarkan baki atau selesaikan pengeluaran (payout) terlebih dahulu sebelum memadam akaun.",
+    "delete_error_active_bookings": "Anda masih mempunyai tempahan aktif. Sila selesaikan atau batalkan dahulu sebelum memadam akaun.",
+    "delete_error_active_orders": "Anda masih mempunyai pesanan yang belum selesai. Sila selesaikan dahulu sebelum memadam akaun.",
+    "delete_error_generic": "Tidak dapat memadam akaun buat masa ini. Sila cuba lagi atau hubungi support@ngam.dev."
   },
   "support": {
     "done": "Selesai",
@@ -2606,5 +2615,9 @@
     "default_address": "Lokasi tersedia di peta",
     "default_hours": "Semak waktu operasi",
     "default_about": "Terokai servis dan produk tempatan yang dipercayai daripada peniaga ini di Ngam."
+  },
+  "error_boundary": {
+    "title": "Berlaku ralat tidak dijangka",
+    "subtitle": "Ralat ini telah direkodkan secara automatik. Sila kembali atau muat semula halaman."
   }
 }
