@@ -10,6 +10,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/supabase_service.dart';
 import '../../utils/glass_toast.dart';
+import '../../widgets/password_setup_sheet.dart';
 
 class AccountDetailsScreen extends StatefulWidget {
   const AccountDetailsScreen({super.key});
@@ -138,14 +139,29 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
         );
       } catch (_) {}
 
+      final hasEmailPass = hasEmailPasswordIdentity();
       final currentPass = _currentPasswordController.text.trim();
       final newPass = _newPasswordController.text.trim();
 
-      if (newPass.isNotEmpty && currentPass.isNotEmpty) {
-        final passError = await SupabaseService.updatePassword(
-          currentPassword: currentPass,
-          newPassword: newPass,
-        );
+      if (newPass.isNotEmpty) {
+        String? passError;
+        if (hasEmailPass) {
+          if (currentPass.isNotEmpty) {
+            passError = await SupabaseService.updatePassword(
+              currentPassword: currentPass,
+              newPassword: newPass,
+            );
+          }
+        } else {
+          passError = await SupabaseService.updateRecoveryPassword(
+            newPassword: newPass,
+          );
+          if (passError == null) {
+            try {
+              await Supabase.instance.client.auth.refreshSession();
+            } catch (_) {}
+          }
+        }
 
         if (passError != null && mounted) {
           setState(() => _isLoading = false);
@@ -318,6 +334,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
   }
 
   String? _validateCurrentPassword(String? value) {
+    if (!hasEmailPasswordIdentity()) return null;
     if (_newPasswordController.text.isNotEmpty &&
         (value == null || value.isEmpty)) {
       return "account.current_password_required".tr();
@@ -469,41 +486,51 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                 const SizedBox(height: 24),
 
                 // 4. Keselamatan & Kata Laluan
-                _buildPanel(
-                  isDark: isDark,
-                  title: "account.security_title".tr(),
-                  subtitle:
-                        "account.security_subtitle".tr(),
-                  icon: HugeIcons.strokeRoundedShield01,
-                  child: Column(
-                    children: [
-                      _buildTextField(
-                        isDark: isDark,
-                        label: "account.current_password_label".tr(),
-                        hint: "account.current_password_hint".tr(),
-                        controller: _currentPasswordController,
-                        icon: HugeIcons.strokeRoundedLockPassword,
-                        isPassword: true,
-                        obscureText: _obscureCurrentPass,
-                        onToggleObscure: () => setState(
-                            () => _obscureCurrentPass = !_obscureCurrentPass),
-                        validator: _validateCurrentPassword,
+                Builder(
+                  builder: (context) {
+                    final hasPass = hasEmailPasswordIdentity();
+                    return _buildPanel(
+                      isDark: isDark,
+                      title: hasPass
+                          ? "account.security_title".tr()
+                          : "password_setup.set_password_title".tr(),
+                      subtitle: hasPass
+                          ? "account.security_subtitle".tr()
+                          : "password_setup.set_password_subtitle".tr(),
+                      icon: HugeIcons.strokeRoundedShield01,
+                      child: Column(
+                        children: [
+                          if (hasPass) ...[
+                            _buildTextField(
+                              isDark: isDark,
+                              label: "account.current_password_label".tr(),
+                              hint: "account.current_password_hint".tr(),
+                              controller: _currentPasswordController,
+                              icon: HugeIcons.strokeRoundedLockPassword,
+                              isPassword: true,
+                              obscureText: _obscureCurrentPass,
+                              onToggleObscure: () => setState(
+                                  () => _obscureCurrentPass = !_obscureCurrentPass),
+                              validator: _validateCurrentPassword,
+                            ),
+                            const SizedBox(height: 16),
+                          ],
+                          _buildTextField(
+                            isDark: isDark,
+                            label: "account.new_password_label".tr(),
+                            hint: "account.new_password_hint".tr(),
+                            controller: _newPasswordController,
+                            icon: HugeIcons.strokeRoundedLockKey,
+                            isPassword: true,
+                            obscureText: _obscureNewPass,
+                            onToggleObscure: () => setState(
+                                () => _obscureNewPass = !_obscureNewPass),
+                            validator: _validateNewPassword,
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      _buildTextField(
-                        isDark: isDark,
-                        label: "account.new_password_label".tr(),
-                        hint: "account.new_password_hint".tr(),
-                        controller: _newPasswordController,
-                        icon: HugeIcons.strokeRoundedLockKey,
-                        isPassword: true,
-                        obscureText: _obscureNewPass,
-                        onToggleObscure: () => setState(
-                            () => _obscureNewPass = !_obscureNewPass),
-                        validator: _validateNewPassword,
-                      ),
-                    ],
-                  ),
+                    );
+                  },
                 ),
 
                 const SizedBox(height: 36),

@@ -7,6 +7,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../utils/glass_toast.dart';
+import '../../widgets/password_setup_sheet.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../auth/login_screen.dart';
 
@@ -307,6 +308,28 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
               borderRadius: 20,
               child: Column(
                 children: [
+                  // 0. Tetapkan / Tukar Kata Laluan (sokong akaun Google-only)
+                  Builder(
+                    builder: (context) {
+                      final hasPass = hasEmailPasswordIdentity();
+                      return _buildSettingsTile(
+                        isDark,
+                        HugeIcons.strokeRoundedLockPassword,
+                        hasPass
+                            ? 'password_setup.change_password_title'.tr()
+                            : 'password_setup.set_password_title'.tr(),
+                        subtitle: hasPass
+                            ? 'password_setup.change_password_subtitle'.tr()
+                            : 'password_setup.set_password_subtitle'.tr(),
+                        onTap: () async {
+                          final updated = await showPasswordSetupSheet(context);
+                          if (updated && mounted) setState(() {});
+                        },
+                      );
+                    },
+                  ),
+                  _buildDivider(isDark),
+
                   // 1. Sorok dari App Switcher
                   ValueListenableBuilder<bool>(
                     valueListenable: SecurityData.hideContentEnabled,

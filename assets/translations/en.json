@@ -2534,5 +2534,26 @@
     "status_active": "Active",
     "status_soon": "Coming Soon",
     "security_note": "Ngam never stores your raw card numbers or banking credentials. Online transactions are processed securely via licensed payment gateways."
+  },
+  "password_setup": {
+    "set_password_title": "Set Password",
+    "set_password_subtitle": "Enable email & password sign-in for your Google account",
+    "change_password_title": "Change Password",
+    "change_password_subtitle": "Update your account password",
+    "current_password": "Current Password",
+    "current_password_hint": "Enter current password",
+    "new_password": "New Password",
+    "new_password_hint": "Minimum 6 characters",
+    "confirm_password": "Confirm Password",
+    "confirm_password_hint": "Re-enter new password",
+    "save_set_btn": "Set Password",
+    "save_change_btn": "Update Password",
+    "error_current_required": "Please enter your current password",
+    "error_current_wrong": "Current password is incorrect",
+    "error_min_length": "Password must be at least 6 characters",
+    "error_mismatch": "Passwords do not match",
+    "success_set": "Password set! You can now sign in with Email or Google on Ngam & Ngam Business.",
+    "success_changed": "Password updated successfully.",
+    "google_linked_note": "Signed in with Google ({}). Setting a password lets you sign in with Email and Password too."
   }
 }

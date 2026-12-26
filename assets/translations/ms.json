@@ -2534,5 +2534,26 @@
     "status_active": "Aktif",
     "status_soon": "Akan Datang",
     "security_note": "Ngam tidak menyimpan nombor kad atau kata laluan perbankan anda. Transaksi dalam talian diproses selamat melalui gerbang pembayaran berlesen."
+  },
+  "password_setup": {
+    "set_password_title": "Tetapkan Kata Laluan",
+    "set_password_subtitle": "Aktifkan log masuk guna emel & kata laluan untuk akaun Google anda",
+    "change_password_title": "Tukar Kata Laluan",
+    "change_password_subtitle": "Kemas kini kata laluan akaun anda",
+    "current_password": "Kata Laluan Semasa",
+    "current_password_hint": "Masukkan kata laluan semasa",
+    "new_password": "Kata Laluan Baharu",
+    "new_password_hint": "Minimum 6 aksara",
+    "confirm_password": "Sahkan Kata Laluan",
+    "confirm_password_hint": "Masukkan semula kata laluan baharu",
+    "save_set_btn": "Tetapkan Kata Laluan",
+    "save_change_btn": "Kemas Kini Kata Laluan",
+    "error_current_required": "Sila masukkan kata laluan semasa",
+    "error_current_wrong": "Kata laluan semasa tidak tepat",
+    "error_min_length": "Kata laluan mesti sekurang-kurangnya 6 aksara",
+    "error_mismatch": "Kata laluan tidak sepadan",
+    "success_set": "Kata laluan ditetapkan! Anda kini boleh log masuk guna Emel atau Google di Ngam & Ngam Business.",
+    "success_changed": "Kata laluan berjaya dikemas kini.",
+    "google_linked_note": "Log masuk dengan Google ({}). Tetapkan kata laluan supaya anda boleh log masuk guna Emel dan Kata Laluan juga."
   }
 }
