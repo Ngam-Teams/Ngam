@@ -27,6 +27,7 @@ import 'my_queue_ticket_screen.dart';
 import '../explore/my_bookings_view.dart';
 import '../../services/app_update_service.dart';
 
+import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:easy_localization/easy_localization.dart';
 import '../../services/ereceipt_service.dart';
 import '../receipt/my_receipts_screen.dart';
@@ -1084,7 +1085,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             icon: isDark
                 ? HugeIcons.strokeRoundedMoon02
                 : HugeIcons.strokeRoundedSun01,
-            color: AppTheme.primary,
+            color: isDark ? Colors.white : Colors.black87,
             size: 20,
           ),
           const SizedBox(width: 14),
@@ -1094,15 +1095,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600),
             ),
           ),
-          SizedBox(
-            height: 28,
-            child: Switch.adaptive(
+          Transform.scale(
+            scale: 0.88,
+            alignment: Alignment.centerRight,
+            child: CupertinoSwitch(
               value: isDark,
-              activeColor: AppTheme.primary,
-              inactiveThumbColor: Colors.white,
-              inactiveTrackColor: isDark ? Colors.grey.shade800 : Colors.grey.shade300,
-              trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-              thumbIcon: WidgetStateProperty.resolveWith<Icon?>((states) => null),
+              activeTrackColor: AppTheme.primary,
+              inactiveTrackColor:
+                  isDark ? Colors.grey.shade800 : Colors.grey.shade300,
               onChanged: (_) => themeProvider.toggleTheme(),
             ),
           ),
