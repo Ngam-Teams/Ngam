@@ -1666,10 +1666,13 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
           biz['_avg_rating'] = avg;
           biz['_review_count'] = list.length;
         } else {
-          final fallbackRating = (biz['rating'] as num?)?.toDouble() ??
+          final fallbackRating = (biz['rating_average'] as num?)?.toDouble() ??
+              (biz['rating'] as num?)?.toDouble() ??
               (biz['average_rating'] as num?)?.toDouble() ??
               0.0;
-          final fallbackCount = (biz['review_count'] as num?)?.toInt() ?? 0;
+          final fallbackCount = (biz['total_reviews'] as num?)?.toInt() ??
+              (biz['review_count'] as num?)?.toInt() ??
+              0;
           biz['_avg_rating'] = fallbackRating;
           biz['_review_count'] = fallbackCount;
         }
@@ -2628,6 +2631,37 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w800,
                               ),
+                            ),
+                          ),
+                        ),
+                      if (((biz['_avg_rating'] as num?)?.toDouble() ?? 0.0) > 0)
+                        Positioned(
+                          bottom: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.75),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const HugeIcon(
+                                  icon: HugeIcons.strokeRoundedStar,
+                                  color: Color(0xFFF59E0B),
+                                  size: 11,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  ((biz['_avg_rating'] as num).toDouble()).toStringAsFixed(1),
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),

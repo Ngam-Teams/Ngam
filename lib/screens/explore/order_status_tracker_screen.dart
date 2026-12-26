@@ -12,6 +12,7 @@ import '../../services/chip_payment_service.dart';
 import '../../services/receipt_pdf_service.dart';
 import '../../services/chat_service.dart';
 import '../../services/dispute_service.dart';
+import '../../services/verified_review_service.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/ngam_ref.dart';
 import '../../utils/payment_method_formatter.dart';
@@ -1677,20 +1678,32 @@ class _OrderStatusTrackerScreenState extends State<OrderStatusTrackerScreen> {
                                     ? null
                                     : () async {
                                         setModal(() => submitting = true);
-                                        final user =
-                                            Supabase.instance.client.auth.currentUser;
-                                        try {
-                                          if (_shopId != null && _shopId!.isNotEmpty) {
-                                            await Supabase.instance.client
-                                                .from('reviews')
-                                                .insert({
-                                              'business_id': _shopId,
-                                              'user_id': user?.id,
-                                              'rating': stars,
-                                              'comment': commentCtrl.text.trim(),
-                                            });
+                                        if (_shopId != null && _shopId!.isNotEmpty) {
+                                          final res = await VerifiedReviewService
+                                              .submitVerifiedReview(
+                                            businessId: _shopId!,
+                                            orderId: _isBookingRecord
+                                                ? null
+                                                : widget.orderId,
+                                            bookingId: _isBookingRecord
+                                                ? widget.orderId
+                                                : null,
+                                            rating: stars,
+                                            comment: commentCtrl.text.trim(),
+                                          );
+                                          if (!res.ok) {
+                                            setModal(() => submitting = false);
+                                            if (mounted) {
+                                              showGlassToast(
+                                                context,
+                                                res.message ??
+                                                    'review.submit_error'.tr(),
+                                                isError: true,
+                                              );
+                                            }
+                                            return;
                                           }
-                                        } catch (_) {}
+                                        }
                                         if (ctx.mounted) Navigator.pop(ctx, true);
                                       },
                                 child: submitting
