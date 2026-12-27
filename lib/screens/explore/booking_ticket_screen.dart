@@ -21,6 +21,7 @@ import '../../utils/ngam_ref.dart';
 import '../../utils/payment_method_formatter.dart';
 import '../shared/chat_screen.dart';
 import '../../widgets/customer_payment_modal.dart';
+import '../../widgets/pet_profile_summary_card.dart';
 import '../../widgets/verified_review_sheet.dart';
 import 'bookings_view.dart';
 import 'dispute_center_screen.dart';
@@ -127,6 +128,17 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     if (bt == 'hospitality' || bt == 'pethotel') return true;
     final n = int.tryParse((_rawBookingMeta['nights_count'] ?? '').toString()) ?? 0;
     if (n > 0) return true;
+    return false;
+  }
+
+  bool get _isPetHotelBooking {
+    final sk = (_rawBookingMeta['stay_kind'] ?? '').toString().trim().toLowerCase();
+    final bt = (_rawBookingMeta['booking_type'] ?? '').toString().trim().toLowerCase();
+    if (sk == 'pet_hotel' || sk == 'cat_hotel' || bt == 'pethotel') return true;
+    if (_rawBookingMeta['pet_profiles'] is List &&
+        (_rawBookingMeta['pet_profiles'] as List).isNotEmpty) {
+      return true;
+    }
     return false;
   }
 
@@ -1505,7 +1517,9 @@ Boleh saya sahkan tempahan saya? Terima kasih!
 
   String get _providerLabel {
     if (_isStayBooking) {
-      return 'stay_booking_extra.room_unit_label'.tr();
+      return _isPetHotelBooking
+          ? 'stay_booking_extra.cabin_unit_label'.tr()
+          : 'stay_booking_extra.room_unit_label'.tr();
     }
     final cat = _displayCategory.toLowerCase();
     if (cat.contains('hotel') || cat.contains('homestay') || cat.contains('resort') || cat.contains('chalet') || cat.contains('stay') || cat.contains('bilik') || cat.contains('penginapan')) {
@@ -2358,12 +2372,21 @@ Disahkan melalui aplikasi *Ngam*.
                               final depositRaw = (_rawBookingMeta['security_deposit'] ?? '').toString().trim();
                               final depositVal = double.tryParse(depositRaw.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
                               final stayEta = (_rawBookingMeta['stay_eta'] ?? '').toString().trim();
+                              final vehiclePlate = (_rawBookingMeta['stay_guest_vehicle_plate'] ?? '').toString().trim();
+                              final stayAdults = int.tryParse((_rawBookingMeta['stay_adults'] ?? '').toString()) ?? 0;
+                              final stayChildren = int.tryParse((_rawBookingMeta['stay_children'] ?? '').toString()) ?? 0;
+                              final petProfiles = PetProfileSummaryCard.parseFromMetadata(_rawBookingMeta);
+                              final petEmergPhone = (_rawBookingMeta['pet_emergency_contact'] ?? '').toString().trim();
+                              final petVet = (_rawBookingMeta['pet_preferred_vet'] ?? '').toString().trim();
+                              final isPet = _isPetHotelBooking;
                               String fmtRm(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
                               return <Widget>[
                                 _thinDivider(isDark),
                                 _buildDetailRow(
-                                  'stay_booking_extra.check_in_label'.tr(),
+                                  isPet
+                                      ? 'stay_booking_extra.dropoff_label'.tr()
+                                      : 'stay_booking_extra.check_in_label'.tr(),
                                   checkInStr,
                                   isDark,
                                   isHighlight: true,
@@ -2371,7 +2394,9 @@ Disahkan melalui aplikasi *Ngam*.
                                 if (checkOutStr != null) ...[
                                   _thinDivider(isDark),
                                   _buildDetailRow(
-                                    'stay_booking_extra.check_out_label'.tr(),
+                                    isPet
+                                        ? 'stay_booking_extra.pickup_label'.tr()
+                                        : 'stay_booking_extra.check_out_label'.tr(),
                                     checkOutStr,
                                     isDark,
                                   ),
@@ -2384,23 +2409,44 @@ Disahkan melalui aplikasi *Ngam*.
                                 ),
                                 _thinDivider(isDark),
                                 _buildDetailRow(
-                                  'stay_booking_extra.rooms_label'.tr(),
-                                  'stay_booking_extra.rooms_count_badge'.tr(args: ['$roomsCount']),
+                                  isPet
+                                      ? 'stay_booking_extra.cabins_label'.tr()
+                                      : 'stay_booking_extra.rooms_label'.tr(),
+                                  isPet
+                                      ? 'stay_booking_extra.cabins_count_badge'.tr(args: ['$roomsCount'])
+                                      : 'stay_booking_extra.rooms_count_badge'.tr(args: ['$roomsCount']),
                                   isDark,
                                 ),
                                 if (paxCount > 0) ...[
                                   _thinDivider(isDark),
                                   _buildDetailRow(
-                                    'stay_booking_extra.guests_label'.tr(),
-                                    'stay_booking_extra.guests_short'.tr(args: ['$paxCount']),
+                                    isPet
+                                        ? 'stay_booking_extra.pets_label'.tr()
+                                        : 'stay_booking_extra.guests_label'.tr(),
+                                    isPet
+                                        ? 'stay_booking_extra.pets_short'.tr(args: ['$paxCount'])
+                                        : (stayChildren > 0 && stayAdults > 0
+                                            ? 'stay_booking_extra.adults_children_summary'
+                                                .tr(args: ['$stayAdults', '$stayChildren'])
+                                            : 'stay_booking_extra.guests_short'.tr(args: ['$paxCount'])),
                                     isDark,
                                   ),
                                 ],
                                 if (stayEta.isNotEmpty) ...[
                                   _thinDivider(isDark),
                                   _buildDetailRow(
-                                    'stay_booking_extra.eta_label'.tr(),
+                                    isPet
+                                        ? 'stay_booking_extra.pet_eta_label'.tr()
+                                        : 'stay_booking_extra.eta_label'.tr(),
                                     stayEta,
+                                    isDark,
+                                  ),
+                                ],
+                                if (!isPet && vehiclePlate.isNotEmpty) ...[
+                                  _thinDivider(isDark),
+                                  _buildDetailRow(
+                                    'stay_booking_extra.vehicle_plate_label'.tr(),
+                                    vehiclePlate,
                                     isDark,
                                   ),
                                 ],
@@ -2420,6 +2466,15 @@ Disahkan melalui aplikasi *Ngam*.
                                     'stay_booking_extra.security_deposit_checkout'.tr(),
                                     'RM${fmtRm(depositVal)} (${'stay_booking_extra.security_deposit_pay_property'.tr()})',
                                     isDark,
+                                  ),
+                                ],
+                                if (petProfiles.isNotEmpty) ...[
+                                  _thinDivider(isDark),
+                                  PetProfileSummaryCard(
+                                    pets: petProfiles,
+                                    emergencyPhone: petEmergPhone,
+                                    preferredVet: petVet,
+                                    isDark: isDark,
                                   ),
                                 ],
                               ];
