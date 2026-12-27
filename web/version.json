@@ -1,6 +1,6 @@
 {
-  "version": "1.0.417",
-  "build_number": 390,
-  "released_at": "2026-12-27T02:48:33Z",
-  "changelog": "Pengukuhan keselamatan penuh (Gelombang 1-3): SQL security hardening (trigger INVOKER, pengawal INSERT/disputes/notifications, search_path pg_temp), pengukuhan Edge Functions (r2-presign, easyparcel-proxy, payment-webhook, send-notification, request-phone-password-reset), Bearer JWT pembayaran CHIP, reset kata laluan telefon selamat (masked_email sahaja), papan giliran tanpa PII, AndroidManifest HTTPS-only & header keselamatan web."
+  "version": "1.0.418",
+  "build_number": 391,
+  "released_at": "2026-12-27T14:23:14Z",
+  "changelog": "Fungsi khas Hotel Kucing & Penginapan Haiwan (borang wajib profil haiwan: jenis haiwan, nama, baka, jantina, mandul, umur/berat, vaksinasi + muat naik kad vaksin R2, bebas kutu/fungus, diet & jadual makan, temperamen, amaran ubat & kontak kecemasan vet) serta penambahbaikan menyeluruh Penginapan (Manusia & Haiwan) A-to-Z: penukar mod Penginapan/Hotel Haiwan di Stay Hub, isihan penilaian tertinggi, kad polisi & peraturan penginapan, no. plat kenderaan, bar kaca 1:1 dan tiket tempahan lengkap."
 }
