@@ -313,16 +313,14 @@ class _MyQueueTicketScreenState extends State<MyQueueTicketScreen>
     if (bizId.isEmpty) return;
 
     try {
-      final now = DateTime.now();
-      final startOfDay = DateTime(now.year, now.month, now.day).toIso8601String();
-      final rows = await Supabase.instance.client
-          .from('queue_tickets')
-          .select('id, ticket_number, status, created_at')
-          .eq('business_id', bizId)
-          .gte('created_at', startOfDay)
-          .order('created_at', ascending: true);
+      final rows = await Supabase.instance.client.rpc(
+        'get_public_queue_board',
+        params: {'p_business_id': bizId},
+      );
 
-      final list = (rows as List).cast<Map<String, dynamic>>();
+      final list = (rows as List? ?? const [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
       final myId = ticket['id']?.toString() ?? '';
       final myCreated = DateTime.tryParse(ticket['created_at']?.toString() ?? '');
 
@@ -368,16 +366,14 @@ class _MyQueueTicketScreenState extends State<MyQueueTicketScreen>
     if (!isUuid) return;
 
     try {
-      final now = DateTime.now();
-      final startOfDay = DateTime(now.year, now.month, now.day).toIso8601String();
-      final rows = await Supabase.instance.client
-          .from('queue_tickets')
-          .select('id, ticket_number, status, created_at')
-          .eq('business_id', bizId)
-          .gte('created_at', startOfDay)
-          .order('created_at', ascending: true);
+      final rows = await Supabase.instance.client.rpc(
+        'get_public_queue_board',
+        params: {'p_business_id': bizId},
+      );
 
-      final list = (rows as List).cast<Map<String, dynamic>>();
+      final list = (rows as List? ?? const [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
       int waiting = 0;
       String? serving;
       for (final r in list) {

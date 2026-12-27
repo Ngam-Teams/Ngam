@@ -23,11 +23,45 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.6";
  *  - `track_parcel`      — Semak status penghantaran terkini melalui nombor AWB
  */
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://ngam.dev",
+  "https://www.ngam.dev",
+  "https://business.ngam.dev",
+  "https://admin.ngam.dev",
+  "https://teams.ngam.dev",
+  "https://staging.ngam.dev",
+  "https://staging-business.ngam.dev",
+  "https://staging-admin.ngam.dev",
+  "https://staging-teams.ngam.dev",
+]);
+
+function isAllowedOrigin(origin: string): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  return /^https:\/\/([a-z0-9-]+\.)?(ngam\.dev|ngam\.pages\.dev|ngam-business\.pages\.dev|ngam-admin\.pages\.dev|ngam-teams\.pages\.dev)$/i.test(
+    origin,
+  );
+}
+
+function buildCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") ?? "";
+  const allowOrigin = isAllowedOrigin(origin) ? origin : "https://business.ngam.dev";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -81,18 +115,29 @@ function toIsoSubdivision(stateCode: string): string {
   return MY_STATE_TO_ISO[s] || "MY-10";
 }
 
-function jsonResponse(body: Record<string, unknown>, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
 function htmlResponse(html: string, status = 200): Response {
   return new Response(html, {
     status,
-    headers: { "Content-Type": "text/html; charset=utf-8" },
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
+    },
   });
+}
+
+async function verifySuperAdminJwt(authHeader: string | null): Promise<{ ok: boolean; userId?: string }> {
+  if (!authHeader || !/^Bearer\s+/i.test(authHeader)) return { ok: false };
+  const token = authHeader.replace(/^Bearer\s+/i, "").trim();
+  const { data: userData, error: userErr } = await supabase.auth.getUser(token);
+  if (userErr || !userData?.user) return { ok: false };
+  const { data: roleRow } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userData.user.id)
+    .eq("role", "super_admin")
+    .maybeSingle();
+  return { ok: roleRow?.role === "super_admin", userId: userData.user.id };
 }
 
 function getCallbackUrl(): string {
@@ -311,7 +356,7 @@ async function callClassicEasyParcel(
 async function verifyCallerAccess(
   authHeader: string | null,
   businessId: string
-): Promise<{ ok: boolean; userId?: string; reason?: string }> {
+): Promise<{ ok: boolean; userId?: string; isSuperAdmin?: boolean; reason?: string }> {
   if (!authHeader || !/^Bearer\s+/i.test(authHeader)) {
     return { ok: false, reason: "Missing Bearer Authorization header" };
   }
@@ -363,7 +408,9 @@ async function verifyCallerAccess(
     .eq("user_id", userId)
     .in("role", ["super_admin", "admin"])
     .limit(1);
-  if (adminRoles && adminRoles.length > 0) return { ok: true, userId };
+  if (adminRoles && adminRoles.length > 0) {
+    return { ok: true, userId, isSuperAdmin: adminRoles.some((r) => r.role === "super_admin") };
+  }
 
   // 4. Fallback: check if this user owns ANY business or has access via business_integrations
   const { data: intRows } = await supabase
@@ -385,8 +432,8 @@ async function verifyCallerAccess(
 }
 
 type ResolvedAuth =
-  | { engine: "nextgen"; accessToken: string; environment: string }
-  | { engine: "classic"; apiKey: string; environment: string };
+  | { engine: "nextgen"; accessToken: string; environment: string; isCustom: false }
+  | { engine: "classic"; apiKey: string; environment: string; isCustom: boolean };
 
 async function resolveAuth(businessId: string): Promise<ResolvedAuth | null> {
   // 1. Check if merchant opted into custom Classic EasyParcel key
@@ -405,13 +452,14 @@ async function resolveAuth(businessId: string): Promise<ResolvedAuth | null> {
       engine: "classic",
       apiKey: String(data.api_key).trim(),
       environment: String(data.environment || "demo") === "live" ? "live" : "demo",
+      isCustom: true,
     };
   }
 
   // 2. Primary Platform Mode: EasyParcel NextGen OAuth 2.0
   const nextGenToken = await getValidNextGenAccessToken();
   if (nextGenToken) {
-    return { engine: "nextgen", accessToken: nextGenToken, environment: "live" };
+    return { engine: "nextgen", accessToken: nextGenToken, environment: "live", isCustom: false };
   }
 
   // 3. Fallback Platform Mode: Classic API Key in Supabase Secrets
@@ -420,6 +468,7 @@ async function resolveAuth(businessId: string): Promise<ResolvedAuth | null> {
       engine: "classic",
       apiKey: platformClassicKey,
       environment: platformClassicEnv,
+      isCustom: false,
     };
   }
 
@@ -431,38 +480,70 @@ async function resolveAuth(businessId: string): Promise<ResolvedAuth | null> {
 // =============================================================================
 
 serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
+  const jsonResponse = (body: Record<string, unknown>, status = 200): Response =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   // ---------------------------------------------------------------------------
-  // GET: EasyParcel NextGen OAuth 2.0 Start & Callback
+  // GET: EasyParcel NextGen OAuth 2.0 Start & Callback (Hardened)
   // ---------------------------------------------------------------------------
   if (req.method === "GET") {
     const url = new URL(req.url);
     const action = url.searchParams.get("action");
     const code = url.searchParams.get("code");
+    const state = (url.searchParams.get("state") || "").trim();
     const oauthError = url.searchParams.get("error");
 
     if (action === "oauth_start") {
+      // Strictly require valid super_admin JWT before initiating platform OAuth
+      const adminAuth = await verifySuperAdminJwt(req.headers.get("Authorization"));
+      if (!adminAuth.ok) {
+        return jsonResponse({ success: false, error: "Forbidden: Super Admin JWT required" }, 403);
+      }
       if (!epClientId || !epClientSecret) {
         return htmlResponse(
           `<h2>EASYPARCEL_CLIENT_ID / EASYPARCEL_CLIENT_SECRET belum diset di Supabase Secrets.</h2>`,
-          400
+          400,
         );
       }
+
+      const nonceBytes = new Uint8Array(24);
+      crypto.getRandomValues(nonceBytes);
+      const oauthState = Array.from(nonceBytes)
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+      const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+
+      await supabase.from("platform_integrations").upsert(
+        {
+          provider: "easyparcel_nextgen_oauth_state",
+          access_token: oauthState,
+          expires_at: expiresAt,
+          metadata: { initiated_by: adminAuth.userId },
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "provider" },
+      );
+
       const redirectUri = getCallbackUrl();
       const loginUrl =
         `${NEXTGEN_BASE}/oauth/login?client_id=${encodeURIComponent(epClientId)}` +
         `&redirect_uri=${encodeURIComponent(redirectUri)}` +
-        `&state=ngam_platform_auth`;
+        `&state=${encodeURIComponent(oauthState)}`;
       return Response.redirect(loginUrl, 302);
     }
 
     if (oauthError) {
       return htmlResponse(
-        `<h2>Gagal menyambungkan EasyParcel: ${oauthError}</h2><p>Sila cuba semula.</p>`,
-        400
+        `<h2>Gagal menyambungkan EasyParcel: ${escapeHtml(oauthError)}</h2><p>Sila cuba semula.</p>`,
+        400,
       );
     }
 
@@ -471,9 +552,33 @@ serve(async (req: Request) => {
         if (!epClientId || !epClientSecret) {
           return htmlResponse(
             `<h2>EASYPARCEL_CLIENT_ID / EASYPARCEL_CLIENT_SECRET tiada dalam Supabase Secrets.</h2>`,
-            400
+            400,
           );
         }
+
+        // Verify one-time CSRF state initiated by Super Admin
+        const { data: stateRow } = await supabase
+          .from("platform_integrations")
+          .select("access_token, expires_at")
+          .eq("provider", "easyparcel_nextgen_oauth_state")
+          .maybeSingle();
+
+        const expectedState = String(stateRow?.access_token || "").trim();
+        const expiresMs = stateRow?.expires_at ? new Date(String(stateRow.expires_at)).getTime() : 0;
+
+        // Always consume one-time state immediately
+        await supabase
+          .from("platform_integrations")
+          .delete()
+          .eq("provider", "easyparcel_nextgen_oauth_state");
+
+        if (!state || !expectedState || state !== expectedState || expiresMs < Date.now()) {
+          return htmlResponse(
+            `<h2>Permintaan OAuth Tidak Sah atau Tamat Tempoh</h2><p>Sila mulakan semula daripada portal Super Admin Ngam.</p>`,
+            403,
+          );
+        }
+
         const redirectUri = getCallbackUrl();
         const tokenData = await exchangeOAuthToken({
           grant_type: "authorization_code",
@@ -499,9 +604,10 @@ serve(async (req: Request) => {
           </html>
         `);
       } catch (err) {
+        console.error("[easyparcel-proxy] OAuth callback error:", err);
         return htmlResponse(
-          `<h2>Ralat OAuth EasyParcel</h2><pre>${err instanceof Error ? err.message : String(err)}</pre>`,
-          500
+          `<h2>Ralat OAuth EasyParcel</h2><p>Gagal melengkapkan pengesahan EasyParcel. Sila cuba semula.</p>`,
+          500,
         );
       }
     }
@@ -984,6 +1090,16 @@ serve(async (req: Request) => {
     // 2. CHECK BALANCE
     // -------------------------------------------------------------------------
     if (action === "check_balance") {
+      // Hide corporate platform wallet balance from regular merchants (super_admin only)
+      if (!auth.isCustom && !caller.isSuperAdmin) {
+        return jsonResponse({
+          success: true,
+          managed_by_platform: true,
+          currency: "MYR",
+          engine: auth.engine,
+        });
+      }
+
       if (auth.engine === "nextgen") {
         const res = await callNextGen("GET", "/wallet", auth.accessToken);
         const dataObj = (res.data as Record<string, unknown>) || {};
@@ -1193,6 +1309,46 @@ serve(async (req: Request) => {
         return jsonResponse(
           { success: false, error: "order_id and service_id are required" },
           400
+        );
+      }
+
+      // Strict IDOR & financial guard: order must exist, belong to businessId, be PAID, and have no active AWB
+      const { data: orderRow, error: orderFetchErr } = await supabase
+        .from("orders")
+        .select("id, business_id, payment_status, status, tracking_number")
+        .eq("id", orderId)
+        .eq("business_id", businessId)
+        .maybeSingle();
+
+      if (orderFetchErr || !orderRow) {
+        return jsonResponse(
+          { success: false, error: "Order not found or does not belong to this business" },
+          404
+        );
+      }
+      if (String(orderRow.payment_status || "").toLowerCase() !== "paid") {
+        return jsonResponse(
+          { success: false, error: "Only paid orders can be booked for courier shipment" },
+          409
+        );
+      }
+      if (String(orderRow.tracking_number || "").trim().length > 0) {
+        return jsonResponse(
+          { success: false, error: "This order already has an active AWB / tracking number" },
+          409
+        );
+      }
+      const { data: existingShipments } = await supabase
+        .from("order_shipments")
+        .select("id, awb_number, status")
+        .eq("order_id", orderId)
+        .eq("business_id", businessId)
+        .not("status", "in", "(cancelled,failed)")
+        .limit(1);
+      if (existingShipments && existingShipments.length > 0 && existingShipments[0].awb_number) {
+        return jsonResponse(
+          { success: false, error: "Active shipment already exists for this order" },
+          409
         );
       }
 
@@ -1407,7 +1563,8 @@ serve(async (req: Request) => {
             tracking_url: trackingUrl || null,
             awb_pdf_url: awbPdfUrl || null,
           })
-          .eq("id", orderId);
+          .eq("id", orderId)
+          .eq("business_id", businessId);
       }
 
       return jsonResponse({
@@ -1503,7 +1660,8 @@ serve(async (req: Request) => {
             tracking_events: events,
             updated_at: new Date().toISOString(),
           })
-          .eq("id", shipmentId);
+          .eq("id", shipmentId)
+          .eq("business_id", businessId);
       }
 
       return jsonResponse({
@@ -1520,7 +1678,7 @@ serve(async (req: Request) => {
   } catch (err) {
     console.error("[easyparcel-proxy] Error:", err);
     return jsonResponse(
-      { success: false, error: err instanceof Error ? err.message : String(err) },
+      { success: false, error: "Internal server error" },
       500
     );
   }
