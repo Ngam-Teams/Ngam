@@ -82,23 +82,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen>
       if (_recoveryMode == 'phone') {
         final res = await authProvider
             .lookupAccountByPhone(input)
-            .timeout(const Duration(seconds: 15));
+            .timeout(const Duration(seconds: 20));
         if (!mounted) return;
 
         if (res['success'] == true) {
-          final targetEmail = res['email']?.toString() ?? '';
-          _recoveredMaskedEmail = res['masked_email']?.toString() ?? targetEmail;
-          final success = await authProvider
-              .resetPassword(targetEmail)
-              .timeout(const Duration(seconds: 15));
-          if (mounted && success) {
-            setState(() {
-              _emailSent = true;
-            });
-          } else if (mounted) {
-            final error = authProvider.error ?? 'auth.reset_email_error'.tr();
-            showGlassToast(context, error, isError: true);
-          }
+          _recoveredMaskedEmail = res['masked_email']?.toString() ?? '';
+          setState(() {
+            _emailSent = true;
+          });
         } else {
           final error = res['message']?.toString() ?? 'auth.no_account_phone_error'.tr();
           showGlassToast(context, error, isError: true);

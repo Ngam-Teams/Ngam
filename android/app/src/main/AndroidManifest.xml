@@ -12,6 +12,8 @@
         android:label="Ngam"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:allowBackup="false"
+        android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true">
         <activity
             android:name=".MainActivity"
@@ -44,7 +46,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="ngam.dev" />
-                <data android:scheme="http" android:host="ngam.dev" />
             </intent-filter>
 
             <!-- Fallback Custom Scheme: ngam:// -->

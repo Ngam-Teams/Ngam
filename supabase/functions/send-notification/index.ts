@@ -70,7 +70,7 @@ serve(async (req: Request) => {
       console.error("[send-notification] NOTIFICATION_WEBHOOK_SECRET is not configured — rejecting request.");
       return new Response(
         JSON.stringify({ error: "Notification webhook secret not configured" }),
-        { status: 503, headers: { "Content-Type": "application/json" } }
+        { status: 500, headers: { "Content-Type": "application/json" } }
       );
     }
 
@@ -351,8 +351,7 @@ serve(async (req: Request) => {
     });
   } catch (error) {
     console.error("[send-notification] Error processing webhook:", error);
-    const errorMessage = error instanceof Error ? error.message : String(error);
-    return new Response(JSON.stringify({ error: errorMessage }), {
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
       headers: { "Content-Type": "application/json" },
       status: 500,
     });

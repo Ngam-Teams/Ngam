@@ -10,11 +10,88 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.6";
  *  3. Webhook Callback CHIP/Bank  — Menerima POST callback automatik daripada CHIP (`event_type: 'purchase.paid'` dll.) dan mengemas kini `orders` atau `bookings` di Supabase.
  */
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-signature, x-webhook-signature, x-chip-signature",
-  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://ngam.dev",
+  "https://www.ngam.dev",
+  "https://business.ngam.dev",
+  "https://admin.ngam.dev",
+  "https://teams.ngam.dev",
+  "https://staging.ngam.dev",
+  "https://staging-business.ngam.dev",
+  "https://staging-admin.ngam.dev",
+  "https://staging-teams.ngam.dev",
+]);
+
+function isAllowedOrigin(origin: string): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  return /^https:\/\/([a-z0-9-]+\.)?(ngam\.dev|ngam\.pages\.dev|ngam-business\.pages\.dev|ngam-admin\.pages\.dev|ngam-teams\.pages\.dev)$/i.test(
+    origin,
+  );
+}
+
+function buildCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") ?? "";
+  const allowOrigin = isAllowedOrigin(origin) ? origin : "https://ngam.dev";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-signature, x-webhook-signature, x-chip-signature",
+    "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+
+function sanitizeRedirectUrl(raw: unknown, fallback: string): string {
+  if (typeof raw !== "string" || !raw.trim()) return fallback;
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol === "https:" && isAllowedOrigin(parsed.origin)) {
+      return parsed.toString();
+    }
+  } catch {
+    // Fall back to official URL
+  }
+  return fallback;
+}
+
+function sanitizeChipResponseForClient(
+  chipData: Record<string, unknown> | null | undefined,
+  extra?: Record<string, unknown>,
+): Record<string, unknown> {
+  const purchase = (chipData?.purchase && typeof chipData.purchase === "object")
+    ? (chipData.purchase as Record<string, unknown>)
+    : undefined;
+  const payment = (chipData?.payment && typeof chipData.payment === "object")
+    ? (chipData.payment as Record<string, unknown>)
+    : undefined;
+  const tx = (chipData?.transaction_data && typeof chipData.transaction_data === "object")
+    ? (chipData.transaction_data as Record<string, unknown>)
+    : undefined;
+
+  return {
+    id: chipData?.id,
+    status: chipData?.status,
+    reference: chipData?.reference,
+    checkout_url: chipData?.checkout_url,
+    purchase: purchase
+      ? {
+          total: purchase.total,
+          currency: purchase.currency,
+        }
+      : undefined,
+    payment: payment
+      ? {
+          payment_type: payment.payment_type,
+        }
+      : undefined,
+    transaction_data: tx
+      ? {
+          payment_method: tx.payment_method,
+        }
+      : undefined,
+    ...(extra ?? {}),
+  };
+}
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -24,6 +101,126 @@ const chipPublicKeyPem = Deno.env.get("CHIP_PUBLIC_KEY") || Deno.env.get("PAYMEN
 
 const supabase = createClient(supabaseUrl, supabaseServiceKey);
 const CHIP_BASE_URL = "https://gate.chip-in.asia/api/v1";
+
+async function authenticateCaller(
+  req: Request,
+): Promise<{ ok: true; userId: string; isSuperAdmin: boolean } | { ok: false; status: number; error: string }> {
+  const authHeader = req.headers.get("Authorization") ?? "";
+  if (!/^Bearer\s+/i.test(authHeader)) {
+    return { ok: false, status: 401, error: "Pengesahan log masuk diperlukan." };
+  }
+  const jwt = authHeader.replace(/^Bearer\s+/i, "").trim();
+  const { data: userData, error: userErr } = await supabase.auth.getUser(jwt);
+  if (userErr || !userData?.user) {
+    return { ok: false, status: 401, error: "Sesi log masuk tidak sah atau telah tamat tempoh." };
+  }
+  const userId = userData.user.id;
+  const { data: roleRow } = await supabase
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .eq("role", "super_admin")
+    .maybeSingle();
+  return { ok: true, userId, isSuperAdmin: roleRow?.role === "super_admin" };
+}
+
+async function isBusinessOwnerOrStaff(userId: string, businessId: string | null | undefined): Promise<boolean> {
+  if (!businessId) return false;
+  const { data: biz } = await supabase
+    .from("businesses")
+    .select("owner_user_id")
+    .eq("id", businessId)
+    .maybeSingle();
+  if (biz && String(biz.owner_user_id) === userId) return true;
+
+  const { data: staff } = await supabase
+    .from("team_members")
+    .select("id")
+    .eq("business_id", businessId)
+    .eq("user_id", userId)
+    .neq("status", "inactive")
+    .limit(1);
+  return Boolean(staff && staff.length > 0);
+}
+
+async function verifyTargetOwnership(
+  userId: string,
+  isSuperAdmin: boolean,
+  targetId: string,
+  chipPurchaseId = "",
+): Promise<{ allowed: boolean; found: boolean; canonicalId: string; targetType?: "order" | "booking" }> {
+  const cleanTarget = String(targetId || "").trim();
+  const cleanPurchase = String(chipPurchaseId || "").trim();
+
+  // Resolve order first (by UUID or chip_purchase_id)
+  let ordRow: Record<string, unknown> | null = null;
+  if (cleanTarget && UUID_REGEX.test(cleanTarget)) {
+    const { data } = await supabase
+      .from("orders")
+      .select("id, business_id, customer_id, owner_user_id")
+      .eq("id", cleanTarget)
+      .maybeSingle();
+    if (data) ordRow = data as Record<string, unknown>;
+  }
+  if (!ordRow && cleanPurchase && /^[A-Za-z0-9_-]{8,80}$/.test(cleanPurchase)) {
+    const { data } = await supabase
+      .from("orders")
+      .select("id, business_id, customer_id, owner_user_id")
+      .eq("chip_purchase_id", cleanPurchase)
+      .maybeSingle();
+    if (data) ordRow = data as Record<string, unknown>;
+  }
+
+  if (ordRow) {
+    const allowed =
+      isSuperAdmin ||
+      String(ordRow.customer_id || "") === userId ||
+      String(ordRow.owner_user_id || "") === userId ||
+      (await isBusinessOwnerOrStaff(userId, String(ordRow.business_id || "")));
+    return { allowed, found: true, canonicalId: String(ordRow.id), targetType: "order" };
+  }
+
+  // Resolve booking (by UUID, NB/RZRV ref, or chip_purchase_id)
+  let bkRow: Record<string, unknown> | null = null;
+  if (cleanTarget && UUID_REGEX.test(cleanTarget)) {
+    const { data } = await supabase
+      .from("bookings")
+      .select("id, business_id, customer_id, booking_metadata")
+      .eq("id", cleanTarget)
+      .maybeSingle();
+    if (data) bkRow = data as Record<string, unknown>;
+  } else if (cleanTarget && (NGAM_BOOKING_REF_REGEX.test(cleanTarget) || /^RZRV-[A-Za-z0-9_-]{4,40}$/.test(cleanTarget))) {
+    const upperRef = cleanTarget.toUpperCase();
+    const { data } = await supabase
+      .from("bookings")
+      .select("id, business_id, customer_id, booking_metadata")
+      .or(`booking_metadata->>short_ref.eq.${upperRef},booking_metadata->>booking_id.eq.${upperRef}`)
+      .maybeSingle();
+    if (data) bkRow = data as Record<string, unknown>;
+  }
+  if (!bkRow && cleanPurchase && /^[A-Za-z0-9_-]{8,80}$/.test(cleanPurchase)) {
+    const { data } = await supabase
+      .from("bookings")
+      .select("id, business_id, customer_id, booking_metadata")
+      .filter("booking_metadata->>chip_purchase_id", "eq", cleanPurchase)
+      .maybeSingle();
+    if (data) bkRow = data as Record<string, unknown>;
+  }
+
+  if (bkRow) {
+    const meta = (bkRow.booking_metadata && typeof bkRow.booking_metadata === "object")
+      ? (bkRow.booking_metadata as Record<string, unknown>)
+      : {};
+    const allowed =
+      isSuperAdmin ||
+      String(bkRow.customer_id || "") === userId ||
+      String(meta.customer_auth_id || "") === userId ||
+      (await isBusinessOwnerOrStaff(userId, String(bkRow.business_id || "")));
+    return { allowed, found: true, canonicalId: String(bkRow.id), targetType: "booking" };
+  }
+
+  return { allowed: isSuperAdmin, found: false, canonicalId: cleanTarget };
+}
 
 function pemToArrayBuffer(pem: string): ArrayBuffer {
   const b64 = pem
@@ -425,6 +622,8 @@ async function deductOrderStockSafely(orderId: string): Promise<void> {
 }
 
 serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
+
   // Handle CORS preflight for Flutter Web
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -465,12 +664,20 @@ serve(async (req: Request) => {
     const payload = JSON.parse(rawBody || "{}");
 
     // =========================================================================
-    // MOD 1: CREATE CHIP PURCHASE (STRICT SERVER-SIDE PRICE & FEE CALCULATION)
+    // MOD 1: CREATE CHIP PURCHASE (STRICT JWT + OWNERSHIP + FAIL-CLOSED RPC)
     // =========================================================================
     if (payload.action === "create_purchase") {
+      const caller = await authenticateCaller(req);
+      if (!caller.ok) {
+        return new Response(JSON.stringify({ error: caller.error }), {
+          status: caller.status,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       if (!chipApiKey) {
         return new Response(
-          JSON.stringify({ error: "CHIP_API_KEY belum ditetapkan dalam Supabase Secrets." }),
+          JSON.stringify({ error: "Gerbang pembayaran belum dikonfigurasi." }),
           { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
@@ -485,156 +692,46 @@ serve(async (req: Request) => {
         );
       }
 
-      // 1. Kira & kunci harga sebenar, diskaun baucar, komisen platform, dan caj gerbang di PostgreSQL
-      let calcData: Record<string, unknown> | null = null;
+      const ownership = await verifyTargetOwnership(caller.userId, caller.isSuperAdmin, orderId);
+      if (!ownership.found) {
+        return new Response(
+          JSON.stringify({ error: "Pesanan atau tempahan tidak ditemui." }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (!ownership.allowed) {
+        return new Response(
+          JSON.stringify({ error: "Akses ditolak: Anda tidak mempunyai kebenaran untuk transaksi ini." }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      // 1. Kira & kunci harga sebenar di PostgreSQL secara FAIL-CLOSED (tiada fallback harga senyap!)
       const { data: rpcCalcData, error: calcErr } = await supabase.rpc(
         "calculate_and_lock_order_for_chip",
         {
-          p_order_id: orderId,
+          p_order_id: ownership.canonicalId || orderId,
           p_payment_channel: paymentChannel,
         }
       );
 
-      if (!calcErr && rpcCalcData) {
-        calcData = rpcCalcData as Record<string, unknown>;
-      } else {
-        // Fallback server-side calculation (contoh: untuk pesanan mikro < RM 1.00 seperti RM 0.50 atau booking holding)
-        console.warn("[payment-webhook] RPC fallback triggered:", calcErr?.message);
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
-        if (isUuid) {
-          const { data: ordRow } = await supabase
-            .from("orders")
-            .select("id, business_id, total, status, payment_status")
-            .eq("id", orderId)
-            .maybeSingle();
-
-          if (ordRow) {
-            if (String(ordRow.payment_status || "").toLowerCase() === "paid") {
-              return new Response(
-                JSON.stringify({
-                  error: "Pesanan ini telah pun dibayar.",
-                  already_paid: true,
-                  status: "paid",
-                }),
-                { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-              );
-            }
-            if (String(ordRow.status || "").toLowerCase() === "cancelled") {
-              return new Response(
-                JSON.stringify({ error: "Pesanan ini telah dibatalkan." }),
-                { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-              );
-            }
-            const { data: itemsRows } = await supabase
-              .from("order_items")
-              .select("quantity, unit_price, subtotal")
-              .eq("order_id", orderId);
-
-            let totalCents = Math.round(Number(ordRow.total || 0) * 100);
-            if (Array.isArray(itemsRows) && itemsRows.length > 0 && totalCents <= 0) {
-              totalCents = itemsRows.reduce((acc, it) => {
-                const sub = Number(it.subtotal ?? (Number(it.unit_price || 0) * Number(it.quantity || 1)));
-                return acc + Math.round(sub * 100);
-              }, 0);
-            }
-            const { data: bizRow } = await supabase
-              .from("businesses")
-              .select("business_name")
-              .eq("id", ordRow.business_id)
-              .maybeSingle();
-
-            await supabase
-              .from("orders")
-              .update({
-                total_cents: totalCents,
-                payment_method: paymentChannel,
-              })
-              .eq("id", orderId);
-
-            calcData = {
-              target_type: "order",
-              order_id: ordRow.id,
-              business_id: ordRow.business_id,
-              business_name: bizRow?.business_name || "Kedai Ngam",
-              total_cents: totalCents,
-            };
-          }
-        }
-
-        if (!calcData) {
-          // Semak dalam jadual bookings (hanya UUID, NB..., atau RZRV-... yang sah — elak PostgREST injection)
-          const isValidBookingRef = NGAM_BOOKING_REF_REGEX.test(orderId) || /^RZRV-[A-Za-z0-9_-]{4,40}$/.test(orderId);
-          const bookingQuery = isUuid
-            ? supabase.from("bookings").select("id, business_id, status, total_price, booking_metadata").eq("id", orderId).maybeSingle()
-            : (isValidBookingRef
-                ? supabase
-                    .from("bookings")
-                    .select("id, business_id, status, total_price, booking_metadata")
-                    .or(`booking_metadata->>short_ref.eq.${orderId.toUpperCase()},booking_metadata->>booking_id.eq.${orderId.toUpperCase()}`)
-                    .maybeSingle()
-                : Promise.resolve({ data: null }));
-
-          const { data: bkRow } = await bookingQuery;
-          if (bkRow) {
-            const prevMeta = (bkRow.booking_metadata && typeof bkRow.booking_metadata === "object")
-              ? bkRow.booking_metadata as Record<string, unknown>
-              : {};
-            if (String(prevMeta.payment_status || "").toLowerCase() === "paid") {
-              return new Response(
-                JSON.stringify({
-                  error: "Tempahan ini telah pun dibayar.",
-                  already_paid: true,
-                  status: "paid",
-                }),
-                { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-              );
-            }
-            if (["cancelled", "rejected", "no_show"].includes(String(bkRow.status || "").toLowerCase())) {
-              return new Response(
-                JSON.stringify({ error: "Tempahan ini telah dibatalkan atau tamat tempoh." }),
-                { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-              );
-            }
-            const totalCents = Math.round(Number(bkRow.total_price || 0) * 100);
-            const { data: bizRow } = await supabase
-              .from("businesses")
-              .select("business_name")
-              .eq("id", bkRow.business_id)
-              .maybeSingle();
-
-            await supabase
-              .from("bookings")
-              .update({
-                booking_metadata: {
-                  ...prevMeta,
-                  expected_amount_cents: totalCents,
-                  payment_channel: paymentChannel,
-                },
-              })
-              .eq("id", bkRow.id);
-
-            calcData = {
-              target_type: "booking",
-              booking_id: bkRow.id,
-              business_id: bkRow.business_id,
-              business_name: bizRow?.business_name || "Kedai Ngam",
-              total_cents: totalCents,
-            };
-          }
-        }
-      }
-
-      if (!calcData) {
+      if (calcErr || !rpcCalcData) {
         const errMsg = calcErr?.message || "Gagal mengira jumlah pesanan di pelayan.";
         const alreadyPaid = errMsg.toLowerCase().includes("telah pun dibayar");
+        const isConflict =
+          alreadyPaid ||
+          errMsg.toLowerCase().includes("dibatalkan") ||
+          errMsg.toLowerCase().includes("tamat tempoh");
         return new Response(
           JSON.stringify({
             error: errMsg,
             ...(alreadyPaid ? { already_paid: true, status: "paid" } : {}),
           }),
-          { status: alreadyPaid ? 409 : 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+          { status: isConflict ? 409 : 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
       }
+
+      const calcData = rpcCalcData as Record<string, unknown>;
 
       const verifiedCents = Number(calcData.total_cents);
       if (!Number.isInteger(verifiedCents) || verifiedCents < 1) {
@@ -758,7 +855,7 @@ serve(async (req: Request) => {
                 }
               }
               return new Response(
-                JSON.stringify({ ...existingChip, status: "paid", already_paid: true }),
+                JSON.stringify(sanitizeChipResponseForClient(existingChip, { status: "paid", already_paid: true })),
                 { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
               );
             }
@@ -784,7 +881,7 @@ serve(async (req: Request) => {
               existingWhitelistKey === requestedWhitelistKey
             ) {
               return new Response(
-                JSON.stringify({ ...existingChip, reused: true }),
+                JSON.stringify(sanitizeChipResponseForClient(existingChip, { reused: true })),
                 { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
               );
             }
@@ -932,15 +1029,18 @@ serve(async (req: Request) => {
           products: chipProducts,
         },
         success_callback: webhookCallbackUrl,
-        success_redirect:
-          payload.success_redirect ||
+        success_redirect: sanitizeRedirectUrl(
+          payload.success_redirect,
           `https://ngam.dev/receipt/success?order_id=${encodeURIComponent(orderId)}`,
-        failure_redirect:
-          payload.failure_redirect ||
+        ),
+        failure_redirect: sanitizeRedirectUrl(
+          payload.failure_redirect,
           `https://ngam.dev/receipt/failed?order_id=${encodeURIComponent(orderId)}`,
-        cancel_redirect:
-          payload.cancel_redirect ||
+        ),
+        cancel_redirect: sanitizeRedirectUrl(
+          payload.cancel_redirect,
           `https://ngam.dev/receipt/cancel?order_id=${encodeURIComponent(orderId)}`,
+        ),
       };
 
       const chipRes = await fetch(`${CHIP_BASE_URL}/purchases/`, {
@@ -982,22 +1082,48 @@ serve(async (req: Request) => {
         }
       }
 
-      return new Response(JSON.stringify(chipData), {
+      const safeCreateResp = chipRes.ok
+        ? sanitizeChipResponseForClient(chipData as Record<string, unknown>)
+        : { error: "Gagal memulakan sesi pembayaran CHIP." };
+
+      return new Response(JSON.stringify(safeCreateResp), {
         status: chipRes.status,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
     // =========================================================================
-    // MOD 2: CHECK CHIP PURCHASE STATUS (Dipanggil oleh App semasa Polling)
+    // MOD 2: CHECK CHIP PURCHASE STATUS (STRICT JWT + OWNERSHIP)
     // =========================================================================
     if (payload.action === "check_status") {
+      const caller = await authenticateCaller(req);
+      if (!caller.ok) {
+        return new Response(JSON.stringify({ error: caller.error }), {
+          status: caller.status,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       const purchaseId = String(payload.purchase_id || "").trim();
+      const reqOrderId = String(payload.order_id || "").trim();
       if (!purchaseId || !chipApiKey || !/^[A-Za-z0-9_-]{8,80}$/.test(purchaseId)) {
         return new Response(JSON.stringify({ status: "pending" }), {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
+      }
+
+      const ownership = await verifyTargetOwnership(
+        caller.userId,
+        caller.isSuperAdmin,
+        reqOrderId,
+        purchaseId,
+      );
+      if (!ownership.allowed) {
+        return new Response(
+          JSON.stringify({ error: "Akses ditolak: Anda tidak mempunyai kebenaran untuk menyemak transaksi ini." }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
       }
 
       const chipRes = await fetch(`${CHIP_BASE_URL}/purchases/${purchaseId}/`, {
@@ -1010,12 +1136,11 @@ serve(async (req: Request) => {
 
       const chipData = await chipRes.json();
 
-      // Jika CHIP mengesahkan status === 'paid', terus kemas kini pesanan/tempahan secara idempoten di pelayan!
       if (chipRes.ok && String(chipData.status || "").toLowerCase() === "paid") {
         const refId = await resolveCanonicalReferenceId(
           String(chipData.reference || ""),
           String(chipData.id || purchaseId),
-          String(payload.order_id || "")
+          ownership.canonicalId || reqOrderId
         );
         const paidCents =
           typeof chipData.purchase?.total === "number"
@@ -1049,23 +1174,7 @@ serve(async (req: Request) => {
         }
       }
 
-      // Tapis maklumat peribadi pelanggan (PDPA) sebelum pulangkan status kepada client
-      const safeStatusPayload = {
-        id: chipData?.id,
-        status: chipData?.status,
-        reference: chipData?.reference,
-        checkout_url: chipData?.checkout_url,
-        purchase: chipData?.purchase ? {
-          total: chipData.purchase.total,
-          currency: chipData.purchase.currency,
-        } : undefined,
-        payment: chipData?.payment ? {
-          payment_type: chipData.payment.payment_type,
-        } : undefined,
-        transaction_data: chipData?.transaction_data ? {
-          payment_method: chipData.transaction_data.payment_method,
-        } : undefined,
-      };
+      const safeStatusPayload = sanitizeChipResponseForClient(chipData as Record<string, unknown>);
 
       return new Response(JSON.stringify(safeStatusPayload), {
         status: chipRes.status,
@@ -1074,39 +1183,52 @@ serve(async (req: Request) => {
     }
 
     // =========================================================================
-    // MOD 2B: CANCEL CHIP PURCHASE SAFELY (Elakkan pembayaran berganda dari tab lama)
+    // MOD 2B: CANCEL CHIP PURCHASE SAFELY (STRICT JWT + OWNERSHIP)
     // =========================================================================
     if (payload.action === "cancel_purchase") {
+      const caller = await authenticateCaller(req);
+      if (!caller.ok) {
+        return new Response(JSON.stringify({ error: caller.error }), {
+          status: caller.status,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
       let purchaseId = String(payload.purchase_id || "").trim();
       const orderId = String(payload.order_id || "").trim();
 
-      if (!purchaseId && orderId) {
-        const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(orderId);
-        if (isUuid) {
+      const ownership = await verifyTargetOwnership(
+        caller.userId,
+        caller.isSuperAdmin,
+        orderId,
+        purchaseId,
+      );
+      if (!ownership.found) {
+        return new Response(
+          JSON.stringify({ error: "Transaksi tidak ditemui." }),
+          { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+      if (!ownership.allowed) {
+        return new Response(
+          JSON.stringify({ error: "Akses ditolak: Anda tidak mempunyai kebenaran untuk membatalkan transaksi ini." }),
+          { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+
+      if (!purchaseId && ownership.canonicalId) {
+        if (ownership.targetType === "order") {
           const { data: ord } = await supabase
             .from("orders")
             .select("chip_purchase_id")
-            .eq("id", orderId)
+            .eq("id", ownership.canonicalId)
             .maybeSingle();
           purchaseId = String(ord?.chip_purchase_id || "").trim();
-
-          if (!purchaseId) {
-            const { data: bk } = await supabase
-              .from("bookings")
-              .select("booking_metadata")
-              .eq("id", orderId)
-              .maybeSingle();
-            const bkMeta = (bk?.booking_metadata && typeof bk.booking_metadata === "object")
-              ? bk.booking_metadata as Record<string, unknown>
-              : {};
-            purchaseId = String(bkMeta.chip_purchase_id || "").trim();
-          }
-        } else if (NGAM_BOOKING_REF_REGEX.test(orderId)) {
-          const upperRef = orderId.toUpperCase();
+        } else if (ownership.targetType === "booking") {
           const { data: bk } = await supabase
             .from("bookings")
             .select("booking_metadata")
-            .or(`booking_metadata->>short_ref.eq.${upperRef},booking_metadata->>booking_id.eq.${upperRef}`)
+            .eq("id", ownership.canonicalId)
             .maybeSingle();
           const bkMeta = (bk?.booking_metadata && typeof bk.booking_metadata === "object")
             ? bk.booking_metadata as Record<string, unknown>
@@ -1122,7 +1244,6 @@ serve(async (req: Request) => {
         });
       }
 
-      // 1. Semak status terkini di CHIP dahulu — JANGAN batalkan jika pelanggan sudah membayar!
       const statusRes = await fetch(`${CHIP_BASE_URL}/purchases/${purchaseId}/`, {
         method: "GET",
         headers: {
@@ -1137,7 +1258,7 @@ serve(async (req: Request) => {
         const refId = await resolveCanonicalReferenceId(
           String(statusData?.reference || ""),
           String(statusData?.id || purchaseId),
-          orderId
+          ownership.canonicalId || orderId
         );
         const paidCents =
           typeof statusData?.purchase?.total === "number"
@@ -1171,7 +1292,6 @@ serve(async (req: Request) => {
         );
       }
 
-      // 2. Batalkan sesi CHIP supaya pautan/QR tab lama tidak lagi sah untuk dibayar!
       try {
         await fetch(`${CHIP_BASE_URL}/purchases/${purchaseId}/cancel/`, {
           method: "POST",
@@ -1236,7 +1356,6 @@ serve(async (req: Request) => {
       );
     }
 
-    // Ignore non-paid lifecycle notifications safely (e.g. 'created', 'viewed', 'Pending')
     if (statusRaw !== "paid") {
       return new Response(
         JSON.stringify({ received: true, status: statusRaw, action: "ignored" }),
@@ -1251,7 +1370,6 @@ serve(async (req: Request) => {
       );
     }
 
-    // Execute Atomic Idempotent Verification & Balance Credit inside PostgreSQL
     const { data: settlementResult, error: rpcErr } = await supabase.rpc(
       "process_verified_chip_webhook",
       {
@@ -1268,7 +1386,7 @@ serve(async (req: Request) => {
       console.error("[payment-webhook] Settlement RPC error:", rpcErr.message);
       const statusCode = rpcErr.message.includes("Amount mismatch") ? 422 : 500;
       return new Response(
-        JSON.stringify({ error: rpcErr.message }),
+        JSON.stringify({ error: statusCode === 422 ? "Amount mismatch" : "Settlement processing failed" }),
         { status: statusCode, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
@@ -1289,8 +1407,7 @@ serve(async (req: Request) => {
     });
   } catch (err) {
     console.error("[payment-webhook] Error:", err);
-    const msg = err instanceof Error ? err.message : String(err);
-    return new Response(JSON.stringify({ error: msg }), {
+    return new Response(JSON.stringify({ error: "Internal server error" }), {
       status: 500,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });

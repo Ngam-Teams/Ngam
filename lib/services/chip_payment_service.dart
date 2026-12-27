@@ -52,6 +52,14 @@ class ChipPaymentService {
   String get _supabaseUrl => dotenv.env['SUPABASE_URL'] ?? 'https://rsueaoglsdxhzpupjljd.supabase.co';
   String get _edgeFunctionUrl => '$_supabaseUrl/functions/v1/payment-webhook';
 
+  Map<String, String> _authHeaders() {
+    final token = Supabase.instance.client.auth.currentSession?.accessToken;
+    return {
+      'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
+
   bool get isAvailable => onlinePaymentEnabled && _brandId.isNotEmpty && _supabaseUrl.isNotEmpty;
 
   /// Cipta bayaran DuitNow QR atau Gerbang Pembayaran Chip Asia
@@ -107,7 +115,7 @@ class ChipPaymentService {
 
       final edgeRes = await http.post(
         Uri.parse(_edgeFunctionUrl),
-        headers: {'Content-Type': 'application/json'},
+        headers: _authHeaders(),
         body: jsonEncode({
           'action': 'create_purchase',
           'order_title': orderTitle,
@@ -198,7 +206,7 @@ class ChipPaymentService {
     try {
       final edgeRes = await http.post(
         Uri.parse(_edgeFunctionUrl),
-        headers: {'Content-Type': 'application/json'},
+        headers: _authHeaders(),
         body: jsonEncode({
           'action': 'check_status',
           'purchase_id': purchaseId,
@@ -236,7 +244,7 @@ class ChipPaymentService {
     try {
       final edgeRes = await http.post(
         Uri.parse(_edgeFunctionUrl),
-        headers: {'Content-Type': 'application/json'},
+        headers: _authHeaders(),
         body: jsonEncode({
           'action': 'cancel_purchase',
           'purchase_id': purchaseId,

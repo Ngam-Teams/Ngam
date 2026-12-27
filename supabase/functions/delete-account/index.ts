@@ -6,34 +6,50 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.6";
  * ---------------------------------------------------------------------------
  * Compliant with Malaysia PDPA 2010, Google Play Store, and Apple App Store
  * account deletion requirements for BOTH `Ngam` (Customer) and `Ngam Business`.
- *
- * Security & Fintech Guarantees:
- *  1. Strictly authenticates caller via Bearer JWT (`auth.getUser(token)`).
- *  2. Invokes `prepare_user_account_deletion(user.id)` to block deletion if
- *     there are unsettled merchant balances/payouts or active bookings/orders.
- *  3. Scrubs personal PII & anonymizes historical orders/bookings.
- *  4. Permanently removes `auth.users` via `auth.admin.deleteUser(user.id)`,
- *     or (when statutory financial ledger history exists) permanently revokes
- *     and bans the credential after erasing all PII.
  */
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+const ALLOWED_ORIGINS = new Set([
+  "https://ngam.dev",
+  "https://www.ngam.dev",
+  "https://business.ngam.dev",
+  "https://admin.ngam.dev",
+  "https://teams.ngam.dev",
+  "https://staging.ngam.dev",
+  "https://staging-business.ngam.dev",
+  "https://staging-admin.ngam.dev",
+  "https://staging-teams.ngam.dev",
+]);
+
+function isAllowedOrigin(origin: string): boolean {
+  if (!origin) return false;
+  if (ALLOWED_ORIGINS.has(origin)) return true;
+  return /^https:\/\/([a-z0-9-]+\.)?(ngam\.dev|ngam\.pages\.dev|ngam-business\.pages\.dev|ngam-admin\.pages\.dev|ngam-teams\.pages\.dev)$/i.test(
+    origin,
+  );
+}
+
+function buildCorsHeaders(req: Request): Record<string, string> {
+  const origin = req.headers.get("origin") ?? "";
+  const allowOrigin = isAllowedOrigin(origin) ? origin : "https://ngam.dev";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
 const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
 
-function jsonResponse(body: Record<string, unknown>, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
-  });
-}
-
 serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req);
+  const jsonResponse = (body: Record<string, unknown>, status = 200): Response =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
@@ -44,8 +60,8 @@ serve(async (req: Request) => {
 
   if (!supabaseUrl || !supabaseServiceKey) {
     return jsonResponse(
-      { ok: false, code: "server_misconfigured", error: "Supabase service credentials missing" },
-      500
+      { ok: false, code: "server_misconfigured", error: "Service unavailable" },
+      500,
     );
   }
 
@@ -54,7 +70,6 @@ serve(async (req: Request) => {
   });
 
   try {
-    // 1. Authenticate the caller using their Supabase JWT
     const authHeader = req.headers.get("Authorization") || "";
     if (!/^Bearer\s+/i.test(authHeader)) {
       return jsonResponse({ ok: false, code: "unauthorized", error: "Missing authorization token" }, 401);
@@ -67,17 +82,16 @@ serve(async (req: Request) => {
 
     const userId = userData.user.id;
 
-    // 2. Run Fintech & PDPA pre-flight checks + PII scrub in PostgreSQL
     const { data: prepData, error: prepErr } = await supabaseAdmin.rpc(
       "prepare_user_account_deletion",
-      { p_user_id: userId }
+      { p_user_id: userId },
     );
 
     if (prepErr) {
       console.error("[delete-account] prepare_user_account_deletion RPC error:", prepErr);
       return jsonResponse(
-        { ok: false, code: "rpc_failed", error: prepErr.message },
-        500
+        { ok: false, code: "rpc_failed", error: "Gagal memproses pemadaman akaun buat masa ini." },
+        500,
       );
     }
 
@@ -93,7 +107,6 @@ serve(async (req: Request) => {
 
     const mode = String(prep.mode || "hard_delete");
 
-    // 3. Permanently remove or permanently lock out auth.users credential
     if (mode === "hard_delete") {
       const { error: deleteErr } = await supabaseAdmin.auth.admin.deleteUser(userId);
       if (!deleteErr) {
@@ -105,12 +118,10 @@ serve(async (req: Request) => {
       }
       console.warn(
         "[delete-account] hard deleteUser blocked by FK, falling back to permanent PII scrub & ban:",
-        deleteErr.message
+        deleteErr.message,
       );
     }
 
-    // Fallback or statutory financial retention mode:
-    // Replace email/password, clear metadata, permanently ban login, and revoke sessions.
     const tombstoneEmail = `deleted-${userId}@deleted.ngam.invalid`;
     const randomPassword = `${crypto.randomUUID()}-${crypto.randomUUID()}-Aa1!`;
 
@@ -118,7 +129,7 @@ serve(async (req: Request) => {
       email: tombstoneEmail,
       email_confirm: true,
       password: randomPassword,
-      ban_duration: "876000h", // 100 years permanent lockout
+      ban_duration: "876000h",
       user_metadata: {
         deleted: true,
         deleted_at: new Date().toISOString(),
@@ -128,12 +139,11 @@ serve(async (req: Request) => {
     if (updateErr) {
       console.error("[delete-account] permanent lockout failed:", updateErr);
       return jsonResponse(
-        { ok: false, code: "delete_failed", error: updateErr.message },
-        500
+        { ok: false, code: "delete_failed", error: "Gagal menyahaktifkan akaun." },
+        500,
       );
     }
 
-    // Best-effort revoke active refresh tokens
     try {
       await supabaseAdmin.auth.admin.signOut(jwt, "global");
     } catch (_) {
@@ -147,7 +157,6 @@ serve(async (req: Request) => {
     });
   } catch (err) {
     console.error("[delete-account] unexpected error:", err);
-    const msg = err instanceof Error ? err.message : String(err);
-    return jsonResponse({ ok: false, code: "internal_error", error: msg }, 500);
+    return jsonResponse({ ok: false, code: "internal_error", error: "Internal server error" }, 500);
   }
 });
