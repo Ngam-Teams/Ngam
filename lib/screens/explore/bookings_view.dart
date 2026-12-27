@@ -23,6 +23,9 @@ import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_profile_config.dart';
+import '../../models/pet_stay_intake.dart';
+import '../../widgets/pet_profile_summary_card.dart';
+import '../../widgets/pet_stay_intake_form.dart';
 import '../../widgets/stay_date_range_picker_sheet.dart';
 import '../../widgets/stay_photo_tour_gallery.dart';
 import 'stay_room_detail_screen.dart';
@@ -342,6 +345,7 @@ class _BookingsViewState extends State<BookingsView> {
   final Map<String, Map<String, dynamic>> _rawStayRooms = {};
   List<Map<String, dynamic>> _stayPropertyGallery = [];
   Map<String, dynamic>? _stayPoliciesRaw;
+  Map<String, dynamic>? _petPoliciesRaw;
   final List<Map<String, String>> _dates = [];
   final List<String> _times = ["8:00", "9:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00", "19:00", "20:00"];
   List<Map<String, String>> _servicesList = [];
@@ -1083,6 +1087,75 @@ class _BookingsViewState extends State<BookingsView> {
   String _stayEta = '15:00';
   final Set<String> _staySpecialRequests = {};
   final TextEditingController _industryDetailCtrl = TextEditingController();
+  final List<PetProfileEntry> _petProfiles = [PetProfileEntry()];
+  final TextEditingController _petEmergencyPhoneCtrl = TextEditingController();
+  final TextEditingController _petPreferredVetCtrl = TextEditingController();
+  bool _petPolicyAgreed = false;
+  final TextEditingController _stayVehiclePlateCtrl = TextEditingController();
+  bool _stayHouseRulesAgreed = false;
+
+  bool get _hasConfiguredHumanHouseRules {
+    if (_bookingType != BookingType.hospitality || _stayPoliciesRaw == null) {
+      return false;
+    }
+    final p = _stayPoliciesRaw!;
+    final rules = (p['house_rules'] ?? '').toString().trim();
+    final quiet = (p['quiet_hours'] ?? '').toString().trim();
+    return rules.isNotEmpty ||
+        quiet.isNotEmpty ||
+        p['no_smoking'] == true ||
+        p['no_parties'] == true;
+  }
+
+  void _syncPetProfilesToCount(int targetCount) {
+    final safeCount = targetCount.clamp(1, 20);
+    final rawAllowed = _petPoliciesRaw?['accepted_species'];
+    final defaultSpecies = (rawAllowed is List && rawAllowed.isNotEmpty)
+        ? rawAllowed.first.toString().trim().toLowerCase()
+        : 'cat';
+    while (_petProfiles.length < safeCount) {
+      _petProfiles.add(PetProfileEntry(species: defaultSpecies));
+    }
+    if (_petProfiles.length > safeCount && safeCount >= 1) {
+      // Only shrink trailing untouched profiles so user work is never lost
+      while (_petProfiles.length > safeCount) {
+        final last = _petProfiles.last;
+        if (last.name.trim().isEmpty && last.breed.trim().isEmpty) {
+          _petProfiles.removeLast();
+        } else {
+          break;
+        }
+      }
+    }
+    if (_petEmergencyPhoneCtrl.text.trim().isEmpty &&
+        _customerPhoneCtrl.text.trim().isNotEmpty) {
+      _petEmergencyPhoneCtrl.text = _customerPhoneCtrl.text.trim();
+    }
+  }
+
+  String? _validatePetIntake() {
+    if (_bookingType != BookingType.petHotel) return null;
+    if (_petProfiles.isEmpty) {
+      return 'pet_stay.err_name_required'.tr(args: ['1']);
+    }
+    final reqVacc = _petPoliciesRaw?['require_vaccination'] == true;
+    final reqNeut = _petPoliciesRaw?['require_neutered'] == true;
+    for (int i = 0; i < _petProfiles.length; i++) {
+      final err = _petProfiles[i].validate(
+        i,
+        requireVaccination: reqVacc,
+        requireNeutered: reqNeut,
+      );
+      if (err != null) return err;
+    }
+    if (!_isValidPhone(_petEmergencyPhoneCtrl.text.trim())) {
+      return 'pet_stay.err_emergency_phone_required'.tr();
+    }
+    if (!_petPolicyAgreed) {
+      return 'pet_stay.err_policy_agree_required'.tr();
+    }
+    return null;
+  }
 
   StreamSubscription<List<Map<String, dynamic>>>? _timeStream;
   String? _holdingRecordId;
@@ -2220,6 +2293,9 @@ class _BookingsViewState extends State<BookingsView> {
             _stayPoliciesRaw = opHours['stay_policies'] is Map
                 ? Map<String, dynamic>.from(opHours['stay_policies'] as Map)
                 : null;
+            _petPoliciesRaw = opHours['pet_policies'] is Map
+                ? Map<String, dynamic>.from(opHours['pet_policies'] as Map)
+                : null;
             for (final item in rawRooms) {
               if (item is! Map) continue;
               final m = Map<String, dynamic>.from(item);
@@ -2592,6 +2668,10 @@ class _BookingsViewState extends State<BookingsView> {
     _customerNameCtrl.dispose();
     _customerPhoneCtrl.dispose();
     _bookingNotesCtrl.dispose();
+    _industryDetailCtrl.dispose();
+    _petEmergencyPhoneCtrl.dispose();
+    _petPreferredVetCtrl.dispose();
+    _stayVehiclePlateCtrl.dispose();
     _timeStream?.cancel();
     _slotRefreshTimer?.cancel();
     if (_holdingRecordId != null && !_isSubmitted) {
@@ -3222,6 +3302,7 @@ class _BookingsViewState extends State<BookingsView> {
         shop: {'id': widget.shopId, 'business_name': widget.shopName},
         propertyGallery: _stayPropertyGallery,
         stayPolicies: _stayPoliciesRaw,
+        petPolicies: _petPoliciesRaw,
         onBookNow: () {
           if (mounted) setState(() => _frontCardIndex = index);
         },
@@ -3894,6 +3975,9 @@ class _BookingsViewState extends State<BookingsView> {
         if (opHours['stay_policies'] is Map) {
           _stayPoliciesRaw = Map<String, dynamic>.from(opHours['stay_policies'] as Map);
         }
+        if (opHours['pet_policies'] is Map) {
+          _petPoliciesRaw = Map<String, dynamic>.from(opHours['pet_policies'] as Map);
+        }
         final rawRooms = opHours['rooms'];
         if (rawRooms is List) {
           for (final item in rawRooms) {
@@ -4177,17 +4261,33 @@ class _BookingsViewState extends State<BookingsView> {
         return;
       }
 
+      if (_bookingType == BookingType.petHotel) {
+        _syncPetProfilesToCount(_paxCount);
+      }
       if (mounted) setState(() => _currentStep++);
       return;
     }
 
-    // ───────── STEP 2 → 3: services ─────────
+    // ───────── STEP 2 → 3: services & mandatory stay/pet intake ─────────
     if (_currentStep == 1) {
       final bool hasBaseResourcePricing =
           (_isFacilityBooking && _hasDbCourtPricing) ||
           (_isOvernightBooking && _hasDbRoomPricing);
       if (_selectedServices.isEmpty && !hasBaseResourcePricing) {
         showGlassToast(context, "Sila pilih sekurang-kurangnya satu servis utama.", isError: true);
+        return;
+      }
+      if (_bookingType == BookingType.petHotel) {
+        final petErr = _validatePetIntake();
+        if (petErr != null) {
+          showGlassToast(context, petErr, isError: true);
+          return;
+        }
+        if (_petProfiles.length != _paxCount) {
+          _paxCount = _petProfiles.length;
+        }
+      } else if (_hasConfiguredHumanHouseRules && !_stayHouseRulesAgreed) {
+        showGlassToast(context, 'stay_booking_extra.house_rules_agree_error'.tr(), isError: true);
         return;
       }
       setState(() => _currentStep++);
@@ -4204,6 +4304,18 @@ class _BookingsViewState extends State<BookingsView> {
     }
     if (!_isValidPhone(finalCustomerPhone)) {
       showGlassToast(context, "Sila masukkan no. telefon yang sah supaya kedai boleh menghubungi anda.", isError: true);
+      return;
+    }
+    if (_bookingType == BookingType.petHotel) {
+      final petErr = _validatePetIntake();
+      if (petErr != null) {
+        showGlassToast(context, petErr, isError: true);
+        setState(() => _currentStep = 1);
+        return;
+      }
+    } else if (_hasConfiguredHumanHouseRules && !_stayHouseRulesAgreed) {
+      showGlassToast(context, 'stay_booking_extra.house_rules_agree_error'.tr(), isError: true);
+      setState(() => _currentStep = 1);
       return;
     }
     final String finalNotes = _bookingNotesCtrl.text.trim();
@@ -4316,13 +4428,20 @@ class _BookingsViewState extends State<BookingsView> {
         paxNoteText,
       if (_isOvernightBooking) 'booking.nights_unit'.tr(args: ['$_nightsCount']),
       if (_isOvernightBooking && _stayRoomsCount > 1)
-        'stay_booking_extra.rooms_count_badge'.tr(args: ['$_stayRoomsCount']),
+        (_bookingType == BookingType.petHotel
+            ? 'stay_booking_extra.cabins_count_badge'.tr(args: ['$_stayRoomsCount'])
+            : 'stay_booking_extra.rooms_count_badge'.tr(args: ['$_stayRoomsCount'])),
       if (_isOvernightBooking && _stayEta.isNotEmpty)
-        '${'stay_booking_extra.eta_label'.tr()}: $_stayEta',
+        '${(_bookingType == BookingType.petHotel ? 'stay_booking_extra.pet_eta_label' : 'stay_booking_extra.eta_label').tr()}: $_stayEta',
       if (stayReqLabels.isNotEmpty) stayReqLabels.join(', '),
+      if (_bookingType == BookingType.petHotel && _petProfiles.isNotEmpty)
+        _petProfiles.map((p) => p.toCompactSummary()).join(' | '),
+      if (_bookingType == BookingType.hospitality && _stayVehiclePlateCtrl.text.trim().isNotEmpty)
+        '${'stay_booking_extra.vehicle_plate_label'.tr()}: ${_stayVehiclePlateCtrl.text.trim().toUpperCase()}',
       if (_isFacilityBooking && facilityTimeRange != null)
         '$facilityTimeRange (${'booking.hours_unit'.tr(args: ['$_facilityDurationHours'])})',
-      if (_industryDetailCtrl.text.trim().isNotEmpty) _industryDetailCtrl.text.trim(),
+      if (_bookingType != BookingType.petHotel && _industryDetailCtrl.text.trim().isNotEmpty)
+        _industryDetailCtrl.text.trim(),
       if (combinedNotes.isNotEmpty) combinedNotes,
     ];
 
@@ -4388,9 +4507,22 @@ class _BookingsViewState extends State<BookingsView> {
       if (_isOvernightBooking && _stayEta.isNotEmpty) 'stay_eta': _stayEta,
       if (_isOvernightBooking && _staySpecialRequests.isNotEmpty)
         'stay_special_requests': _staySpecialRequests.toList(),
+      if (_bookingType == BookingType.petHotel) ...{
+        'pet_profiles': _petProfiles.map((p) => p.toJson()).toList(),
+        'pet_emergency_contact': _petEmergencyPhoneCtrl.text.trim(),
+        if (_petPreferredVetCtrl.text.trim().isNotEmpty)
+          'pet_preferred_vet': _petPreferredVetCtrl.text.trim(),
+        'pet_policy_agreed': _petPolicyAgreed,
+      },
+      if (_bookingType == BookingType.hospitality &&
+          _stayVehiclePlateCtrl.text.trim().isNotEmpty)
+        'stay_guest_vehicle_plate': _stayVehiclePlateCtrl.text.trim().toUpperCase(),
+      if (_bookingType == BookingType.hospitality && _hasConfiguredHumanHouseRules)
+        'stay_house_rules_agreed': _stayHouseRulesAgreed,
       if (checkOutDate != null)
         'check_out_date': StayAvailabilityHelper.formatIsoDate(checkOutDate),
-      if (_industryDetailCtrl.text.trim().isNotEmpty) 'industry_detail': _industryDetailCtrl.text.trim(),
+      if (_bookingType != BookingType.petHotel && _industryDetailCtrl.text.trim().isNotEmpty)
+        'industry_detail': _industryDetailCtrl.text.trim(),
       'has_allergies_or_notes': _hasAllergies,
       'notes': noteParts.isNotEmpty
           ? noteParts.join(' • ')
@@ -6244,54 +6376,84 @@ class _BookingsViewState extends State<BookingsView> {
         ],
         if (_servicesList.isNotEmpty || _addonsList.isNotEmpty)
           const SizedBox(height: 18),
-        Text(
-          "booking.requirements_safety".tr(),
-          style: TextStyle(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w700,
-            color: isDark ? Colors.white : const Color(0xFF0F172A),
+        if (_bookingType == BookingType.petHotel) ...[
+          PetStayIntakeForm(
+            pets: _petProfiles,
+            maxPets: ((int.tryParse(_selectedRoomMap?['max_guests'] ?? '4') ?? 4) *
+                    _stayRoomsCount)
+                .clamp(1, 20),
+            emergencyPhoneCtrl: _petEmergencyPhoneCtrl,
+            preferredVetCtrl: _petPreferredVetCtrl,
+            policyAgreed: _petPolicyAgreed,
+            onPolicyAgreedChanged: (val) => setState(() => _petPolicyAgreed = val),
+            onChanged: () {
+              if (mounted) {
+                setState(() {
+                  if (_petProfiles.isNotEmpty) {
+                    _paxCount = _petProfiles.length;
+                  }
+                });
+              }
+            },
+            petPolicies: _petPoliciesRaw,
+            accentColor: _accentPrimary,
+            isDark: isDark,
           ),
-        ),
-        const SizedBox(height: 10),
-        _buildGlassBox(
-          isDark: isDark,
-          radius: 18,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _healthToggleTitle,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+          const SizedBox(height: 16),
+        ] else ...[
+          Text(
+            "booking.requirements_safety".tr(),
+            style: TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _buildGlassBox(
+            isDark: isDark,
+            radius: 18,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _healthToggleTitle,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      _healthToggleSubtitle,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color:
-                            isDark ? Colors.white54 : const Color(0xFF64748B),
+                      const SizedBox(height: 3),
+                      Text(
+                        _healthToggleSubtitle,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color:
+                              isDark ? Colors.white54 : const Color(0xFF64748B),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Switch.adaptive(
-                value: _hasAllergies,
-                activeTrackColor: _accentPrimary,
-                onChanged: (val) => setState(() => _hasAllergies = val),
-              ),
-            ],
+                const SizedBox(width: 8),
+                Switch.adaptive(
+                  value: _hasAllergies,
+                  activeTrackColor: _accentPrimary,
+                  onChanged: (val) => setState(() => _hasAllergies = val),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
+        if (_hasConfiguredHumanHouseRules) ...[
+          const SizedBox(height: 14),
+          _buildHumanHouseRulesCard(isDark),
+        ],
         if (_isOvernightBooking) ...[
           const SizedBox(height: 14),
           _buildStaySpecialRequestsCard(
@@ -6301,6 +6463,146 @@ class _BookingsViewState extends State<BookingsView> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildHumanHouseRulesCard(bool isDark) {
+    final p = _stayPoliciesRaw ?? const <String, dynamic>{};
+    final quiet = (p['quiet_hours'] ?? '').toString().trim();
+    final customRules = (p['house_rules'] ?? '').toString().trim();
+    final noSmoking = p['no_smoking'] == true;
+    final noParties = p['no_parties'] == true;
+    final petsAllowed = p['pets_allowed_human_stay'] == true;
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textSecondary = isDark ? Colors.white60 : const Color(0xFF64748B);
+
+    return _buildGlassBox(
+      isDark: isDark,
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedShield01,
+                size: 16,
+                color: _accentPrimary,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'stay_booking_extra.house_rules_title'.tr(),
+                style: TextStyle(
+                  color: textPrimary,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              if (quiet.isNotEmpty)
+                _houseRuleChip(
+                  'stay_booking_extra.house_rules_quiet_hours'.tr(args: [quiet]),
+                  isDark,
+                ),
+              if (noSmoking)
+                _houseRuleChip(
+                  'stay_booking_extra.house_rules_no_smoking'.tr(),
+                  isDark,
+                ),
+              if (noParties)
+                _houseRuleChip(
+                  'stay_booking_extra.house_rules_no_parties'.tr(),
+                  isDark,
+                ),
+              _houseRuleChip(
+                petsAllowed
+                    ? 'stay_booking_extra.house_rules_pets_allowed'.tr()
+                    : 'stay_booking_extra.house_rules_no_pets'.tr(),
+                isDark,
+              ),
+            ],
+          ),
+          if (customRules.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              customRules,
+              style: TextStyle(color: textSecondary, fontSize: 12, height: 1.4),
+            ),
+          ],
+          const SizedBox(height: 10),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () =>
+                setState(() => _stayHouseRulesAgreed = !_stayHouseRulesAgreed),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              decoration: BoxDecoration(
+                color: _stayHouseRulesAgreed
+                    ? _accentPrimary.withValues(alpha: isDark ? 0.16 : 0.10)
+                    : (isDark
+                        ? Colors.white.withValues(alpha: 0.04)
+                        : Colors.black.withValues(alpha: 0.03)),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: _stayHouseRulesAgreed
+                      ? _accentPrimary.withValues(alpha: 0.55)
+                      : (isDark ? Colors.white12 : Colors.black12),
+                ),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  HugeIcon(
+                    icon: _stayHouseRulesAgreed
+                        ? HugeIcons.strokeRoundedCheckmarkCircle02
+                        : HugeIcons.strokeRoundedCircle,
+                    color: _stayHouseRulesAgreed ? _accentPrimary : textSecondary,
+                    size: 18,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'stay_booking_extra.house_rules_agree_checkbox'.tr(),
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _houseRuleChip(String label, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: _accentPrimary.withValues(alpha: isDark ? 0.14 : 0.08),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: _accentPrimary.withValues(alpha: 0.28)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: isDark ? Colors.white.withValues(alpha: 0.9) : _accentPrimary,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
     );
   }
 
@@ -6401,22 +6703,30 @@ class _BookingsViewState extends State<BookingsView> {
               const SizedBox(height: 10),
               if (_isOvernightBooking) ...[
                 _buildSummaryRow(
-                  'booking.stay_checkin_label'.tr(),
+                  _bookingType == BookingType.petHotel
+                      ? 'stay_booking_extra.dropoff_label'.tr()
+                      : 'booking.stay_checkin_label'.tr(),
                   '${_fmtDayShortDate(_selectedCalendarDate)} • $_stayCheckInTime',
                   HugeIcons.strokeRoundedCalendar03,
                   isDark,
                 ),
                 const SizedBox(height: 10),
                 _buildSummaryRow(
-                  'booking.stay_checkout_label'.tr(),
+                  _bookingType == BookingType.petHotel
+                      ? 'stay_booking_extra.pickup_label'.tr()
+                      : 'booking.stay_checkout_label'.tr(),
                   '${_fmtDayShortDate(_checkOutDate)} • $_stayCheckOutTime',
                   HugeIcons.strokeRoundedCalendar03,
                   isDark,
                 ),
                 const SizedBox(height: 10),
                 _buildSummaryRow(
-                  'stay_booking_extra.rooms_label'.tr(),
-                  'stay_booking_extra.rooms_count_badge'.tr(args: ['$_stayRoomsCount']),
+                  _bookingType == BookingType.petHotel
+                      ? 'stay_booking_extra.cabins_label'.tr()
+                      : 'stay_booking_extra.rooms_label'.tr(),
+                  _bookingType == BookingType.petHotel
+                      ? 'stay_booking_extra.cabins_count_badge'.tr(args: ['$_stayRoomsCount'])
+                      : 'stay_booking_extra.rooms_count_badge'.tr(args: ['$_stayRoomsCount']),
                   HugeIcons.strokeRoundedBedDouble,
                   isDark,
                 ),
@@ -6425,8 +6735,11 @@ class _BookingsViewState extends State<BookingsView> {
                   _bookingType == BookingType.petHotel
                       ? 'booking.stay_pets_summary_label'.tr()
                       : 'booking.stay_guests_summary_label'.tr(),
-                  (_stayProfile?.capacityUnitKey ?? 'customer.stay_guests_badge')
-                      .tr(args: ['$_paxCount']),
+                  _bookingType == BookingType.hospitality && _stayChildren > 0
+                      ? 'stay_booking_extra.adults_children_summary'
+                          .tr(args: ['$_stayAdults', '$_stayChildren'])
+                      : (_stayProfile?.capacityUnitKey ?? 'customer.stay_guests_badge')
+                          .tr(args: ['$_paxCount']),
                   HugeIcons.strokeRoundedUserGroup,
                   isDark,
                 ),
@@ -6437,6 +6750,15 @@ class _BookingsViewState extends State<BookingsView> {
                     'RM${_fmtMoney(_resolvedStaySecurityDeposit)} • ${'stay_booking_extra.security_deposit_pay_property'.tr()}',
                     HugeIcons.strokeRoundedShield01,
                     isDark,
+                  ),
+                ],
+                if (_bookingType == BookingType.petHotel && _petProfiles.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  PetProfileSummaryCard(
+                    pets: _petProfiles,
+                    emergencyPhone: _petEmergencyPhoneCtrl.text.trim(),
+                    preferredVet: _petPreferredVetCtrl.text.trim(),
+                    isDark: isDark,
                   ),
                 ],
               ] else ...[
@@ -6577,27 +6899,34 @@ class _BookingsViewState extends State<BookingsView> {
                 controller: _customerPhoneCtrl,
                 keyboardType: TextInputType.phone,
               ),
+              if (_bookingType == BookingType.hospitality) ...[
+                const SizedBox(height: 12),
+                _buildPremiumInput(
+                  isDark: isDark,
+                  label: 'stay_booking_extra.vehicle_plate_label'.tr(),
+                  hint: 'stay_booking_extra.vehicle_plate_hint'.tr(),
+                  icon: HugeIcons.strokeRoundedCar01,
+                  controller: _stayVehiclePlateCtrl,
+                  keyboardType: TextInputType.text,
+                ),
+              ],
               if (_bookingType == BookingType.automotive ||
                   _bookingType == BookingType.service ||
-                  _bookingType == BookingType.petHotel ||
                   _bookingType == BookingType.petService) ...[
                 const SizedBox(height: 12),
                 _buildPremiumInput(
                   isDark: isDark,
-                  label: (_bookingType == BookingType.petHotel ||
-                          _bookingType == BookingType.petService)
+                  label: _bookingType == BookingType.petService
                       ? "booking.pet_detail_label".tr()
                       : (_bookingType == BookingType.automotive
                           ? "booking.vehicle_label".tr()
                           : "booking.address_label".tr()),
-                  hint: (_bookingType == BookingType.petHotel ||
-                          _bookingType == BookingType.petService)
+                  hint: _bookingType == BookingType.petService
                       ? "booking.pet_detail_hint".tr()
                       : (_bookingType == BookingType.automotive
                           ? "booking.vehicle_hint".tr()
                           : "booking.address_hint".tr()),
-                  icon: (_bookingType == BookingType.petHotel ||
-                          _bookingType == BookingType.petService)
+                  icon: _bookingType == BookingType.petService
                       ? HugeIcons.strokeRoundedSparkles
                       : (_bookingType == BookingType.automotive
                           ? HugeIcons.strokeRoundedCar01
@@ -7837,16 +8166,29 @@ class _BookingsViewState extends State<BookingsView> {
     bool showArrivalTime = true,
     bool showRequests = true,
   }) {
+    final bool isPet = _bookingType == BookingType.petHotel;
     final Color textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final Color textSecondary = isDark ? Colors.white60 : Colors.black54;
-    const reqKeys = [
-      'req_early_checkin',
-      'req_late_checkout',
-      'req_extra_pillow',
-      'req_prayer_mat',
-      'req_baby_cot',
-    ];
-    const etaOptions = ['14:00', '15:00', '16:00', '18:00', '20:00+'];
+    final List<String> reqKeys = isPet
+        ? PetProfileEntry.petSpecialRequestKeys
+        : const [
+            'req_early_checkin',
+            'req_late_checkout',
+            'req_extra_pillow',
+            'req_prayer_mat',
+            'req_baby_cot',
+            'req_quiet_room',
+            'req_ground_floor',
+          ];
+    final List<String> etaOptions = isPet
+        ? const ['09:00', '11:00', '14:00', '16:00', '18:00']
+        : const ['14:00', '15:00', '16:00', '18:00', '20:00+'];
+    final String etaTitleKey = isPet
+        ? 'stay_booking_extra.pet_eta_label'
+        : 'stay_booking_extra.eta_label';
+    final String reqTitleKey = isPet
+        ? 'stay_booking_extra.pet_special_requests_title'
+        : 'stay_booking_extra.special_requests_title';
 
     return _buildGlassBox(
       isDark: isDark,
@@ -7867,8 +8209,8 @@ class _BookingsViewState extends State<BookingsView> {
               const SizedBox(width: 8),
               Text(
                 showArrivalTime && !showRequests
-                    ? 'stay_booking_extra.eta_label'.tr()
-                    : 'stay_booking_extra.special_requests_title'.tr(),
+                    ? etaTitleKey.tr()
+                    : reqTitleKey.tr(),
                 style: TextStyle(
                   color: textPrimary,
                   fontSize: 13.5,
@@ -7881,7 +8223,7 @@ class _BookingsViewState extends State<BookingsView> {
             if (showRequests) ...[
               const SizedBox(height: 10),
               Text(
-                'stay_booking_extra.eta_label'.tr(),
+                etaTitleKey.tr(),
                 style: TextStyle(color: textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600),
               ),
             ],

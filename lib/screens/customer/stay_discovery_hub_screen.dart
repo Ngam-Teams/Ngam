@@ -78,6 +78,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   int _nights = 1;
   int _guests = 2;
   int _roomsCount = 1;
+  bool _isPetMode = false;
 
   bool _isLocating = false;
   bool _nearMeActive = false;
@@ -90,9 +91,20 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
 
   DateTime get _checkOut => _checkIn.add(Duration(days: _nights));
 
+  Color get _hubAccent =>
+      _isPetMode ? const Color(0xFFF59E0B) : const Color(0xFF8B5CF6);
+  Color get _hubAccentDark =>
+      _isPetMode ? const Color(0xFFD97706) : const Color(0xFF7C3AED);
+  Color get _hubAccentSoft =>
+      _isPetMode ? const Color(0xFFFDE68A) : const Color(0xFFC4B5FD);
+
   @override
   void initState() {
     super.initState();
+    _isPetMode = (widget.initialCategoryFilter ?? '').trim().toLowerCase() == 'pet_hotel';
+    if (_isPetMode) {
+      _guests = 1;
+    }
     final now = DateTime.now();
     _checkIn = DateTime(now.year, now.month, now.day);
     _placeSuggestions = List.of(_kPopularMyStayPlaces);
@@ -302,7 +314,10 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                   bookingMode: (b['booking_mode'] ?? '').toString(),
                   industry: (b['business_industry'] ?? '').toString(),
                 );
-                return p != null && p.kind != StayKind.petHotel;
+                if (p == null) return false;
+                return _isPetMode
+                    ? p.kind == StayKind.petHotel
+                    : p.kind != StayKind.petHotel;
               })
           .toList();
       // Pastikan hanya premis yang sudah ada sekurang-kurangnya 1 bilik aktif dipaparkan
@@ -428,9 +443,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
 
   Future<void> _openDatesSheet() async {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const accent = Color(0xFF8B5CF6);
-    const accentDark = Color(0xFF7C3AED);
-    const accentSoft = Color(0xFFC4B5FD);
+    final accent = _hubAccent;
+    final accentDark = _hubAccentDark;
+    final accentSoft = _hubAccentSoft;
 
     await showModalBottomSheet(
       context: context,
@@ -497,7 +512,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
 
   Future<void> _openGuestsRoomsSheet() async {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const accent = Color(0xFF8B5CF6);
+    final accent = _hubAccent;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
 
     await showModalBottomSheet(
@@ -536,7 +551,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                       ),
                     ),
                     _stepperRow(
-                      label: 'stay_hub.guests_label'.tr(),
+                      label: _isPetMode
+                          ? 'stay_hub.pet_pets_label'.tr()
+                          : 'stay_hub.guests_label'.tr(),
                       value: _guests,
                       min: 1,
                       max: 20,
@@ -549,7 +566,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                     ),
                     const SizedBox(height: 10),
                     _stepperRow(
-                      label: 'stay_hub.rooms_label'.tr(),
+                      label: _isPetMode
+                          ? 'stay_hub.pet_cabins_label'.tr()
+                          : 'stay_hub.rooms_label'.tr(),
                       value: _roomsCount,
                       min: 1,
                       max: 10,
@@ -662,7 +681,11 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
           userLng: _userLng,
           initialDestLat: _nearMeActive ? null : _selectedDestLat,
           initialDestLng: _nearMeActive ? null : _selectedDestLng,
-          initialType: widget.initialCategoryFilter ?? 'all',
+          initialType: _isPetMode
+              ? 'pet_hotel'
+              : (widget.initialCategoryFilter == 'pet_hotel'
+                  ? 'all'
+                  : (widget.initialCategoryFilter ?? 'all')),
         ),
       ),
     );
@@ -678,8 +701,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     final borderColor = isDark
         ? Colors.white.withValues(alpha: 0.08)
         : Colors.black.withValues(alpha: 0.07);
-    const accent = Color(0xFF8B5CF6);
-    const accentDark = Color(0xFF7C3AED);
+    final accent = _hubAccent;
+    final accentDark = _hubAccentDark;
 
     return Scaffold(
       backgroundColor: bg,
@@ -740,7 +763,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                           fontWeight: FontWeight.w600,
                                         ),
                                         decoration: InputDecoration(
-                                          hintText: 'stay_hub.where_hint'.tr(),
+                                          hintText: _isPetMode
+                                              ? 'stay_hub.pet_where_hint'.tr()
+                                              : 'stay_hub.where_hint'.tr(),
                                           hintStyle: TextStyle(
                                             color: textSecondary,
                                             fontSize: 13,
@@ -785,6 +810,65 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                           isDark: isDark,
                           size: 44,
                           iconSize: 20,
+                        ),
+                        const Spacer(),
+                        // Human Stay / Pet Hotel Segmented Switcher Pill
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(100),
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                            child: Container(
+                              height: 40,
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.08)
+                                    : Colors.white.withValues(alpha: 0.86),
+                                borderRadius: BorderRadius.circular(100),
+                                border: Border.all(color: borderColor),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _buildModePill(
+                                    label: 'stay_hub.mode_human_stay'.tr(),
+                                    selected: !_isPetMode,
+                                    accent: const Color(0xFF8B5CF6),
+                                    isDark: isDark,
+                                    onTap: () {
+                                      if (!_isPetMode) return;
+                                      HapticFeedback.selectionClick();
+                                      setState(() {
+                                        _isPetMode = false;
+                                        if (_guests < 2) _guests = 2;
+                                        _hotStays = [];
+                                        _stayVouchers = [];
+                                      });
+                                      _loadDiscoverHighlights();
+                                    },
+                                  ),
+                                  const SizedBox(width: 2),
+                                  _buildModePill(
+                                    label: 'stay_hub.mode_pet_hotel'.tr(),
+                                    selected: _isPetMode,
+                                    accent: const Color(0xFFF59E0B),
+                                    isDark: isDark,
+                                    onTap: () {
+                                      if (_isPetMode) return;
+                                      HapticFeedback.selectionClick();
+                                      setState(() {
+                                        _isPetMode = true;
+                                        _guests = 1;
+                                        _hotStays = [];
+                                        _stayVouchers = [];
+                                      });
+                                      _loadDiscoverHighlights();
+                                    },
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                         const Spacer(),
                         ClipRRect(
@@ -961,8 +1045,10 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                 child: Column(
                   children: [
                     Image.asset(
-                      'assets/icons/clay/stay_clay_hero.png',
-                      height: 245,
+                      _isPetMode
+                          ? 'assets/icons/clay/pets.png'
+                          : 'assets/icons/clay/stay_clay_hero.png',
+                      height: _isPetMode ? 195 : 245,
                       fit: BoxFit.contain,
                     ),
                     const SizedBox(height: 16),
@@ -974,12 +1060,16 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                         gradient: LinearGradient(
                           colors: isDark
                               ? [
-                                  const Color(0xFF1A1730),
+                                  _isPetMode
+                                      ? const Color(0xFF241B10)
+                                      : const Color(0xFF1A1730),
                                   const Color(0xFF121524),
                                 ]
                               : [
                                   Colors.white,
-                                  const Color(0xFFF5F3FF),
+                                  _isPetMode
+                                      ? const Color(0xFFFFFBEB)
+                                      : const Color(0xFFF5F3FF),
                                 ],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
@@ -1015,7 +1105,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                             ),
                             child: Row(
                               children: [
-                                const HugeIcon(
+                                HugeIcon(
                                   icon: HugeIcons.strokeRoundedLocation01,
                                   color: accent,
                                   size: 18,
@@ -1037,7 +1127,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                           fontWeight: FontWeight.w600,
                                         ),
                                         decoration: InputDecoration(
-                                          hintText: 'stay_hub.where_hint'.tr(),
+                                          hintText: _isPetMode
+                                              ? 'stay_hub.pet_where_hint'.tr()
+                                              : 'stay_hub.where_hint'.tr(),
                                           hintStyle: TextStyle(
                                             color: textSecondary,
                                             fontSize: 13,
@@ -1100,7 +1192,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                           ),
                           const SizedBox(height: 10),
 
-                          // 2. Dates + Guests/Rooms (both open glassmorphism bottom sheets)
+                          // 2. Dates + Guests/Rooms (or Pets/Cabins in Pet Hotel mode)
                           Row(
                             children: [
                               Expanded(
@@ -1119,7 +1211,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const HugeIcon(
+                                        HugeIcon(
                                           icon: HugeIcons.strokeRoundedCalendar03,
                                           color: accent,
                                           size: 16,
@@ -1159,16 +1251,20 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                     ),
                                     child: Row(
                                       children: [
-                                        const HugeIcon(
-                                          icon: HugeIcons.strokeRoundedUserGroup,
+                                        HugeIcon(
+                                          icon: _isPetMode
+                                              ? HugeIcons.strokeRoundedSparkles
+                                              : HugeIcons.strokeRoundedUserGroup,
                                           color: accent,
                                           size: 16,
                                         ),
                                         const SizedBox(width: 6),
                                         Expanded(
                                           child: Text(
-                                            'stay_hub.guests_rooms_summary'
-                                                .tr(args: ['$_guests', '$_roomsCount']),
+                                            _isPetMode
+                                                ? '${'stay_hub.pets_short_hub'.tr(args: ['$_guests'])} · ${'stay_booking_extra.cabins_count_badge'.tr(args: ['$_roomsCount'])}'
+                                                : 'stay_hub.guests_rooms_summary'
+                                                    .tr(args: ['$_guests', '$_roomsCount']),
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -1194,7 +1290,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                               width: double.infinity,
                               height: 48,
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
+                                gradient: LinearGradient(
                                   colors: [accent, accentDark],
                                 ),
                                 borderRadius: BorderRadius.circular(14),
@@ -1216,7 +1312,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    'stay_hub.find_now_cta'.tr(),
+                                    _isPetMode
+                                        ? 'stay_hub.pet_search_btn'.tr()
+                                        : 'stay_hub.find_now_cta'.tr(),
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 14,
@@ -1234,10 +1332,12 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                       const SizedBox(height: 22),
                       Row(
                         children: [
-                          const HugeIcon(icon: HugeIcons.strokeRoundedTicket02, color: accent, size: 17),
+                          HugeIcon(icon: HugeIcons.strokeRoundedTicket02, color: accent, size: 17),
                           const SizedBox(width: 7),
                           Text(
-                            'stay_hub.vouchers_title'.tr(),
+                            _isPetMode
+                                ? 'stay_hub.pet_vouchers_title'.tr()
+                                : 'stay_hub.vouchers_title'.tr(),
                             style: TextStyle(color: textPrimary, fontSize: 15, fontWeight: FontWeight.w800),
                           ),
                         ],
@@ -1320,7 +1420,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                           const HugeIcon(icon: HugeIcons.strokeRoundedFire, color: Color(0xFFF97316), size: 17),
                           const SizedBox(width: 7),
                           Text(
-                            'stay_hub.hot_stays_title'.tr(),
+                            _isPetMode
+                                ? 'stay_hub.pet_hot_stays_title'.tr()
+                                : 'stay_hub.hot_stays_title'.tr(),
                             style: TextStyle(color: textPrimary, fontSize: 15, fontWeight: FontWeight.w800),
                           ),
                         ],
@@ -1415,6 +1517,35 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+  Widget _buildModePill({
+    required String label,
+    required bool selected,
+    required Color accent,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(100),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: selected
+                ? Colors.white
+                : (isDark ? Colors.white70 : const Color(0xFF475569)),
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
     );
@@ -1945,6 +2076,11 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
         return _sortablePrice(b.$1.room, lowFirst: false)
             .compareTo(_sortablePrice(a.$1.room, lowFirst: false));
       }
+      if (_sortBy == 'highest_rated') {
+        final ra = (a.$1.business['rating'] as num?)?.toDouble() ?? 0.0;
+        final rb = (b.$1.business['rating'] as num?)?.toDouble() ?? 0.0;
+        if ((ra - rb).abs() > 0.01) return rb.compareTo(ra);
+      }
       if (_sortBy == 'nearest') {
         final da = _distanceKm(a.$1.business) ?? 999999;
         final db = _distanceKm(b.$1.business) ?? 999999;
@@ -1969,11 +2105,14 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
 
   void _openSortSheet() {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    const accent = Color(0xFF8B5CF6);
+    final accent = _selectedType == 'pet_hotel'
+        ? const Color(0xFFF59E0B)
+        : const Color(0xFF8B5CF6);
     final hasRefLocation = (_destLat != null && _destLng != null) ||
         (widget.userLat != null && widget.userLng != null);
     final options = [
       ('recommended', 'stay_hub.sort_recommended'.tr()),
+      ('highest_rated', 'stay_hub.sort_highest_rated'.tr()),
       ('price_low', 'stay_hub.sort_price_low'.tr()),
       ('price_high', 'stay_hub.sort_price_high'.tr()),
       if (hasRefLocation) ('nearest', 'stay_hub.sort_nearest'.tr()),
@@ -2020,7 +2159,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                         ),
                       ),
                       trailing: _sortBy == o.$1
-                          ? const HugeIcon(icon: HugeIcons.strokeRoundedTick02, color: accent, size: 20)
+                          ? HugeIcon(icon: HugeIcons.strokeRoundedTick02, color: accent, size: 20)
                           : null,
                       onTap: () {
                         setState(() => _sortBy = o.$1);

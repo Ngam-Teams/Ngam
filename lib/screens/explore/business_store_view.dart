@@ -2067,6 +2067,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         final policies = (oh is Map && oh['stay_policies'] is Map)
             ? Map<String, dynamic>.from(oh['stay_policies'] as Map)
             : null;
+        final petPols = (oh is Map && oh['pet_policies'] is Map)
+            ? Map<String, dynamic>.from(oh['pet_policies'] as Map)
+            : null;
         Navigator.of(context).push(
           MaterialPageRoute(
             builder: (_) => StayRoomDetailScreen(
@@ -2077,6 +2080,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               shop: widget.shop,
               propertyGallery: gallery,
               stayPolicies: policies,
+              petPolicies: petPols,
               onBookNow: () => _openBookings(initialRoomId: roomId),
             ),
           ),

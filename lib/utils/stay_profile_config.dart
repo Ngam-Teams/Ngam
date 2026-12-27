@@ -151,6 +151,12 @@ class StayProfileConfig {
     'pool': 'store.stay_amenity_pool',
     'bbq': 'store.stay_amenity_bbq',
     'balcony': 'store.stay_amenity_balcony',
+    'washer': 'store.stay_amenity_washer',
+    'iron': 'store.stay_amenity_iron',
+    'workspace': 'store.stay_amenity_workspace',
+    'sejadah': 'store.stay_amenity_sejadah',
+    'smart_lock': 'store.stay_amenity_smart_lock',
+    'ev_charger': 'store.stay_amenity_ev_charger',
     'pet_cctv': 'store.stay_amenity_pet_cctv',
     'pet_litter': 'store.stay_amenity_pet_litter',
     'pet_cat_tree': 'store.stay_amenity_pet_cat_tree',
@@ -158,6 +164,10 @@ class StayProfileConfig {
     'pet_playtime': 'store.stay_amenity_pet_playtime',
     'pet_filtered_water': 'store.stay_amenity_pet_filtered_water',
     'pet_daily_update': 'store.stay_amenity_pet_daily_update',
+    'pet_air_purifier': 'store.stay_amenity_pet_air_purifier',
+    'pet_vet_on_call': 'store.stay_amenity_pet_vet_on_call',
+    'pet_separate_cat_zone': 'store.stay_amenity_pet_separate_cat_zone',
+    'pet_grooming_avail': 'store.stay_amenity_pet_grooming_avail',
   };
 
   static const Color _stayPurple = Color(0xFF8B5CF6);

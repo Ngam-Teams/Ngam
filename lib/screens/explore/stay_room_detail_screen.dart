@@ -5,6 +5,7 @@ import 'package:hugeicons/hugeicons.dart';
 import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/glass_nav_button.dart';
+import '../../widgets/liquid_glass_compat.dart';
 import '../../widgets/ngam_network_image.dart';
 import '../../widgets/property_reviews_section.dart';
 import '../../widgets/stay_photo_tour_gallery.dart';
@@ -22,6 +23,7 @@ class StayRoomDetailScreen extends StatelessWidget {
   final Map<String, dynamic>? shop;
   final List<Map<String, dynamic>> propertyGallery;
   final Map<String, dynamic>? stayPolicies;
+  final Map<String, dynamic>? petPolicies;
   final bool hideBookingBar;
   final DateTime? checkIn;
   final int? nights;
@@ -39,6 +41,7 @@ class StayRoomDetailScreen extends StatelessWidget {
     this.shop,
     this.propertyGallery = const [],
     this.stayPolicies,
+    this.petPolicies,
     this.hideBookingBar = false,
     this.checkIn,
     this.nights,
@@ -72,6 +75,18 @@ class StayRoomDetailScreen extends StatelessWidget {
         return (HugeIcons.strokeRoundedFirePit, const Color(0xFFF97316));
       case 'balcony':
         return (HugeIcons.strokeRoundedSun03, const Color(0xFFC084FC));
+      case 'washer':
+        return (HugeIcons.strokeRoundedSparkles, const Color(0xFF38BDF8));
+      case 'iron':
+        return (HugeIcons.strokeRoundedSparkles, const Color(0xFFF472B6));
+      case 'workspace':
+        return (HugeIcons.strokeRoundedLaptop, const Color(0xFF818CF8));
+      case 'sejadah':
+        return (HugeIcons.strokeRoundedMosque01, const Color(0xFF10B981));
+      case 'smart_lock':
+        return (HugeIcons.strokeRoundedKey01, const Color(0xFF34D399));
+      case 'ev_charger':
+        return (HugeIcons.strokeRoundedFlash, const Color(0xFFFACC15));
       case 'pet_cctv':
         return (HugeIcons.strokeRoundedCamera01, const Color(0xFF38BDF8));
       case 'pet_litter':
@@ -86,6 +101,14 @@ class StayRoomDetailScreen extends StatelessWidget {
         return (HugeIcons.strokeRoundedDroplet, const Color(0xFF22D3EE));
       case 'pet_daily_update':
         return (HugeIcons.strokeRoundedSmartPhone01, const Color(0xFFA78BFA));
+      case 'pet_air_purifier':
+        return (HugeIcons.strokeRoundedSnow, const Color(0xFF2DD4BF));
+      case 'pet_vet_on_call':
+        return (HugeIcons.strokeRoundedHospital02, const Color(0xFFEF4444));
+      case 'pet_separate_cat_zone':
+        return (HugeIcons.strokeRoundedShield01, const Color(0xFFF59E0B));
+      case 'pet_grooming_avail':
+        return (HugeIcons.strokeRoundedScissor, const Color(0xFFC084FC));
       default:
         return (HugeIcons.strokeRoundedCheckmarkCircle02, stayProfile.accentColor);
     }
@@ -300,6 +323,29 @@ class StayRoomDetailScreen extends StatelessWidget {
                         ],
                       ),
                     ],
+                    if ((room['dimensions'] ?? '').toString().trim().isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedMaximize01,
+                            color: accent,
+                            size: 15,
+                          ),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              room['dimensions'].toString().trim(),
+                              style: TextStyle(
+                                color: textSecondary,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (hasDateContext) ...[
                       const SizedBox(height: 14),
                       Container(
@@ -321,7 +367,7 @@ class StayRoomDetailScreen extends StatelessWidget {
                             const SizedBox(width: 9),
                             Expanded(
                               child: Text(
-                                '${DateFormat('d MMM', localeStr).format(checkIn!)} → ${DateFormat('d MMM', localeStr).format(StayAvailabilityHelper.addDays(checkIn!, safeNights))} · ${safeRooms > 1 ? 'stay_hub.for_n_nights_rooms'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_room'.tr(args: ['$safeNights'])}${guests != null ? ' · ${'stay_hub.guests_short'.tr(args: ['$guests'])}' : ''}',
+                                '${DateFormat('d MMM', localeStr).format(checkIn!)} → ${DateFormat('d MMM', localeStr).format(StayAvailabilityHelper.addDays(checkIn!, safeNights))} · ${stayProfile.isPetHotel ? (safeRooms > 1 ? 'stay_hub.for_n_nights_cabins'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_cabin'.tr(args: ['$safeNights'])) : (safeRooms > 1 ? 'stay_hub.for_n_nights_rooms'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_room'.tr(args: ['$safeNights']))}${guests != null ? ' · ${(stayProfile.isPetHotel ? 'stay_hub.pets_short_hub' : 'stay_hub.guests_short').tr(args: ['$guests'])}' : ''}',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -769,6 +815,121 @@ class StayRoomDetailScreen extends StatelessWidget {
                       ),
                     ],
 
+                    // Special Pet Boarding Requirements Card (Cat Hotel / Pet Hotel)
+                    if (stayProfile.isPetHotel) ...[
+                      const SizedBox(height: 16),
+                      _buildPetBoardingRequirementsCard(
+                        isDark: isDark,
+                        accent: accent,
+                        textPrimary: textPrimary,
+                        textSecondary: textSecondary,
+                      ),
+                    ] else if (stayPolicies != null) ...[
+                      Builder(
+                        builder: (_) {
+                          final p = stayPolicies!;
+                          final quiet = (p['quiet_hours'] ?? '').toString().trim();
+                          final custom = (p['house_rules'] ?? '').toString().trim();
+                          final noSmoking = p['no_smoking'] == true;
+                          final noParties = p['no_parties'] == true;
+                          final hasAny = quiet.isNotEmpty ||
+                              custom.isNotEmpty ||
+                              noSmoking ||
+                              noParties ||
+                              p.containsKey('pets_allowed_human_stay');
+                          if (!hasAny) return const SizedBox.shrink();
+                          final petsAllowed = p['pets_allowed_human_stay'] == true;
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 16),
+                            child: Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.04)
+                                    : Colors.black.withValues(alpha: 0.03),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.black.withValues(alpha: 0.06),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      HugeIcon(
+                                        icon: HugeIcons.strokeRoundedNote01,
+                                        color: accent,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Text(
+                                        'stay_booking_extra.house_rules_title'.tr(),
+                                        style: TextStyle(
+                                          color: textPrimary,
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 7,
+                                    runSpacing: 7,
+                                    children: [
+                                      if (quiet.isNotEmpty)
+                                        _policyBadge(
+                                          'stay_booking_extra.house_rules_quiet_hours'
+                                              .tr(args: [quiet]),
+                                          accent,
+                                          isDark,
+                                        ),
+                                      if (noSmoking)
+                                        _policyBadge(
+                                          'stay_booking_extra.house_rules_no_smoking'.tr(),
+                                          const Color(0xFFEF4444),
+                                          isDark,
+                                        ),
+                                      if (noParties)
+                                        _policyBadge(
+                                          'stay_booking_extra.house_rules_no_parties'.tr(),
+                                          const Color(0xFFF59E0B),
+                                          isDark,
+                                        ),
+                                      if (p.containsKey('pets_allowed_human_stay'))
+                                        _policyBadge(
+                                          petsAllowed
+                                              ? 'stay_booking_extra.house_rules_pets_allowed'.tr()
+                                              : 'stay_booking_extra.house_rules_no_pets'.tr(),
+                                          petsAllowed
+                                              ? const Color(0xFF10B981)
+                                              : const Color(0xFF64748B),
+                                          isDark,
+                                        ),
+                                    ],
+                                  ),
+                                  if (custom.isNotEmpty) ...[
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      custom,
+                                      style: TextStyle(
+                                        color: textSecondary,
+                                        fontSize: 12.5,
+                                        height: 1.45,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+
                     if (amenities.isNotEmpty) ...[
                       const SizedBox(height: 24),
                       _sectionTitle(
@@ -859,7 +1020,7 @@ class StayRoomDetailScreen extends StatelessWidget {
             ),
           ),
 
-          // 4. Signature Gradient Sticky Bottom Booking Bar (disembunyikan untuk sub-bilik Unit Penuh)
+          // 4. Signature Liquid Glassmorphism Sticky Bottom Booking Bar (1:1 Home Navbar Style)
           if (!hideBookingBar)
           Positioned(
             left: 14,
@@ -867,32 +1028,37 @@ class StayRoomDetailScreen extends StatelessWidget {
             bottom: MediaQuery.paddingOf(context).bottom > 0
                 ? MediaQuery.paddingOf(context).bottom * 0.5 + 8
                 : 12,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(28),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(18, 12, 14, 12),
-                  decoration: BoxDecoration(
+            child: GlassContainer(
+              shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+              settings: LiquidGlassSettings(
+                thickness: 0.1,
+                blur: 2.0,
+                glassColor: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.white.withValues(alpha: 0.15),
+                lightIntensity: isDark ? 0.3 : 1.0,
+                ambientStrength: isDark ? 0.15 : 0.4,
+                saturation: 1.0,
+              ),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(20, 12, 14, 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(50.0),
+                  border: Border.all(
                     color: isDark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : Colors.white.withValues(alpha: 0.72),
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.16)
-                          : Colors.white.withValues(alpha: 0.65),
-                      width: 0.9,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
-                        blurRadius: 24,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
+                        ? Colors.white.withValues(alpha: 0.15)
+                        : Colors.white.withValues(alpha: 0.4),
+                    width: 0.8,
                   ),
-                  child: Row(
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Row(
                     children: [
                       Expanded(
                         child: Column(
@@ -936,7 +1102,7 @@ class StayRoomDetailScreen extends StatelessWidget {
                                 (safeNights > 1 || safeRooms > 1)) ...[
                               const SizedBox(height: 3),
                               Text(
-                                '${'stay_hub.total_incl_fees'.tr(args: [_fmtMoney(stayTotal)])} · ${safeRooms > 1 ? 'stay_hub.for_n_nights_rooms'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_room'.tr(args: ['$safeNights'])}',
+                                '${'stay_hub.total_incl_fees'.tr(args: [_fmtMoney(stayTotal)])} · ${stayProfile.isPetHotel ? (safeRooms > 1 ? 'stay_hub.for_n_nights_cabins'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_cabin'.tr(args: ['$safeNights'])) : (safeRooms > 1 ? 'stay_hub.for_n_nights_rooms'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_room'.tr(args: ['$safeNights']))}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -980,7 +1146,7 @@ class StayRoomDetailScreen extends StatelessWidget {
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(30),
                             boxShadow: [
                               BoxShadow(
                                 color: accent.withValues(alpha: 0.38),
@@ -1013,10 +1179,132 @@ class StayRoomDetailScreen extends StatelessWidget {
                       ),
                     ],
                   ),
-                ),
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _policyBadge(String label, Color color, bool isDark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: isDark ? 0.15 : 0.09),
+        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: color.withValues(alpha: 0.30)),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: isDark ? Colors.white.withValues(alpha: 0.92) : color,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPetBoardingRequirementsCard({
+    required bool isDark,
+    required Color accent,
+    required Color textPrimary,
+    required Color textSecondary,
+  }) {
+    final p = petPolicies ?? const <String, dynamic>{};
+    final rawSpecies = p['accepted_species'];
+    final species = (rawSpecies is List && rawSpecies.isNotEmpty)
+        ? rawSpecies.map((e) => e.toString().trim().toLowerCase()).toList()
+        : const ['cat'];
+    final reqVacc = p['require_vaccination'] != false;
+    final reqFlea = p['require_flea_free'] != false;
+    final reqNeutered = p['require_neutered'] == true;
+    final foodPolicy = (p['food_policy'] ?? 'both').toString().trim();
+    final vetConsent = p['emergency_vet_policy'] != false;
+    final notes = (p['boarding_notes'] ?? '').toString().trim();
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: isDark ? 0.10 : 0.06),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: accent.withValues(alpha: isDark ? 0.30 : 0.24),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedShield01,
+                color: accent,
+                size: 16,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'pet_stay.requirements_card_title'.tr(),
+                  style: TextStyle(
+                    color: textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (final sp in species)
+                _policyBadge('pet_stay.species_$sp'.tr(), accent, isDark),
+              if (reqVacc)
+                _policyBadge(
+                  'pet_stay.req_vaccine_badge'.tr(),
+                  const Color(0xFF10B981),
+                  isDark,
+                ),
+              if (reqFlea)
+                _policyBadge(
+                  'pet_stay.req_flea_free_badge'.tr(),
+                  const Color(0xFF38BDF8),
+                  isDark,
+                ),
+              if (reqNeutered)
+                _policyBadge(
+                  'pet_stay.req_neutered_badge'.tr(),
+                  const Color(0xFFF97316),
+                  isDark,
+                ),
+              _policyBadge(
+                'pet_stay.food_policy_$foodPolicy'.tr(),
+                const Color(0xFFA78BFA),
+                isDark,
+              ),
+              if (vetConsent)
+                _policyBadge(
+                  'pet_stay.vet_emergency_consent_badge'.tr(),
+                  const Color(0xFFEF4444),
+                  isDark,
+                ),
+            ],
+          ),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              notes,
+              style: TextStyle(
+                color: textSecondary,
+                fontSize: 12,
+                height: 1.45,
+              ),
+            ),
+          ],
         ],
       ),
     );
