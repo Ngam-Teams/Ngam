@@ -37,11 +37,11 @@ class NgamAuthPalette {
 
   Color get inputFill => isDark
       ? Colors.white.withValues(alpha: 0.10)
-      : Colors.white.withValues(alpha: 0.40);
+      : Colors.white.withValues(alpha: 0.19);
 
   Color get inputBorder => isDark
       ? Colors.white.withValues(alpha: 0.10)
-      : const Color(0xFF0F172A).withValues(alpha: 0.12);
+      : const Color(0xFF0F172A).withValues(alpha: 0.10);
 
   Color get textPrimary =>
       isDark ? const Color(0xFFFFFFFF) : const Color(0xFF0F172A);
@@ -58,11 +58,11 @@ class NgamAuthPalette {
 
   Color get secondaryBtnBg => isDark
       ? Colors.white.withValues(alpha: 0.10)
-      : Colors.white.withValues(alpha: 0.40);
+      : Colors.white.withValues(alpha: 0.19);
 
   Color get secondaryBtnBorder => isDark
       ? Colors.white.withValues(alpha: 0.12)
-      : const Color(0xFF0F172A).withValues(alpha: 0.12);
+      : const Color(0xFF0F172A).withValues(alpha: 0.10);
 
   InputDecoration inputDecoration({
     required String hintText,
