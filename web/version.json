@@ -1,6 +1,6 @@
 {
-  "version": "1.0.419",
-  "build_number": 392,
-  "released_at": "2026-12-28T02:10:00Z",
-  "changelog": "Menyelaraskan semula warna peta Mod Gelap (NgamMaps) supaya sepadan 1:1 dengan palet rasmi Google Maps Dark Mode (daratan biru-slate gelap, hutan hijau-biru gelap, jalan dan label lebih jelas & cerah) di Teroka, Stay Hub, dan Pemilih Lokasi."
+  "version": "1.0.420",
+  "build_number": 393,
+  "released_at": "2026-12-28T06:20:00Z",
+  "changelog": "Menambah jarak atas (top padding) serta ruang antara ikon bahasa dan tema pada bar atas skrin log masuk supaya lebih kemas dan seimbang di semua peranti."
 }
