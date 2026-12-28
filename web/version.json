@@ -1,6 +1,6 @@
 {
-  "version": "1.0.421",
-  "build_number": 394,
-  "released_at": "2026-12-28T06:24:00Z",
-  "changelog": "Menyelaraskan 1:1 susun atur, jarak menegak, tipografi GoogleFonts.inter, ketinggian bar atas, dan ikon kata laluan pada kad borang log masuk merentas keempat-empat aplikasi (Ngam, Ngam Business, Ngam Teams, Ngam Admin)."
+  "version": "1.0.422",
+  "build_number": 395,
+  "released_at": "2026-12-28T06:40:00Z",
+  "changelog": "Mengemas kini gaya glassmorphism Mod Cerah (Light Mode) pada skrin log masuk: Card Tint #FFFFFF 20%, Input & Butang Sekunder #FFFFFF 19%, sempadan 10%, blur 5px secara seragam merentas semua 4 aplikasi."
 }
