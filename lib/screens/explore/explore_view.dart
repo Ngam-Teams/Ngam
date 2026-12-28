@@ -1996,15 +1996,15 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                         final Widget themedTile = isDark
                             ? ColorFiltered(
                                 colorFilter: const ColorFilter.matrix([
-                                  // Google Maps Official Dark Mode Color Matrix:
-                                  // Land: Deep Slate Navy (#1a212c)
-                                  // Water: Dark Midnight Indigo (#193c4c)
-                                  // Forests/Parks/Hills: Rich Dark Teal-Emerald (#13372b)
-                                  // Roads: Soft Steel-Slate Lines (#111620)
-                                  // Text/Labels: Crisp Clean Silver-White (#b5bed0)
-                                   0.674, -1.406, -0.142, 0.0, 240.0,
-                                  -0.419, -0.314, -0.142, 0.0, 245.0,
-                                  -0.419, -1.406,  0.951, 0.0, 255.0,
+                                  // Calibrated 1:1 Google Maps Dark Mode Color Matrix:
+                                  // Land: Midnight Slate-Blue (#20263F ~ #1C2A40)
+                                  // Built-up: Soft Indigo-Slate (#282E3F ~ #32384E)
+                                  // Forests/Parks: Rich Dark Teal-Blue (#10353C ~ #123848)
+                                  // Roads: Crisp Slate-Blue (#2C3653 / #55678B)
+                                  // Labels: Clean Silver-White (#CED3D9 / #EEF0F3)
+                                   0.489, -1.062, -0.418, 0.0, 272.461,
+                                  -0.201, -0.165, -0.604, 0.0, 273.593,
+                                  -0.155, -0.872,  0.174, 0.0, 270.512,
                                    0.0,    0.0,    0.0,   1.0,   0.0,
                                 ]),
                                 child: tileWidget,
@@ -2013,7 +2013,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
 
                         // Seamless land background so unloaded or fading tiles never flash white
                         return ColoredBox(
-                          color: isDark ? const Color(0xFF1E1E1E) : const Color(0xFFEDE8DF),
+                          color: isDark ? const Color(0xFF1C2A40) : const Color(0xFFEDE8DF),
                           child: themedTile,
                         );
                       },

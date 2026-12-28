@@ -3339,10 +3339,11 @@ class _StayMapScreenState extends State<_StayMapScreen>
                   if (!isDark) return tileWidget;
                   return ColorFiltered(
                     colorFilter: const ColorFilter.matrix([
-                      0.674, -1.406, -0.142, 0.0, 240.0,
-                      -0.419, -0.314, -0.142, 0.0, 245.0,
-                      -0.419, -1.406, 0.951, 0.0, 255.0,
-                      0.0, 0.0, 0.0, 1.0, 0.0,
+                      // Calibrated 1:1 Google Maps Dark Mode Color Matrix
+                       0.489, -1.062, -0.418, 0.0, 272.461,
+                      -0.201, -0.165, -0.604, 0.0, 273.593,
+                      -0.155, -0.872,  0.174, 0.0, 270.512,
+                       0.0,    0.0,    0.0,   1.0,   0.0,
                     ]),
                     child: tileWidget,
                   );

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.418",
-  "build_number": 391,
-  "released_at": "2026-12-27T14:23:14Z",
-  "changelog": "Fungsi khas Hotel Kucing & Penginapan Haiwan (borang wajib profil haiwan: jenis haiwan, nama, baka, jantina, mandul, umur/berat, vaksinasi + muat naik kad vaksin R2, bebas kutu/fungus, diet & jadual makan, temperamen, amaran ubat & kontak kecemasan vet) serta penambahbaikan menyeluruh Penginapan (Manusia & Haiwan) A-to-Z: penukar mod Penginapan/Hotel Haiwan di Stay Hub, isihan penilaian tertinggi, kad polisi & peraturan penginapan, no. plat kenderaan, bar kaca 1:1 dan tiket tempahan lengkap."
+  "version": "1.0.419",
+  "build_number": 392,
+  "released_at": "2026-12-28T02:10:00Z",
+  "changelog": "Menyelaraskan semula warna peta Mod Gelap (NgamMaps) supaya sepadan 1:1 dengan palet rasmi Google Maps Dark Mode (daratan biru-slate gelap, hutan hijau-biru gelap, jalan dan label lebih jelas & cerah) di Teroka, Stay Hub, dan Pemilih Lokasi."
 }
