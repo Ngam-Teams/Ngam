@@ -75,15 +75,7 @@ jobs:
             printf "User-agent: *\nDisallow: /\n" > build/web/robots.txt
             printf "\n/*\n  X-Robots-Tag: noindex, nofollow, noarchive\n" >> build/web/_headers
             if [ -f build/web/manifest.json ]; then
-              python3 -c '
-import json
-p = "build/web/manifest.json"
-m = json.load(open(p))
-m["name"] = "Ngam Staging"
-m["short_name"] = "Ngam Staging"
-m["id"] = "/staging"
-json.dump(m, open(p, "w"), indent=4, ensure_ascii=False)
-'
+              python3 -c 'import json; p="build/web/manifest.json"; m=json.load(open(p)); m.update({"name":"Ngam Staging","short_name":"Ngam Staging","id":"/staging"}); json.dump(m,open(p,"w"),indent=4,ensure_ascii=False)'
             fi
           fi
         shell: bash
