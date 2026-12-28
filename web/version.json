@@ -1,6 +1,6 @@
 {
-  "version": "1.0.420",
-  "build_number": 393,
-  "released_at": "2026-12-28T06:20:00Z",
-  "changelog": "Menambah jarak atas (top padding) serta ruang antara ikon bahasa dan tema pada bar atas skrin log masuk supaya lebih kemas dan seimbang di semua peranti."
+  "version": "1.0.421",
+  "build_number": 394,
+  "released_at": "2026-12-28T06:24:00Z",
+  "changelog": "Menyelaraskan 1:1 susun atur, jarak menegak, tipografi GoogleFonts.inter, ketinggian bar atas, dan ikon kata laluan pada kad borang log masuk merentas keempat-empat aplikasi (Ngam, Ngam Business, Ngam Teams, Ngam Admin)."
 }

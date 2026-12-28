@@ -169,6 +169,7 @@ class _LoginScreenState extends State<LoginScreen>
                 }
               },
               splashRadius: 20,
+              visualDensity: VisualDensity.compact,
               icon: HugeIcon(
                 icon: HugeIcons.strokeRoundedHome01,
                 color: palette.textPrimary,
@@ -242,7 +243,7 @@ class _LoginScreenState extends State<LoginScreen>
                 height: 1.35,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
 
             // Email
             _fieldLabel('auth.email_label'.tr(), palette),
@@ -302,11 +303,11 @@ class _LoginScreenState extends State<LoginScreen>
               onFieldSubmitted: (_) => _handleLogin(),
               decoration: palette.inputDecoration(
                 hintText: '••••••••',
-                prefixIcon: HugeIcons.strokeRoundedLockKey,
+                prefixIcon: HugeIcons.strokeRoundedLockPassword,
                 suffixIcon: IconButton(
                   icon: HugeIcon(
                     icon: _obscurePassword
-                        ? HugeIcons.strokeRoundedViewOffSlash
+                        ? HugeIcons.strokeRoundedViewOff
                         : HugeIcons.strokeRoundedView,
                     color: palette.textSecondary,
                     size: 18,
@@ -319,7 +320,7 @@ class _LoginScreenState extends State<LoginScreen>
                   ? 'auth.val_enter_password'.tr()
                   : null,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 18),
 
             _buildErrorConsumer(),
 
@@ -331,13 +332,13 @@ class _LoginScreenState extends State<LoginScreen>
                 onPressed: _handleLogin,
               ),
             ),
-            const SizedBox(height: 11),
+            const SizedBox(height: 12),
 
             _buildDivider(palette),
-            const SizedBox(height: 10),
+            const SizedBox(height: 11),
 
             _buildGoogleButton(palette),
-            const SizedBox(height: 11),
+            const SizedBox(height: 14),
 
             // Switch to Register
             Row(
