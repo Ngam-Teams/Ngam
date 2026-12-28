@@ -296,7 +296,7 @@ class NgamAuroraAuthShell extends StatelessWidget {
 
   Widget _buildTopBar(NgamAuthPalette palette) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
         children: [
           if (topLeftAction != null) topLeftAction!,
@@ -315,6 +315,8 @@ class NgamAuroraAuthShell extends StatelessWidget {
                 ),
               ),
             ),
+          if (onToggleLanguage != null && onToggleTheme != null)
+            const SizedBox(width: 8),
           if (onToggleTheme != null)
             Tooltip(
               message: themeTooltip ?? '',
