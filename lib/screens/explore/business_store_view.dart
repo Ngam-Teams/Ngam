@@ -20,6 +20,7 @@ import '../../services/store_cart_service.dart';
 import 'business_products_view.dart';
 import 'bookings_view.dart';
 import 'product_detail_screen.dart';
+import '../../utils/stay_display_helper.dart';
 import 'store_cart_view.dart';
 import 'store_info_view.dart';
 import 'store_reviews_view.dart';
@@ -2037,13 +2038,33 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         StayProfileConfig.homestay;
     final String roomId = (room['id'] ?? room['name'] ?? '').toString();
     final String unitMode = (room['unit_mode'] ?? 'room').toString();
-    final String name = (room['name'] ?? '').toString().trim();
     final String bedType = (room['bed_type'] ?? '').toString().trim();
     final double nightRate = (room['night_rate'] as num?)?.toDouble() ?? 0.0;
     final int maxGuests = (room['max_guests'] as num?)?.toInt() ?? 2;
     final int bedrooms = (room['bedrooms'] as num?)?.toInt() ?? 0;
     final int bathrooms = (room['bathrooms'] as num?)?.toInt() ?? 0;
-    final String roomImg = (room['image_url'] ?? '').toString().trim();
+    final oh = _syncedOperatingHours ?? widget.shop['operating_hours'];
+    final gallery = (oh is Map && oh['property_gallery'] is List)
+        ? (oh['property_gallery'] as List)
+            .whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e))
+            .toList()
+        : const <Map<String, dynamic>>[];
+    final String roomImg = StayDisplayHelper.resolvePrimaryImage(
+      room: room,
+      shopCoverUrl: widget.shop['business_cover_url']?.toString(),
+      propertyGallery: gallery,
+      shopLogoUrl: widget.shop['business_logo_url']?.toString(),
+    );
+    final String name = StayDisplayHelper.resolveUnitDisplayTitle(
+      room: room,
+      businessName: _shopName,
+      activeRoomTypesCount: _activeRooms.length,
+      wholeUnitLabel: stayProfile.unitModeTagKey(unitMode).tr(),
+      bedroomsLabel: bedrooms > 0
+          ? 'store.stay_bedrooms_pill'.tr(args: ['$bedrooms'])
+          : null,
+    );
     final modeIcon = stayProfile.unitModeIcon(unitMode);
 
     final List<String> metaParts = [
@@ -2057,13 +2078,6 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
 
     return GestureDetector(
       onTap: () {
-        final oh = _syncedOperatingHours ?? widget.shop['operating_hours'];
-        final gallery = (oh is Map && oh['property_gallery'] is List)
-            ? (oh['property_gallery'] as List)
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .toList()
-            : const <Map<String, dynamic>>[];
         final policies = (oh is Map && oh['stay_policies'] is Map)
             ? Map<String, dynamic>.from(oh['stay_policies'] as Map)
             : null;
@@ -2081,6 +2095,13 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               propertyGallery: gallery,
               stayPolicies: policies,
               petPolicies: petPols,
+              checkIn: _stayCheckIn,
+              nights: _stayNights,
+              guests: _stayGuests,
+              roomsCount: _stayRoomsCount,
+              remainingUnits:
+                  _stayCheckIn != null ? _remainingUnitsForStayDates(room) : null,
+              activeRoomTypesCount: _activeRooms.length,
               onBookNow: () => _openBookings(initialRoomId: roomId),
             ),
           ),
@@ -2205,7 +2226,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Lihat Butiran',
+                            'store.view_details'.tr(),
                             style: TextStyle(
                               color: textSecondary,
                               fontSize: 12,

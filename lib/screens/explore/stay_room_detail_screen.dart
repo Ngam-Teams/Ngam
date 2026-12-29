@@ -3,6 +3,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../utils/stay_availability_helper.dart';
+import '../../utils/stay_display_helper.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/liquid_glass_compat.dart';
@@ -30,6 +31,7 @@ class StayRoomDetailScreen extends StatelessWidget {
   final int? guests;
   final int? roomsCount;
   final int? remainingUnits;
+  final int activeRoomTypesCount;
 
   const StayRoomDetailScreen({
     super.key,
@@ -48,6 +50,7 @@ class StayRoomDetailScreen extends StatelessWidget {
     this.guests,
     this.roomsCount,
     this.remainingUnits,
+    this.activeRoomTypesCount = 1,
   });
 
   String _fmtMoney(double v) =>
@@ -129,7 +132,6 @@ class StayRoomDetailScreen extends StatelessWidget {
     final accentSecondary = stayProfile.accentSecondary;
     final accentSoft = stayProfile.accentSoft;
 
-    final String name = (room['name'] ?? '').toString().trim();
     final String bedType = (room['bed_type'] ?? '').toString().trim();
     final String description = (room['description'] ?? '').toString().trim();
     final String unitMode = (room['unit_mode'] ?? 'room').toString();
@@ -138,6 +140,15 @@ class StayRoomDetailScreen extends StatelessWidget {
     final int maxGuests = (room['max_guests'] as num?)?.toInt() ?? (hideBookingBar ? 0 : 2);
     final int bedrooms = (room['bedrooms'] as num?)?.toInt() ?? 0;
     final int bathrooms = (room['bathrooms'] as num?)?.toInt() ?? 0;
+    final String name = StayDisplayHelper.resolveUnitDisplayTitle(
+      room: room,
+      businessName: shopName,
+      activeRoomTypesCount: activeRoomTypesCount,
+      wholeUnitLabel: stayProfile.unitModeTagKey(unitMode).tr(),
+      bedroomsLabel: bedrooms > 0
+          ? 'store.stay_bedrooms_pill'.tr(args: ['$bedrooms'])
+          : null,
+    );
     final int effectiveUnits = StayAvailabilityHelper.effectiveUnitsCount(room);
     final int? displayedUnits =
         hideBookingBar ? null : (remainingUnits ?? effectiveUnits);
@@ -165,14 +176,12 @@ class StayRoomDetailScreen extends StatelessWidget {
     final double resolvedDeposit =
         StayAvailabilityHelper.resolveSecurityDeposit(room, stayPolicies);
     final String localeStr = context.locale.toString();
-    final String roomImg = (room['image_url'] ?? '').toString().trim();
-    final List<String> heroImages = [
-      if (roomImg.isNotEmpty) roomImg,
-      if (room['gallery_urls'] is List)
-        ...(room['gallery_urls'] as List)
-            .map((e) => e.toString().trim())
-            .where((u) => u.isNotEmpty && u != roomImg),
-    ];
+    final List<String> heroImages = StayDisplayHelper.resolveHeroImages(
+      room: room,
+      shopCoverUrl: shop?['business_cover_url']?.toString(),
+      propertyGallery: propertyGallery,
+      shopLogoUrl: shop?['business_logo_url']?.toString(),
+    );
     final List<String> amenities = (room['amenities'] is List)
         ? (room['amenities'] as List).map((e) => e.toString()).toList()
         : const [];
@@ -271,11 +280,21 @@ class StayRoomDetailScreen extends StatelessWidget {
                               label: 'stay_hub.booked_out_tag'.tr(),
                               borderColor: const Color(0xFFEF4444).withValues(alpha: 0.45),
                             )
-                          else if (remainingUnits != null && displayedUnits <= 2)
+                          else if (remainingUnits != null &&
+                              StayDisplayHelper.shouldShowScarcityBadge(
+                                totalUnits: effectiveUnits,
+                                remainingUnits: displayedUnits,
+                              ))
                             _frostedHeroPill(
                               dotColor: const Color(0xFFF97316),
                               label: 'stay_hub.only_n_left'.tr(args: ['$displayedUnits']),
                               borderColor: const Color(0xFFF97316).withValues(alpha: 0.45),
+                            )
+                          else if (effectiveUnits <= 1)
+                            _frostedHeroPill(
+                              dotColor: const Color(0xFF10B981),
+                              label: 'stay_hub.available_tag'.tr(),
+                              borderColor: const Color(0xFF10B981).withValues(alpha: 0.4),
                             )
                           else
                             _frostedHeroPill(
@@ -569,7 +588,11 @@ class StayRoomDetailScreen extends StatelessWidget {
                                               'name': bName,
                                               'bed_type': bBeds,
                                               'unit_mode': 'room',
-                                              'image_url': bImg.isNotEmpty ? bImg : roomImg,
+                                              'image_url': bImg.isNotEmpty
+                                                  ? bImg
+                                                  : (heroImages.isNotEmpty
+                                                      ? heroImages.first
+                                                      : ''),
                                               if (item['gallery_urls'] is List) 'gallery_urls': item['gallery_urls'],
                                               if (childMaxGuests > 0) 'max_guests': childMaxGuests,
                                               'bathrooms': bBaths,
@@ -583,6 +606,8 @@ class StayRoomDetailScreen extends StatelessWidget {
                                             },
                                             shopName: shopName,
                                             stayProfile: stayProfile,
+                                            shop: shop,
+                                            propertyGallery: propertyGallery,
                                             hideBookingBar: true,
                                             onBookNow: () {},
                                           ),

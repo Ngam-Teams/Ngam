@@ -20,6 +20,7 @@ import '../../widgets/customer_payment_modal.dart';
 import '../../widgets/hold_repeat_button.dart';
 import '../../widgets/ngam_network_image.dart';
 import '../../utils/ngam_category_catalog.dart';
+import '../../utils/stay_display_helper.dart';
 import '../../utils/ngam_ref.dart';
 import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_profile_config.dart';
@@ -1939,6 +1940,7 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   String _shopName = '';
+  String _shopCoverUrl = '';
   String _shopCategory = '';
   String _selectedTime = '';
   DateTime _displayedMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
@@ -2057,14 +2059,14 @@ class _BookingsViewState extends State<BookingsView> {
         try {
           biz = await Supabase.instance.client
               .from('businesses')
-              .select('id, business_name, business_industry, category_group, business_type, booking_mode')
+              .select('id, business_name, business_industry, category_group, business_type, booking_mode, business_cover_url')
               .eq('id', widget.shopId)
               .maybeSingle();
         } catch (_) {
           // Fallback if 3-layer taxonomy SQL migration has not been applied yet
           biz = await Supabase.instance.client
               .from('businesses')
-              .select('id, business_name, business_industry')
+              .select('id, business_name, business_industry, business_cover_url')
               .eq('id', widget.shopId)
               .maybeSingle();
         }
@@ -2075,6 +2077,10 @@ class _BookingsViewState extends State<BookingsView> {
           realBusinessType = biz['business_type']?.toString();
           realCategoryGroup = biz['category_group']?.toString();
           realBookingMode = biz['booking_mode']?.toString();
+          final cover = (biz['business_cover_url'] ?? '').toString().trim();
+          if (cover.isNotEmpty) {
+            _shopCoverUrl = cover;
+          }
           if (realName.trim().isNotEmpty) {
             _shopName = realName.trim();
           }
@@ -2296,17 +2302,31 @@ class _BookingsViewState extends State<BookingsView> {
             _petPoliciesRaw = opHours['pet_policies'] is Map
                 ? Map<String, dynamic>.from(opHours['pet_policies'] as Map)
                 : null;
+            final activeRoomCount = rawRooms
+                .whereType<Map>()
+                .where((r) => r['is_active'] != false)
+                .length;
             for (final item in rawRooms) {
               if (item is! Map) continue;
               final m = Map<String, dynamic>.from(item);
               if (m['is_active'] == false) continue;
-              final name = (m['name'] ?? '').toString().trim();
-              if (name.isEmpty) continue;
+              final rawName = (m['name'] ?? '').toString().trim();
+              final unitMode = (m['unit_mode'] ?? 'room').toString().trim();
+              final bedrooms = (m['bedrooms'] as num?)?.toInt() ?? 0;
+              final name = StayDisplayHelper.resolveUnitDisplayTitle(
+                room: m,
+                businessName: _shopName,
+                activeRoomTypesCount: activeRoomCount,
+                wholeUnitLabel: stayProf.unitModeTagKey(unitMode).tr(),
+                bedroomsLabel: bedrooms > 0
+                    ? 'store.stay_bedrooms_pill'.tr(args: ['$bedrooms'])
+                    : null,
+              );
+              if (rawName.isEmpty && name.isEmpty) continue;
               final bedType = (m['bed_type'] ?? '').toString().trim();
               final nightRate = (m['night_rate'] as num?)?.toDouble() ?? 0.0;
               final weekendRate = (m['weekend_rate'] as num?)?.toDouble() ?? 0.0;
               final maxGuests = (m['max_guests'] as num?)?.toInt() ?? 2;
-              final bedrooms = (m['bedrooms'] as num?)?.toInt() ?? 0;
               final bathrooms = (m['bathrooms'] as num?)?.toInt() ?? 0;
               final rawUnitList = m['unit_list'] is List
                   ? (m['unit_list'] as List)
@@ -2325,7 +2345,6 @@ class _BookingsViewState extends State<BookingsView> {
                   : ((m['units_count'] as num?)?.toInt() ?? 1);
               final checkInTime = (m['check_in_time'] ?? '15:00').toString().trim();
               final checkOutTime = (m['check_out_time'] ?? '12:00').toString().trim();
-              final unitMode = (m['unit_mode'] ?? 'room').toString().trim();
               final amenities = (m['amenities'] is List)
                   ? (m['amenities'] as List)
                       .take(2)
@@ -2337,6 +2356,11 @@ class _BookingsViewState extends State<BookingsView> {
                 stayProf.capacityUnitKey.tr(args: ['$maxGuests']),
                 ...amenities,
               ];
+              final resolvedImg = StayDisplayHelper.resolvePrimaryImage(
+                room: m,
+                shopCoverUrl: _shopCoverUrl,
+                propertyGallery: _stayPropertyGallery,
+              );
               _rawStayRooms[(m['id'] ?? name).toString()] = m;
               dbRooms.add({
                 'id': (m['id'] ?? name).toString(),
@@ -2361,7 +2385,7 @@ class _BookingsViewState extends State<BookingsView> {
                 'rating': nightRate > 0
                     ? 'customer.price_per_night'.tr(args: ['RM${_fmtMoney(nightRate)}'])
                     : '',
-                'image': (m['image_url'] ?? '').toString(),
+                'image': resolvedImg,
               });
             }
             _staffs = dbRooms;
