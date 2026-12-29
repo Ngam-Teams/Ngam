@@ -50,16 +50,24 @@ class R2StorageService {
       final data = res.data is String ? jsonDecode(res.data as String) : res.data;
       final uploadUrl = data['uploadUrl'] as String?;
       final publicUrl = data['publicUrl'] as String?;
+      final signedContentType =
+          (data['contentType'] as String?)?.trim().isNotEmpty == true
+              ? (data['contentType'] as String).trim()
+              : mimeType;
       objectKey = (data['objectKey'] as String?) ?? objectKey;
-      if (uploadUrl == null) throw Exception('presign kosong');
+      if (uploadUrl == null ||
+          publicUrl == null ||
+          publicUrl.toLowerCase().contains('.r2.cloudflarestorage.com')) {
+        throw Exception('presign/publicUrl tidak sah');
+      }
 
       onProgress?.call(0.2);
       final response = await http.put(
         Uri.parse(uploadUrl),
-        headers: {'Content-Type': mimeType},
+        headers: {'Content-Type': signedContentType},
         body: bytes,
       );
-      if (response.statusCode >= 200 && response.statusCode < 300 && publicUrl != null) {
+      if (response.statusCode >= 200 && response.statusCode < 300) {
         onProgress?.call(1.0);
         return publicUrl;
       }
@@ -68,9 +76,9 @@ class R2StorageService {
       debugPrint('[R2StorageService] R2 presign/PUT gagal ($e), beralih ke Supabase Storage...');
     }
 
-    // Fallback automatik ke Supabase Storage (chat_images -> business-assets)
+    // Fallback automatik ke Supabase Storage (business-assets -> chat_images)
     final storage = Supabase.instance.client.storage;
-    for (final bucket in const ['chat_images', 'business-assets']) {
+    for (final bucket in const ['business-assets', 'chat_images']) {
       try {
         await storage.from(bucket).uploadBinary(
               objectKey,

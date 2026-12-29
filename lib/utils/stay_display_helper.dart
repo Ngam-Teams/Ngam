@@ -149,6 +149,15 @@ class StayDisplayHelper {
         remainingUnits <= maxUrgencyThreshold;
   }
 
+  /// Rejects private R2 S3 API endpoints (`*.r2.cloudflarestorage.com`) which
+  /// cannot be fetched publicly (HTTP 400/403) so cards cleanly inherit cover photos.
+  static bool isRenderableImageUrl(String? raw) {
+    final s = (raw ?? '').trim();
+    if (s.isEmpty) return false;
+    if (s.toLowerCase().contains('.r2.cloudflarestorage.com')) return false;
+    return true;
+  }
+
   /// Resolves the ordered hero image list for a room/unit with unified property fallback:
   /// `room.image_url` -> `room.gallery_urls` -> `shopCoverUrl` -> `propertyGallery[*].url` -> `shopLogoUrl`.
   static List<String> resolveHeroImages({
@@ -160,7 +169,7 @@ class StayDisplayHelper {
     final out = <String>[];
     void addUnique(String? raw) {
       final s = (raw ?? '').trim();
-      if (s.isNotEmpty && !out.contains(s)) {
+      if (isRenderableImageUrl(s) && !out.contains(s)) {
         out.add(s);
       }
     }
@@ -193,9 +202,8 @@ class StayDisplayHelper {
     String? shopLogoUrl,
     bool preferShopCoverFirst = false,
   }) {
-    if (preferShopCoverFirst) {
-      final cover = (shopCoverUrl ?? '').trim();
-      if (cover.isNotEmpty) return cover;
+    if (preferShopCoverFirst && isRenderableImageUrl(shopCoverUrl)) {
+      return shopCoverUrl!.trim();
     }
     final images = resolveHeroImages(
       room: room,

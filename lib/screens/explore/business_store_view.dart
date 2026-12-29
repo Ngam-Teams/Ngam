@@ -20,6 +20,7 @@ import '../../services/store_cart_service.dart';
 import 'business_products_view.dart';
 import 'bookings_view.dart';
 import 'product_detail_screen.dart';
+import '../../utils/ngam_category_catalog.dart';
 import '../../utils/stay_display_helper.dart';
 import 'store_cart_view.dart';
 import 'store_info_view.dart';
@@ -2529,31 +2530,37 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
         );
       }
       if (_activeRooms.isNotEmpty && _selectedCategory == 'All items') {
-        return ListView.separated(
-          physics: const BouncingScrollPhysics(),
-          padding: const EdgeInsets.only(bottom: 40),
-          itemCount: _activeRooms.length + 1,
-          separatorBuilder: (_, __) => const SizedBox(height: 12),
-          itemBuilder: (context, index) {
-            if (index == _activeRooms.length) {
-              return Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 24),
-                child: PropertyReviewsSection(
-                  businessId: _shopId,
-                  businessName: _shopName,
-                  shop: widget.shop,
-                  accentColor: _stayProfile?.accentColor ?? const Color(0xFF4F46E5),
-                  onReviewSubmitted: _loadReviewSummary,
+        if (_activeRooms.length == 1) {
+          return SingleChildScrollView(
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.only(bottom: 96),
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 660),
+                child: _buildAvailabilityWrapped(
+                  _activeRooms.first,
+                  isDark,
+                  textPrimary,
+                  textSecondary,
                 ),
-              );
-            }
-            return _buildAvailabilityWrapped(
-              _activeRooms[index],
-              isDark,
-              textPrimary,
-              textSecondary,
-            );
-          },
+              ),
+            ),
+          );
+        }
+        return MasonryGridView.count(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 96),
+          crossAxisCount: rightWidth >= 660 ? 2 : 1,
+          mainAxisSpacing: 16,
+          crossAxisSpacing: 16,
+          itemCount: _activeRooms.length,
+          itemBuilder: (context, index) => _buildAvailabilityWrapped(
+            _activeRooms[index],
+            isDark,
+            textPrimary,
+            textSecondary,
+          ),
         );
       }
       if (_enableBooking && !_enableWalkIn && _selectedCategory == 'All items') {
@@ -2746,18 +2753,29 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                       letterSpacing: -0.3,
                     ),
                   ),
-                  if (widget.shop['category'] != null && widget.shop['category'].toString().isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      widget.shop['category'].toString().toUpperCase(),
-                      style: const TextStyle(
-                        color: Color(0xFF42A5F5),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
+                  Builder(
+                    builder: (_) {
+                      final catLabel = NgamCategoryCatalog.formatShopLabel(
+                        widget.shop,
+                      ).trim();
+                      final displayCat = catLabel.isNotEmpty
+                          ? catLabel
+                          : (widget.shop['category'] ?? '').toString().trim();
+                      if (displayCat.isEmpty) return const SizedBox.shrink();
+                      return Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          displayCat.toUpperCase(),
+                          style: const TextStyle(
+                            color: Color(0xFF42A5F5),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.6,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                   const SizedBox(height: 10),
 
                   // Status Badge + Star Rating Pill
@@ -3073,33 +3091,57 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     Color textSecondary,
     BoxConstraints constraints,
   ) {
-    final double sidebarWidth = constraints.maxWidth < 950 ? 320.0 : 360.0;
+    final double sidebarWidth = constraints.maxWidth < 950 ? 330.0 : 380.0;
     final double rightWidth = constraints.maxWidth - sidebarWidth - 60.0;
+    final bool isBookingOnlyStore = _isSettingsLoaded &&
+        !_isLoading &&
+        _allProducts.isEmpty &&
+        (_activeRooms.isNotEmpty || _activeCourts.isNotEmpty);
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 75, 20, 20),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // ── LEFT SIDEBAR: Store Profile & Details ──
+          // ── LEFT SIDEBAR: Store Profile, Business Details & Customer Reviews ──
           SizedBox(
             width: sidebarWidth,
             child: SingleChildScrollView(
               physics: const BouncingScrollPhysics(),
-              child: _buildStoreSidebarCard(isDark, textPrimary, textSecondary),
+              padding: EdgeInsets.only(
+                bottom: _activeRooms.isNotEmpty ? 96 : 24,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildStoreSidebarCard(isDark, textPrimary, textSecondary),
+                  const SizedBox(height: 16),
+                  PropertyReviewsSection(
+                    businessId: _shopId,
+                    businessName: _shopName,
+                    shop: widget.shop,
+                    accentColor:
+                        _stayProfile?.accentColor ?? const Color(0xFF007AFF),
+                    useGlassStyle: true,
+                    onReviewSubmitted: _loadReviewSummary,
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: 20),
+          const SizedBox(width: 24),
 
-          // ── RIGHT CONTENT: Search, Categories, Products ──
+          // ── RIGHT CONTENT: Search/Categories (if retail/F&B) & Units/Products ──
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildSearchBar(isDark, textPrimary),
-                const SizedBox(height: 16),
-                _buildCategoryChips(isDark),
-                const SizedBox(height: 16),
+                if (!isBookingOnlyStore) ...[
+                  _buildSearchBar(isDark, textPrimary),
+                  const SizedBox(height: 16),
+                  _buildCategoryChips(isDark),
+                  const SizedBox(height: 16),
+                ],
                 Expanded(
                   child: _buildProductsArea(
                     isDark,
