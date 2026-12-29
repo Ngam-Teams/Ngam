@@ -1169,9 +1169,16 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     }
   }
 
-  Future<void> _getDirections(Map<String, dynamic> shop) async {
-    final double destLat = shop['location']?.latitude ?? 3.1415;
-    final double destLng = shop['location']?.longitude ?? 101.6865;
+  Future<void> _getDirections(
+    Map<String, dynamic> shop, {
+    BuildContext? sheetContext,
+  }) async {
+    final double destLat = shop['location']?.latitude ??
+        (shop['latitude'] as num?)?.toDouble() ??
+        3.1415;
+    final double destLng = shop['location']?.longitude ??
+        (shop['longitude'] as num?)?.toDouble() ??
+        101.6865;
     final double userLat = _currentLocation.latitude;
     final double userLng = _currentLocation.longitude;
 
@@ -1181,9 +1188,15 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
         _selectedShop = shop;
         _navTargetShop = shop;
       });
-      // Close mobile bottom sheet if open
-      if (Navigator.of(context).canPop()) {
-        Navigator.of(context).pop();
+      // Close mobile modal bottom sheet ONLY when triggered from that open sheet.
+      // Never call Navigator.of(context).pop() on ExploreView's own context
+      // (doing so pops ExploreView back to Home on desktop or pushed routes!).
+      if (sheetContext != null &&
+          ExploreView.isMobileProfileSheetOpen &&
+          sheetContext.mounted &&
+          Navigator.of(sheetContext).canPop()) {
+        ExploreView.isMobileProfileSheetOpen = false;
+        Navigator.of(sheetContext).pop();
       }
     }
 
@@ -1969,7 +1982,11 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                       if (hasGesture) {
                         _onMapInteractionStart();
                         // Dismiss the bottom sheet if it's open ONLY on mobile modal sheets
-                        if (!isDesktop && _isProfileOpen && Navigator.of(context).canPop()) {
+                        if (!isDesktop &&
+                            ExploreView.isMobileProfileSheetOpen &&
+                            _isProfileOpen &&
+                            Navigator.of(context).canPop()) {
+                          ExploreView.isMobileProfileSheetOpen = false;
                           _isProfileOpen = false;
                           Navigator.of(context).pop();
                         }
@@ -3609,6 +3626,8 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
       businessId: bid,
       businessName: bName,
       shop: shop,
+      accentColor: const Color(0xFF007AFF),
+      useGlassStyle: true,
       maxPreviewReviews: 3,
     );
   }
@@ -4361,7 +4380,10 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                     AppLocalizations.of(context)!.directions,
                                     isDark,
                                     true,
-                                    onTap: () => _getDirections(shop),
+                                    onTap: () => _getDirections(
+                                      shop,
+                                      sheetContext: sheetContext,
+                                    ),
                                   ),
                                 ),
                               ],

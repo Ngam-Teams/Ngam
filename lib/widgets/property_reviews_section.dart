@@ -8,9 +8,8 @@ import '../utils/ngam_surface_tokens.dart';
 import 'ngam_network_image.dart';
 import 'verified_review_sheet.dart';
 
-/// Booking.com / Airbnb-style inline Guest Reviews section for Stay property
-/// pages (`BusinessStoreView`), Stay room details (`StayRoomDetailScreen`),
-/// and Explore desktop shop previews.
+/// Verified Customer Reviews section with authentic Liquid Glassmorphism
+/// matching Explore, Store, and Stay detail views across all business types.
 class PropertyReviewsSection extends StatefulWidget {
   final String businessId;
   final String businessName;
@@ -18,6 +17,7 @@ class PropertyReviewsSection extends StatefulWidget {
   final String? roomId;
   final Color accentColor;
   final int maxPreviewReviews;
+  final bool useGlassStyle;
   final VoidCallback? onReviewSubmitted;
 
   const PropertyReviewsSection({
@@ -28,6 +28,7 @@ class PropertyReviewsSection extends StatefulWidget {
     this.roomId,
     this.accentColor = const Color(0xFF4F46E5),
     this.maxPreviewReviews = 3,
+    this.useGlassStyle = true,
     this.onReviewSubmitted,
   });
 
@@ -40,6 +41,69 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
   List<VerifiedReview> _reviews = const [];
   BusinessReviewEligibility _eligibility = const BusinessReviewEligibility();
   bool _loading = true;
+
+  BoxDecoration _cardDecoration(bool isDark, {double radius = 22}) {
+    if (!widget.useGlassStyle) {
+      return NgamSurfaceTokens.cardDecoration(isDark: isDark, radius: radius);
+    }
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: isDark
+            ? [
+                Colors.white.withValues(alpha: 0.11),
+                Colors.white.withValues(alpha: 0.04),
+              ]
+            : [
+                Colors.white.withValues(alpha: 0.76),
+                Colors.white.withValues(alpha: 0.52),
+              ],
+      ),
+      border: Border.all(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.20)
+            : Colors.white.withValues(alpha: 0.72),
+        width: 1.1,
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.05),
+          blurRadius: 12,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
+  }
+
+  BoxDecoration _subCardDecoration(bool isDark, {double radius = 16}) {
+    if (!widget.useGlassStyle) {
+      return NgamSurfaceTokens.subCardDecoration(isDark: isDark, radius: radius);
+    }
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: isDark
+            ? [
+                Colors.white.withValues(alpha: 0.07),
+                Colors.white.withValues(alpha: 0.03),
+              ]
+            : [
+                Colors.white.withValues(alpha: 0.62),
+                Colors.white.withValues(alpha: 0.38),
+              ],
+      ),
+      border: Border.all(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.13)
+            : Colors.black.withValues(alpha: 0.06),
+        width: 0.9,
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -221,7 +285,7 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
     final displayName = review.reviewerName.isNotEmpty
         ? review.reviewerName
         : 'review.verified_guest'.tr();
-    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'G';
+    final initial = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'C';
     final dateStr = DateFormat('d MMM yyyy').format(review.createdAt.toLocal());
 
     final String verifiedBadge = review.isStay
@@ -232,7 +296,7 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
 
     return Container(
       padding: const EdgeInsets.all(15),
-      decoration: NgamSurfaceTokens.subCardDecoration(isDark: isDark, radius: 18),
+      decoration: _subCardDecoration(isDark, radius: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -437,7 +501,7 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
     if (_loading) {
       return Container(
         padding: const EdgeInsets.all(18),
-        decoration: NgamSurfaceTokens.cardDecoration(isDark: isDark, radius: 22),
+        decoration: _cardDecoration(isDark, radius: 22),
         child: Row(
           children: [
             SizedBox(
@@ -478,7 +542,7 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
 
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: NgamSurfaceTokens.cardDecoration(isDark: isDark, radius: 22),
+      decoration: _cardDecoration(isDark, radius: 22),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -621,10 +685,7 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-              decoration: NgamSurfaceTokens.subCardDecoration(
-                isDark: isDark,
-                radius: 16,
-              ),
+              decoration: _subCardDecoration(isDark, radius: 16),
               child: Column(
                 children: [
                   HugeIcon(
@@ -635,6 +696,7 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
                   const SizedBox(height: 8),
                   Text(
                     'review.no_reviews_yet'.tr(),
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       color: textPrimary,
                       fontSize: 14,
