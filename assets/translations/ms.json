@@ -1062,6 +1062,7 @@
     "tasks_progress": "{} / {} Tugasan"
   },
   "common": {
+    "staging_badge": "STAGING",
     "cancel": "Batal",
     "confirm": "Sahkan",
     "save": "Simpan",

@@ -1,5 +1,4 @@
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:easy_localization/easy_localization.dart';
@@ -43,9 +42,11 @@ import 'services/ereceipt_service.dart';
 import 'core/router/url_strategy.dart';
 import 'core/router/route_back_observer.dart';
 
+import 'config/app_env_urls.dart';
 import 'widgets/app_lock_wrapper.dart';
 import 'widgets/natural_aspect_image.dart';
 import 'widgets/responsive_landscape_scale.dart';
+import 'widgets/staging_environment_badge.dart';
 
 /// Enables click-and-drag scrolling on desktop/web carousels & lists
 /// alongside touch, trackpad, and stylus gestures.
@@ -276,14 +277,25 @@ class NgamApp extends StatelessWidget {
             navigatorKey: navigatorKey,
             navigatorObservers: [NgamRouteBackObserver.instance],
             scrollBehavior: const _NgamScrollBehavior(),
-            title: (kIsWeb && Uri.base.host.contains('staging'))
+            title: AppEnvUrls.isStaging
                 ? '[STAGING] Ngam'
                 : 'Ngam',
             builder: (context, child) {
               final content = child != null
                   ? ResponsiveLandscapeScale(child: child)
                   : const SizedBox.shrink();
-              return AppLockWrapper(child: content);
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  AppLockWrapper(child: content),
+                  const Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: StagingEnvironmentBadge(),
+                  ),
+                ],
+              );
             },
             localizationsDelegates: [
               ...context.localizationDelegates,

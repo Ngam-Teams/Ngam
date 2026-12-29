@@ -11,6 +11,14 @@ on:
         required: false
         type: boolean
         default: false
+      environment:
+        description: 'Target environment (production or staging)'
+        required: false
+        type: choice
+        default: production
+        options:
+          - production
+          - staging
 
 permissions:
   contents: write
@@ -37,7 +45,7 @@ jobs:
           echo "Using version tag: $TAG"
 
           # Auto-detect pre-release keywords (beta, alpha, dev, preview, rc) or manual input
-          if [[ "${{ github.event.inputs.prerelease }}" == "true" ]] || [[ "$TAG" =~ -(beta|alpha|dev|preview|rc) ]]; then
+          if [[ "${{ github.event.inputs.prerelease }}" == "true" ]] || [[ "${{ github.event.inputs.environment }}" == "staging" ]] || [[ "$TAG" =~ -(beta|alpha|dev|preview|rc|staging) ]]; then
             echo "IS_PRERELEASE=true" >> $GITHUB_OUTPUT
             echo "Pre-release detected: true"
           else
@@ -67,11 +75,27 @@ jobs:
 
       - name: Configure Environment (.env)
         run: |
-          if [ -n "${{ secrets.ENV_FILE }}" ]; then
-            echo "${{ secrets.ENV_FILE }}" > .env
-          elif [ ! -f .env ]; then
-            echo "SUPABASE_URL=https://rsueaoglsdxhzpupjljd.supabase.co" > .env
-            echo "SUPABASE_ANON_KEY=sb_publishable_qP4whY5B6wxIasWOVGoPCw_vrhOXj_J" >> .env
+          TARGET_ENV="${{ github.event.inputs.environment || 'production' }}"
+          if [[ "${{ steps.version.outputs.TAG }}" =~ -staging ]]; then
+            TARGET_ENV="staging"
+          fi
+          echo "APP_ENV=${TARGET_ENV}" >> "$GITHUB_ENV"
+          if [ "${TARGET_ENV}" = "staging" ]; then
+            if [ -n "${{ secrets.STAGING_ENV_FILE }}" ]; then
+              echo "${{ secrets.STAGING_ENV_FILE }}" > .env
+            else
+              echo "SUPABASE_URL=${{ secrets.STAGING_SUPABASE_URL }}" > .env
+              echo "SUPABASE_ANON_KEY=${{ secrets.STAGING_SUPABASE_ANON_KEY }}" >> .env
+            fi
+            grep -q '^APP_ENV=' .env || echo "APP_ENV=staging" >> .env
+          else
+            if [ -n "${{ secrets.ENV_FILE }}" ]; then
+              echo "${{ secrets.ENV_FILE }}" > .env
+            elif [ ! -f .env ]; then
+              echo "SUPABASE_URL=https://rsueaoglsdxhzpupjljd.supabase.co" > .env
+              echo "SUPABASE_ANON_KEY=sb_publishable_qP4whY5B6wxIasWOVGoPCw_vrhOXj_J" >> .env
+            fi
+            grep -q '^APP_ENV=' .env || echo "APP_ENV=production" >> .env
           fi
         shell: bash
 
@@ -84,10 +108,10 @@ jobs:
         shell: bash
 
       - name: Build Release APK
-        run: flutter build apk --release --obfuscate --split-debug-info=build/app/outputs/symbols --no-tree-shake-icons --android-skip-build-dependency-validation
+        run: flutter build apk --release --dart-define=APP_ENV="${APP_ENV}" --obfuscate --split-debug-info=build/app/outputs/symbols --no-tree-shake-icons --android-skip-build-dependency-validation
 
       - name: Build Release AAB (Google Play Store)
-        run: flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols --no-tree-shake-icons --android-skip-build-dependency-validation
+        run: flutter build appbundle --release --dart-define=APP_ENV="${APP_ENV}" --obfuscate --split-debug-info=build/app/outputs/symbols --no-tree-shake-icons --android-skip-build-dependency-validation
 
       - name: Prepare Release Artifacts
         run: |

@@ -9,20 +9,18 @@ import 'package:share_plus/share_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../config/app_env_urls.dart';
 import '../services/saved_service.dart';
 import 'glass_toast.dart';
 import 'ngam_network_image.dart';
 
-/// Builds a clean TikTok-style short link (`https://ngam.dev/v/<shortCode>`)
+/// Builds a clean TikTok-style short link (`https://<customerHost>/v/<shortCode>`)
 /// when `shortCode` is available, falling back gracefully to `/p/<id>`.
 String buildNgamPostShareUrl(Map<String, dynamic> post) {
   final shortCode =
       (post['shortCode'] ?? post['short_code'] ?? '').toString().trim();
-  if (shortCode.isNotEmpty) {
-    return 'https://ngam.dev/v/$shortCode';
-  }
   final postId = (post['id'] ?? '').toString().trim();
-  return 'https://ngam.dev/p/$postId';
+  return AppEnvUrls.postUrl(shortCode: shortCode, postId: postId);
 }
 
 /// Membuka TikTok-style Liquid Glass Share Sheet serba moden & berfungsi penuh

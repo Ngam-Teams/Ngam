@@ -1062,6 +1062,7 @@
     "tasks_progress": "{} / {} Tasks"
   },
   "common": {
+    "staging_badge": "STAGING",
     "cancel": "Cancel",
     "confirm": "Confirm",
     "save": "Save",
