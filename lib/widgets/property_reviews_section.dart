@@ -1,6 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:shimmer/shimmer.dart';
 
 import '../screens/explore/store_reviews_view.dart';
 import '../services/verified_review_service.dart';
@@ -492,6 +493,92 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
     );
   }
 
+  Widget _buildLoadingSkeleton(bool isDark) {
+    final Color baseColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.06);
+    final Color highlightColor = isDark
+        ? Colors.white.withValues(alpha: 0.19)
+        : Colors.black.withValues(alpha: 0.12);
+    final Color boneColor = isDark
+        ? Colors.white.withValues(alpha: 0.24)
+        : Colors.black.withValues(alpha: 0.14);
+
+    Widget bar(double width, double height, {double radius = 8}) => Container(
+          width: width,
+          height: height,
+          decoration: BoxDecoration(
+            color: boneColor,
+            borderRadius: BorderRadius.circular(radius),
+          ),
+        );
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: _cardDecoration(isDark, radius: 22),
+      child: Shimmer.fromColors(
+        baseColor: baseColor,
+        highlightColor: highlightColor,
+        period: const Duration(milliseconds: 1450),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header row skeleton (star icon + title)
+            Row(
+              children: [
+                bar(18, 18, radius: 6),
+                const SizedBox(width: 8),
+                bar(136, 15, radius: 7),
+              ],
+            ),
+            const SizedBox(height: 14),
+            // Inner frosted glass card skeleton
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(15),
+              decoration: _subCardDecoration(isDark, radius: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      bar(36, 36, radius: 18),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            bar(112, 12, radius: 6),
+                            const SizedBox(height: 6),
+                            bar(76, 10, radius: 5),
+                          ],
+                        ),
+                      ),
+                      bar(42, 22, radius: 8),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  bar(double.infinity, 11, radius: 6),
+                  const SizedBox(height: 7),
+                  bar(180, 11, radius: 6),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            // Footer trust banner skeleton
+            Row(
+              children: [
+                bar(15, 15, radius: 5),
+                const SizedBox(width: 8),
+                Expanded(child: bar(double.infinity, 10, radius: 5)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -499,31 +586,7 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
     final textSecondary = NgamSurfaceTokens.textSecondary(isDark);
 
     if (_loading) {
-      return Container(
-        padding: const EdgeInsets.all(18),
-        decoration: _cardDecoration(isDark, radius: 22),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: widget.accentColor,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'review.guest_reviews_title'.tr(),
-              style: TextStyle(
-                color: textSecondary,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      );
+      return _buildLoadingSkeleton(isDark);
     }
 
     final previewReviews = _reviews.take(widget.maxPreviewReviews).toList();

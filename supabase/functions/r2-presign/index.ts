@@ -60,6 +60,7 @@ const ALLOWED_TOP_FOLDERS = new Set([
   "products",
   "stay_rooms",
   "stay_gallery",
+  "pet_vaccines",
   "courts",
   "businesses",
   "uploads",
@@ -481,6 +482,19 @@ Deno.serve(async (req) => {
         status: 500,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
+    }
+
+    if (/\.r2\.cloudflarestorage\.com(\/|$)/i.test(publicBaseUrl)) {
+      console.error(
+        "[r2-presign] R2_PUBLIC_URL points to private S3 API endpoint (*.r2.cloudflarestorage.com); must use public r2.dev or custom domain.",
+      );
+      return new Response(
+        JSON.stringify({ error: "Storage public URL misconfigured" }),
+        {
+          status: 500,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        },
+      );
     }
 
     const body = await req.json();
