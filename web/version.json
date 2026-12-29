@@ -1,6 +1,6 @@
 {
-  "version": "1.0.424",
-  "build_number": 397,
-  "released_at": "2026-12-29T02:23:50Z",
-  "changelog": "Sistem URL & domain automatik mengikut persekitaran (AppEnvUrls dengan kunci masa-kompil Production & lencana STAGING): redirect pembayaran CHIP Asia, pautan kongsi produk/pos, reset kata laluan, resit PDF, serta Edge Functions payment-webhook dan request-phone-password-reset kini terasing ketat antara Staging dan Production."
+  "version": "1.0.425",
+  "build_number": 398,
+  "released_at": "2026-12-29T03:02:32Z",
+  "changelog": "Penambahbaikan A-to-Z paparan Penginapan (Stay): kad carian kini memaparkan spesifikasi rumah (Unit Penuh · Bilik · Bilik Air · Tetamu) bagi unit penuh tunggal tanpa ulangan nama janggal, lencana 'Tinggal X unit' hanya muncul bagi premis berbilang unit, warisan foto premis/Photo Tour merentas kad & butiran bilik, serta penapis lengkap semua 7 kategori Stay."
 }

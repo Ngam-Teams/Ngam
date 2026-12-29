@@ -15,6 +15,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../utils/stay_availability_helper.dart';
+import '../../utils/stay_display_helper.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
@@ -1592,12 +1593,16 @@ class _StayUnitCandidate {
   final Map<String, dynamic> room;
   final StayProfileConfig profile;
   final Map<String, dynamic> stayPolicies;
+  final int activeRoomTypesCount;
+  final List<Map<String, dynamic>> propertyGallery;
 
   const _StayUnitCandidate({
     required this.business,
     required this.room,
     required this.profile,
     this.stayPolicies = const {},
+    this.activeRoomTypesCount = 1,
+    this.propertyGallery = const [],
   });
 }
 
@@ -1824,14 +1829,25 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
         final policies = (oh is Map && oh['stay_policies'] is Map)
             ? Map<String, dynamic>.from(oh['stay_policies'] as Map)
             : const <String, dynamic>{};
-        for (final r in rawRooms.whereType<Map>()) {
-          final room = Map<String, dynamic>.from(r);
-          if (room['is_active'] == false) continue;
+        final propertyGallery = (oh is Map && oh['property_gallery'] is List)
+            ? (oh['property_gallery'] as List)
+                .whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList()
+            : const <Map<String, dynamic>>[];
+        final activeRoomMaps = rawRooms
+            .whereType<Map>()
+            .map((r) => Map<String, dynamic>.from(r))
+            .where((room) => room['is_active'] != false)
+            .toList();
+        for (final room in activeRoomMaps) {
           units.add(_StayUnitCandidate(
             business: biz,
             room: room,
             profile: profile,
             stayPolicies: policies,
+            activeRoomTypesCount: activeRoomMaps.length,
+            propertyGallery: propertyGallery,
           ));
         }
       }
@@ -1993,14 +2009,12 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     // Pre-filter by type, guest capacity & availability flag
     final List<(_StayUnitCandidate, bool)> baseCandidates = [];
     for (final item in _allUnits) {
-      if (_selectedType == 'homestay' &&
-          item.profile.kind != StayKind.homestay &&
-          item.profile.kind != StayKind.roomstay) continue;
+      if (_selectedType == 'homestay' && item.profile.kind != StayKind.homestay) continue;
+      if (_selectedType == 'chalet' && item.profile.kind != StayKind.chalet) continue;
+      if (_selectedType == 'glamping' && item.profile.kind != StayKind.glamping) continue;
       if (_selectedType == 'hotel' && item.profile.kind != StayKind.hotel) continue;
-      if (_selectedType == 'resort' &&
-          item.profile.kind != StayKind.resort &&
-          item.profile.kind != StayKind.chalet &&
-          item.profile.kind != StayKind.glamping) continue;
+      if (_selectedType == 'resort' && item.profile.kind != StayKind.resort) continue;
+      if (_selectedType == 'roomstay' && item.profile.kind != StayKind.roomstay) continue;
       if (_selectedType == 'pet_hotel' && item.profile.kind != StayKind.petHotel) continue;
 
       final maxG = (item.room['max_guests'] as num?)?.toInt() ?? 2;
@@ -2182,8 +2196,11 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     final types = [
       ('all', 'stay_hub.filter_all'.tr()),
       ('homestay', 'stay_hub.filter_homestay'.tr()),
+      ('chalet', 'stay_hub.filter_chalet'.tr()),
+      ('glamping', 'stay_hub.filter_glamping'.tr()),
       ('hotel', 'stay_hub.filter_hotel'.tr()),
       ('resort', 'stay_hub.filter_resort'.tr()),
+      ('roomstay', 'stay_hub.filter_roomstay'.tr()),
       if (widget.initialType == 'pet_hotel') ('pet_hotel', 'stay_hub.filter_pet_hotel'.tr()),
     ];
     showModalBottomSheet(
@@ -2350,8 +2367,11 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     final typeChips = [
       ('all', 'stay_hub.filter_all'.tr()),
       ('homestay', 'stay_hub.filter_homestay'.tr()),
+      ('chalet', 'stay_hub.filter_chalet'.tr()),
+      ('glamping', 'stay_hub.filter_glamping'.tr()),
       ('hotel', 'stay_hub.filter_hotel'.tr()),
       ('resort', 'stay_hub.filter_resort'.tr()),
+      ('roomstay', 'stay_hub.filter_roomstay'.tr()),
       ('pet_hotel', 'stay_hub.filter_pet_hotel'.tr()),
     ];
 
@@ -2693,22 +2713,45 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
     final biz = item.business;
     final room = item.room;
     final name = (biz['business_name'] ?? '').toString().trim();
-    final roomName = (room['name'] ?? '').toString().trim();
     final city = [biz['business_city'], biz['state']]
         .map((e) => (e ?? '').toString().trim())
         .where((e) => e.isNotEmpty)
         .join(', ');
     final dist = _distanceKm(biz);
-    final imgUrl = (biz['business_cover_url']?.toString().trim().isNotEmpty == true)
-        ? biz['business_cover_url'].toString().trim()
-        : ((room['image_url']?.toString().trim().isNotEmpty == true)
-            ? room['image_url'].toString().trim()
-            : (biz['business_logo_url'] ?? '').toString().trim());
+    final imgUrl = StayDisplayHelper.resolvePrimaryImage(
+      room: room,
+      shopCoverUrl: biz['business_cover_url']?.toString(),
+      propertyGallery: item.propertyGallery,
+      shopLogoUrl: biz['business_logo_url']?.toString(),
+      preferShopCoverFirst: true,
+    );
     final nightRate = (room['night_rate'] as num?)?.toDouble() ?? 0.0;
     final total = _totalPriceForStay(room);
     final isVerified = biz['kyc_status'] == 'verified';
-    final bedType = (room['bed_type'] ?? '').toString().trim();
+    final unitMode = (room['unit_mode'] ?? 'room').toString();
+    final maxGuests = (room['max_guests'] as num?)?.toInt() ?? 2;
+    final bedrooms = (room['bedrooms'] as num?)?.toInt() ?? 0;
+    final bathrooms = (room['bathrooms'] as num?)?.toInt() ?? 0;
+    final totalUnits = StayAvailabilityHelper.effectiveUnitsCount(room);
     final remainingUnits = _remainingUnitsForCandidate(item);
+    final cardSpecSubtitle = StayDisplayHelper.resolveDiscoveryCardSubtitle(
+      room: room,
+      businessName: name,
+      activeRoomTypesCount: item.activeRoomTypesCount,
+      unitModeLabel: item.profile.unitModeTagKey(unitMode).tr(),
+      capacityLabel: item.profile.storeCapacityPillKey.tr(args: ['$maxGuests']),
+      bedroomsLabel: (item.profile.showBedroomsAndBathrooms && bedrooms > 0)
+          ? 'store.stay_bedrooms_pill'.tr(args: ['$bedrooms'])
+          : null,
+      bathroomsLabel: (item.profile.showBedroomsAndBathrooms && bathrooms > 0)
+          ? 'store.stay_bathrooms_pill'.tr(args: ['$bathrooms'])
+          : null,
+    );
+    final showScarcity = isAvailable &&
+        StayDisplayHelper.shouldShowScarcityBadge(
+          totalUnits: totalUnits,
+          remainingUnits: remainingUnits,
+        );
     final amenities = (room['amenities'] is List)
         ? (room['amenities'] as List)
             .map((a) => item.profile.amenityLabelKey(a.toString().trim()).tr())
@@ -2970,21 +3013,20 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                             ),
                             const SizedBox(height: 6),
 
-                            // Room & Bed summary (Booking.com style)
-                            Text(
-                              [
-                                if (roomName.isNotEmpty) roomName,
-                                if (bedType.isNotEmpty) bedType,
-                              ].join(' • '),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: textPrimary.withValues(alpha: 0.85),
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
+                            // Clean property specs (Whole Unit) or Room & Bed summary
+                            if (cardSpecSubtitle.isNotEmpty) ...[
+                              Text(
+                                cardSpecSubtitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: textPrimary.withValues(alpha: 0.85),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
+                              const SizedBox(height: 4),
+                            ],
 
                             // Cancellation policy + amenities (from real stay_policies, never hardcoded!)
                             Builder(
@@ -3035,8 +3077,8 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                               },
                             ),
 
-                            // Urgency scarcity line using live remainingUnits
-                            if (isAvailable && remainingUnits > 0 && remainingUnits <= 2) ...[
+                            // Urgency scarcity line ONLY for multi-unit stays (totalUnits > 1)
+                            if (showScarcity) ...[
                               const SizedBox(height: 3),
                               Text(
                                 'stay_hub.only_n_left'.tr(args: ['$remainingUnits']),
