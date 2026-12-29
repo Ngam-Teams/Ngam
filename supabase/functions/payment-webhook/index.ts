@@ -10,29 +10,66 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.6";
  *  3. Webhook Callback CHIP/Bank  — Menerima POST callback automatik daripada CHIP (`event_type: 'purchase.paid'` dll.) dan mengemas kini `orders` atau `bookings` di Supabase.
  */
 
-const ALLOWED_ORIGINS = new Set([
+const PROD_ORIGINS = new Set([
   "https://ngam.dev",
   "https://www.ngam.dev",
   "https://business.ngam.dev",
   "https://admin.ngam.dev",
   "https://teams.ngam.dev",
+]);
+
+const STAGING_ORIGINS = new Set([
   "https://staging.ngam.dev",
   "https://staging-business.ngam.dev",
   "https://staging-admin.ngam.dev",
   "https://staging-teams.ngam.dev",
 ]);
 
+const STAGING_PAGES_REGEX =
+  /^https:\/\/[a-z0-9-]+\.(ngam|ngam-business|ngam-admin|ngam-teams)\.pages\.dev$/i;
+
+const IS_STAGING_PROJECT = (Deno.env.get("SUPABASE_URL") || "").includes(
+  "wnqlojritbuvpyntwfhb",
+);
+
+const DEFAULT_CUSTOMER_ORIGIN = IS_STAGING_PROJECT
+  ? "https://staging.ngam.dev"
+  : "https://ngam.dev";
+
+function isProdOrigin(origin: string): boolean {
+  return PROD_ORIGINS.has(origin);
+}
+
+function isStagingOrigin(origin: string): boolean {
+  return STAGING_ORIGINS.has(origin) || STAGING_PAGES_REGEX.test(origin);
+}
+
 function isAllowedOrigin(origin: string): boolean {
   if (!origin) return false;
-  if (ALLOWED_ORIGINS.has(origin)) return true;
-  return /^https:\/\/([a-z0-9-]+\.)?(ngam\.dev|ngam\.pages\.dev|ngam-business\.pages\.dev|ngam-admin\.pages\.dev|ngam-teams\.pages\.dev)$/i.test(
-    origin,
-  );
+  return isProdOrigin(origin) || isStagingOrigin(origin);
+}
+
+/** Strict same-environment redirect check (blocks cross-env Production <-> Staging redirects). */
+function isAllowedRedirectOriginForProject(origin: string): boolean {
+  if (!origin) return false;
+  return IS_STAGING_PROJECT ? isStagingOrigin(origin) : isProdOrigin(origin);
+}
+
+function resolveDefaultCustomerOrigin(req: Request): string {
+  const origin = (req.headers.get("origin") ?? "").trim();
+  if (
+    IS_STAGING_PROJECT &&
+    (origin === "https://staging.ngam.dev" ||
+      /^https:\/\/[a-z0-9-]+\.ngam\.pages\.dev$/i.test(origin))
+  ) {
+    return origin;
+  }
+  return DEFAULT_CUSTOMER_ORIGIN;
 }
 
 function buildCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") ?? "";
-  const allowOrigin = isAllowedOrigin(origin) ? origin : "https://ngam.dev";
+  const allowOrigin = isAllowedOrigin(origin) ? origin : DEFAULT_CUSTOMER_ORIGIN;
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-signature, x-webhook-signature, x-chip-signature",
@@ -45,11 +82,11 @@ function sanitizeRedirectUrl(raw: unknown, fallback: string): string {
   if (typeof raw !== "string" || !raw.trim()) return fallback;
   try {
     const parsed = new URL(raw.trim());
-    if (parsed.protocol === "https:" && isAllowedOrigin(parsed.origin)) {
+    if (parsed.protocol === "https:" && isAllowedRedirectOriginForProject(parsed.origin)) {
       return parsed.toString();
     }
   } catch {
-    // Fall back to official URL
+    // Fall back to official same-environment URL
   }
   return fallback;
 }
@@ -1013,6 +1050,8 @@ serve(async (req: Request) => {
         }
       }
 
+      const defaultCustomerOrigin = resolveDefaultCustomerOrigin(req);
+
       const chipPayload: Record<string, unknown> = {
         brand_id: chipBrandId,
         reference: chipDisplayRef,
@@ -1031,15 +1070,15 @@ serve(async (req: Request) => {
         success_callback: webhookCallbackUrl,
         success_redirect: sanitizeRedirectUrl(
           payload.success_redirect,
-          `https://ngam.dev/receipt/success?order_id=${encodeURIComponent(orderId)}`,
+          `${defaultCustomerOrigin}/receipt/success?order_id=${encodeURIComponent(orderId)}`,
         ),
         failure_redirect: sanitizeRedirectUrl(
           payload.failure_redirect,
-          `https://ngam.dev/receipt/failed?order_id=${encodeURIComponent(orderId)}`,
+          `${defaultCustomerOrigin}/receipt/failed?order_id=${encodeURIComponent(orderId)}`,
         ),
         cancel_redirect: sanitizeRedirectUrl(
           payload.cancel_redirect,
-          `https://ngam.dev/receipt/cancel?order_id=${encodeURIComponent(orderId)}`,
+          `${defaultCustomerOrigin}/receipt/cancel?order_id=${encodeURIComponent(orderId)}`,
         ),
       };
 

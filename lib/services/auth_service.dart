@@ -6,6 +6,7 @@ import 'dart:math';
 import 'package:crypto/crypto.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:ngam/config/app_env_urls.dart';
 import '../models/user_model.dart';
 import '../utils/constants.dart';
 import 'supabase_service.dart';
@@ -103,7 +104,7 @@ class AuthService {
   /// Sign in with Google
   static Future<UserModel?> signInWithGoogle() async {
     if (kIsWeb) {
-      final redirectUrl = Uri.base.origin;
+      final redirectUrl = AppEnvUrls.customerOAuthRedirectOrigin();
       await _client.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: redirectUrl,
@@ -172,9 +173,7 @@ class AuthService {
 
   /// Send password reset email
   static Future<void> resetPasswordForEmail(String email) async {
-    final redirectUrl = kIsWeb
-        ? '${Uri.base.origin}/reset-password'
-        : 'https://ngam.dev/reset-password';
+    final redirectUrl = AppEnvUrls.customerResetPasswordUrl();
     await _client.auth.resetPasswordForEmail(
       email.trim(),
       redirectTo: redirectUrl,
@@ -184,9 +183,7 @@ class AuthService {
   /// Request password reset by phone number via server-side Edge Function (PDPA safe: returns masked_email only)
   static Future<Map<String, dynamic>> requestPhonePasswordReset(String phone) async {
     try {
-      final redirectUrl = kIsWeb
-          ? '${Uri.base.origin}/reset-password'
-          : 'https://ngam.dev/reset-password';
+      final redirectUrl = AppEnvUrls.customerResetPasswordUrl();
       final res = await _client.functions.invoke(
         'request-phone-password-reset',
         body: {

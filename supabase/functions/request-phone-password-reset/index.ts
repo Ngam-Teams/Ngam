@@ -15,29 +15,55 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.6";
  *  4. Returns ONLY `{ success: true, masked_email }` (zero raw email/name leak).
  */
 
-const ALLOWED_ORIGINS = new Set([
+const PROD_ORIGINS = new Set([
   "https://ngam.dev",
   "https://www.ngam.dev",
   "https://business.ngam.dev",
   "https://admin.ngam.dev",
   "https://teams.ngam.dev",
+]);
+
+const STAGING_ORIGINS = new Set([
   "https://staging.ngam.dev",
   "https://staging-business.ngam.dev",
   "https://staging-admin.ngam.dev",
   "https://staging-teams.ngam.dev",
 ]);
 
+const STAGING_PAGES_REGEX =
+  /^https:\/\/[a-z0-9-]+\.(ngam|ngam-business|ngam-admin|ngam-teams)\.pages\.dev$/i;
+
+const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+
+const IS_STAGING_PROJECT = supabaseUrl.includes("wnqlojritbuvpyntwfhb");
+const DEFAULT_CUSTOMER_ORIGIN = IS_STAGING_PROJECT
+  ? "https://staging.ngam.dev"
+  : "https://ngam.dev";
+
+function isProdOrigin(origin: string): boolean {
+  return PROD_ORIGINS.has(origin);
+}
+
+function isStagingOrigin(origin: string): boolean {
+  return STAGING_ORIGINS.has(origin) || STAGING_PAGES_REGEX.test(origin);
+}
+
 function isAllowedOrigin(origin: string): boolean {
   if (!origin) return false;
-  if (ALLOWED_ORIGINS.has(origin)) return true;
-  return /^https:\/\/([a-z0-9-]+\.)?(ngam\.dev|ngam\.pages\.dev|ngam-business\.pages\.dev|ngam-admin\.pages\.dev|ngam-teams\.pages\.dev)$/i.test(
-    origin,
-  );
+  return isProdOrigin(origin) || isStagingOrigin(origin);
+}
+
+/** Strict same-environment redirect validator (blocks cross-env Staging <-> Production redirects). */
+function isAllowedRedirectOriginForProject(origin: string): boolean {
+  if (!origin) return false;
+  return IS_STAGING_PROJECT ? isStagingOrigin(origin) : isProdOrigin(origin);
 }
 
 function buildCorsHeaders(req: Request): Record<string, string> {
   const origin = req.headers.get("origin") ?? "";
-  const allowOrigin = isAllowedOrigin(origin) ? origin : "https://ngam.dev";
+  const allowOrigin = isAllowedOrigin(origin) ? origin : DEFAULT_CUSTOMER_ORIGIN;
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -46,16 +72,22 @@ function buildCorsHeaders(req: Request): Record<string, string> {
   };
 }
 
-function sanitizeRedirectUrl(raw: unknown): string {
-  const fallback = "https://ngam.dev/reset-password";
+function sanitizeRedirectUrl(raw: unknown, reqOrigin: string): string {
+  const safeOrigin = isAllowedRedirectOriginForProject(reqOrigin)
+    ? reqOrigin
+    : DEFAULT_CUSTOMER_ORIGIN;
+  const fallback = `${safeOrigin}/reset-password`;
   if (typeof raw !== "string" || !raw.trim()) return fallback;
   const trimmed = raw.trim();
-  if (trimmed === "io.supabase.ngambusiness://login-callback" || trimmed === "io.supabase.ngam://reset-password") {
+  if (
+    trimmed === "io.supabase.ngambusiness://login-callback" ||
+    trimmed === "io.supabase.ngam://reset-password"
+  ) {
     return trimmed;
   }
   try {
     const u = new URL(trimmed);
-    if (u.protocol === "https:" && isAllowedOrigin(u.origin)) {
+    if (u.protocol === "https:" && isAllowedRedirectOriginForProject(u.origin)) {
       return u.toString();
     }
   } catch {
@@ -63,10 +95,6 @@ function sanitizeRedirectUrl(raw: unknown): string {
   }
   return fallback;
 }
-
-const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
-const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
 
 serve(async (req: Request) => {
   const corsHeaders = buildCorsHeaders(req);
@@ -92,7 +120,8 @@ serve(async (req: Request) => {
 
     const body = await req.json();
     const rawPhone = String(body?.phone ?? "").trim();
-    const redirectTo = sanitizeRedirectUrl(body?.redirect_to ?? body?.redirectTo);
+    const reqOrigin = (req.headers.get("origin") ?? "").trim();
+    const redirectTo = sanitizeRedirectUrl(body?.redirect_to ?? body?.redirectTo, reqOrigin);
 
     if (!rawPhone) {
       return new Response(

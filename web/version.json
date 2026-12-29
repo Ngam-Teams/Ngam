@@ -1,6 +1,6 @@
 {
-  "version": "1.0.423",
-  "build_number": 396,
-  "released_at": "2026-12-28T07:21:00Z",
-  "changelog": "Membolehkan pemasangan PWA Staging di belakang Cloudflare Access (crossorigin=\"use-credentials\" + manifest id unik /staging) serta menyelaraskan sepenuhnya JSON-LD & teks SEO Google Search bagi ngam.dev."
+  "version": "1.0.424",
+  "build_number": 397,
+  "released_at": "2026-12-29T02:23:50Z",
+  "changelog": "Sistem URL & domain automatik mengikut persekitaran (AppEnvUrls dengan kunci masa-kompil Production & lencana STAGING): redirect pembayaran CHIP Asia, pautan kongsi produk/pos, reset kata laluan, resit PDF, serta Edge Functions payment-webhook dan request-phone-password-reset kini terasing ketat antara Staging dan Production."
 }

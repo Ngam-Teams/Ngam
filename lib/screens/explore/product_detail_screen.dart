@@ -12,6 +12,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 
+import 'package:ngam/config/app_env_urls.dart';
 import '../../models/product_model.dart';
 import '../../services/chat_service.dart';
 import '../../services/saved_service.dart';
@@ -565,10 +566,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   void _shareProduct() {
-    final handle = _shopDetails?['business_handle'] ?? '';
-    final url = handle.toString().isNotEmpty
-        ? 'https://ngam.dev/@$handle?p=${_product.id}'
-        : 'https://ngam.dev/c/$_shopId?p=${_product.id}';
+    final handle = _shopDetails?['business_handle']?.toString() ?? '';
+    final url = AppEnvUrls.productUrl(
+      handle: handle,
+      shopId: _shopId,
+      productId: _product.id,
+    );
     Share.share(
       '${_product.name} (${_product.formattedPriceRange}) - $_shopName\n$url',
       subject: _product.name,

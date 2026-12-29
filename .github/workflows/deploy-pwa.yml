@@ -28,7 +28,8 @@ jobs:
 
       - name: Configure Environment (.env)
         run: |
-          if [ "${{ github.ref_name }}" = "staging" ]; then
+          if [ "${{ github.ref_name }}" = "staging" ] || [ "${{ github.ref_name }}" = "dev" ]; then
+            echo "APP_ENV=staging" >> "$GITHUB_ENV"
             if [ -n "${{ secrets.STAGING_ENV_FILE }}" ]; then
               echo "${{ secrets.STAGING_ENV_FILE }}" > .env
             else
@@ -36,12 +37,17 @@ jobs:
               echo "SUPABASE_ANON_KEY=${{ secrets.STAGING_SUPABASE_ANON_KEY }}" >> .env
               echo "GOOGLE_WEB_CLIENT_ID=465252435780-kjcjvctogj5f2r014c4ggq2gpc5u28d2.apps.googleusercontent.com" >> .env
             fi
-          elif [ -n "${{ secrets.ENV_FILE }}" ]; then
-            echo "${{ secrets.ENV_FILE }}" > .env
-          elif [ ! -f .env ]; then
-            echo "SUPABASE_URL=https://rsueaoglsdxhzpupjljd.supabase.co" > .env
-            echo "SUPABASE_ANON_KEY=sb_publishable_qP4whY5B6wxIasWOVGoPCw_vrhOXj_J" >> .env
-            echo "GOOGLE_WEB_CLIENT_ID=465252435780-kjcjvctogj5f2r014c4ggq2gpc5u28d2.apps.googleusercontent.com" >> .env
+            grep -q '^APP_ENV=' .env || echo "APP_ENV=staging" >> .env
+          else
+            echo "APP_ENV=production" >> "$GITHUB_ENV"
+            if [ -n "${{ secrets.ENV_FILE }}" ]; then
+              echo "${{ secrets.ENV_FILE }}" > .env
+            elif [ ! -f .env ]; then
+              echo "SUPABASE_URL=https://rsueaoglsdxhzpupjljd.supabase.co" > .env
+              echo "SUPABASE_ANON_KEY=sb_publishable_qP4whY5B6wxIasWOVGoPCw_vrhOXj_J" >> .env
+              echo "GOOGLE_WEB_CLIENT_ID=465252435780-kjcjvctogj5f2r014c4ggq2gpc5u28d2.apps.googleusercontent.com" >> .env
+            fi
+            grep -q '^APP_ENV=' .env || echo "APP_ENV=production" >> .env
           fi
         shell: bash
 
@@ -51,8 +57,8 @@ jobs:
       - name: Build Web Release
         run: |
           APP_VER=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | tr -d '[:space:]')
-          echo "Building Ngam Web v${APP_VER}"
-          flutter build web --release --wasm --dart-define=APP_VERSION="${APP_VER}"
+          echo "Building Ngam Web v${APP_VER} (APP_ENV=${APP_ENV})"
+          flutter build web --release --wasm --dart-define=APP_VERSION="${APP_VER}" --dart-define=APP_ENV="${APP_ENV}"
         shell: bash
 
       - name: Copy Cloudflare Redirects & Well-Known Assets
@@ -69,7 +75,7 @@ jobs:
           APP_VER=$(grep '^version:' pubspec.yaml | head -1 | awk '{print $2}' | cut -d'+' -f1 | tr -d '[:space:]')
           sed -i "s|flutter_bootstrap\.js?v=[^\"]*|flutter_bootstrap.js?v=${APP_VER}-${{ github.run_id }}|g" build/web/index.html
           sed -i "s|<meta name=\"app-version\" content=\"[^\"]*\">|<meta name=\"app-version\" content=\"${APP_VER}\">|g" build/web/index.html
-          if [ "${{ github.ref_name }}" = "staging" ]; then
+          if [ "${APP_ENV}" = "staging" ]; then
             sed -i 's|<title>[^<]*</title>|<title>[STAGING] Ngam</title>|g' build/web/index.html
             sed -i 's|</head>|<meta name="robots" content="noindex, nofollow, noarchive, nosnippet"></head>|g' build/web/index.html
             printf "User-agent: *\nDisallow: /\n" > build/web/robots.txt

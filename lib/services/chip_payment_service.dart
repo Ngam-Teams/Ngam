@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+import 'package:ngam/config/app_env_urls.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ChipPurchaseResult {
@@ -125,15 +126,9 @@ class ChipPaymentService {
           'client_name': resolvedName.isNotEmpty ? resolvedName : 'Pelanggan Ngam',
           'client_email': resolvedEmail,
           'client_phone': resolvedPhone,
-          'success_redirect': (reference != null && reference.isNotEmpty)
-              ? 'https://ngam.dev/receipt/success?order_id=$reference'
-              : 'https://ngam.dev/receipt/success',
-          'failure_redirect': (reference != null && reference.isNotEmpty)
-              ? 'https://ngam.dev/receipt/failed?order_id=$reference'
-              : 'https://ngam.dev/receipt/failed',
-          'cancel_redirect': (reference != null && reference.isNotEmpty)
-              ? 'https://ngam.dev/receipt/cancel?order_id=$reference'
-              : 'https://ngam.dev/receipt/cancel',
+          'success_redirect': AppEnvUrls.receiptStatusUrl('success', orderId: reference),
+          'failure_redirect': AppEnvUrls.receiptStatusUrl('failed', orderId: reference),
+          'cancel_redirect': AppEnvUrls.receiptStatusUrl('cancel', orderId: reference),
           if (paymentMethodWhitelist != null) 'payment_method_whitelist': paymentMethodWhitelist,
         }),
       );

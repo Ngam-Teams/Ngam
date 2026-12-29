@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart' show ByteData, Uint8List, rootBundle;
 import 'package:image/image.dart' as img;
 import 'package:intl/intl.dart';
+import 'package:ngam/config/app_env_urls.dart';
 import '../utils/file_saver/file_saver.dart';
 import '../utils/ngam_ref.dart';
 import '../utils/payment_method_formatter.dart';
@@ -585,7 +586,7 @@ class ReceiptPdfService {
     );
     _drawTextCenter(
       commands,
-      'Digitally generated official receipt - valid without signature  |  ngam.my',
+      'Digitally generated official receipt - valid without signature  |  ${AppEnvUrls.customerHost}',
       centerX: _pageW / 2,
       y: 43,
       size: 7.5,
