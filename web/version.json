@@ -1,6 +1,6 @@
 {
-  "version": "1.0.427",
-  "build_number": 400,
-  "released_at": "2026-12-29T05:22:29Z",
-  "changelog": "Skeleton kaca (Glassmorphism shimmer) untuk muatan Ulasan Pelanggan, susun atur Desktop halaman kedai lebih kemas (Ulasan diletakkan di bawah maklumat perniagaan di panel kiri, label kategori tepat, kad penginapan responsif tanpa bar carian produk tidak berkaitan), serta pembaikan muat naik media R2 (menolak URL S3 peribadi & auto-fallback storan awam)."
+  "version": "1.0.428",
+  "build_number": 401,
+  "released_at": "2026-12-29T08:03:39Z",
+  "changelog": "Penambahbaikan butang penukar Stays / Pet Hotel di Stay Hub: ketinggian seragam 44px dengan Liquid Glassmorphism asal serta animasi gelongsor lancar dan peralihan warna ungu ke oren."
 }
