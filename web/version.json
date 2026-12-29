@@ -1,6 +1,6 @@
 {
-  "version": "1.0.429",
-  "build_number": 402,
-  "released_at": "2026-12-29T08:11:09Z",
-  "changelog": "Ikon hero diorama 3D clay baharu untuk Pet Hotel (saiz, proporsi & cutout lutsinar sepadan 1:1 dengan Stays) serta pembaikan pepijat perlumbaan async yang menyebabkan penginapan manusia & baucar bocor ke paparan Pet Hotel."
+  "version": "1.0.430",
+  "build_number": 403,
+  "released_at": "2026-12-29T16:04:51Z",
+  "changelog": "Bar atas Stay Hub dinaik taraf kepada susun atur terapung (floating Stack) dengan glassmorphism rasmi Ngam (GlassNavButton + GlassNavPill + blur 12) supaya kandungan mengalir di bawah bar ketika tatal, berserta jarak jurang lebih selesa antara butang."
 }

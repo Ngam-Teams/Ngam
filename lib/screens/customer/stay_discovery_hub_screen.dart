@@ -718,308 +718,164 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
     final accent = _hubAccent;
     final accentDark = _hubAccentDark;
 
-    return Scaffold(
-      backgroundColor: bg,
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Clean Floating Top Bar — morphs into Glass Search Bar when search is active
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-              child: _isSearchMode
-                  ? Row(
-                      children: [
-                        GlassNavButton(
-                          icon: HugeIcons.strokeRoundedArrowLeft01,
-                          isDark: isDark,
-                          size: 44,
-                          iconSize: 20,
-                          onTap: _exitSearchMode,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(100),
-                            child: BackdropFilter(
-                              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                              child: Container(
-                                height: 44,
-                                padding: const EdgeInsets.symmetric(horizontal: 14),
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? Colors.white.withValues(alpha: 0.08)
-                                      : Colors.white.withValues(alpha: 0.86),
-                                  borderRadius: BorderRadius.circular(100),
-                                  border: Border.all(color: borderColor),
-                                ),
-                                child: Row(
-                                  children: [
-                                    HugeIcon(
-                                      icon: HugeIcons.strokeRoundedSearch01,
-                                      color: textSecondary,
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _locationCtrl,
-                                        focusNode: _locationFocusNode,
-                                        autofocus: true,
-                                        textInputAction: TextInputAction.search,
-                                        onChanged: _onSearchQueryChanged,
-                                        onSubmitted: (_) {
-                                          _exitSearchMode();
-                                          _openResults();
-                                        },
-                                        style: TextStyle(
-                                          color: textPrimary,
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                        decoration: InputDecoration(
-                                          hintText: _isPetMode
-                                              ? 'stay_hub.pet_where_hint'.tr()
-                                              : 'stay_hub.where_hint'.tr(),
-                                          hintStyle: TextStyle(
-                                            color: textSecondary,
-                                            fontSize: 13,
-                                          ),
-                                          filled: false,
-                                          fillColor: Colors.transparent,
-                                          border: InputBorder.none,
-                                          enabledBorder: InputBorder.none,
-                                          focusedBorder: InputBorder.none,
-                                          disabledBorder: InputBorder.none,
-                                          errorBorder: InputBorder.none,
-                                          focusedErrorBorder: InputBorder.none,
-                                          isDense: true,
-                                          contentPadding: EdgeInsets.zero,
-                                        ),
-                                      ),
-                                    ),
-                                    if (_locationCtrl.text.isNotEmpty)
-                                      GestureDetector(
-                                        onTap: () {
-                                          _locationCtrl.clear();
-                                          _onSearchQueryChanged('');
-                                        },
-                                        child: HugeIcon(
-                                          icon: HugeIcons.strokeRoundedCancel01,
-                                          size: 18,
-                                          color: textSecondary,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  : Row(
-                      children: [
-                        GlassNavButton.back(
-                          context: context,
-                          isDark: isDark,
-                          size: 44,
-                          iconSize: 20,
-                        ),
-                        const Spacer(),
-                        // Human Stay / Pet Hotel Segmented Switcher Pill (44px Liquid Glass)
-                        _buildStayModeSwitcher(isDark),
-                        const Spacer(),
-                        GlassContainer(
-                          useOwnLayer: true,
-                          quality: GlassQuality.standard,
-                          shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
-                          settings: LiquidGlassSettings(
-                            thickness: 0.1,
-                            blur: 2.0,
-                            glassColor: isDark
-                                ? Colors.white.withValues(alpha: 0.08)
-                                : Colors.white.withValues(alpha: 0.15),
-                            lightIntensity: isDark ? 0.3 : 1.0,
-                            ambientStrength: isDark ? 0.15 : 0.4,
-                            saturation: 1.0,
-                          ),
-                          child: Container(
-                            height: 44,
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(50.0),
-                              border: Border.all(
-                                color: isDark
-                                    ? Colors.white.withValues(alpha: 0.15)
-                                    : Colors.white.withValues(alpha: 0.4),
-                                width: 0.8,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(
-                                    alpha: isDark ? 0.35 : 0.12,
-                                  ),
-                                  blurRadius: 24,
-                                  offset: const Offset(0, 8),
-                                ),
-                              ],
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(100),
-                                  onTap: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => const SavedScreen(),
-                                    ),
-                                  ),
-                                  child: SizedBox(
-                                    width: 38,
-                                    height: 44,
-                                      child: Center(
-                                        child: HugeIcon(
-                                          icon: HugeIcons.strokeRoundedFavourite,
-                                          color: textPrimary,
-                                          size: 19,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  InkWell(
-                                    borderRadius: BorderRadius.circular(100),
-                                    onTap: () => Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => const MyBookingsView(),
-                                      ),
-                                    ),
-                                    child: SizedBox(
-                                      width: 38,
-                                      height: 44,
-                                      child: Center(
-                                        child: HugeIcon(
-                                          icon: HugeIcons.strokeRoundedShoppingBag01,
-                                          color: textPrimary,
-                                          size: 19,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-            ),
+    final topInset = MediaQuery.paddingOf(context).top;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-            // Maps-style Floating Autocomplete Dropdown when Search Mode is active
-            if (_isSearchMode)
-              if (_placeSuggestions.isNotEmpty)
-                Flexible(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(22),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF141827).withValues(alpha: 0.92)
-                                : Colors.white.withValues(alpha: 0.96),
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: borderColor),
-                          ),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              if (_locationCtrl.text.trim().isEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                                  child: Text(
-                                    'stay_hub.popular_destinations'.tr(),
-                                    style: TextStyle(
-                                      color: textSecondary,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              Flexible(
-                                child: ListView.separated(
-                                  shrinkWrap: true,
-                                  padding: const EdgeInsets.symmetric(vertical: 4),
-                                  itemCount: _placeSuggestions.length,
-                                  separatorBuilder: (_, __) => Divider(
-                                    height: 1,
-                                    indent: 58,
-                                    color: borderColor,
-                                  ),
-                                  itemBuilder: (_, idx) {
-                                    final item = _placeSuggestions[idx];
-                                    return ListTile(
-                                      dense: true,
-                                      leading: Container(
-                                        width: 34,
-                                        height: 34,
-                                        decoration: BoxDecoration(
-                                          color: isDark
-                                              ? Colors.white.withValues(alpha: 0.06)
-                                              : Colors.black.withValues(alpha: 0.04),
-                                          shape: BoxShape.circle,
-                                        ),
-                                        child: Center(
-                                          child: HugeIcon(
-                                            icon: HugeIcons.strokeRoundedLocation01,
-                                            color: textSecondary,
-                                            size: 16,
-                                          ),
-                                        ),
-                                      ),
-                                      title: Text(
-                                        item['name'] ?? '',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: textPrimary,
-                                          fontSize: 13.5,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                      subtitle: (item['sub'] ?? '').isNotEmpty
-                                          ? Text(
-                                              item['sub']!,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: textSecondary,
-                                                fontSize: 11.5,
-                                              ),
-                                            )
-                                          : null,
-                                      onTap: () => _selectSuggestion(item),
-                                    );
-                                  },
-                                ),
-                              ),
-                            ],
-                          ),
+    final Widget topBarRow = _isSearchMode
+        ? Row(
+            children: [
+              GlassNavButton(
+                icon: HugeIcons.strokeRoundedArrowLeft01,
+                isDark: isDark,
+                size: 44,
+                iconSize: 20,
+                onTap: _exitSearchMode,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(100),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+                    child: Container(
+                      height: 44,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.08)
+                            : Colors.white.withValues(alpha: 0.75),
+                        borderRadius: BorderRadius.circular(100),
+                        border: Border.all(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.15)
+                              : Colors.black.withValues(alpha: 0.08),
+                          width: 1.0,
                         ),
+                      ),
+                      child: Row(
+                        children: [
+                          HugeIcon(
+                            icon: HugeIcons.strokeRoundedSearch01,
+                            color: textSecondary,
+                            size: 18,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: TextField(
+                              controller: _locationCtrl,
+                              focusNode: _locationFocusNode,
+                              autofocus: true,
+                              textInputAction: TextInputAction.search,
+                              onChanged: _onSearchQueryChanged,
+                              onSubmitted: (_) {
+                                _exitSearchMode();
+                                _openResults();
+                              },
+                              style: TextStyle(
+                                color: textPrimary,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: _isPetMode
+                                    ? 'stay_hub.pet_where_hint'.tr()
+                                    : 'stay_hub.where_hint'.tr(),
+                                hintStyle: TextStyle(
+                                  color: textSecondary,
+                                  fontSize: 13,
+                                ),
+                                filled: false,
+                                fillColor: Colors.transparent,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                errorBorder: InputBorder.none,
+                                focusedErrorBorder: InputBorder.none,
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                          ),
+                          if (_locationCtrl.text.isNotEmpty)
+                            GestureDetector(
+                              onTap: () {
+                                _locationCtrl.clear();
+                                _onSearchQueryChanged('');
+                              },
+                              child: HugeIcon(
+                                icon: HugeIcons.strokeRoundedCancel01,
+                                size: 18,
+                                color: textSecondary,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
-                )
-              else
-                const SizedBox.shrink()
-            else
-              // Centered 3D Clay Hero + Search Card
+                ),
+              ),
+            ],
+          )
+        : Row(
+            children: [
+              GlassNavButton.back(
+                context: context,
+                isDark: isDark,
+                size: 44,
+                iconSize: 20,
+              ),
+              const SizedBox(width: 14),
               Expanded(
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 196),
+                    child: _buildStayModeSwitcher(isDark),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              GlassNavPill(
+                isDark: isDark,
+                height: 44,
+                items: [
+                  GlassNavPillItem(
+                    icon: HugeIcons.strokeRoundedFavourite,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const SavedScreen(),
+                      ),
+                    ),
+                  ),
+                  GlassNavPillItem(
+                    icon: HugeIcons.strokeRoundedShoppingBag01,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const MyBookingsView(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+
+    return Scaffold(
+      backgroundColor: bg,
+      body: Stack(
+        children: [
+          // Edge-to-edge scrollable content that flows cleanly underneath the floating glass header
+          if (!_isSearchMode)
+            Positioned.fill(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  topInset + 72,
+                  16,
+                  28 + bottomInset,
+                ),
                 child: Column(
                   children: [
                     AnimatedSwitcher(
@@ -1500,49 +1356,181 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                 ),
               ),
             ),
-          ],
-        ),
+
+          // Subtle top gradient fade so scrolling content flows smoothly behind the floating glass header
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: IgnorePointer(
+              child: Container(
+                height: topInset + 66,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      bg.withValues(alpha: 0.72),
+                      bg.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+
+          // Floating Glass Top Bar (+ Maps-style Autocomplete Dropdown when Search Mode is active)
+          Positioned(
+            top: topInset + 10,
+            left: 16,
+            right: 16,
+            bottom: _isSearchMode ? bottomInset : null,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                topBarRow,
+                if (_isSearchMode && _placeSuggestions.isNotEmpty)
+                  Flexible(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 12),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(22),
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF141827).withValues(alpha: 0.94)
+                                  : Colors.white.withValues(alpha: 0.96),
+                              borderRadius: BorderRadius.circular(22),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (_locationCtrl.text.trim().isEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                                    child: Text(
+                                      'stay_hub.popular_destinations'.tr(),
+                                      style: TextStyle(
+                                        color: textSecondary,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                Flexible(
+                                  child: ListView.separated(
+                                    shrinkWrap: true,
+                                    padding: const EdgeInsets.symmetric(vertical: 4),
+                                    itemCount: _placeSuggestions.length,
+                                    separatorBuilder: (_, __) => Divider(
+                                      height: 1,
+                                      indent: 58,
+                                      color: borderColor,
+                                    ),
+                                    itemBuilder: (_, idx) {
+                                      final item = _placeSuggestions[idx];
+                                      return ListTile(
+                                        dense: true,
+                                        leading: Container(
+                                          width: 34,
+                                          height: 34,
+                                          decoration: BoxDecoration(
+                                            color: isDark
+                                                ? Colors.white.withValues(alpha: 0.06)
+                                                : Colors.black.withValues(alpha: 0.04),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Center(
+                                            child: HugeIcon(
+                                              icon: HugeIcons.strokeRoundedLocation01,
+                                              color: textSecondary,
+                                              size: 16,
+                                            ),
+                                          ),
+                                        ),
+                                        title: Text(
+                                          item['name'] ?? '',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: textPrimary,
+                                            fontSize: 13.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        subtitle: (item['sub'] ?? '').isNotEmpty
+                                            ? Text(
+                                                item['sub']!,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: TextStyle(
+                                                  color: textSecondary,
+                                                  fontSize: 11.5,
+                                                ),
+                                              )
+                                            : null,
+                                        onTap: () => _selectSuggestion(item),
+                                      );
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
+
   Widget _buildStayModeSwitcher(bool isDark) {
     const purpleAccent = Color(0xFF8B5CF6);
     const orangeAccent = Color(0xFFF59E0B);
     final activeAccent = _isPetMode ? orangeAccent : purpleAccent;
     final inactiveTextColor =
-        isDark ? Colors.white70 : const Color(0xFF475569);
+        isDark ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF475569);
 
     return GlassContainer(
       useOwnLayer: true,
       quality: GlassQuality.standard,
-      shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+      shape: const LiquidRoundedSuperellipse(borderRadius: 100.0),
       settings: LiquidGlassSettings(
         thickness: 0.1,
-        blur: 2.0,
+        blur: 12.0,
         glassColor: isDark
             ? Colors.white.withValues(alpha: 0.08)
-            : Colors.white.withValues(alpha: 0.15),
+            : Colors.white.withValues(alpha: 0.75),
         lightIntensity: isDark ? 0.3 : 1.0,
         ambientStrength: isDark ? 0.15 : 0.4,
         saturation: 1.0,
       ),
       child: Container(
         height: 44.0,
-        width: 216.0,
+        width: double.infinity,
         padding: const EdgeInsets.all(3.5),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(50.0),
+          borderRadius: BorderRadius.circular(100.0),
           border: Border.all(
             color: isDark
                 ? Colors.white.withValues(alpha: 0.15)
-                : Colors.white.withValues(alpha: 0.4),
-            width: 0.8,
+                : Colors.black.withValues(alpha: 0.08),
+            width: 1.0,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
+              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
