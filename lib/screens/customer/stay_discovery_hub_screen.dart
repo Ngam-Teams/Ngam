@@ -89,6 +89,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   double? _selectedDestLng;
   List<Map<String, dynamic>> _hotStays = [];
   List<Map<String, dynamic>> _stayVouchers = [];
+  int _highlightsLoadToken = 0;
 
   DateTime get _checkOut => _checkIn.add(Duration(days: _nights));
 
@@ -298,6 +299,8 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   }
 
   Future<void> _loadDiscoverHighlights() async {
+    final int loadToken = ++_highlightsLoadToken;
+    final bool forPetMode = _isPetMode;
     try {
       final client = Supabase.instance.client;
       final bizRows = await client
@@ -305,6 +308,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
           .select('*')
           .eq('status', 'active')
           .eq('is_published', true);
+      if (!mounted || loadToken != _highlightsLoadToken || _isPetMode != forPetMode) {
+        return;
+      }
       final candidateStays = (bizRows as List)
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
@@ -316,7 +322,7 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                   industry: (b['business_industry'] ?? '').toString(),
                 );
                 if (p == null) return false;
-                return _isPetMode
+                return forPetMode
                     ? p.kind == StayKind.petHotel
                     : p.kind != StayKind.petHotel;
               })
@@ -330,6 +336,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
               .from('business_settings')
               .select('business_id, operating_hours')
               .inFilter('business_id', cIds);
+          if (!mounted || loadToken != _highlightsLoadToken || _isPetMode != forPetMode) {
+            return;
+          }
           for (final sr in (sRows as List).whereType<Map>()) {
             final oh = sr['operating_hours'];
             if (oh is Map && oh['rooms'] is List) {
@@ -358,6 +367,9 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
               .select('id, code, title, discount_type, discount_value, business_id, start_date, end_date, times_used, total_usage_limit')
               .inFilter('business_id', ids)
               .eq('is_active', true);
+          if (!mounted || loadToken != _highlightsLoadToken || _isPetMode != forPetMode) {
+            return;
+          }
           final nowUtc = DateTime.now().toUtc();
           vouchers = (vRows as List)
               .whereType<Map>()
@@ -386,12 +398,13 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
               .toList();
         } catch (_) {}
       }
-      if (mounted) {
-        setState(() {
-          _hotStays = stays;
-          _stayVouchers = vouchers;
-        });
+      if (!mounted || loadToken != _highlightsLoadToken || _isPetMode != forPetMode) {
+        return;
       }
+      setState(() {
+        _hotStays = stays;
+        _stayVouchers = vouchers;
+      });
     } catch (_) {}
   }
 
@@ -1009,12 +1022,18 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
                 child: Column(
                   children: [
-                    Image.asset(
-                      _isPetMode
-                          ? 'assets/icons/clay/pets.png'
-                          : 'assets/icons/clay/stay_clay_hero.png',
-                      height: _isPetMode ? 195 : 245,
-                      fit: BoxFit.contain,
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 280),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: Image.asset(
+                        _isPetMode
+                            ? 'assets/icons/clay/pet_hotel_clay_hero.png'
+                            : 'assets/icons/clay/stay_clay_hero.png',
+                        key: ValueKey<bool>(_isPetMode),
+                        height: 245,
+                        fit: BoxFit.contain,
+                      ),
                     ),
                     const SizedBox(height: 16),
 
@@ -1779,7 +1798,10 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
       industry: (biz['business_industry'] ?? '').toString(),
     );
     if (profile == null) return false;
-    if (widget.initialType != 'pet_hotel' && profile.kind == StayKind.petHotel) return false;
+    if (widget.initialType == 'pet_hotel') {
+      return profile.kind == StayKind.petHotel;
+    }
+    if (profile.kind == StayKind.petHotel) return false;
     return true;
   }
 

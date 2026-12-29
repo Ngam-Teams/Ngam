@@ -1,6 +1,6 @@
 {
-  "version": "1.0.428",
-  "build_number": 401,
-  "released_at": "2026-12-29T08:03:39Z",
-  "changelog": "Penambahbaikan butang penukar Stays / Pet Hotel di Stay Hub: ketinggian seragam 44px dengan Liquid Glassmorphism asal serta animasi gelongsor lancar dan peralihan warna ungu ke oren."
+  "version": "1.0.429",
+  "build_number": 402,
+  "released_at": "2026-12-29T08:11:09Z",
+  "changelog": "Ikon hero diorama 3D clay baharu untuk Pet Hotel (saiz, proporsi & cutout lutsinar sepadan 1:1 dengan Stays) serta pembaikan pepijat perlumbaan async yang menyebabkan penginapan manusia & baucar bocor ke paparan Pet Hotel."
 }
