@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/ngam_skeleton_shimmer.dart';
+import '../../widgets/ngam_network_image.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../utils/business_industry_helper.dart';
@@ -154,14 +155,13 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
         width: size,
         height: size,
         child: hasUrl
-            ? Image.network(
-                logoUrl,
+            ? NgamNetworkImage(
+                imageUrl: logoUrl,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
                 cacheWidth: (size * 3).round().clamp(160, 240),
-                gaplessPlayback: true,
-                errorBuilder: (_, __, ___) => _buildAvatarFallback(initial, size),
+                errorBuilder: (_) => _buildAvatarFallback(initial, size),
               )
             : _buildAvatarFallback(initial, size),
       ),

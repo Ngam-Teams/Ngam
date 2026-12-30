@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/ereceipt_service.dart';
+import '../../widgets/ngam_network_image.dart';
 import '../../services/receipt_pdf_service.dart';
 import '../../utils/glass_toast.dart';
 import '../../utils/ngam_ref.dart';
@@ -1168,10 +1169,11 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
       ),
       clipBehavior: Clip.antiAlias,
       child: hasUrl
-          ? Image.network(
-              logoUrl,
+          ? NgamNetworkImage(
+              imageUrl: logoUrl,
+              cacheWidth: 200,
               fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Center(
+              errorBuilder: (_) => Center(
                 child: Text(
                   initial,
                   style: const TextStyle(
@@ -1180,7 +1182,7 @@ class _EreceiptScreenState extends State<EreceiptScreen> {
                     fontSize: 20,
                   ),
                 ),
-              ), cacheWidth: 600, gaplessPlayback: true
+              ),
             )
           : Center(
               child: Text(

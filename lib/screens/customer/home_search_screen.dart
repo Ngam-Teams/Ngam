@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/foundation.dart';
+import '../../widgets/ngam_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/stable_masonry.dart';
 import 'package:hugeicons/hugeicons.dart';
@@ -1930,24 +1931,13 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
                   isDark: isDark,
                 )
               else if (thumb.isNotEmpty)
-                (kIsWeb
-                    ? Image.network(
-                        thumb,
-                        fit: BoxFit.cover,
-                        gaplessPlayback: true,
-                        frameBuilder: (_, child, frame, sync) {
-                          if (sync || frame != null) return child;
-                          return _buildImageShimmer(isDark, 220);
-                        },
-                        errorBuilder: (_, __, ___) => _buildVideoFallbackPoster(isVideo), cacheWidth: 600
-                      )
-                    : CachedNetworkImage(
-                        imageUrl: thumb,
-                        fit: BoxFit.cover,
-                        memCacheWidth: 420,
-                        placeholder: (_, __) => _buildImageShimmer(isDark, 220),
-                        errorWidget: (_, __, ___) => _buildVideoFallbackPoster(isVideo),
-                      ))
+                NgamNetworkImage(
+                  imageUrl: thumb,
+                  cacheWidth: 480,
+                  fit: BoxFit.cover,
+                  placeholderBuilder: (_) => _buildImageShimmer(isDark, 220),
+                  errorBuilder: (_) => _buildVideoFallbackPoster(isVideo),
+                )
               else
                 _buildVideoFallbackPoster(isVideo),
 
@@ -2146,24 +2136,13 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
                           ),
                         ),
                       )
-                    : (kIsWeb
-                        ? Image.network(
-                            imgUrl,
-                            fit: BoxFit.cover,
-                            gaplessPlayback: true,
-                            frameBuilder: (_, child, frame, sync) {
-                              if (sync || frame != null) return child;
-                              return _buildImageShimmer(isDark, 60);
-                            },
-                            errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01), cacheWidth: 600
-                          )
-                        : CachedNetworkImage(
-                            imageUrl: imgUrl,
-                            fit: BoxFit.cover,
-                            memCacheWidth: 200,
-                            placeholder: (_, __) => _buildImageShimmer(isDark, 60),
-                            errorWidget: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01),
-                          )),
+                    : NgamNetworkImage(
+                        imageUrl: imgUrl,
+                        cacheWidth: 200,
+                        fit: BoxFit.cover,
+                        placeholderBuilder: (_) => _buildImageShimmer(isDark, 60),
+                        errorBuilder: (_) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01),
+                      ),
               ),
             ),
             const SizedBox(width: 12),
@@ -2333,35 +2312,16 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
                         children: [
                           if (product.imageUrl.isEmpty)
                             imageFallback(imgHeight)
-                          else if (kIsWeb)
-                            Image.network(
-                              product.imageUrl,
-                              width: double.infinity,
-                              height: imgHeight,
-                              cacheWidth: 500,
-                              fit: (product.imageUrl.split('?').first.toLowerCase().endsWith('.png') ||
-                                      product.imageUrl.split('?').first.toLowerCase().endsWith('.webp'))
-                                  ? BoxFit.contain
-                                  : BoxFit.cover,
-                              gaplessPlayback: true,
-                              frameBuilder: (_, child, frame, sync) {
-                                if (sync || frame != null) return child;
-                                return _buildImageShimmer(isDark, imgHeight);
-                              },
-                              errorBuilder: (_, __, ___) => imageFallback(imgHeight),
-                            )
                           else
-                            CachedNetworkImage(
+                            NgamNetworkImage(
                               imageUrl: product.imageUrl,
                               width: double.infinity,
                               height: imgHeight,
-                              fit: (product.imageUrl.split('?').first.toLowerCase().endsWith('.png') ||
-                                      product.imageUrl.split('?').first.toLowerCase().endsWith('.webp'))
-                                  ? BoxFit.contain
-                                  : BoxFit.cover,
-                              memCacheWidth: 500,
-                              placeholder: (_, __) => _buildImageShimmer(isDark, imgHeight),
-                              errorWidget: (_, __, ___) => imageFallback(imgHeight),
+                              cacheWidth: 500,
+                              fit: BoxFit.cover,
+                              preserveTransparentCutout: true,
+                              placeholderBuilder: (_) => _buildImageShimmer(isDark, imgHeight),
+                              errorBuilder: (_) => imageFallback(imgHeight),
                             ),
                           Positioned(
                             top: 7,

@@ -1009,11 +1009,12 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                     onTap: () => _openImageViewer(url),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(10),
-                      child: Image.network(
-                        url,
+                      child: NgamNetworkImage(
+                        imageUrl: url,
                         width: 60,
                         height: 60,
-                        fit: BoxFit.cover, cacheWidth: 600, gaplessPlayback: true
+                        cacheWidth: 200,
+                        fit: BoxFit.cover,
                       ),
                     ),
                   );

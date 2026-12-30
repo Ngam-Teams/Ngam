@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter/foundation.dart';
+import '../../widgets/ngam_network_image.dart';
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
@@ -2423,25 +2424,12 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         );
 
     if (url.isEmpty) return fallback();
-    if (kIsWeb) {
-      return ValueListenableBuilder<int>(
-        valueListenable: NaturalImageAspectCache.resumeEpoch,
-        builder: (_, epoch, __) => Image.network(
-          url,
-          key: ValueKey('${url}_$epoch'),
-          cacheWidth: 240,
-          fit: BoxFit.cover,
-          gaplessPlayback: true,
-          errorBuilder: (_, __, ___) => fallback(),
-        ),
-      );
-    }
-    return CachedNetworkImage(
+    return NgamNetworkImage(
       imageUrl: url,
+      cacheWidth: 240,
       fit: BoxFit.cover,
-      memCacheWidth: 240,
-      placeholder: (_, __) => _buildImageShimmer(isDark, 64),
-      errorWidget: (_, __, ___) => fallback(),
+      placeholderBuilder: (_) => _buildImageShimmer(isDark, 64),
+      errorBuilder: (_) => fallback(),
     );
   }
 

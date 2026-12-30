@@ -2679,10 +2679,11 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                 fit: StackFit.expand,
                 children: [
                   _coverUrl.isNotEmpty
-                      ? Image.network(
-                          _coverUrl,
+                      ? NgamNetworkImage(
+                          imageUrl: _coverUrl,
+                          cacheWidth: 900,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildCoverFallback(isDark), cacheWidth: 600, gaplessPlayback: true
+                          errorBuilder: (_) => _buildCoverFallback(isDark),
                         )
                       : _buildCoverFallback(isDark),
                   Container(
@@ -2716,10 +2717,11 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                       ),
                       child: ClipOval(
                         child: _logoUrl.isNotEmpty
-                            ? Image.network(
-                                _logoUrl,
+                            ? NgamNetworkImage(
+                                imageUrl: _logoUrl,
+                                cacheWidth: 240,
                                 fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => _logoFallback(isDark), cacheWidth: 600, gaplessPlayback: true
+                                errorBuilder: (_) => _logoFallback(isDark),
                               )
                             : _logoFallback(isDark),
                       ),
@@ -2971,10 +2973,11 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           children: [
             Positioned.fill(
               child: _coverUrl.isNotEmpty
-                  ? Image.network(
-                      _coverUrl,
+                  ? NgamNetworkImage(
+                      imageUrl: _coverUrl,
+                      cacheWidth: 900,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _buildCoverFallback(isDark), cacheWidth: 600, gaplessPlayback: true
+                      errorBuilder: (_) => _buildCoverFallback(isDark),
                     )
                   : _buildCoverFallback(isDark),
             ),
@@ -3017,10 +3020,11 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                     ),
                     child: ClipOval(
                       child: _logoUrl.isNotEmpty
-                          ? Image.network(
-                              _logoUrl,
+                          ? NgamNetworkImage(
+                              imageUrl: _logoUrl,
+                              cacheWidth: 240,
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => _logoFallback(isDark), cacheWidth: 600, gaplessPlayback: true
+                              errorBuilder: (_) => _logoFallback(isDark),
                             )
                           : _logoFallback(isDark),
                     ),
@@ -3911,22 +3915,15 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                         child: SizedBox(
                           width: double.infinity,
                           child: product.imageUrl.isNotEmpty
-                              ? Image.network(
-                                  product.imageUrl,
+                              ? NgamNetworkImage(
+                                  imageUrl: product.imageUrl,
                                   cacheWidth: 600,
-                                  fit: (product.imageUrl.split('?').first.toLowerCase().endsWith('.png') ||
-                                          product.imageUrl.split('?').first.toLowerCase().endsWith('.webp'))
-                                      ? BoxFit.contain
-                                      : BoxFit.cover,
-                                  gaplessPlayback: true,
-                                  errorBuilder: (_, __, ___) =>
+                                  fit: BoxFit.cover,
+                                  preserveTransparentCutout: true,
+                                  placeholderBuilder: (_) =>
+                                      _imageLoadingPlaceholder(isDark, minH),
+                                  errorBuilder: (_) =>
                                       _imageFallback(isDark, minH),
-                                  loadingBuilder:
-                                      (context, child, loadingProgress) {
-                                    if (loadingProgress == null) return child;
-                                    return _imageLoadingPlaceholder(
-                                        isDark, minH);
-                                  },
                                 )
                               : _imageFallback(isDark, minH),
                         ),

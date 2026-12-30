@@ -1540,10 +1540,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     fit: StackFit.expand,
                     children: [
                       if (thumbUrl.isNotEmpty)
-                        Image.network(
-                          thumbUrl,
+                        NgamNetworkImage(
+                          imageUrl: thumbUrl,
+                          cacheWidth: 240,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildFallbackHero(isDark), cacheWidth: 600, gaplessPlayback: true
+                          preserveTransparentCutout: true,
+                          errorBuilder: (_) => _buildFallbackHero(isDark),
                         )
                       else
                         Container(color: Colors.black87),
@@ -1640,28 +1642,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   return _buildHeroVideoSlide(isDark);
                 }
                 final imgIdx = hasVideo ? idx - 1 : idx;
-                return ValueListenableBuilder<int>(
-                  valueListenable: NaturalImageAspectCache.resumeEpoch,
-                  builder: (_, epoch, __) => Image.network(
-                    images[imgIdx],
-                    key: ValueKey('${images[imgIdx]}_$epoch'),
-                    width: double.infinity,
-                    height: double.infinity,
-                    cacheWidth: 1080,
-                    fit: BoxFit.contain,
-                    gaplessPlayback: true,
-                    errorBuilder: (_, __, ___) => _buildFallbackHero(isDark),
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return const Center(
-                        child: SizedBox(
-                          width: 24,
-                          height: 24,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      );
-                    },
+                return NgamNetworkImage(
+                  imageUrl: images[imgIdx],
+                  width: double.infinity,
+                  height: double.infinity,
+                  cacheWidth: 1080,
+                  fit: BoxFit.contain,
+                  placeholderBuilder: (_) => const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
                   ),
+                  errorBuilder: (_) => _buildFallbackHero(isDark),
                 );
               },
             )
@@ -2518,12 +2512,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                 borderRadius: BorderRadius.circular(7),
                 child: Opacity(
                   opacity: isDisabled ? 0.4 : 1.0,
-                  child: Image.network(
-                    imageUrl,
+                  child: NgamNetworkImage(
+                    imageUrl: imageUrl,
                     width: 26,
                     height: 26,
+                    cacheWidth: 160,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(), cacheWidth: 600, gaplessPlayback: true
+                    errorBuilder: (_) => const SizedBox.shrink(),
                   ),
                 ),
               ),
@@ -2876,17 +2871,19 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(14),
                                   child: thumbUrl.isNotEmpty
-                                      ? Image.network(
-                                          thumbUrl,
+                                      ? NgamNetworkImage(
+                                          imageUrl: thumbUrl,
                                           width: 84,
                                           height: 84,
+                                          cacheWidth: 240,
                                           fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => Container(
+                                          preserveTransparentCutout: true,
+                                          errorBuilder: (_) => Container(
                                             width: 84,
                                             height: 84,
                                             color: isDark ? Colors.white10 : Colors.black12,
                                             child: const HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01),
-                                          ), cacheWidth: 600, gaplessPlayback: true
+                                          ),
                                         )
                                       : Container(
                                           width: 84,
@@ -3601,12 +3598,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: _shopLogo.isNotEmpty
-                    ? Image.network(
-                        _shopLogo,
+                    ? NgamNetworkImage(
+                        imageUrl: _shopLogo,
                         width: 52,
                         height: 52,
+                        cacheWidth: 200,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildAvatarFallback(isDark), cacheWidth: 600, gaplessPlayback: true
+                        errorBuilder: (_) => _buildAvatarFallback(isDark),
                       )
                     : _buildAvatarFallback(isDark),
               ),
@@ -4082,12 +4080,13 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: avatar.isNotEmpty
-                  ? Image.network(
-                      avatar,
+                  ? NgamNetworkImage(
+                      imageUrl: avatar,
                       width: 32,
                       height: 32,
+                      cacheWidth: 160,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _buildAvatarFallback(isDark), cacheWidth: 600, gaplessPlayback: true
+                      errorBuilder: (_) => _buildAvatarFallback(isDark),
                     )
                   : _buildAvatarFallback(isDark),
             ),

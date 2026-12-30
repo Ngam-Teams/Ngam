@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:hugeicons/hugeicons.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
+import 'ngam_network_image.dart';
 
 /// Coordinates muted TikTok-style grid autoplay so only a small number of
 /// currently visible video cards (default: up to 2) play at once as the user
@@ -267,20 +267,12 @@ class _TikTokVideoCoverPreviewState extends State<TikTokVideoCoverPreview> {
   Widget _buildFallbackLayer() {
     final thumb = widget.fallbackThumbnailUrl.trim();
     if (thumb.isEmpty) return widget.fallbackWidget;
-    if (kIsWeb) {
-      return Image.network(
-        thumb,
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        errorBuilder: (_, __, ___) => widget.fallbackWidget, cacheWidth: 600
-      );
-    }
-    return CachedNetworkImage(
+    return NgamNetworkImage(
       imageUrl: thumb,
+      cacheWidth: 480,
       fit: BoxFit.cover,
-      memCacheWidth: 420,
-      placeholder: (_, __) => widget.fallbackWidget,
-      errorWidget: (_, __, ___) => widget.fallbackWidget,
+      placeholderBuilder: (_) => widget.fallbackWidget,
+      errorBuilder: (_) => widget.fallbackWidget,
     );
   }
 

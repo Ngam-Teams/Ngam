@@ -6,6 +6,7 @@ import 'package:ngam/widgets/glass_box.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:shimmer/shimmer.dart';
 import '../../models/product_model.dart';
+import '../../widgets/ngam_network_image.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
 import 'product_detail_screen.dart';
@@ -574,20 +575,15 @@ class _BusinessProductsViewState extends State<BusinessProductsView>
                                                 child: SizedBox(
                                                   width: double.infinity,
                                                   child: product.imageUrl.isNotEmpty
-                                                      ? Image.network(
-                                                          product.imageUrl,
+                                                      ? NgamNetworkImage(
+                                                          imageUrl: product.imageUrl,
                                                           cacheWidth: 600,
-                                                          fit: (product.imageUrl.split('?').first.toLowerCase().endsWith('.png') ||
-                                                                  product.imageUrl.split('?').first.toLowerCase().endsWith('.webp'))
-                                                              ? BoxFit.contain
-                                                              : BoxFit.cover,
-                                                          gaplessPlayback: true,
-                                                          errorBuilder: (_, __, ___) =>
+                                                          fit: BoxFit.cover,
+                                                          preserveTransparentCutout: true,
+                                                          placeholderBuilder: (_) =>
+                                                              _imgLoadingPlaceholder(isDark, minH),
+                                                          errorBuilder: (_) =>
                                                               _imgFallback(isDark, minH),
-                                                          loadingBuilder: (context, child, loadingProgress) {
-                                                            if (loadingProgress == null) return child;
-                                                            return _imgLoadingPlaceholder(isDark, minH);
-                                                          },
                                                         )
                                                       : _imgFallback(isDark, minH),
                                                 ),
