@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/glass_nav_button.dart';
+import '../../widgets/ngam_network_image.dart';
 
 // ============================================================
 // StoreInfoView — Store Information & Dynamic Operating Schedule
@@ -282,7 +283,12 @@ class _StoreInfoViewState extends State<StoreInfoView> {
                                 width: 56,
                                 height: 56,
                                 child: shop['image'] != null && shop['image'].toString().isNotEmpty
-                                    ? Image.network(shop['image'], fit: BoxFit.cover, errorBuilder: (_, __, ___) => _fallbackAvatar(), cacheWidth: 600, gaplessPlayback: true)
+                                    ? NgamNetworkImage(
+                                        imageUrl: shop['image'].toString(),
+                                        cacheWidth: 240,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_) => _fallbackAvatar(),
+                                      )
                                     : _fallbackAvatar(),
                               ),
                             ),

@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart';
+import '../../widgets/ngam_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -1596,10 +1597,11 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                     height: 48,
                     color: isDark ? Colors.white10 : Colors.black12,
                     child: (logoUrl != null && logoUrl.isNotEmpty)
-                        ? Image.network(
-                            logoUrl,
+                        ? NgamNetworkImage(
+                            imageUrl: logoUrl,
+                            cacheWidth: 200,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)), cacheWidth: 600, gaplessPlayback: true
+                            errorBuilder: (_) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)),
                           )
                         : const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)),
                   ),
@@ -3231,17 +3233,20 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
               ClipRRect(
                   borderRadius: BorderRadius.circular(16),
                   child: shop['image'] != null && shop['image'].toString().isNotEmpty
-                      ? Image.network(
-                          shop['image'],
-                          width: 70, height: 70, fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
+                      ? NgamNetworkImage(
+                          imageUrl: shop['image'].toString(),
+                          width: 70,
+                          height: 70,
+                          cacheWidth: 240,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_) => Container(
                             width: 70, height: 70,
                             decoration: BoxDecoration(
                               color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.blue.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Center(child: HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: isDark ? Colors.white54 : Colors.blue, size: 28, strokeWidth: 2.0)),
-                          ), cacheWidth: 600, gaplessPlayback: true
+                          ),
                         )
                       : Container(
                           width: 70, height: 70,
@@ -3496,10 +3501,11 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                   fit: StackFit.expand,
                   children: [
                     if (hasCover)
-                      Image.network(
-                        coverUrl,
+                      NgamNetworkImage(
+                        imageUrl: coverUrl,
+                        cacheWidth: 900,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _buildCoverFallback(isDark), cacheWidth: 600, gaplessPlayback: true
+                        errorBuilder: (_) => _buildCoverFallback(isDark),
                       )
                     else
                       _buildCoverFallback(isDark),
@@ -3543,10 +3549,11 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                 ),
                 child: ClipOval(
                   child: hasLogo
-                      ? Image.network(
-                          logoUrl,
+                      ? NgamNetworkImage(
+                          imageUrl: logoUrl,
+                          cacheWidth: 240,
                           fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => _buildShopAlphabetCircle(initial, logoSize), cacheWidth: 600, gaplessPlayback: true
+                          errorBuilder: (_) => _buildShopAlphabetCircle(initial, logoSize),
                         )
                       : _buildShopAlphabetCircle(initial, logoSize),
                 ),
@@ -3577,13 +3584,14 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
               child: InteractiveViewer(
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(16),
-                  child: Image.network(
-                    imageUrl,
+                  child: NgamNetworkImage(
+                    imageUrl: imageUrl,
+                    cacheWidth: 1080,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Padding(
+                    errorBuilder: (_) => const Padding(
                       padding: EdgeInsets.all(32),
                       child: HugeIcon(icon: HugeIcons.strokeRoundedImageNotFound01, color: Colors.white54, size: 54),
-                    ), cacheWidth: 600, gaplessPlayback: true
+                    ),
                   ),
                 ),
               ),

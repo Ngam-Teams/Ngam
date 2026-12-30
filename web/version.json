@@ -1,6 +1,6 @@
 {
-  "version": "1.0.431",
-  "build_number": 404,
-  "released_at": "2026-12-30T01:49:10Z",
-  "changelog": "Penapisan bunyi palsu nyahkod imej Web WASM (Codec disposed during getNextFrame) dalam log ralat klien serta migrasi keselamatan SQL menyekat akses anon pada fungsi trigger dalaman."
+  "version": "1.0.432",
+  "build_number": 405,
+  "released_at": "2026-12-30T02:18:29Z",
+  "changelog": "Naik taraf penuh baki 30 imej rangkaian (14 skrin) kepada NgamNetworkImage untuk ketahanan WebGL/PWA anti-blank serta migrasi prestasi Supabase (54 polisi RLS InitPlan, 48 indeks FK meliputi, buang indeks duplikat reviews)."
 }

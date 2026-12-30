@@ -6,6 +6,7 @@ import 'package:hugeicons/hugeicons.dart';
 
 import '../../services/voucher_service.dart';
 import '../../utils/glass_toast.dart';
+import '../../widgets/ngam_network_image.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/promo_claim_sheet.dart';
 import '../explore/business_store_view.dart';
@@ -348,10 +349,11 @@ class _PromoClaimScreenState extends State<PromoClaimScreen> {
                                           clipBehavior: Clip.antiAlias,
                                           child: (shopLogo != null &&
                                                   shopLogo.trim().startsWith('http'))
-                                              ? Image.network(
-                                                  shopLogo,
+                                              ? NgamNetworkImage(
+                                                  imageUrl: shopLogo,
+                                                  cacheWidth: 240,
                                                   fit: BoxFit.cover,
-                                                  errorBuilder: (_, __, ___) =>
+                                                  errorBuilder: (_) =>
                                                       Center(
                                                     child: Text(
                                                       shopName.isNotEmpty
@@ -363,7 +365,7 @@ class _PromoClaimScreenState extends State<PromoClaimScreen> {
                                                         fontSize: 26,
                                                       ),
                                                     ),
-                                                  ), cacheWidth: 600, gaplessPlayback: true
+                                                  ),
                                                 )
                                               : Center(
                                                   child: Text(

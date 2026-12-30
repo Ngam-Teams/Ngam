@@ -1,4 +1,5 @@
 import '../../widgets/glass_nav_button.dart';
+import '../../widgets/ngam_network_image.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -760,7 +761,12 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
     const fallback = Center(child: HugeIcon(icon: HugeIcons.strokeRoundedQrCode, color: Colors.black87, size: 60));
     if (qrSource == null || qrSource.isEmpty) return fallback;
     if (qrSource.startsWith('http://') || qrSource.startsWith('https://')) {
-      return Image.network(qrSource, fit: BoxFit.cover, errorBuilder: (_, __, ___) => fallback, cacheWidth: 600, gaplessPlayback: true);
+      return NgamNetworkImage(
+        imageUrl: qrSource,
+        cacheWidth: 600,
+        fit: BoxFit.cover,
+        errorBuilder: (_) => fallback,
+      );
     }
     try {
       final raw = qrSource.startsWith('data:image')

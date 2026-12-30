@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'order_status_tracker_screen.dart';
+import '../../widgets/ngam_network_image.dart';
 import 'qr_scanner_screen.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:ngam/widgets/glass_box.dart';
@@ -2325,13 +2326,15 @@ class _StoreCartViewState extends State<StoreCartView> {
                                         width: 64,
                                         height: 64,
                                         child: item.product.imageUrl.isNotEmpty
-                                            ? Image.network(
-                                                item.product.imageUrl,
+                                            ? NgamNetworkImage(
+                                                imageUrl: item.product.imageUrl,
+                                                cacheWidth: 240,
                                                 fit: BoxFit.cover,
-                                                errorBuilder: (_, __, ___) => Container(
+                                                preserveTransparentCutout: true,
+                                                errorBuilder: (_) => Container(
                                                   color: Colors.blue.withValues(alpha: 0.1),
                                                   child: const HugeIcon(icon: HugeIcons.strokeRoundedShoppingCart02, color: Colors.blue),
-                                                ), cacheWidth: 600, gaplessPlayback: true
+                                                ),
                                               )
                                             : Container(
                                                 color: Colors.blue.withValues(alpha: 0.1),
@@ -3617,13 +3620,14 @@ class _StoreCartViewState extends State<StoreCartView> {
                           border: Border.all(color: Colors.black.withValues(alpha: 0.08)),
                         ),
                         child: rate.courierLogo.isNotEmpty
-                            ? Image.network(
-                                rate.courierLogo,
+                            ? NgamNetworkImage(
+                                imageUrl: rate.courierLogo,
+                                cacheWidth: 200,
                                 fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const HugeIcon(icon: HugeIcons.strokeRoundedDeliveryTruck01,
+                                errorBuilder: (_) => const HugeIcon(icon: HugeIcons.strokeRoundedDeliveryTruck01,
                                   size: 18,
                                   color: epPink,
-                                ), cacheWidth: 600, gaplessPlayback: true
+                                ),
                               )
                             : const HugeIcon(icon: HugeIcons.strokeRoundedDeliveryTruck01,
                                 size: 18,
