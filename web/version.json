@@ -1,6 +1,6 @@
 {
-  "version": "1.0.430",
-  "build_number": 403,
-  "released_at": "2026-12-29T16:04:51Z",
-  "changelog": "Bar atas Stay Hub dinaik taraf kepada susun atur terapung (floating Stack) dengan glassmorphism rasmi Ngam (GlassNavButton + GlassNavPill + blur 12) supaya kandungan mengalir di bawah bar ketika tatal, berserta jarak jurang lebih selesa antara butang."
+  "version": "1.0.431",
+  "build_number": 404,
+  "released_at": "2026-12-30T01:49:10Z",
+  "changelog": "Penapisan bunyi palsu nyahkod imej Web WASM (Codec disposed during getNextFrame) dalam log ralat klien serta migrasi keselamatan SQL menyekat akses anon pada fungsi trigger dalaman."
 }
