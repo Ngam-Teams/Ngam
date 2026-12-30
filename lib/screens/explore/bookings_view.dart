@@ -55,6 +55,7 @@ class BookingsView extends StatefulWidget {
   final String shopImage;
   final String? initialServiceId;
   final String? initialServiceName;
+  final String? initialStaffId;
   final String? initialCourtId;
   final String? initialRoomId;
   final DateTime? initialCheckIn;
@@ -72,6 +73,7 @@ class BookingsView extends StatefulWidget {
     this.shopImage = "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=400",
     this.initialServiceId,
     this.initialServiceName,
+    this.initialStaffId,
     this.initialCourtId,
     this.initialRoomId,
     this.initialCheckIn,
@@ -100,6 +102,38 @@ class _BookingsViewState extends State<BookingsView> {
   final Set<int> _selectedServices = {0};
   final Set<int> _selectedAddons = {};
   bool _hasAllergies = false;
+
+  // Dynamic schedule, holidays, blocked slots, buffers & policy settings
+  Map<String, dynamic> _weeklySchedule = {};
+  Set<String> _specialHolidays = {};
+  List<Map<String, dynamic>> _blockedSlots = [];
+  int _slotIntervalMins = 60;
+  int _bufferMinutes = 0;
+  int _cancellationCutoffHours = 24;
+  int _openHour = 9;
+  int _openMinute = 0;
+  int _closeHour = 22;
+  int _closeMinute = 0;
+
+  // Sports courts matrix, equipment rentals & 30m/1.5h duration
+  int _facilityDurationMins = 60;
+  bool _showCourtMatrixView = false;
+  final Map<String, Map<String, dynamic>> _rawCourtsMap = {};
+  final Map<String, int> _selectedEquipmentQuantities = {};
+
+  // Service variants, modifiers & deposit payment plan
+  final Map<String, Map<String, dynamic>> _rawServiceProducts = {};
+  final Map<int, String> _selectedServiceVariants = {};
+  final Map<int, Set<String>> _selectedServiceModifiers = {};
+  bool _payDepositOnly = false;
+
+  // Niche intake state (Automotive, Muslimah Salon, Spa)
+  String _automotiveVehicleType = 'Sedan';
+  String _muslimahHairLength = 'Medium';
+  bool _muslimahPrivateRoom = true;
+  String _spaTherapistGender = 'Any';
+  String _spaPressure = 'Medium';
+  final Set<String> _spaFocusAreas = {};
 
   int _selectedPaymentIndex = 0;
   Map<String, dynamic>? _selectedVoucher;
@@ -210,8 +244,8 @@ class _BookingsViewState extends State<BookingsView> {
     }
     if (_selectedTimeIndex < 0 || _selectedTimeIndex >= _times.length) return '';
     final start = _times[_selectedTimeIndex];
-    if (!_isFacilityBooking) return start;
-    final durMins = _totalTime >= 60 ? _totalTime : _facilityDurationHours * 60;
+    final durMins = _effectiveSlotDurationMins;
+    if (durMins <= 0) return start;
     return '$start – ${_formatEndTime(start, durMins)}';
   }
 
@@ -220,8 +254,9 @@ class _BookingsViewState extends State<BookingsView> {
       return false;
     }
     if (index == _selectedTimeIndex) return false;
-    final durMins = _totalTime >= 60 ? _totalTime : _facilityDurationHours * 60;
-    if (durMins <= 60) return false;
+    final durMins = _facilityDurationMins;
+    final stepMins = _activeCourtSlotIntervalMins;
+    if (durMins <= stepMins) return false;
     final startMins = _parseTimeToMinutes(_times[_selectedTimeIndex]);
     final slotMins = _parseTimeToMinutes(_times[index]);
     if (startMins == null || slotMins == null) return false;
@@ -232,8 +267,9 @@ class _BookingsViewState extends State<BookingsView> {
   bool _isNightSlot(String time) {
     final mins = _parseTimeToMinutes(time);
     if (mins == null) return false;
+    final int nightStart = int.tryParse(_selectedCourtMap?['night_start_hour'] ?? '') ?? 19;
     final h = mins ~/ 60;
-    return h >= 19 || h < 5;
+    return h >= nightStart || h < 5;
   }
 
   bool _dbCourtsLoaded = false;
@@ -241,11 +277,6 @@ class _BookingsViewState extends State<BookingsView> {
   String _openTimeLabel = '09:00';
   String _closeTimeLabel = '22:00';
 
-  /// Context-aware booking order for Sports / Facility venues:
-  /// - Entered from QR Banner / Discover / General "Book" button (no initialCourtId):
-  ///   Date -> Match Duration -> Available Time -> Choose Available Court (Time-First).
-  /// - Entered from a specific Court card on Ngam Home / Storefront (initialCourtId set):
-  ///   Pre-selected Court on top -> Date -> Match Duration -> Available Time (Court-First).
   bool get _isTimeFirstFacilityMode =>
       _isFacilityBooking &&
       (widget.initialCourtId == null || widget.initialCourtId!.trim().isEmpty);
@@ -277,7 +308,7 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   /// Calculates total stay price across `_nightsCount` starting at `_selectedCalendarDate`,
-  /// using weekend rate for Friday/Saturday/Sunday nights when configured.
+  /// using weekend rate for Friday/Saturday nights when configured.
   double _calculateRoomTotalForIndex(int roomIdx) {
     if (roomIdx < 0 || roomIdx >= _staffs.length) return 0.0;
     final r = _staffs[roomIdx];
@@ -306,38 +337,41 @@ class _BookingsViewState extends State<BookingsView> {
     return double.parse((perRoom * _stayRoomsCount.clamp(1, 20)).toStringAsFixed(2));
   }
 
-  /// Calculates exact court rental total for a specific court index across
-  /// _facilityDurationHours, applying Day Rate vs Night LED Rate hour-by-hour.
+  /// Calculates exact court rental total in 30-min blocks across _facilityDurationMins
+  /// (supports 1h, 1.5h, 2h, 3h), applying Weekend rate & per-court Night LED rate.
   double _calculateCourtTotalForIndex(int courtIdx) {
     if (courtIdx < 0 || courtIdx >= _staffs.length) return 0.0;
     final c = _staffs[courtIdx];
     final double dayRate = double.tryParse(c['hourly_rate'] ?? '') ?? 0.0;
     final double nightRate = double.tryParse(c['night_rate'] ?? '') ?? 0.0;
+    final double weekendRate = double.tryParse(c['weekend_rate'] ?? '') ?? 0.0;
     final int nightStart = int.tryParse(c['night_start_hour'] ?? '') ?? 19;
     if (dayRate <= 0) return 0.0;
 
-    final int hours = _facilityDurationHours.clamp(1, 8);
+    final bool isWeekend = _selectedCalendarDate.weekday == DateTime.saturday ||
+        _selectedCalendarDate.weekday == DateTime.sunday;
+    final double effDayRate = (isWeekend && weekendRate > 0) ? weekendRate : dayRate;
+    final int blocks = (_facilityDurationMins / 30).round().clamp(1, 16);
+
     if (nightRate <= 0 || _selectedTimeIndex < 0 || _selectedTimeIndex >= _times.length) {
-      return double.parse((dayRate * hours).toStringAsFixed(2));
+      return double.parse((effDayRate * (blocks / 2.0)).toStringAsFixed(2));
     }
 
     final startMins = _parseTimeToMinutes(_times[_selectedTimeIndex]);
     if (startMins == null) {
-      return double.parse((dayRate * hours).toStringAsFixed(2));
+      return double.parse((effDayRate * (blocks / 2.0)).toStringAsFixed(2));
     }
 
     double sum = 0.0;
-    final int startHour = startMins ~/ 60;
-    for (int offset = 0; offset < hours; offset++) {
-      final int hr = (startHour + offset) % 24;
+    for (int i = 0; i < blocks; i++) {
+      final int hr = ((startMins + i * 30) ~/ 60) % 24;
       final bool isNight = hr >= nightStart || hr < 5;
-      sum += isNight ? nightRate : dayRate;
+      sum += (isNight ? nightRate : effDayRate) * 0.5;
     }
     return double.parse(sum.toStringAsFixed(2));
   }
 
-  /// Calculates exact court rental total across _facilityDurationHours,
-  /// applying Day Rate vs Night LED Rate hour-by-hour based on night_start_hour.
+  /// Calculates exact court rental total across _facilityDurationMins.
   double _calculateSelectedCourtTotal() {
     if (!_isFacilityBooking || _staffs.isEmpty) return 0.0;
     return _calculateCourtTotalForIndex(_frontCardIndex.clamp(0, _staffs.length - 1));
@@ -349,7 +383,7 @@ class _BookingsViewState extends State<BookingsView> {
   Map<String, dynamic>? _stayPoliciesRaw;
   Map<String, dynamic>? _petPoliciesRaw;
   final List<Map<String, String>> _dates = [];
-  final List<String> _times = ["8:00", "9:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00", "19:00", "20:00"];
+  final List<String> _times = ["08:00", "09:00", "10:00", "11:00", "12:00", "14:00", "15:00", "16:00", "17:00", "19:00", "20:00"];
   List<Map<String, String>> _servicesList = [];
   List<Map<String, String>> _addonsList = [];
 
@@ -404,6 +438,11 @@ class _BookingsViewState extends State<BookingsView> {
     }
     if (cGroup == 'health') {
       return BookingType.health;
+    }
+    if (bType == 'fitness_gym' ||
+        bType == 'yoga_pilates' ||
+        bType == 'swimming_academy') {
+      return BookingType.service;
     }
     if (cGroup == 'sports') {
       return BookingType.facility;
@@ -550,34 +589,25 @@ class _BookingsViewState extends State<BookingsView> {
       return BookingType.barber;
     }
 
-    // 4. FACILITY / COURT / SUKAN
-    if (cat.contains('sport') ||
-        cat.contains('sukan') ||
-        cat.contains('court') ||
+    // 4. FACILITY / COURT / SUKAN (exclude gym/yoga/swimming which use class/service booking)
+    if (cat.contains('court') ||
         cat.contains('gelanggang') ||
         cat.contains('futsal') ||
         cat.contains('badminton') ||
         cat.contains('pickleball') ||
+        cat.contains('padel') ||
         cat.contains('tennis') ||
         cat.contains('squash') ||
         cat.contains('padang') ||
-        cat.contains('kemudahan') ||
         cat.contains('arena') ||
-        cat.contains('gym') ||
-        cat.contains('fitness') ||
-        cat.contains('swimming') ||
-        cat.contains('renang') ||
-        name.contains('sport') ||
-        name.contains('sukan') ||
         name.contains('futsal') ||
         name.contains('badminton') ||
         name.contains('pickleball') ||
+        name.contains('padel') ||
         name.contains('tennis') ||
         name.contains('court') ||
         name.contains('gelanggang') ||
         name.contains('arena') ||
-        name.contains('gym') ||
-        name.contains('fitness') ||
         name.contains('padang')) {
       return BookingType.facility;
     }
@@ -710,48 +740,22 @@ class _BookingsViewState extends State<BookingsView> {
   void _initCategoryTemplate() {
     _bookingType = _detectBookingType();
 
+    List<Map<String, String>> defaultAnyStaff() => [
+          {
+            "id": "any",
+            "name": 'booking.any_available_staff'.tr(),
+            "specialty": 'booking.fastest_available_slot'.tr(),
+            "rating": "",
+            "image": "",
+            "is_on_leave": "false",
+          },
+        ];
+
     switch (_bookingType) {
       case BookingType.dining:
-        _staffs = [
-          {
-            "name": "Meja Santai Tingkap (2-4 Pax)",
-            "specialty": "Pemandangan Luar & Pencahayaan Cantik",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=400",
-          },
-          {
-            "name": "Meja Booth Sofa (4-6 Pax)",
-            "specialty": "Ruang Privasi & Selesa Berkumpul",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1555396273-367ea4eb4db5?q=80&w=400",
-          },
-          {
-            "name": "Meja Jamuan Keluarga (6-10 Pax)",
-            "specialty": "Ruang Luas Tengah Restoran",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1550966871-3ed3cdb5ed0c?q=80&w=400",
-          },
-          {
-            "name": "Bilik VIP Eksklusif (10-15 Pax)",
-            "specialty": "Bilik Tertutup Berhawa Dingin & TV",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1544025162-d76694265947?q=80&w=400",
-          },
-        ];
-        _servicesList = [
-          {"name": "Tempahan Meja Santai (Walk-in Hold)", "price": "RM0", "time": "90m"},
-          {"name": "Pakej Makan Malam Kombo Keluarga", "price": "RM120", "time": "90m"},
-          {"name": "Pakej Sambutan Hari Jadi / Ulang Tahun", "price": "RM85", "time": "120m"},
-          {"name": "Set Minum Petang Hi-Tea & Pastri", "price": "RM45", "time": "60m"},
-          {"name": "Pakej Chef Tasting / Omakase Khas", "price": "RM180", "time": "120m"},
-        ];
-        _addonsList = [
-          {"name": "Kerusi Bayi (Baby Chair)", "price": "+RM0", "time": "+0m"},
-          {"name": "Hiasan Meja Hari Jadi & Belon Eksklusif", "price": "+RM35", "time": "+0m"},
-          {"name": "Kek Coklat Fudge Mini & Lilin Sambutan", "price": "+RM25", "time": "+0m"},
-          {"name": "Pilihan Meja Berhawa Dingin Sejuk", "price": "+RM0", "time": "+0m"},
-          {"name": "Jug Jus Buah Segar (Untuk 4 Pax)", "price": "+RM18", "time": "+0m"},
-        ];
+        _staffs = defaultAnyStaff();
+        _servicesList = [];
+        _addonsList = [];
         break;
 
       case BookingType.hospitality:
@@ -763,152 +767,6 @@ class _BookingsViewState extends State<BookingsView> {
         _addonsList = [];
         break;
 
-      case BookingType.petService:
-        _staffs = [
-          {
-            "name": "Mana-mana Groomer / Pakar Haiwan",
-            "specialty": "Slot Paling Pantas & Pengendalian Lembut",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?q=80&w=400",
-          },
-        ];
-        _servicesList = [
-          {"name": "Basic Grooming (Mandi, Kering, Kuku & Telinga)", "price": "RM55", "time": "60m"},
-          {"name": "Medicated Bath (Rawatan Kutu / Fungus)", "price": "RM75", "time": "75m"},
-          {"name": "Full Grooming + Lion Cut / Styling", "price": "RM95", "time": "90m"},
-        ];
-        _addonsList = [
-          {"name": "De-shedding / Buang Bulu Mati", "price": "+RM20", "time": "+20m"},
-          {"name": "Syampu Anti-Kutu Premium", "price": "+RM15", "time": "+10m"},
-          {"name": "Potong Kuku & Cuci Telinga Tambahan", "price": "+RM12", "time": "+15m"},
-        ];
-        break;
-
-      case BookingType.barber:
-        _staffs = [
-          {
-            "name": "Mana-mana Barber Bertugas (Paling Pantas)",
-            "specialty": "Giliran Pertama Tanpa Tunggu Lama",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?q=80&w=400",
-          },
-          {
-            "name": "Adi Mawi (Master Barber)",
-            "specialty": "Fade King & Pakar Pompadour Klasik",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400",
-          },
-          {
-            "name": "Haris Iqram (Senior Barber & Beard Master)",
-            "specialty": "Pakar Guntingan Moden, Taper & Shave",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=400",
-          },
-          {
-            "name": "Zul 'The Barber' (Founder & Stylist)",
-            "specialty": "Konsultasi Bentuk Wajah & Gaya Premium",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?q=80&w=400",
-          },
-        ];
-        _servicesList = [
-          {"name": "Signature Fade & Scissor Haircut", "price": "RM35", "time": "30m"},
-          {"name": "Guntingan Rambut Asas & Trim Kemas", "price": "RM25", "time": "20m"},
-          {"name": "Gunting Rambut Kanak-kanak / Pelajar", "price": "RM20", "time": "20m"},
-          {"name": "Full Royal Shave & Hot Towel", "price": "RM30", "time": "25m"},
-          {"name": "Pakej Gentleman (Haircut + Shave + Wash + Massage)", "price": "RM65", "time": "50m"},
-          {"name": "Rawatan Kelemumur & Kulit Kepala (Scalp Treatment)", "price": "RM45", "time": "35m"},
-          {"name": "Pewarna Rambut / Bleach & Tone", "price": "RM80", "time": "60m"},
-        ];
-        _addonsList = [
-          {"name": "Rawatan Tuala Panas & Minyak Herba", "price": "+RM15", "time": "+10m"},
-          {"name": "Cuci Rambut Menthol Dingin & Blow Dry", "price": "+RM10", "time": "+10m"},
-          {"name": "Urutan Leher & Bahu Santai (Massage)", "price": "+RM12", "time": "+10m"},
-          {"name": "Trim & Bentuk Janggut / Misai Rapi", "price": "+RM10", "time": "+10m"},
-          {"name": "Sapuan Pomade / Hair Wax Premium", "price": "+RM5", "time": "+0m"},
-        ];
-        break;
-
-      case BookingType.automotive:
-        _staffs = [
-          {
-            "name": "Stesen Servis Pantas",
-            "specialty": "Tukar Minyak, Filter & Diagnostic Komputer",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1520340356584-f9917d1eea6f?q=80&w=400",
-          },
-          {
-            "name": "Bay Cuci Kereta Snow Wash & Detailing",
-            "specialty": "Salun Kilat, Nano Coating & Interior Vacuum",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1601362840469-51e4d8d58785?q=80&w=400",
-          },
-          {
-            "name": "Pusat Diagnostik & Tayar 3D Laser",
-            "specialty": "Pakar Mekanikal Bertauliah & Balancing",
-            "rating": "4.8",
-            "image": "https://images.unsplash.com/photo-1486006920555-c77dce18193b?q=80&w=400",
-          },
-        ];
-        _servicesList = [
-          {"name": "Cuci Salji Snow Wash & Vacuum Dalaman", "price": "RM20", "time": "30m"},
-          {"name": "Servis Minyak Hitam Semi-Sintetik & Filter", "price": "RM110", "time": "45m"},
-          {"name": "Servis Minyak Hitam Fully Synthetic (10k km)", "price": "RM180", "time": "50m"},
-          {"name": "Wax & Polish Kilat Body 3-Lapisan", "price": "RM75", "time": "60m"},
-          {"name": "Alignment 3D Komputer & Balancing 4 Roda", "price": "RM45", "time": "35m"},
-          {"name": "Pemeriksaan Keselamatan 25 Titik", "price": "RM0", "time": "20m"},
-        ];
-        _addonsList = [
-          {"name": "Cuci Ruang Enjin Menggunakan Stim", "price": "+RM25", "time": "+20m"},
-          {"name": "Sanitasi Asap Fogging Anti-Bakteria Kabin", "price": "+RM20", "time": "+15m"},
-          {"name": "Tukar Bilah Wiper Silikon Baharu Depan", "price": "+RM35", "time": "+10m"},
-          {"name": "Top-up Radiator Coolant & Minyak Brek", "price": "+RM15", "time": "+5m"},
-          {"name": "Coating Cermin Anti-Hujan Rain-Repellent", "price": "+RM25", "time": "+10m"},
-        ];
-        break;
-
-      case BookingType.health:
-        _staffs = [
-          {
-            "name": "Doktor Perubatan Am Bertugas Seterusnya",
-            "specialty": "Giliran Pantas & Rawatan Segera",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?q=80&w=400",
-          },
-          {
-            "name": "Dr. Amirul Hakim",
-            "specialty": "Pakar Kesihatan Keluarga & Kronik",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=400",
-          },
-          {
-            "name": "Dr. Farah Nadhirah",
-            "specialty": "Pakar Kesihatan Kanak-kanak & Wanita",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1594824813590-78531e217277?q=80&w=400",
-          },
-          {
-            "name": "Dr. Dental (Pakar Pergigian)",
-            "specialty": "Pembersihan Karang Gigi, Tampalan & Pemutihan",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1629909613654-28e377c37b09?q=80&w=400",
-          },
-        ];
-        _servicesList = [
-          {"name": "Konsultasi Am Doktor & Pemeriksaan Kesihatan", "price": "RM40", "time": "20m"},
-          {"name": "Pakej Cuci Karang Gigi (Scaling & Polishing)", "price": "RM85", "time": "35m"},
-          {"name": "Pemeriksaan Kesihatan Komprehensif Eksekutif", "price": "RM120", "time": "45m"},
-          {"name": "Rawatan Ringan, Jahitan & Dressing Luka", "price": "RM45", "time": "25m"},
-          {"name": "Suntikan Vaksin / Vitamin Booster", "price": "RM50", "time": "15m"},
-        ];
-        _addonsList = [
-          {"name": "Ujian Pantas Glukosa (Gula) & Kolesterol", "price": "+RM20", "time": "+10m"},
-          {"name": "Ujian Tekanan Darah & ECG Jantung", "price": "+RM35", "time": "+15m"},
-          {"name": "Ujian Air Kencing Urine Test Analisis", "price": "+RM15", "time": "+10m"},
-          {"name": "Ubat-ubatan Tambahan Asas (Demam/Batuk)", "price": "+RM20", "time": "+0m"},
-        ];
-        break;
-
       case BookingType.facility:
         if (_times.length <= 11 && !_times.contains('22:00')) {
           _times.addAll(['21:00', '22:00', '23:00']);
@@ -917,131 +775,23 @@ class _BookingsViewState extends State<BookingsView> {
           _paxCount = 10;
         }
         // 100% database-driven: courts come from business_settings.operating_hours['courts'],
-        // and optional services/gear come from business_products. No hardcoded dummy data.
+        // and equipment add-ons come from court['equipment_addons'].
         _staffs = [];
         _servicesList = [];
         _addonsList = [];
         break;
 
+      case BookingType.petService:
+      case BookingType.barber:
+      case BookingType.automotive:
+      case BookingType.health:
       case BookingType.beauty:
-        _staffs = [
-          {
-            "name": "Mana-mana Terapis Wanita Bertugas",
-            "specialty": "Giliran Pantas & Layanan Lembut",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=400",
-          },
-          {
-            "name": "Puan Farhana (Senior Aesthetician)",
-            "specialty": "Pakar Kulit Wajah, Facial Glowing & Anti-Aging",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?q=80&w=400",
-          },
-          {
-            "name": "Kak Lily (Pakar Urutan & Spa)",
-            "specialty": "Urutan Tradisional, Herba & Refleksologi",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1580489944761-15a19d654956?q=80&w=400",
-          },
-          {
-            "name": "Sarah (Nail & Lash Specialist)",
-            "specialty": "Manicure Gel, Nail Art & Lash Lift Lentik",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1560066984-138dadb4c035?q=80&w=400",
-          },
-        ];
-        _servicesList = [
-          {"name": "Rawatan Glowing Facial & Hydrating Spa", "price": "RM85", "time": "75m"},
-          {"name": "Urutan Aromaterapi Seluruh Badan & Refleksologi", "price": "RM75", "time": "60m"},
-          {"name": "Pakej Spa Herba Tradisional & Mandian Bunga", "price": "RM120", "time": "90m"},
-          {"name": "Manicure & Pedicure Gel Spa Bersih", "price": "RM55", "time": "50m"},
-          {"name": "Rawatan Rambut Spa Muslimah & Masker Keratin", "price": "RM70", "time": "60m"},
-          {"name": "Lash Lift & Tinting Bulu Mata Lentik", "price": "RM50", "time": "45m"},
-        ];
-        _addonsList = [
-          {"name": "Lulur Badan & Body Scrub Herba Wangi", "price": "+RM25", "time": "+15m"},
-          {"name": "Minyak Aromaterapi Essential Khas", "price": "+RM15", "time": "+0m"},
-          {"name": "Masker Kolagen Emas Anti-Kedut Wajah", "price": "+RM20", "time": "+0m"},
-          {"name": "Urutan Batu Panas (Hot Stone Therapy)", "price": "+RM30", "time": "+15m"},
-          {"name": "Serum Rambut Argan Oil & Vitamin Booster", "price": "+RM15", "time": "+0m"},
-        ];
-        break;
-
       case BookingType.retail:
-        _staffs = [
-          {
-            "name": "Personal Shopper & Perunding Gaya",
-            "specialty": "Bimbingan Produk, Padanan & Saiz",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1441986300917-64674bd600d8?q=80&w=400",
-          },
-          {
-            "name": "Bilik Fitting & Percubaan Eksklusif VIP",
-            "specialty": "Ruang Percubaan Pakaian VIP Selesa",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1472851294608-062f824d29cc?q=80&w=400",
-          },
-          {
-            "name": "Slot Ambil Barang Ekspres (Click & Collect)",
-            "specialty": "Pengambilan Pantas Tanpa Perlu Beratur",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1526178613552-2b45c6c302f0?q=80&w=400",
-          },
-        ];
-        _servicesList = [
-          {"name": "Janji Temu Lawatan Butik & Akses Koleksi", "price": "RM0", "time": "30m"},
-          {"name": "Sesi Konsultasi Fesyen & Ukuran Khas", "price": "RM30", "time": "45m"},
-          {"name": "Sesi Fitting Baju Pengantin / Busana Majlis VIP", "price": "RM60", "time": "60m"},
-        ];
-        _addonsList = [
-          {"name": "Khidmat Ukur & Jahit Alteration Segera", "price": "+RM20", "time": "+15m"},
-          {"name": "Balutan Hadiah Eksklusif & Kad Ucapan Khas", "price": "+RM15", "time": "+0m"},
-          {"name": "Penghantaran Terus ke Kenderaan (Curbside)", "price": "+RM0", "time": "+0m"},
-        ];
-        break;
-
       case BookingType.service:
-        _staffs = [
-          {
-            "name": "Juruteknik Bertauliah Seterusnya (Segera)",
-            "specialty": "Pakar Khidmat Am & Giliran Paling Cepat",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1581092921461-eab62e97a780?q=80&w=400",
-          },
-          {
-            "name": "Pak Din (Pakar Servis Aircond & Elektrik)",
-            "specialty": "Berpengalaman 12 Tahun, Kemas & Pantas",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1621905251189-08b45d6a269e?q=80&w=400",
-          },
-          {
-            "name": "Crew Bersih Pro (Pakar Pembersihan Rumah)",
-            "specialty": "Deep Cleaning & Sanitasi Menyeluruh",
-            "rating": "4.9",
-            "image": "https://images.unsplash.com/photo-1581578731548-c64695cc6952?q=80&w=400",
-          },
-          {
-            "name": "Studio Foto & Potret Kreatif",
-            "specialty": "Sesi Penggambaran Profil & Studio",
-            "rating": "5.0",
-            "image": "https://images.unsplash.com/photo-1520854221256-17451cc331bf?q=80&w=400",
-          },
-        ];
-        _servicesList = [
-          {"name": "Servis Cuci Aircond Kimia Asas (1 Unit / 1.0-1.5HP)", "price": "RM75", "time": "45m"},
-          {"name": "Servis Aircond Overhaul Kimia Lengkap (1 Unit)", "price": "RM130", "time": "75m"},
-          {"name": "Pemeriksaan & Pembaikan Pendawaian Elektrik", "price": "RM60", "time": "45m"},
-          {"name": "Deep Cleaning Rumah / Apartment (Asas 2 Jam)", "price": "RM110", "time": "120m"},
-          {"name": "Pemeriksaan & Servis Paip Tersumbat / Bocor", "price": "RM70", "time": "45m"},
-          {"name": "Sesi Fotografi Studio / Potret Profil (1 Jam)", "price": "RM150", "time": "60m"},
-        ];
-        _addonsList = [
-          {"name": "Tambah Gas Aircond R32 / R410A Penuh", "price": "+RM35", "time": "+15m"},
-          {"name": "Pembersihan Outdoor Unit Condenser Ekstra", "price": "+RM25", "time": "+15m"},
-          {"name": "Sanitasi Kabus Anti-Bakteria & Virus", "price": "+RM30", "time": "+15m"},
-          {"name": "Tukar Soket / Suis Lampu Tambahan", "price": "+RM20", "time": "+10m"},
-          {"name": "Pembersihan Karpet / Kusyen Ekstra", "price": "+RM25", "time": "+15m"},
-        ];
+        // Real staff come from RPC get_public_bookable_staff; real services from business_products.
+        _staffs = defaultAnyStaff();
+        _servicesList = [];
+        _addonsList = [];
         break;
     }
   }
@@ -1158,7 +908,9 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   String? _validatePetIntake() {
-    if (_bookingType != BookingType.petHotel) return null;
+    if (_bookingType != BookingType.petHotel && _bookingType != BookingType.petService) {
+      return null;
+    }
     if (_petProfiles.isEmpty) {
       return 'pet_stay.err_name_required'.tr(args: ['1']);
     }
@@ -1186,10 +938,318 @@ class _BookingsViewState extends State<BookingsView> {
   StreamSubscription<List<Map<String, dynamic>>>? _timeStream;
   String? _holdingRecordId;
 
+  bool _isOverlapPgError(PostgrestException e) {
+    final msg = e.message.toLowerCase();
+    return e.code == '23505' ||
+        e.code == '23P01' ||
+        msg.contains('overlap') ||
+        msg.contains('already booked') ||
+        msg.contains('duplicate');
+  }
+
+  String _padTime(String raw) {
+    final parts = raw.trim().split(':');
+    if (parts.length < 2) return raw.trim();
+    final h = int.tryParse(parts[0].trim());
+    final m = int.tryParse(parts[1].trim());
+    if (h == null || m == null) return raw.trim();
+    return '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+  }
+
   double _parseMoney(String s) =>
       double.tryParse(RegExp(r'[0-9]+(\.[0-9]+)?').firstMatch(s)?.group(0) ?? '') ?? 0.0;
 
   String _fmtMoney(double v) => v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
+
+  String _formatDurationLabel(int mins) {
+    if (mins % 60 == 0) {
+      return 'booking.hours_unit'.tr(args: ['${mins ~/ 60}']);
+    }
+    final hrs = mins / 60.0;
+    return 'booking.hours_unit'.tr(args: [hrs.toStringAsFixed(1)]);
+  }
+
+  bool get _isMuslimahSalon {
+    if (_bookingType != BookingType.beauty) return false;
+    final combined =
+        '$_loadedBusinessType $_shopCategory ${widget.category} $_resolvedShopName'.toLowerCase();
+    return _loadedBusinessType == 'muslimah_salon' || combined.contains('muslimah');
+  }
+
+  bool get _isSpaOrMassage {
+    if (_bookingType != BookingType.beauty) return false;
+    final combined =
+        '$_loadedBusinessType $_shopCategory ${widget.category} $_resolvedShopName'.toLowerCase();
+    return _loadedBusinessType == 'spa_massage' ||
+        combined.contains('spa') ||
+        combined.contains('urut') ||
+        combined.contains('massage') ||
+        combined.contains('reflexology');
+  }
+
+  int get _activeCourtSlotIntervalMins {
+    final c = _selectedCourtMap;
+    final courtInt = int.tryParse(c?['slot_interval_minutes'] ?? '') ?? 0;
+    if (courtInt == 30 || courtInt == 60) return courtInt;
+    return _slotIntervalMins == 30 ? 30 : 60;
+  }
+
+  List<int> get _courtDurationOptionsMins =>
+      _activeCourtSlotIntervalMins == 30 ? const [60, 90, 120, 180] : const [60, 120, 180, 240];
+
+  int get _effectiveSlotDurationMins {
+    if (_isFacilityBooking) return _facilityDurationMins.clamp(30, 480);
+    if (_totalTime > 0) return _totalTime.clamp(15, 480);
+    return _slotIntervalMins.clamp(15, 120);
+  }
+
+  List<Map<String, dynamic>> get _activeCourtEquipmentList {
+    if (!_isFacilityBooking) return const [];
+    final selId = _selectedCourtMap?['id'] ?? '';
+    final rawCourt = selId.isNotEmpty ? _rawCourtsMap[selId] : null;
+    final rawEq = rawCourt?['equipment_addons'];
+    if (rawEq is List && rawEq.isNotEmpty) {
+      return rawEq.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    }
+    // Fallback: collect unique equipment across venue courts
+    final seen = <String>{};
+    final out = <Map<String, dynamic>>[];
+    for (final c in _rawCourtsMap.values) {
+      if (c['equipment_addons'] is List) {
+        for (final item in (c['equipment_addons'] as List)) {
+          if (item is! Map) continue;
+          final m = Map<String, dynamic>.from(item);
+          final name = (m['name'] ?? '').toString().trim();
+          if (name.isNotEmpty && seen.add(name.toLowerCase())) out.add(m);
+        }
+      }
+    }
+    return out;
+  }
+
+  List<Map<String, dynamic>> _selectedEquipmentLines() {
+    if (!_isFacilityBooking || _selectedEquipmentQuantities.isEmpty) return const [];
+    final equipByName = <String, Map<String, dynamic>>{};
+    for (final eq in _activeCourtEquipmentList) {
+      final n = (eq['name'] ?? '').toString().trim();
+      if (n.isNotEmpty) equipByName[n] = eq;
+    }
+    final double durHours = _facilityDurationMins / 60.0;
+    final lines = <Map<String, dynamic>>[];
+    _selectedEquipmentQuantities.forEach((name, qty) {
+      if (qty <= 0) return;
+      final eq = equipByName[name];
+      if (eq == null) return;
+      final double unitPrice = (eq['price'] as num?)?.toDouble() ?? 0.0;
+      final String billing = (eq['billing'] ?? 'per_booking').toString();
+      final double mult = billing == 'per_hour' ? durHours : 1.0;
+      final double sub = double.parse((unitPrice * qty * mult).toStringAsFixed(2));
+      lines.add({
+        'name': name,
+        'qty': qty,
+        'unit_price': unitPrice,
+        'billing': billing,
+        'subtotal': sub,
+      });
+    });
+    return lines;
+  }
+
+  double get _equipmentTotalRm {
+    double sum = 0.0;
+    for (final line in _selectedEquipmentLines()) {
+      sum += (line['subtotal'] as num?)?.toDouble() ?? 0.0;
+    }
+    return double.parse(sum.toStringAsFixed(2));
+  }
+
+  List<Map<String, dynamic>> _extractProductVariants(Map<String, dynamic> raw) {
+    final v = raw['variants'];
+    if (v is List) {
+      return v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).where((e) => (e['name'] ?? '').toString().trim().isNotEmpty).toList();
+    }
+    return const [];
+  }
+
+  List<Map<String, dynamic>> _extractProductModifiers(Map<String, dynamic> raw) {
+    final m = raw['modifiers'];
+    if (m is List) {
+      return m.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).where((e) => (e['name'] ?? '').toString().trim().isNotEmpty).toList();
+    }
+    return const [];
+  }
+
+  void _autoSelectDefaultVariantForService(int idx, List<Map<String, dynamic>> variants) {
+    if (variants.isEmpty) return;
+    if (_selectedServiceVariants[idx] != null) return;
+    if (_bookingType == BookingType.automotive && _automotiveVehicleType.isNotEmpty) {
+      final match = variants.where((v) =>
+          (v['name'] ?? '').toString().toLowerCase().contains(_automotiveVehicleType.toLowerCase()));
+      if (match.isNotEmpty) {
+        _selectedServiceVariants[idx] = match.first['name'].toString();
+        return;
+      }
+    }
+    _selectedServiceVariants[idx] = variants.first['name'].toString();
+  }
+
+  double _effectiveServiceUnitPrice(int idx) {
+    if (idx < 0 || idx >= _servicesList.length) return 0.0;
+    double price = _parseMoney(_servicesList[idx]['price'] ?? '');
+    final id = _servicesList[idx]['id'] ?? '';
+    final raw = _rawServiceProducts[id];
+    if (raw != null) {
+      final chosenVar = _selectedServiceVariants[idx];
+      if (chosenVar != null) {
+        for (final v in _extractProductVariants(raw)) {
+          if ((v['name'] ?? '').toString() == chosenVar) {
+            final vp = (v['price'] as num?)?.toDouble() ?? 0.0;
+            if (vp > 0) price = vp;
+            break;
+          }
+        }
+      }
+      final chosenMods = _selectedServiceModifiers[idx] ?? const <String>{};
+      if (chosenMods.isNotEmpty) {
+        for (final m in _extractProductModifiers(raw)) {
+          if (chosenMods.contains((m['name'] ?? '').toString())) {
+            price += (m['price'] as num?)?.toDouble() ?? 0.0;
+          }
+        }
+      }
+    }
+    return double.parse(price.toStringAsFixed(2));
+  }
+
+  int _effectiveServiceDurationMins(int idx) {
+    if (idx < 0 || idx >= _servicesList.length) return 0;
+    int dur = int.tryParse((_servicesList[idx]['time'] ?? '').replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+    final id = _servicesList[idx]['id'] ?? '';
+    final raw = _rawServiceProducts[id];
+    if (raw != null) {
+      final chosenMods = _selectedServiceModifiers[idx] ?? const <String>{};
+      if (chosenMods.isNotEmpty) {
+        for (final m in _extractProductModifiers(raw)) {
+          if (chosenMods.contains((m['name'] ?? '').toString())) {
+            dur += (m['duration_minutes'] as num?)?.toInt() ?? 0;
+          }
+        }
+      }
+    }
+    return dur;
+  }
+
+  List<Map<String, dynamic>> _buildSelectedServicesMetadata() {
+    final out = <Map<String, dynamic>>[];
+    for (final i in _selectedServices) {
+      if (i < 0 || i >= _servicesList.length) continue;
+      final s = _servicesList[i];
+      out.add({
+        'service_id': s['id'] ?? '',
+        'name': s['name'] ?? '',
+        if ((_selectedServiceVariants[i] ?? '').isNotEmpty)
+          'variant_name': _selectedServiceVariants[i],
+        if ((_selectedServiceModifiers[i] ?? const <String>{}).isNotEmpty)
+          'modifiers': _selectedServiceModifiers[i]!.toList(),
+        'price': _effectiveServiceUnitPrice(i),
+        'duration_mins': _effectiveServiceDurationMins(i),
+        'deposit_rm': double.tryParse(s['deposit_amount'] ?? '') ?? 0.0,
+      });
+    }
+    return out;
+  }
+
+  double get _requiredDepositAmount {
+    if (_isOvernightBooking) return 0.0;
+    double dep = 0.0;
+    for (final i in _selectedServices) {
+      if (i < 0 || i >= _servicesList.length) continue;
+      dep += double.tryParse(_servicesList[i]['deposit_amount'] ?? '') ?? 0.0;
+    }
+    return double.parse(dep.toStringAsFixed(2));
+  }
+
+  bool get _canPayDepositOnline =>
+      ChipPaymentService.onlinePaymentEnabled &&
+      _requiredDepositAmount > 0 &&
+      _requiredDepositAmount < _totalPrice;
+
+  bool get _isDepositModeActive {
+    if (!_canPayDepositOnline || !_payDepositOnly) return false;
+    final pType = _selectedPaymentIndex < _paymentMethods.length
+        ? (_paymentMethods[_selectedPaymentIndex]['type'] ?? '').toString()
+        : '';
+    return pType != 'cash';
+  }
+
+  double get _payableNowAmount =>
+      _isDepositModeActive ? _requiredDepositAmount : _totalPrice;
+
+  bool _isDateClosedOrHoliday(DateTime date) {
+    final iso = StayAvailabilityHelper.formatIsoDate(date);
+    if (_specialHolidays.contains(iso)) return true;
+    if (_weeklySchedule.isNotEmpty) {
+      const keys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+      const fullKeys = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+      final entry = _weeklySchedule[keys[date.weekday - 1]] ??
+          _weeklySchedule[fullKeys[date.weekday - 1]];
+      if (entry is Map && (entry['is_closed'] == true || entry['closed'] == true)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  void _rebuildTimesForSelectedDate() {
+    int openMins = _openHour * 60 + _openMinute;
+    int closeMins = _closeHour * 60 + _closeMinute;
+    int? breakStartMins;
+    int? breakEndMins;
+
+    if (_weeklySchedule.isNotEmpty) {
+      const keys = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+      const fullKeys = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+      final wd = _selectedCalendarDate.weekday - 1;
+      final entry = _weeklySchedule[keys[wd]] ?? _weeklySchedule[fullKeys[wd]];
+      if (entry is Map) {
+        if (entry['is_closed'] == true || entry['closed'] == true) {
+          _times.clear();
+          return;
+        }
+        final dOpen = _parseTimeToMinutes((entry['open'] ?? entry['open_time'] ?? '').toString());
+        final dClose = _parseTimeToMinutes((entry['close'] ?? entry['close_time'] ?? '').toString());
+        if (dOpen != null) openMins = dOpen;
+        if (dClose != null) closeMins = dClose;
+        breakStartMins = _parseTimeToMinutes((entry['break_start'] ?? '').toString());
+        breakEndMins = _parseTimeToMinutes((entry['break_end'] ?? '').toString());
+      }
+    }
+
+    _openTimeLabel = '${(openMins ~/ 60).toString().padLeft(2, '0')}:${(openMins % 60).toString().padLeft(2, '0')}';
+    _closeTimeLabel = '${(closeMins ~/ 60).toString().padLeft(2, '0')}:${(closeMins % 60).toString().padLeft(2, '0')}';
+
+    final int step = _isFacilityBooking ? _activeCourtSlotIntervalMins : _slotIntervalMins.clamp(15, 60);
+    final int effClose = closeMins <= openMins ? closeMins + 24 * 60 : closeMins;
+    final List<String> generated = [];
+    for (int m = openMins; m < effClose; m += step) {
+      final int wrapped = m % (24 * 60);
+      if (breakStartMins != null &&
+          breakEndMins != null &&
+          wrapped >= breakStartMins &&
+          wrapped < breakEndMins) {
+        continue;
+      }
+      final hh = (wrapped ~/ 60).toString().padLeft(2, '0');
+      final mm = (wrapped % 60).toString().padLeft(2, '0');
+      generated.add('$hh:$mm');
+    }
+
+    if (generated.isNotEmpty) {
+      _times
+        ..clear()
+        ..addAll(generated);
+    }
+  }
 
   int _serviceMultiplier(int serviceIdx) {
     if (_isOvernightBooking && !_hasDbRoomPricing) return _nightsCount;
@@ -1205,12 +1265,15 @@ class _BookingsViewState extends State<BookingsView> {
     if (_isFacilityBooking && _hasDbCourtPricing) {
       total += _calculateSelectedCourtTotal();
     }
+    if (_isFacilityBooking) {
+      total += _equipmentTotalRm;
+    }
     if (_isOvernightBooking && _hasDbRoomPricing) {
       total += _calculateSelectedRoomTotal();
     }
     for (int i in _selectedServices) {
       if (i >= 0 && i < _servicesList.length) {
-        total += _parseMoney(_servicesList[i]["price"] ?? '') * _serviceMultiplier(i);
+        total += _effectiveServiceUnitPrice(i) * _serviceMultiplier(i);
       }
     }
     for (int i in _selectedAddons) {
@@ -1233,7 +1296,7 @@ class _BookingsViewState extends State<BookingsView> {
     int time = 0;
     for (int i in _selectedServices) {
       if (i >= 0 && i < _servicesList.length) {
-        final dur = int.tryParse((_servicesList[i]["time"] ?? '').replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+        final dur = _effectiveServiceDurationMins(i);
         time += dur * (_isFacilityBooking && dur <= 60 ? _facilityDurationHours : 1);
       }
     }
@@ -1242,23 +1305,23 @@ class _BookingsViewState extends State<BookingsView> {
         time += int.tryParse((_addonsList[i]["time"] ?? '').replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
       }
     }
-    if (_isFacilityBooking && time < _facilityDurationHours * 60) {
-      return _facilityDurationHours * 60;
+    if (_isFacilityBooking && time < _facilityDurationMins) {
+      return _facilityDurationMins;
     }
     return time;
   }
 
   String get _pageTitle {
-    if (_isSubmitted) return "Booking complete!";
+    if (_isSubmitted) return 'booking.complete_title'.tr();
     switch (_bookingType) {
       case BookingType.dining:
         if (_currentStep == 0) return 'booking.select_table'.tr();
-        if (_currentStep == 1) return "Pakej & keperluan meja:";
-        return "Sahkan tempahan meja:";
+        if (_currentStep == 1) return 'booking.step1_dining'.tr();
+        return 'booking.step2_dining'.tr();
       case BookingType.hospitality:
         if (_currentStep == 0) return 'booking.select_room'.tr();
-        if (_currentStep == 1) return "Pakej penginapan & tambahan:";
-        return "Sahkan tempahan penginapan:";
+        if (_currentStep == 1) return 'booking.step1_stay'.tr();
+        return 'booking.step2_stay'.tr();
       case BookingType.petHotel:
         if (_currentStep == 0) return "booking.pet_hotel_step_0".tr();
         if (_currentStep == 1) return "booking.pet_hotel_step_1".tr();
@@ -1269,16 +1332,16 @@ class _BookingsViewState extends State<BookingsView> {
         return "booking.pet_service_step_2".tr();
       case BookingType.barber:
         if (_currentStep == 0) return 'booking.select_barber'.tr();
-        if (_currentStep == 1) return "Pilih gaya potongan & rawatan:";
-        return "Sahkan tempahan barber:";
+        if (_currentStep == 1) return 'booking.step1_barber'.tr();
+        return 'booking.step2_barber'.tr();
       case BookingType.automotive:
         if (_currentStep == 0) return 'booking.select_station'.tr();
-        if (_currentStep == 1) return "Pilih pakej kenderaan:";
-        return "Sahkan servis kenderaan:";
+        if (_currentStep == 1) return 'booking.step1_automotive'.tr();
+        return 'booking.step2_automotive'.tr();
       case BookingType.health:
         if (_currentStep == 0) return 'booking.select_doctor'.tr();
-        if (_currentStep == 1) return "Pilih rawatan & ujian:";
-        return "Sahkan janji temu klinik:";
+        if (_currentStep == 1) return 'booking.step1_health'.tr();
+        return 'booking.step2_health'.tr();
       case BookingType.facility:
         if (_isFutsalBooking) {
           if (_currentStep == 0) return "booking.futsal_step_0".tr();
@@ -1286,115 +1349,115 @@ class _BookingsViewState extends State<BookingsView> {
           return "booking.futsal_step_2".tr();
         }
         if (_currentStep == 0) return 'booking.select_court'.tr();
-        if (_currentStep == 1) return "Pilih tempoh & peralatan:";
-        return "Sahkan tempahan court:";
+        if (_currentStep == 1) return 'booking.step1_court'.tr();
+        return 'booking.step2_court'.tr();
       case BookingType.beauty:
         if (_currentStep == 0) return 'booking.select_therapist'.tr();
-        if (_currentStep == 1) return "Pilih rawatan spa & estetika:";
-        return "Sahkan tempahan spa & salun:";
+        if (_currentStep == 1) return 'booking.step1_beauty'.tr();
+        return 'booking.step2_beauty'.tr();
       case BookingType.retail:
         if (_currentStep == 0) return 'booking.select_session'.tr();
-        if (_currentStep == 1) return "Pakej & keperluan lawatan:";
-        return "Sahkan janji temu butik:";
+        if (_currentStep == 1) return 'booking.step1_retail'.tr();
+        return 'booking.step2_retail'.tr();
       case BookingType.service:
         if (_currentStep == 0) return 'booking.select_specialist'.tr();
-        if (_currentStep == 1) return "Pilih servis & tambahan:";
-        return "Sahkan tempahan servis:";
+        if (_currentStep == 1) return 'booking.step1_service'.tr();
+        return 'booking.step2_service'.tr();
     }
   }
 
   String get _mainServiceTitle {
     switch (_bookingType) {
-      case BookingType.dining: return "Pilihan Meja / Pakej Makan";
-      case BookingType.hospitality: return "Pilihan Bilik & Pakej Penginapan";
+      case BookingType.dining: return 'booking.service_title_dining'.tr();
+      case BookingType.hospitality: return 'booking.service_title_stay'.tr();
       case BookingType.petHotel: return "booking.pet_hotel_service_title".tr();
       case BookingType.petService: return "booking.pet_service_service_title".tr();
-      case BookingType.barber: return "Pakej Potongan & Penggayaan";
-      case BookingType.automotive: return "Pakej Servis Kenderaan";
-      case BookingType.health: return "Pilihan Rawatan & Konsultasi";
+      case BookingType.barber: return 'booking.service_title_barber'.tr();
+      case BookingType.automotive: return 'booking.service_title_automotive'.tr();
+      case BookingType.health: return 'booking.service_title_health'.tr();
       case BookingType.facility:
         return _isFutsalBooking
             ? "booking.futsal_service_title".tr()
-            : "Tempoh Sesi Permainan";
-      case BookingType.beauty: return "Pilihan Rawatan Utama";
-      case BookingType.retail: return "Pilihan Sesi & Bantuan";
-      case BookingType.service: return "Servis Utama";
+            : 'booking.service_title_court'.tr();
+      case BookingType.beauty: return 'booking.service_title_beauty'.tr();
+      case BookingType.retail: return 'booking.service_title_retail'.tr();
+      case BookingType.service: return 'booking.service_title_general'.tr();
     }
   }
 
   String get _addonsTitle {
     switch (_bookingType) {
-      case BookingType.dining: return "Permintaan & Kemudahan Khas";
-      case BookingType.hospitality: return "Kemudahan & Fasiliti Tambahan";
+      case BookingType.dining: return 'booking.addons_title_dining'.tr();
+      case BookingType.hospitality: return 'booking.addons_title_stay'.tr();
       case BookingType.petHotel: return "booking.pet_hotel_addons_title".tr();
       case BookingType.petService: return "booking.pet_service_addons_title".tr();
-      case BookingType.barber: return "Servis Tambahan & Rawatan";
-      case BookingType.automotive: return "Servis Tambahan Pilihan";
-      case BookingType.health: return "Ujian & Rawatan Lanjutan";
+      case BookingType.barber: return 'booking.addons_title_barber'.tr();
+      case BookingType.automotive: return 'booking.addons_title_automotive'.tr();
+      case BookingType.health: return 'booking.addons_title_health'.tr();
       case BookingType.facility:
         return _isFutsalBooking
             ? "booking.futsal_addons_title".tr()
-            : "Sewa Peralatan Tambahan";
-      case BookingType.beauty: return "Pakej Tambahan & Aroma";
-      case BookingType.retail: return "Perkhidmatan Tambahan";
-      case BookingType.service: return "Servis Tambahan (Add-ons)";
+            : 'booking.addons_title_court'.tr();
+      case BookingType.beauty: return 'booking.addons_title_beauty'.tr();
+      case BookingType.retail: return 'booking.addons_title_retail'.tr();
+      case BookingType.service: return 'booking.addons_title_general'.tr();
     }
   }
 
   String get _healthToggleTitle {
     switch (_bookingType) {
-      case BookingType.dining: return "Alergi Makanan / Keperluan Diet Khas?";
-      case BookingType.hospitality: return "Bilik Bebas Asap Rokok (Non-Smoking) / Aras Tinggi?";
+      case BookingType.dining: return 'booking.toggle_title_dining'.tr();
+      case BookingType.hospitality: return 'booking.toggle_title_stay'.tr();
       case BookingType.petHotel: return "booking.pet_hotel_toggle_title".tr();
       case BookingType.petService: return "booking.pet_service_toggle_title".tr();
-      case BookingType.barber: return "Kulit Kepala Sensitif atau Alahan Sabun/Pewarna?";
-      case BookingType.automotive: return "Kenderaan Saiz Besar (SUV / 4x4 / MPV)?";
-      case BookingType.health: return "Alahan Ubat-ubatan (Drug Allergies)?";
+      case BookingType.barber: return 'booking.toggle_title_barber'.tr();
+      case BookingType.automotive: return 'booking.toggle_title_automotive'.tr();
+      case BookingType.health: return 'booking.toggle_title_health'.tr();
       case BookingType.facility:
         return _isFutsalBooking
             ? "booking.futsal_toggle_title".tr()
-            : "Perlu Bantuan Fasilitator / Pengadil?";
-      case BookingType.beauty: return "Kulit Sensitif atau Mengandung?";
-      case BookingType.retail: return "Perlukan Bantuan Aksesibiliti?";
-      case BookingType.service: return "Lokasi Bertingkat / Perlukan Tangga Khas?";
+            : 'booking.toggle_title_court'.tr();
+      case BookingType.beauty: return 'booking.toggle_title_beauty'.tr();
+      case BookingType.retail: return 'booking.toggle_title_retail'.tr();
+      case BookingType.service: return 'booking.toggle_title_general'.tr();
     }
   }
 
   String get _healthToggleSubtitle {
     switch (_bookingType) {
-      case BookingType.dining: return "Tandakan jika ada alahan kacang, makanan laut atau gluten";
-      case BookingType.hospitality: return "Tandakan untuk mengutamakan bilik bebas bau rokok atau bilik aras tinggi";
+      case BookingType.dining: return 'booking.toggle_sub_dining'.tr();
+      case BookingType.hospitality: return 'booking.toggle_sub_stay'.tr();
       case BookingType.petHotel: return "booking.pet_hotel_toggle_sub".tr();
       case BookingType.petService: return "booking.pet_service_toggle_sub".tr();
-      case BookingType.barber: return "Kulit sensitif terhadap sabun pencuci, minyak wangi atau pewarna rambut";
-      case BookingType.automotive: return "Tandakan jika kenderaan anda memerlukan ruang bay besar";
-      case BookingType.health: return "Tandakan jika ada alahan kepada sebarang jenis ubat";
+      case BookingType.barber: return 'booking.toggle_sub_barber'.tr();
+      case BookingType.automotive: return 'booking.toggle_sub_automotive'.tr();
+      case BookingType.health: return 'booking.toggle_sub_health'.tr();
       case BookingType.facility:
         return _isFutsalBooking
             ? "booking.futsal_toggle_sub".tr()
-            : "Tandakan jika memerlukan bantuan fasilitator perlawanan";
-      case BookingType.beauty: return "Tandakan jika ada alahan produk kulit atau perlukan minyak mesra ibu mengandung";
-      case BookingType.retail: return "Tandakan jika memerlukan bantuan kerusi roda atau panduan khas";
-      case BookingType.service: return "Tandakan jika perlu membawa tangga panjang atau alat pemanjat khas";
+            : 'booking.toggle_sub_court'.tr();
+      case BookingType.beauty: return 'booking.toggle_sub_beauty'.tr();
+      case BookingType.retail: return 'booking.toggle_sub_retail'.tr();
+      case BookingType.service: return 'booking.toggle_sub_general'.tr();
     }
   }
 
   String get _providerSummaryLabel {
     switch (_bookingType) {
-      case BookingType.dining: return "Pilihan Meja";
-      case BookingType.hospitality: return "Pilihan Bilik / Suite";
+      case BookingType.dining: return 'booking.provider_dining'.tr();
+      case BookingType.hospitality: return 'booking.provider_stay'.tr();
       case BookingType.petHotel: return "booking.pet_hotel_provider_label".tr();
       case BookingType.petService: return "booking.pet_service_provider_label".tr();
-      case BookingType.barber: return "Pakar Barber";
-      case BookingType.automotive: return "Stesen / Servis";
-      case BookingType.health: return "Doktor / Pakar";
+      case BookingType.barber: return 'booking.provider_barber'.tr();
+      case BookingType.automotive: return 'booking.provider_automotive'.tr();
+      case BookingType.health: return 'booking.provider_health'.tr();
       case BookingType.facility:
         return _isFutsalBooking
             ? "booking.futsal_provider_label".tr()
-            : "Gelanggang / Bilik";
-      case BookingType.beauty: return "Terapis / Bilik";
-      case BookingType.retail: return "Sesi / Butik";
-      case BookingType.service: return "Juruteknik / Staf";
+            : 'booking.provider_court'.tr();
+      case BookingType.beauty: return 'booking.provider_beauty'.tr();
+      case BookingType.retail: return 'booking.provider_retail'.tr();
+      case BookingType.service: return 'booking.provider_general'.tr();
     }
   }
 
@@ -1427,6 +1490,986 @@ class _BookingsViewState extends State<BookingsView> {
     }
   }
 
+  // ─── Playtomic / Fresha / Niche UI Builders ───────────────────────────────
+
+  Widget _buildServiceFirstQuickBar(bool isDark) {
+    return _buildGlassBox(
+      isDark: isDark,
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedSparkles,
+                  size: 16,
+                  color: _accentPrimary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'booking.quick_service_title'.tr(),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    Text(
+                      'booking.quick_service_sub'.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_selectedServices.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _accentPrimary.withValues(alpha: isDark ? 0.2 : 0.12),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                  child: Text(
+                    '${_totalTime}m • RM$_totalPriceLabel',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: _accentPrimary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 36,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: _servicesList.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, idx) {
+                final s = _servicesList[idx];
+                final bool selected = _selectedServices.contains(idx);
+                return GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (selected) {
+                        if (_selectedServices.length > 1) {
+                          _selectedServices.remove(idx);
+                          _selectedServiceVariants.remove(idx);
+                          _selectedServiceModifiers.remove(idx);
+                        }
+                      } else {
+                        _selectedServices.add(idx);
+                        final rawP = _rawServiceProducts[s['id'] ?? ''];
+                        if (rawP != null) {
+                          _autoSelectDefaultVariantForService(idx, _extractProductVariants(rawP));
+                        }
+                      }
+                      if (_selectedTimeIndex >= 0 &&
+                          _selectedTimeIndex < _times.length &&
+                          !_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
+                        _selectedTimeIndex = -1;
+                        _selectedTime = '';
+                      }
+                    });
+                    _refreshBookingVoucher();
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? _accentPrimary
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : Colors.black.withValues(alpha: 0.04)),
+                      borderRadius: BorderRadius.circular(100),
+                      border: Border.all(
+                        color: selected
+                            ? _accentPrimary
+                            : (isDark
+                                ? Colors.white.withValues(alpha: 0.12)
+                                : Colors.black.withValues(alpha: 0.08)),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${s['name']} · ${s['time']}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                            color: selected
+                                ? Colors.white
+                                : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCourtAvailabilityMatrix(bool isDark) {
+    final visibleTimes = _times.where((t) {
+      for (int c = 0; c < _staffs.length; c++) {
+        if (_canFitDurationFrom(t, _selectedDateIndex, courtIndex: c)) return true;
+      }
+      return false;
+    }).toList();
+    if (visibleTimes.isEmpty) {
+      return Text(
+        'booking.no_slots_today'.tr(),
+        style: TextStyle(
+          fontSize: 12.5,
+          color: isDark ? Colors.white60 : const Color(0xFF64748B),
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const SizedBox(width: 96),
+              ...visibleTimes.map((t) => SizedBox(
+                    width: 62,
+                    child: Center(
+                      child: Text(
+                        t,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: isDark ? Colors.white70 : const Color(0xFF475569),
+                        ),
+                      ),
+                    ),
+                  )),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ...List.generate(_staffs.length, (cIdx) {
+            final court = _staffs[cIdx];
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 7),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 96,
+                    child: Text(
+                      court['name'] ?? '',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                  ),
+                  ...visibleTimes.map((t) {
+                    final tIdx = _times.indexOf(t);
+                    final bool free = _canFitDurationFrom(t, _selectedDateIndex, courtIndex: cIdx);
+                    final bool isSel = _frontCardIndex == cIdx && _selectedTimeIndex == tIdx;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: GestureDetector(
+                        onTap: !free
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  _frontCardIndex = cIdx;
+                                  _selectedTimeIndex = tIdx;
+                                  _selectedTime = t;
+                                  final mp = int.tryParse(court['max_players'] ?? '');
+                                  if (mp != null && mp > 0) _paxCount = mp.clamp(1, 30);
+                                });
+                              },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          width: 56,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: isSel
+                                ? _accentPrimary
+                                : (free
+                                    ? _accentPrimary.withValues(alpha: isDark ? 0.16 : 0.11)
+                                    : (isDark
+                                        ? Colors.white.withValues(alpha: 0.03)
+                                        : Colors.black.withValues(alpha: 0.04))),
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(
+                              color: isSel
+                                  ? _accentPrimary
+                                  : (free
+                                      ? _accentPrimary.withValues(alpha: 0.45)
+                                      : Colors.transparent),
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              isSel
+                                  ? '✓'
+                                  : (free ? 'booking.matrix_free'.tr() : '—'),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: isSel
+                                    ? Colors.white
+                                    : (free
+                                        ? (isDark ? const Color(0xFF6EE7B7) : _accentSecondary)
+                                        : (isDark ? Colors.white24 : Colors.black26)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEquipmentRentalCard(bool isDark, List<Map<String, dynamic>> equipList) {
+    return _buildGlassBox(
+      isDark: isDark,
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: HugeIcon(
+                  icon: _providerSummaryIcon,
+                  size: 16,
+                  color: _accentPrimary,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'booking.equipment_rental_title'.tr(),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      ),
+                    ),
+                    Text(
+                      'booking.equipment_rental_sub'.tr(),
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...equipList.map((eq) {
+            final name = (eq['name'] ?? '').toString().trim();
+            final double price = (eq['price'] as num?)?.toDouble() ?? 0.0;
+            final String billing = (eq['billing'] ?? 'per_booking').toString();
+            final int qty = _selectedEquipmentQuantities[name] ?? 0;
+            final String rateTag = billing == 'per_hour'
+                ? 'RM${_fmtMoney(price)}/${'booking.per_hour_short'.tr()}'
+                : 'RM${_fmtMoney(price)}/${'booking.per_booking_short'.tr()}';
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        Text(
+                          rateTag,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GestureDetector(
+                        onTap: qty <= 0
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                setState(() {
+                                  if (qty <= 1) {
+                                    _selectedEquipmentQuantities.remove(name);
+                                  } else {
+                                    _selectedEquipmentQuantities[name] = qty - 1;
+                                  }
+                                });
+                                _refreshBookingVoucher();
+                              },
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: qty > 0 ? 0.1 : 0.04)
+                                : Colors.black.withValues(alpha: qty > 0 ? 0.07 : 0.03),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Center(
+                            child: HugeIcon(
+                              icon: HugeIcons.strokeRoundedRemove01,
+                              size: 14,
+                              color: qty > 0
+                                  ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                                  : (isDark ? Colors.white24 : Colors.black26),
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 28,
+                        child: Center(
+                          child: Text(
+                            '$qty',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            ),
+                          ),
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: qty >= 10
+                            ? null
+                            : () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _selectedEquipmentQuantities[name] = qty + 1);
+                                _refreshBookingVoucher();
+                              },
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: _accentPrimary.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Center(
+                            child: HugeIcon(
+                              icon: HugeIcons.strokeRoundedAdd01,
+                              size: 14,
+                              color: _accentPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCourtPriceBreakdownCard(bool isDark) {
+    final c = _selectedCourtMap;
+    if (c == null) return const SizedBox.shrink();
+    final double dayRate = double.tryParse(c['hourly_rate'] ?? '') ?? 0.0;
+    final double nightRate = double.tryParse(c['night_rate'] ?? '') ?? 0.0;
+    final double weekendRate = double.tryParse(c['weekend_rate'] ?? '') ?? 0.0;
+    final int nightStart = int.tryParse(c['night_start_hour'] ?? '') ?? 19;
+    final bool isWeekend = _selectedCalendarDate.weekday == DateTime.saturday ||
+        _selectedCalendarDate.weekday == DateTime.sunday;
+    final int startMins = (_selectedTimeIndex >= 0 && _selectedTimeIndex < _times.length)
+        ? (_parseTimeToMinutes(_times[_selectedTimeIndex]) ?? 9 * 60)
+        : 9 * 60;
+    final int blocks = (_facilityDurationMins / 30).round().clamp(1, 16);
+    int dayBlocks = 0;
+    int nightBlocks = 0;
+    for (int i = 0; i < blocks; i++) {
+      final int hr = ((startMins + i * 30) ~/ 60) % 24;
+      final bool isNight = nightRate > 0 && (hr >= nightStart || hr < 5);
+      if (isNight) {
+        nightBlocks++;
+      } else {
+        dayBlocks++;
+      }
+    }
+    final double baseDayRate = (isWeekend && weekendRate > 0) ? weekendRate : dayRate;
+    return _buildGlassBox(
+      isDark: isDark,
+      radius: 18,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'booking.rate_breakdown_title'.tr(),
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (dayBlocks > 0)
+            _buildReceiptRow(
+              '${isWeekend && weekendRate > 0 ? 'booking.weekend_rate_label'.tr() : 'booking.day_rate_label'.tr()} (${_formatDurationLabel(dayBlocks * 30)} × RM${_fmtMoney(baseDayRate)}/hr)',
+              'RM${_fmtMoney(baseDayRate * (dayBlocks / 2.0))}',
+              isDark,
+            ),
+          if (nightBlocks > 0)
+            _buildReceiptRow(
+              '${'booking.night_rate_label'.tr()} (${_formatDurationLabel(nightBlocks * 30)} × RM${_fmtMoney(nightRate)}/hr)',
+              'RM${_fmtMoney(nightRate * (nightBlocks / 2.0))}',
+              isDark,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPaymentPlanCard(bool isDark) {
+    final double dep = _requiredDepositAmount;
+    final double bal = (_totalPrice - dep).clamp(0.0, 999999.0);
+    return _buildGlassBox(
+      isDark: isDark,
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'booking.payment_plan_title'.tr(),
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w800,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _payDepositOnly = true;
+                      if (_selectedPaymentIndex < _paymentMethods.length &&
+                          _paymentMethods[_selectedPaymentIndex]['type'] == 'cash') {
+                        _selectedPaymentIndex = 0;
+                      }
+                    });
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _payDepositOnly
+                          ? _accentPrimary.withValues(alpha: isDark ? 0.2 : 0.12)
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.04)
+                              : Colors.black.withValues(alpha: 0.03)),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: _payDepositOnly ? _accentPrimary : Colors.transparent,
+                        width: 1.3,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'booking.pay_deposit_option'.tr(args: ['RM${_fmtMoney(dep)}']),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'booking.balance_later_sub'.tr(args: ['RM${_fmtMoney(bal)}']),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _payDepositOnly = false);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: !_payDepositOnly
+                          ? _accentPrimary.withValues(alpha: isDark ? 0.2 : 0.12)
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.04)
+                              : Colors.black.withValues(alpha: 0.03)),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: !_payDepositOnly ? _accentPrimary : Colors.transparent,
+                        width: 1.3,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'booking.pay_full_option'.tr(args: ['RM$_totalPriceLabel']),
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'booking.pay_full_option_sub'.tr(),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAutomotiveIntakeCard(bool isDark) {
+    const vehicleTypes = ['Sedan', 'Hatchback', 'SUV', 'MPV', '4x4', 'Motorcycle'];
+    return _buildGlassBox(
+      isDark: isDark,
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              HugeIcon(icon: HugeIcons.strokeRoundedCar01, size: 17, color: _accentPrimary),
+              const SizedBox(width: 8),
+              Text(
+                'booking.automotive_intake_title'.tr(),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: vehicleTypes.map((vt) {
+              final bool sel = _automotiveVehicleType == vt;
+              return GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    _automotiveVehicleType = vt;
+                    for (final idx in _selectedServices) {
+                      final rawP = _rawServiceProducts[_servicesList[idx]['id'] ?? ''];
+                      if (rawP == null) continue;
+                      final variants = _extractProductVariants(rawP);
+                      for (final v in variants) {
+                        if ((v['name'] ?? '').toString().toLowerCase().contains(vt.toLowerCase())) {
+                          _selectedServiceVariants[idx] = v['name'].toString();
+                          break;
+                        }
+                      }
+                    }
+                  });
+                  _refreshBookingVoucher();
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: sel
+                        ? _accentPrimary
+                        : (isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.black.withValues(alpha: 0.04)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    vt,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: sel
+                          ? Colors.white
+                          : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 12),
+          _buildPremiumInput(
+            isDark: isDark,
+            label: 'booking.vehicle_label'.tr(),
+            hint: 'booking.vehicle_hint'.tr(),
+            icon: HugeIcons.strokeRoundedCar01,
+            controller: _industryDetailCtrl,
+            keyboardType: TextInputType.text,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMuslimahSalonIntakeCard(bool isDark) {
+    const hairLengths = ['Short', 'Shoulder', 'Long', 'Extra Long'];
+    return _buildGlassBox(
+      isDark: isDark,
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEC4899).withValues(alpha: isDark ? 0.18 : 0.10),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedShield01,
+                  size: 14,
+                  color: Color(0xFFEC4899),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'booking.muslimah_privacy_badge'.tr(),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: isDark ? const Color(0xFFF9A8D4) : const Color(0xFFBE185D),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'booking.hair_length_label'.tr(),
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: hairLengths.map((hl) {
+              final bool sel = _muslimahHairLength == hl;
+              return GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() => _muslimahHairLength = hl);
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: sel
+                        ? _accentPrimary
+                        : (isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.black.withValues(alpha: 0.04)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    hl,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: sel
+                          ? Colors.white
+                          : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'booking.private_room_request'.tr(),
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: isDark ? Colors.white70 : const Color(0xFF334155),
+                  ),
+                ),
+              ),
+              NgamSwitch(
+                value: _muslimahPrivateRoom,
+                activeColor: _accentPrimary,
+                onChanged: (v) => setState(() => _muslimahPrivateRoom = v),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSpaIntakeCard(bool isDark) {
+    const genders = ['Any', 'Female', 'Male'];
+    const pressures = ['Light', 'Medium', 'Firm'];
+    const focusOpts = ['Neck', 'Back', 'Shoulders', 'Legs', 'Full Body'];
+    return _buildGlassBox(
+      isDark: isDark,
+      radius: 20,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              HugeIcon(icon: HugeIcons.strokeRoundedSparkles, size: 17, color: _accentPrimary),
+              const SizedBox(width: 8),
+              Text(
+                'booking.spa_preferences_title'.tr(),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'booking.therapist_gender_label'.tr(),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white70 : const Color(0xFF475569),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 7,
+            children: genders.map((g) {
+              final bool sel = _spaTherapistGender == g;
+              return GestureDetector(
+                onTap: () => setState(() => _spaTherapistGender = g),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: sel
+                        ? _accentPrimary
+                        : (isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.black.withValues(alpha: 0.04)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    g,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: sel
+                          ? Colors.white
+                          : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'booking.massage_pressure_label'.tr(),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white70 : const Color(0xFF475569),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 7,
+            children: pressures.map((p) {
+              final bool sel = _spaPressure == p;
+              return GestureDetector(
+                onTap: () => setState(() => _spaPressure = p),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: sel
+                        ? _accentPrimary
+                        : (isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.black.withValues(alpha: 0.04)),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    p,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: sel
+                          ? Colors.white
+                          : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'booking.focus_areas_label'.tr(),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: isDark ? Colors.white70 : const Color(0xFF475569),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: focusOpts.map((area) {
+              final bool sel = _spaFocusAreas.contains(area);
+              return GestureDetector(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  setState(() {
+                    if (sel) {
+                      _spaFocusAreas.remove(area);
+                    } else {
+                      _spaFocusAreas.add(area);
+                    }
+                  });
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: sel
+                        ? _accentPrimary.withValues(alpha: isDark ? 0.25 : 0.16)
+                        : (isDark
+                            ? Colors.white.withValues(alpha: 0.06)
+                            : Colors.black.withValues(alpha: 0.04)),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: sel ? _accentPrimary : Colors.transparent,
+                    ),
+                  ),
+                  child: Text(
+                    area,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: sel
+                          ? _accentPrimary
+                          : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// A 'holding' row past `payment_expires_at` or older than 10 minutes is abandoned/expired.
   bool _isStaleHold(Map<String, dynamic> b) {
     if (b['status'] != 'holding') return false;
@@ -1451,7 +2494,7 @@ class _BookingsViewState extends State<BookingsView> {
     if (_isStaleHold(b)) return false;
     final String rawBDate = b['booking_date']?.toString().trim() ?? '';
     final String bDate = rawBDate.length >= 10 ? rawBDate.substring(0, 10) : rawBDate;
-    final String bTime = b['booking_time']?.toString().trim() ?? '';
+    final String bTime = _padTime(b['booking_time']?.toString().trim() ?? '');
     final metaMap = (b['booking_metadata'] is Map)
         ? Map<String, dynamic>.from(b['booking_metadata'] as Map)
         : <String, dynamic>{};
@@ -1474,24 +2517,36 @@ class _BookingsViewState extends State<BookingsView> {
       return false;
     }
 
-    int? parseMins(String t) {
-      final p = t.split(':');
-      if (p.length < 2) return null;
-      final h = int.tryParse(p[0]);
-      final m = int.tryParse(p[1]);
-      if (h == null || m == null) return null;
-      return h * 60 + m;
+    int? normVenueMins(String t) {
+      final raw = _parseTimeToMinutes(t);
+      if (raw == null) return null;
+      final openTotal = _openHour * 60 + _openMinute;
+      final closeTotal = _closeHour * 60 + _closeMinute;
+      if (closeTotal <= openTotal && raw < openTotal) {
+        return raw + 24 * 60; // post-midnight wrap
+      }
+      return raw;
     }
 
-    final int? slotMins = parseMins(timeStr);
-    final int? bookedStartMins = parseMins(bTime);
+    final int? slotMins = normVenueMins(timeStr);
+    final int? bookedStartMins = normVenueMins(bTime);
     if (!_isOvernightBooking) {
       if (slotMins == null || bookedStartMins == null) {
-        if (bTime != timeStr) return false;
+        if (bTime != _padTime(timeStr)) return false;
       } else {
-        final int bookedDur = (metaMap['estimated_duration_mins'] as num?)?.toInt() ?? 60;
-        final int effectiveBookedDur = bookedDur > 60 ? bookedDur : 60;
-        final int myDur = checkDurationMins ?? (_totalTime > 60 ? _totalTime : 60);
+        int bookedDur = (metaMap['estimated_duration_mins'] as num?)?.toInt() ?? 0;
+        if (bookedDur <= 0) {
+          final durHrs = (metaMap['duration_hours'] as num?)?.toDouble() ?? 0.0;
+          if (durHrs > 0) {
+            bookedDur = (durHrs * 60).round();
+          } else {
+            bookedDur = _isFacilityBooking ? 60 : _slotIntervalMins;
+          }
+        }
+        final int rowBuf = (metaMap['buffer_minutes'] as num?)?.toInt() ??
+            (_isFacilityBooking ? 0 : _bufferMinutes);
+        final int effectiveBookedDur = (bookedDur + rowBuf).clamp(15, 720);
+        final int myDur = (checkDurationMins ?? _effectiveSlotDurationMins).clamp(15, 720);
         final int bookedEndMins = bookedStartMins + effectiveBookedDur;
         final int slotEndMins = slotMins + myDur;
         final bool overlaps = slotMins < bookedEndMins && slotEndMins > bookedStartMins;
@@ -1505,7 +2560,6 @@ class _BookingsViewState extends State<BookingsView> {
       final String lowerProvider = bProviderName.toLowerCase();
       final String lowerSelected = selectedStaffName.toLowerCase().trim();
 
-      // Exact staff UUID / court / room ID match -> taken by this resource
       if (bStaffId.isNotEmpty && selectedStaffId.isNotEmpty) {
         return bStaffId == selectedStaffId;
       }
@@ -1517,6 +2571,7 @@ class _BookingsViewState extends State<BookingsView> {
         final specificStaffCount = _staffs
             .where((s) =>
                 s['id'] != 'any' &&
+                s['is_on_leave'] != 'true' &&
                 !(s['name'] ?? '').toLowerCase().contains('mana-mana'))
             .length;
         return specificStaffCount <= 1;
@@ -1547,8 +2602,6 @@ class _BookingsViewState extends State<BookingsView> {
   Timer? _slotRefreshTimer;
   bool _busy = false;
 
-  /// Uses the `get_booked_slots` RPC (see supabase/migrations/20261030_*.sql) which
-  /// exposes only slot data (no customer names/phones). Silently ignored until deployed.
   Future<void> _refreshBookedSlots() async {
     if (widget.shopId.length <= 20) return;
     try {
@@ -1563,23 +2616,60 @@ class _BookingsViewState extends State<BookingsView> {
     }
   }
 
-  bool _isSingleSlotAvailable(String timeStr, int dateIndex, {int? courtIndex}) {
+  bool _isBlockedByMerchant(String targetDate, String timeStr, int checkDurMins, String resourceId) {
+    if (_blockedSlots.isEmpty) return false;
+    final slotStart = _parseTimeToMinutes(timeStr);
+    if (slotStart == null) return false;
+    final slotEnd = slotStart + checkDurMins;
+    for (final blk in _blockedSlots) {
+      final bDate = (blk['date'] ?? '').toString().trim();
+      if (bDate != targetDate) continue;
+      final bRes = (blk['court_id'] ?? blk['staff_id'] ?? blk['resource_id'] ?? '').toString().trim();
+      if (bRes.isNotEmpty && bRes != 'all' && resourceId.isNotEmpty && bRes != resourceId) {
+        continue;
+      }
+      final bStart = _parseTimeToMinutes((blk['start'] ?? blk['start_time'] ?? '').toString());
+      final bEnd = _parseTimeToMinutes((blk['end'] ?? blk['end_time'] ?? '').toString());
+      if (bStart == null || bEnd == null) return true; // full day block
+      if (slotStart < bEnd && slotEnd > bStart) return true;
+    }
+    return false;
+  }
+
+  bool _isSingleSlotAvailable(
+    String timeStr,
+    int dateIndex, {
+    int? courtIndex,
+    int? checkDurationMins,
+  }) {
     if (dateIndex < 0 || dateIndex >= _dates.length) return false;
 
     final int targetIdx = courtIndex ?? _frontCardIndex;
     final String targetDate = _dates[dateIndex]['fullDate']!.substring(0, 10);
+    if (_specialHolidays.contains(targetDate)) return false;
+
     final String selectedStaffName = _staffs.isNotEmpty && targetIdx >= 0 && targetIdx < _staffs.length
         ? (_staffs[targetIdx]['name'] ?? '')
         : '';
     final String selectedStaffId = _staffs.isNotEmpty && targetIdx >= 0 && targetIdx < _staffs.length
         ? (_staffs[targetIdx]['id'] ?? '')
         : '';
+    if (_staffs.isNotEmpty &&
+        targetIdx >= 0 &&
+        targetIdx < _staffs.length &&
+        _staffs[targetIdx]['is_on_leave'] == 'true') {
+      return false;
+    }
     final bool isSpecificStaff = selectedStaffId.isNotEmpty &&
         selectedStaffId != 'any' &&
         !selectedStaffName.toLowerCase().contains('mana-mana');
 
-    // Semak jika slot masa pada tarikh (dan staf/bilik/court) tersebut telah ditempah orang lain
-    final int? singleSlotDur = _isFacilityBooking ? 60 : null;
+    final int stepDur = checkDurationMins ??
+        (_isFacilityBooking ? _activeCourtSlotIntervalMins : _effectiveSlotDurationMins);
+    if (_isBlockedByMerchant(targetDate, timeStr, stepDur, selectedStaffId)) {
+      return false;
+    }
+
     final bool isSlotTaken;
     if (isSpecificStaff) {
       final int roomUnits = (_isOvernightBooking && _hasDbRoomPricing && targetIdx >= 0 && targetIdx < _staffs.length)
@@ -1597,14 +2687,14 @@ class _BookingsViewState extends State<BookingsView> {
             true,
             selectedStaffId,
             selectedStaffName,
-            checkDurationMins: singleSlotDur,
+            checkDurationMins: stepDur,
           );
         }).length;
         isSlotTaken = overlappingCount >= roomUnits;
       } else {
         isSlotTaken = _slotRows.any((b) {
           if (_holdingRecordId != null && b['id']?.toString() == _holdingRecordId) {
-            return false; // Jangan kunci slot yang sedang dipegang oleh pengguna ini sendiri
+            return false;
           }
           return _rowTakesSlot(
             b,
@@ -1613,7 +2703,7 @@ class _BookingsViewState extends State<BookingsView> {
             true,
             selectedStaffId,
             selectedStaffName,
-            checkDurationMins: singleSlotDur,
+            checkDurationMins: stepDur,
           );
         });
       }
@@ -1621,6 +2711,7 @@ class _BookingsViewState extends State<BookingsView> {
       final int specificStaffCount = _staffs
           .where((s) =>
               s['id'] != 'any' &&
+              s['is_on_leave'] != 'true' &&
               !(s['name'] ?? '').toLowerCase().contains('mana-mana'))
           .length;
       final int overlappingCount = _slotRows.where((b) {
@@ -1634,7 +2725,7 @@ class _BookingsViewState extends State<BookingsView> {
           false,
           selectedStaffId,
           selectedStaffName,
-          checkDurationMins: singleSlotDur,
+          checkDurationMins: stepDur,
         );
       }).length;
       isSlotTaken = overlappingCount >= (specificStaffCount > 0 ? specificStaffCount : 1);
@@ -1642,12 +2733,17 @@ class _BookingsViewState extends State<BookingsView> {
 
     if (isSlotTaken) return false;
 
-    // Check if the time has passed today
+    // Check if the time has passed today (accounting for post-midnight slots belonging to tonight)
     if (dateIndex > 0) return true;
 
     final now = DateTime.now();
     final parts = timeStr.split(':');
-    final timeToCompare = DateTime(now.year, now.month, now.day, int.parse(parts[0]), int.parse(parts[1]));
+    final h = int.parse(parts[0]);
+    final m = int.parse(parts[1]);
+    DateTime timeToCompare = DateTime(now.year, now.month, now.day, h, m);
+    if (_closeHour < _openHour && h < _openHour) {
+      timeToCompare = timeToCompare.add(const Duration(days: 1));
+    }
 
     return timeToCompare.isAfter(now);
   }
@@ -1727,19 +2823,34 @@ class _BookingsViewState extends State<BookingsView> {
   }
 
   /// Checks whether a booking starting at [timeStr] on [dateIndex] can fit
-  /// [durationHours] consecutive open & unbooked hourly slots without exceeding
-  /// the venue's closing time.
-  ///
-  /// When [courtIndex] is null and [_isTimeFirstFacilityMode] is active, returns
-  /// true if AT LEAST ONE court is available for the entire match window.
+  /// [durationMins] consecutive open & unbooked slots without exceeding
+  /// the venue's closing time or hitting a break window.
   bool _canFitDurationFrom(
     String timeStr,
     int dateIndex, {
     int? durationHours,
+    int? durationMins,
     int? courtIndex,
   }) {
     if (!_isFacilityBooking) {
-      return _isSingleSlotAvailable(timeStr, dateIndex, courtIndex: courtIndex);
+      final int dur = durationMins ?? _effectiveSlotDurationMins;
+      // Ensure booking end does not run past closing time
+      final startMins = _parseTimeToMinutes(timeStr);
+      if (startMins == null) return false;
+      final openTotal = _openHour * 60 + _openMinute;
+      int closeTotal = _closeHour * 60 + _closeMinute;
+      int adjStart = startMins;
+      if (closeTotal <= openTotal) {
+        closeTotal += 24 * 60;
+        if (adjStart < openTotal) adjStart += 24 * 60;
+      }
+      if (adjStart + dur > closeTotal) return false;
+      return _isSingleSlotAvailable(
+        timeStr,
+        dateIndex,
+        courtIndex: courtIndex,
+        checkDurationMins: dur,
+      );
     }
 
     if (courtIndex == null && _isTimeFirstFacilityMode && _staffs.isNotEmpty) {
@@ -1748,6 +2859,7 @@ class _BookingsViewState extends State<BookingsView> {
           timeStr,
           dateIndex,
           durationHours: durationHours,
+          durationMins: durationMins,
           courtIndex: cIdx,
         )) {
           return true;
@@ -1756,22 +2868,32 @@ class _BookingsViewState extends State<BookingsView> {
       return false;
     }
 
-    final int hours = (durationHours ?? _facilityDurationHours).clamp(1, 8);
+    final int targetMins = durationMins ??
+        (durationHours != null ? durationHours * 60 : _facilityDurationMins);
+    final int stepMins = _activeCourtSlotIntervalMins;
+    final int stepsNeeded = (targetMins / stepMins).ceil().clamp(1, 16);
     final int startIdx = _times.indexOf(timeStr);
-    if (startIdx < 0 || startIdx + hours > _times.length) return false;
+    if (startIdx < 0 || startIdx + stepsNeeded > _times.length) return false;
 
     final int? startMins = _parseTimeToMinutes(timeStr);
     if (startMins == null) return false;
 
-    for (int offset = 0; offset < hours; offset++) {
+    for (int offset = 0; offset < stepsNeeded; offset++) {
       final String slot = _times[startIdx + offset];
       final int? slotMins = _parseTimeToMinutes(slot);
       if (slotMins == null) return false;
       final int diff = slotMins >= startMins
           ? slotMins - startMins
           : (slotMins + 24 * 60) - startMins;
-      if (diff != offset * 60) return false;
-      if (!_isSingleSlotAvailable(slot, dateIndex, courtIndex: courtIndex)) return false;
+      if (diff != offset * stepMins) return false;
+      if (!_isSingleSlotAvailable(
+        slot,
+        dateIndex,
+        courtIndex: courtIndex,
+        checkDurationMins: stepMins,
+      )) {
+        return false;
+      }
     }
     return true;
   }
@@ -1814,21 +2936,37 @@ class _BookingsViewState extends State<BookingsView> {
 
   void _clampDurationForDate(int dateIndex) {
     if (!_isFacilityBooking) return;
-    while (_facilityDurationHours > 1 &&
-        !_times.any((t) => _canFitDurationFrom(t, dateIndex, durationHours: _facilityDurationHours))) {
-      _facilityDurationHours--;
+    final opts = _courtDurationOptionsMins;
+    if (!opts.contains(_facilityDurationMins)) {
+      _facilityDurationMins = opts.first;
+      _facilityDurationHours = (_facilityDurationMins / 60).ceil();
+    }
+    while (_facilityDurationMins > 60 &&
+        !_times.any((t) => _canFitDurationFrom(t, dateIndex, durationMins: _facilityDurationMins))) {
+      final lower = opts.where((m) => m < _facilityDurationMins).toList();
+      if (lower.isEmpty) break;
+      _facilityDurationMins = lower.last;
+      _facilityDurationHours = (_facilityDurationMins / 60).ceil();
     }
   }
 
   String get _fullServiceSummary {
     final List<String> mainNames = _selectedServices
         .where((i) => i >= 0 && i < _servicesList.length)
-        .map((i) => _servicesList[i]['name']!)
+        .map((i) {
+          final base = _servicesList[i]['name']!;
+          final v = _selectedServiceVariants[i];
+          return (v != null && v.isNotEmpty) ? '$base ($v)' : base;
+        })
         .toList();
     final List<String> addonNames = _selectedAddons
         .where((i) => i >= 0 && i < _addonsList.length)
         .map((i) => _addonsList[i]['name']!)
         .toList();
+    final List<String> equipNames = _selectedEquipmentLines()
+        .map((e) => '${e['name']} ×${e['qty']}')
+        .toList();
+    final allExtras = [...addonNames, ...equipNames];
     if (mainNames.isEmpty) {
       String baseTitle = '';
       if (_isOvernightBooking && _hasDbRoomPricing && _selectedRoomMap != null) {
@@ -1837,18 +2975,18 @@ class _BookingsViewState extends State<BookingsView> {
         baseTitle = roomName.isNotEmpty ? '$roomName ($nights)' : nights;
       } else if (_isFacilityBooking && _hasDbCourtPricing && _selectedCourtMap != null) {
         final courtName = (_selectedCourtMap!['name'] ?? '').trim();
-        final hours = 'booking.hours_unit'.tr(args: ['$_facilityDurationHours']);
-        baseTitle = courtName.isNotEmpty ? '$courtName ($hours)' : hours;
+        final durLbl = _formatDurationLabel(_facilityDurationMins);
+        baseTitle = courtName.isNotEmpty ? '$courtName ($durLbl)' : durLbl;
       }
       if (baseTitle.isNotEmpty) {
-        return addonNames.isEmpty
+        return allExtras.isEmpty
             ? baseTitle
-            : '$baseTitle + ${addonNames.join(', ')}';
+            : '$baseTitle + ${allExtras.join(', ')}';
       }
-      return 'Servis Pilihan';
+      return 'booking.selected_service_fallback'.tr();
     }
-    if (addonNames.isEmpty) return mainNames.join(', ');
-    return '${mainNames.join(', ')} + ${addonNames.join(', ')}';
+    if (allExtras.isEmpty) return mainNames.join(', ');
+    return '${mainNames.join(', ')} + ${allExtras.join(', ')}';
   }
 
   Future<void> _autoApplyVoucher() async {
@@ -2219,38 +3357,51 @@ class _BookingsViewState extends State<BookingsView> {
           if (mounted) setState(() {});
         }
 
+        // Parse schedule, holidays, blocked slots, buffers, and cancellation policy
+        if (opHours['weekly_schedule'] is Map) {
+          _weeklySchedule = Map<String, dynamic>.from(opHours['weekly_schedule'] as Map);
+        }
+        if (opHours['special_holidays'] is List) {
+          _specialHolidays = (opHours['special_holidays'] as List)
+              .map((e) {
+                if (e is Map) return (e['date'] ?? '').toString().trim();
+                return e.toString().trim();
+              })
+              .where((s) => s.length >= 10)
+              .map((s) => s.substring(0, 10))
+              .toSet();
+        }
+        if (opHours['blocked_slots'] is List) {
+          _blockedSlots = (opHours['blocked_slots'] as List)
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+        }
+        final int cfgSlotDur = (opHours['slot_duration'] as num?)?.toInt() ??
+            (opHours['slot_interval_minutes'] as num?)?.toInt() ??
+            (_bookingType == BookingType.facility ? 60 : 30);
+        _slotIntervalMins = cfgSlotDur.clamp(15, 120);
+        _bufferMinutes = ((opHours['buffer_minutes'] as num?)?.toInt() ?? 0).clamp(0, 60);
+        _cancellationCutoffHours =
+            ((opHours['cancellation_cutoff_hours'] as num?)?.toInt() ?? 24).clamp(1, 168);
+
         final openStr = opHours['open_time'] as String?;
         final closeStr = opHours['close_time'] as String?;
 
-        int openH = 9;
-        int closeH = 22;
+        _openHour = 9;
+        _openMinute = 0;
+        _closeHour = 22;
+        _closeMinute = 0;
 
         if (openStr != null && openStr.contains(':')) {
-          openH = int.tryParse(openStr.split(':')[0]) ?? 9;
+          final p = openStr.split(':');
+          _openHour = int.tryParse(p[0].trim()) ?? 9;
+          _openMinute = p.length > 1 ? (int.tryParse(p[1].trim()) ?? 0) : 0;
         }
         if (closeStr != null && closeStr.contains(':')) {
-          closeH = int.tryParse(closeStr.split(':')[0]) ?? 22;
-        }
-        _openTimeLabel = '${openH.toString().padLeft(2, '0')}:00';
-        _closeTimeLabel = '${closeH.toString().padLeft(2, '0')}:00';
-
-        List<String> dynamicTimes = [];
-        if (closeH > openH) {
-          for (int h = openH; h < closeH; h++) {
-            dynamicTimes.add('$h:00');
-          }
-        } else if (closeH < openH) {
-          for (int h = openH; h < 24; h++) {
-            dynamicTimes.add('$h:00');
-          }
-          for (int h = 0; h < closeH; h++) {
-            dynamicTimes.add('$h:00');
-          }
-        }
-
-        if (dynamicTimes.isNotEmpty) {
-          _times.clear();
-          _times.addAll(dynamicTimes);
+          final p = closeStr.split(':');
+          _closeHour = int.tryParse(p[0].trim()) ?? 22;
+          _closeMinute = p.length > 1 ? (int.tryParse(p[1].trim()) ?? 0) : 0;
         }
 
         // Load real courts from business_settings.operating_hours['courts'] for Sports / Facility venues
@@ -2258,33 +3409,43 @@ class _BookingsViewState extends State<BookingsView> {
           final rawCourts = opHours['courts'];
           if (rawCourts is List) {
             final List<Map<String, String>> dbCourts = [];
+            _rawCourtsMap.clear();
             for (final item in rawCourts) {
               if (item is! Map) continue;
               final m = Map<String, dynamic>.from(item);
               if (m['is_active'] == false) continue;
               final name = (m['name'] ?? '').toString().trim();
               if (name.isEmpty) continue;
+              final cid = (m['id'] ?? name).toString();
+              _rawCourtsMap[cid] = m;
               final surface = (m['surface'] ?? '').toString().trim();
+              final sportType = (m['sport_type'] ?? '').toString().trim();
               final dayRate = (m['hourly_rate'] as num?)?.toDouble() ?? 0.0;
               final nightRate = (m['night_rate'] as num?)?.toDouble() ?? 0.0;
+              final weekendRate = (m['weekend_rate'] as num?)?.toDouble() ?? 0.0;
               final nightStart = (m['night_start_hour'] as num?)?.toInt() ?? 19;
+              final slotInt = (m['slot_interval_minutes'] as num?)?.toInt() ?? 60;
               final maxPlayers = (m['max_players'] as num?)?.toInt() ?? (_isFutsalBooking ? 10 : 4);
               final isIndoor = m['is_indoor'] == true;
               final hasLed = m['has_led'] == true;
               final tags = <String>[
+                if (sportType.isNotEmpty) sportType,
                 if (surface.isNotEmpty) surface,
                 if (isIndoor) 'Indoor',
                 if (hasLed) 'LED',
               ];
               dbCourts.add({
-                'id': (m['id'] ?? name).toString(),
+                'id': cid,
                 'name': name,
+                'sport_type': sportType,
                 'specialty': tags.join(' • '),
                 'hourly_rate': dayRate > 0 ? _fmtMoney(dayRate) : '0',
                 'night_rate': nightRate > 0 ? _fmtMoney(nightRate) : '0',
+                'weekend_rate': weekendRate > 0 ? _fmtMoney(weekendRate) : '0',
                 'night_start_hour': '$nightStart',
+                'slot_interval_minutes': '$slotInt',
                 'max_players': '$maxPlayers',
-                'rating': dayRate > 0 ? 'RM${_fmtMoney(dayRate)}/j' : '',
+                'rating': dayRate > 0 ? 'RM${_fmtMoney(dayRate)}/hr' : '',
                 'image': (m['image_url'] ?? '').toString(),
               });
             }
@@ -2304,6 +3465,8 @@ class _BookingsViewState extends State<BookingsView> {
             }
           }
         }
+
+        _rebuildTimesForSelectedDate();
 
         // Load real stay rooms / cabins / units from business_settings.operating_hours['rooms']
         if (_isOvernightBooking) {
@@ -2454,26 +3617,43 @@ class _BookingsViewState extends State<BookingsView> {
 
     // 2. Dapatkan katalog servis sebenar dari business_products (jika wujud)
     try {
-      final products = await Supabase.instance.client
-          .from('business_products')
-          .select('id, name, price, duration_minutes, item_type')
-          .eq('shop_id', widget.shopId)
-          .eq('is_active', true);
+      List<dynamic> products;
+      try {
+        products = await Supabase.instance.client
+            .from('business_products')
+            .select('id, name, price, duration_minutes, item_type, deposit_amount, variants, modifiers, description, category')
+            .eq('shop_id', widget.shopId)
+            .eq('is_active', true);
+      } catch (_) {
+        products = await Supabase.instance.client
+            .from('business_products')
+            .select('id, name, price, duration_minutes, item_type')
+            .eq('shop_id', widget.shopId)
+            .eq('is_active', true);
+      }
 
       if (products.isNotEmpty) {
         final services = products.where((p) => p['item_type'] == 'service').toList();
-        final effective = services.isNotEmpty ? services : products;
+        final effective = services.isNotEmpty
+            ? services
+            : (_isFacilityBooking || _isOvernightBooking ? const [] : products);
 
         if (effective.isNotEmpty) {
+          _rawServiceProducts.clear();
           _servicesList = effective.take(40).map<Map<String, String>>((row) {
-            final name = row['name']?.toString() ?? 'Servis';
-            final priceVal = (row['price'] as num?)?.toDouble() ?? 0.0;
-            final dur = (row['duration_minutes'] as num?)?.toInt() ?? 30;
+            final rowMap = Map<String, dynamic>.from(row as Map);
+            final id = rowMap['id']?.toString() ?? '';
+            if (id.isNotEmpty) _rawServiceProducts[id] = rowMap;
+            final name = rowMap['name']?.toString() ?? 'Servis';
+            final priceVal = (rowMap['price'] as num?)?.toDouble() ?? 0.0;
+            final dur = (rowMap['duration_minutes'] as num?)?.toInt() ?? 30;
+            final dep = (rowMap['deposit_amount'] as num?)?.toDouble() ?? 0.0;
             return {
-              "id": row['id']?.toString() ?? '',
+              "id": id,
               "name": name,
               "price": "RM${_fmtMoney(priceVal)}",
               "time": "${dur}m",
+              if (dep > 0) "deposit_amount": _fmtMoney(dep),
             };
           }).toList();
           // Template add-ons are placeholders (not real merchant data) → hide them.
@@ -2494,6 +3674,10 @@ class _BookingsViewState extends State<BookingsView> {
               _selectedServices
                 ..clear()
                 ..add(matchIdx);
+              final rawP = _rawServiceProducts[_servicesList[matchIdx]['id'] ?? ''];
+              if (rawP != null) {
+                _autoSelectDefaultVariantForService(matchIdx, _extractProductVariants(rawP));
+              }
               matchedInitial = true;
             }
           }
@@ -2501,6 +3685,10 @@ class _BookingsViewState extends State<BookingsView> {
             _selectedServices.clear();
           } else if (_selectedServices.isEmpty && _servicesList.isNotEmpty) {
             _selectedServices.add(0);
+            final rawP = _rawServiceProducts[_servicesList[0]['id'] ?? ''];
+            if (rawP != null) {
+              _autoSelectDefaultVariantForService(0, _extractProductVariants(rawP));
+            }
           }
         }
       }
@@ -2508,54 +3696,24 @@ class _BookingsViewState extends State<BookingsView> {
       debugPrint('Error fetching business_products in booking: $e');
     }
 
-    // 3. Dapatkan staf sebenar dari team_members (hanya jika jenis service/barber/health/automotive/beauty/petService)
+    // 3. Dapatkan staf sebenar melalui RPC get_public_bookable_staff (dengan fallback team_members)
     if (_bookingType == BookingType.service ||
         _bookingType == BookingType.barber ||
         _bookingType == BookingType.health ||
         _bookingType == BookingType.beauty ||
         _bookingType == BookingType.petService ||
         _bookingType == BookingType.automotive) {
-      try {
-        final members = await Supabase.instance.client
-            .from('team_members')
-            .select('id, name, designation')
-            .eq('business_id', widget.shopId)
-            .eq('status', 'active');
-
-        if (members.isNotEmpty) {
-          final List<Map<String, String>> dbStaffs = [
-            {
-              "id": "any",
-              "name": "Mana-mana Staf Bertugas",
-              "specialty": "Giliran Slot Paling Cepat",
-              "rating": "5.0",
-              "image": "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?q=80&w=400",
-            }
-          ];
-
-          for (var m in members) {
-            dbStaffs.add({
-              "id": m['id']?.toString() ?? '',
-              "name": m['name']?.toString() ?? 'Pakar',
-              "specialty": m['designation']?.toString() ?? 'Staff Bertugas',
-              "rating": "4.9",
-              "image": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=400",
-            });
-          }
-
-          _staffs = dbStaffs;
-        }
-      } catch (e) {
-        debugPrint('Error fetching team_members in booking: $e');
-      }
+      await _loadPublicBookableStaffForDate(_selectedCalendarDate);
     }
 
     if (mounted) {
       setState(() {
         if (_selectedTime.isNotEmpty) {
-          final restoredIdx = _times.indexOf(_selectedTime);
+          final normSel = _padTime(_selectedTime);
+          final restoredIdx = _times.indexOf(normSel);
           if (restoredIdx >= 0 && _isTimeValid(_times[restoredIdx], _selectedDateIndex)) {
             _selectedTimeIndex = restoredIdx;
+            _selectedTime = normSel;
           } else {
             _selectedTimeIndex = -1;
             _selectedTime = '';
@@ -2568,6 +3726,94 @@ class _BookingsViewState extends State<BookingsView> {
           _selectFirstAvailableSlot();
         }
       });
+    }
+  }
+
+  Future<void> _loadPublicBookableStaffForDate(DateTime date) async {
+    if (widget.shopId.length <= 20) return;
+    final isoDate = StayAvailabilityHelper.formatIsoDate(date);
+    List<Map<String, dynamic>> members = [];
+    try {
+      final rpcRes = await Supabase.instance.client.rpc(
+        'get_public_bookable_staff',
+        params: {
+          'p_business_id': widget.shopId,
+          'p_date': isoDate,
+        },
+      );
+      if (rpcRes is List) {
+        members = rpcRes.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      }
+    } catch (e) {
+      debugPrint('[BookingsView] get_public_bookable_staff fallback: $e');
+      try {
+        final rows = await Supabase.instance.client
+            .from('team_members')
+            .select('id, name, designation')
+            .eq('business_id', widget.shopId)
+            .eq('status', 'active');
+        members = (rows as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+      } catch (_) {}
+    }
+
+    final List<Map<String, String>> dbStaffs = [
+      {
+        "id": "any",
+        "name": 'booking.any_available_staff'.tr(),
+        "specialty": 'booking.fastest_available_slot'.tr(),
+        "rating": "",
+        "image": "",
+        "is_on_leave": "false",
+      }
+    ];
+
+    for (final m in members) {
+      final designation = (m['designation'] ?? '').toString().trim();
+      final specs = (m['specialties'] is List)
+          ? (m['specialties'] as List).map((e) => e.toString().trim()).where((e) => e.isNotEmpty).take(2).toList()
+          : const <String>[];
+      final specLine = [
+        if (designation.isNotEmpty) designation,
+        ...specs,
+      ].join(' • ');
+      final gender = (m['gender'] ?? '').toString().trim();
+      final onLeave = m['is_on_leave'] == true;
+      dbStaffs.add({
+        "id": (m['id'] ?? '').toString(),
+        "name": (m['name'] ?? 'Staff').toString(),
+        "specialty": specLine.isNotEmpty ? specLine : 'booking.staff_on_duty'.tr(),
+        "gender": gender,
+        "bio": (m['bio'] ?? '').toString(),
+        "rating": gender.isNotEmpty ? gender : '',
+        "image": (m['avatar_url'] ?? '').toString(),
+        "is_on_leave": onLeave ? 'true' : 'false',
+      });
+    }
+
+    final currentSelectedId = _staffs.isNotEmpty &&
+            _frontCardIndex >= 0 &&
+            _frontCardIndex < _staffs.length
+        ? (_staffs[_frontCardIndex]['id'] ?? '')
+        : '';
+    int targetIdx = 0;
+    final desiredId = currentSelectedId.isNotEmpty && currentSelectedId != 'any'
+        ? currentSelectedId
+        : (widget.initialStaffId?.trim() ?? '');
+    if (desiredId.isNotEmpty) {
+      final found = dbStaffs.indexWhere(
+        (s) => s['id'] == desiredId && s['is_on_leave'] != 'true',
+      );
+      if (found >= 0) targetIdx = found;
+    }
+
+    if (mounted) {
+      setState(() {
+        _staffs = dbStaffs;
+        _frontCardIndex = targetIdx.clamp(0, dbStaffs.length - 1);
+      });
+    } else {
+      _staffs = dbStaffs;
+      _frontCardIndex = targetIdx.clamp(0, dbStaffs.length - 1);
     }
   }
 
@@ -2647,13 +3893,16 @@ class _BookingsViewState extends State<BookingsView> {
     }
     if (widget.initialDurationHours != null && widget.initialDurationHours! >= 1) {
       _facilityDurationHours = widget.initialDurationHours!.clamp(1, 4);
+      _facilityDurationMins = _facilityDurationHours * 60;
     }
     if (widget.initialTimeSlot != null && widget.initialTimeSlot!.trim().isNotEmpty) {
-      final tIdx = _times.indexOf(widget.initialTimeSlot!.trim());
+      final norm = _padTime(widget.initialTimeSlot!.trim());
+      final tIdx = _times.indexOf(norm);
       if (tIdx >= 0) {
         _selectedTimeIndex = tIdx;
         _selectedTime = _times[tIdx];
       } else {
+        _selectedTime = norm;
         _selectFirstAvailableSlot();
       }
     } else {
@@ -3384,13 +4633,13 @@ class _BookingsViewState extends State<BookingsView> {
   Widget _buildStayViewLinks(bool isDark) {
     final hasGallery = _stayPropertyGallery.isNotEmpty;
     final linkColor = _accentPrimary;
-    Widget link(IconData icon, String label, VoidCallback onTap) => InkWell(
+    Widget link(dynamic icon, String label, VoidCallback onTap) => InkWell(
           borderRadius: BorderRadius.circular(20),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 16, color: linkColor),
+              HugeIcon(icon: icon, size: 16, color: linkColor),
               const SizedBox(width: 6),
               Text(label,
                   style: TextStyle(color: linkColor, fontSize: 13, fontWeight: FontWeight.w700)),
@@ -3400,7 +4649,7 @@ class _BookingsViewState extends State<BookingsView> {
     if (!hasGallery) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(top: 6),
-      child: link(Icons.photo_library_outlined,
+      child: link(HugeIcons.strokeRoundedImage01,
           'stay_booking_extra.view_property_gallery'.tr(), _openStayPropertyGallery),
     );
   }
@@ -3494,18 +4743,29 @@ class _BookingsViewState extends State<BookingsView> {
         separatorBuilder: (_, __) => const SizedBox(width: 10),
         itemBuilder: (context, listPos) {
           final index = orderedIndices[listPos];
-          final bool roomAvail = isStayRoomAvail(index);
           final staff = _staffs[index];
-          final bool isSelected = index == _frontCardIndex;
+          final bool isOnLeave = staff['is_on_leave'] == 'true';
+          final bool roomAvail = isStayRoomAvail(index) && !isOnLeave;
+          final bool isSelected = index == _frontCardIndex && !isOnLeave;
           final String name = staff['name'] ?? '';
           final String specialty = staff['specialty'] ?? '';
           final bool showPricePill =
               _isFacilityBooking || (_isOvernightBooking && _hasDbRoomPricing);
-          final String rating = staff['rating'] ?? (showPricePill ? '' : '5.0');
+          final String rating = isOnLeave
+              ? 'booking.staff_on_leave_badge'.tr()
+              : (staff['rating'] ?? (showPricePill ? '' : ''));
           final String imageUrl = staff['image'] ?? '';
 
           return GestureDetector(
-            onTap: () {
+            onTap: isOnLeave
+                ? () {
+                    showGlassToast(
+                      context,
+                      'booking.staff_on_leave_toast'.tr(args: [name]),
+                      isError: true,
+                    );
+                  }
+                : () {
               if (_frontCardIndex != index) {
                 HapticFeedback.selectionClick();
                 setState(() {
@@ -3513,6 +4773,7 @@ class _BookingsViewState extends State<BookingsView> {
                   if (_isFacilityBooking) {
                     final mp = int.tryParse(staff['max_players'] ?? '');
                     if (mp != null && mp > 0) _paxCount = mp;
+                    _rebuildTimesForSelectedDate();
                   } else if (_isOvernightBooking) {
                     _incompleteStayStart = null;
                     final rem = _remainingStayUnits(staffIndex: index);
@@ -3617,21 +4878,23 @@ class _BookingsViewState extends State<BookingsView> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: showPricePill
-                                  ? _accentPrimary.withValues(alpha: isDark ? 0.2 : 0.12)
-                                  : (isDark
-                                      ? Colors.white.withValues(alpha: 0.08)
-                                      : Colors.black.withValues(alpha: 0.05)),
+                              color: isOnLeave
+                                  ? const Color(0xFFEF4444).withValues(alpha: 0.16)
+                                  : (showPricePill
+                                      ? _accentPrimary.withValues(alpha: isDark ? 0.2 : 0.12)
+                                      : (isDark
+                                          ? Colors.white.withValues(alpha: 0.08)
+                                          : Colors.black.withValues(alpha: 0.05))),
                               borderRadius: BorderRadius.circular(10),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (!showPricePill) ...[
-                                  const Icon(
-                                    Icons.star_rounded,
+                                if (!showPricePill && !isOnLeave) ...[
+                                  const HugeIcon(
+                                    icon: HugeIcons.strokeRoundedStar,
                                     color: Color(0xFFFBBF24),
-                                    size: 13,
+                                    size: 12,
                                   ),
                                   const SizedBox(width: 3),
                                 ],
@@ -3640,18 +4903,20 @@ class _BookingsViewState extends State<BookingsView> {
                                   style: TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w700,
-                                    color: showPricePill
-                                        ? (_isOvernightBooking
-                                            ? (isDark
-                                                ? (_stayProfile?.accentSoft ??
-                                                    const Color(0xFFC4B5FD))
-                                                : _accentSecondary)
+                                    color: isOnLeave
+                                        ? const Color(0xFFF87171)
+                                        : (showPricePill
+                                            ? (_isOvernightBooking
+                                                ? (isDark
+                                                    ? (_stayProfile?.accentSoft ??
+                                                        const Color(0xFFC4B5FD))
+                                                    : _accentSecondary)
+                                                : (isDark
+                                                    ? const Color(0xFF6EE7B7)
+                                                    : _accentSecondary))
                                             : (isDark
-                                                ? const Color(0xFF6EE7B7)
-                                                : _accentSecondary))
-                                        : (isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A)),
+                                                ? Colors.white
+                                                : const Color(0xFF0F172A))),
                                   ),
                                 ),
                               ],
@@ -3757,18 +5022,21 @@ class _BookingsViewState extends State<BookingsView> {
             ? '—'
             : 'RM$_totalPriceLabel • ${'booking.nights_unit'.tr(args: ['$_nightsCount'])}')
         : (_isFacilityBooking
-            ? 'RM$_totalPriceLabel • ${'booking.hours_unit'.tr(args: ['$_facilityDurationHours'])}'
+            ? 'RM$_totalPriceLabel • ${_formatDurationLabel(_facilityDurationMins)}'
             : 'RM$_totalPriceLabel • ~${_totalTime}m');
 
+    final double ctaAmount = _currentStep == 2 ? _payableNowAmount : _totalPrice;
     final String buttonLabel = _currentStep == 0
         ? 'booking.continue_btn'.tr()
         : (_currentStep == 1
             ? 'booking.review_btn'.tr()
             : (_busy
                 ? 'booking.submitting'.tr()
-                : (_totalPrice == 0
+                : (ctaAmount == 0
                     ? 'booking.submit_free'.tr()
-                    : 'booking.submit_paid'.tr(args: [_totalPriceLabel]))));
+                    : (_isDepositModeActive
+                        ? 'booking.submit_deposit'.tr(args: [_fmtMoney(ctaAmount)])
+                        : 'booking.submit_paid'.tr(args: [_fmtMoney(ctaAmount)])))));
 
     if (_isUnconfiguredStayOrFacility) {
       return const SizedBox.shrink();
@@ -3781,32 +5049,31 @@ class _BookingsViewState extends State<BookingsView> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: GlassContainer(
-            useOwnLayer: true,
-            quality: GlassQuality.standard,
             shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
             settings: LiquidGlassSettings(
               thickness: 0.1,
               blur: 2.0,
-              refractiveIndex: 1.0,
-              glassColor: Colors.transparent,
-              lightAngle: 45.0,
-              lightIntensity: isDark ? 0.1 : 0.2,
-              ambientStrength: 1.0,
+              glassColor: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.white.withValues(alpha: 0.15),
+              lightIntensity: isDark ? 0.3 : 1.0,
+              ambientStrength: isDark ? 0.15 : 0.4,
               saturation: 1.0,
-              chromaticAberration: 0.0,
             ),
             child: Container(
               padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(50),
+                borderRadius: BorderRadius.circular(50.0),
                 border: Border.all(
-                  color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.4),
-                  width: 1.0,
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.15)
+                      : Colors.white.withValues(alpha: 0.4),
+                  width: 0.8,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.08),
-                    blurRadius: 20,
+                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                    blurRadius: 24,
                     offset: const Offset(0, 8),
                   ),
                 ],
@@ -4131,14 +5398,6 @@ class _BookingsViewState extends State<BookingsView> {
         return;
       }
 
-      var user = db.auth.currentUser;
-      if (user == null) {
-        if (!mounted) return;
-        showGlassToast(context, 'stay_booking_extra.sign_in_to_book'.tr(), isError: true);
-        Navigator.pushNamed(context, '/login');
-        return;
-      }
-
       if (_isOvernightBooking) {
         await _refreshStayLiveAvailability();
       } else {
@@ -4170,6 +5429,17 @@ class _BookingsViewState extends State<BookingsView> {
       } else if (!_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
         showGlassToast(context, 'booking.slot_taken_choose_another'.tr(), isError: true);
         setState(() => _selectedTimeIndex = -1);
+        return;
+      }
+
+      // Allow guests to browse freely through Steps 0 -> 1 -> 2 without forcing login.
+      // Only authenticated users reserve a temporary DB slot hold here; guests are prompted at final Confirm.
+      final user = db.auth.currentUser;
+      if (user == null) {
+        if (_bookingType == BookingType.petHotel || _bookingType == BookingType.petService) {
+          _syncPetProfilesToCount(_paxCount);
+        }
+        if (mounted) setState(() => _currentStep++);
         return;
       }
 
@@ -4211,7 +5481,9 @@ class _BookingsViewState extends State<BookingsView> {
               if (holdCheckOutDate != null)
                 'check_out_date': StayAvailabilityHelper.formatIsoDate(holdCheckOutDate),
               if (staffUuid != null) 'staff_id': staffUuid,
-              if (_isFacilityBooking) 'estimated_duration_mins': _totalTime,
+              'estimated_duration_mins': _effectiveSlotDurationMins,
+              if (_bufferMinutes > 0 && !_isFacilityBooking && !_isOvernightBooking)
+                'buffer_minutes': _bufferMinutes,
               'phone': _customerPhoneCtrl.text.trim(),
             }
           };
@@ -4221,24 +5493,26 @@ class _BookingsViewState extends State<BookingsView> {
         try {
           hold = await _insertBooking(basePayload(true));
         } on PostgrestException catch (e) {
-          if (e.code == '23505') rethrow; // slot already taken (unique index)
+          if (_isOverlapPgError(e)) rethrow; // slot already taken (23P01 / 23505)
           // e.g. customer_id FK for guest accounts → rely on metadata ownership
           hold = await _insertBooking(basePayload(false));
         }
       } on PostgrestException catch (e) {
         debugPrint('[BookingsView] hold failed: ${e.code} ${e.message}');
         if (!mounted) return;
+        final isOverlap = _isOverlapPgError(e);
         showGlassToast(
           context,
-          e.code == '23505'
+          isOverlap
               ? (_isOvernightBooking
                   ? 'stay_hub.room_unavailable_dates'.tr()
                   : 'booking.slot_taken_choose_another'.tr())
               : 'booking.slot_reserve_failed'.tr(),
           isError: true,
         );
-        if (e.code == '23505' && !_isOvernightBooking) {
+        if (isOverlap && !_isOvernightBooking) {
           setState(() => _selectedTimeIndex = -1);
+          _refreshBookedSlots();
         }
         return;
       } catch (e) {
@@ -4285,6 +5559,7 @@ class _BookingsViewState extends State<BookingsView> {
         final int specificStaffCount = _staffs
             .where((s) =>
                 s['id'] != 'any' &&
+                s['is_on_leave'] != 'true' &&
                 !(s['name'] ?? '').toLowerCase().contains('mana-mana'))
             .length;
         final int earlierCount = _slotRows.where((b) {
@@ -4310,7 +5585,7 @@ class _BookingsViewState extends State<BookingsView> {
         return;
       }
 
-      if (_bookingType == BookingType.petHotel) {
+      if (_bookingType == BookingType.petHotel || _bookingType == BookingType.petService) {
         _syncPetProfilesToCount(_paxCount);
       }
       if (mounted) setState(() => _currentStep++);
@@ -4323,10 +5598,30 @@ class _BookingsViewState extends State<BookingsView> {
           (_isFacilityBooking && _hasDbCourtPricing) ||
           (_isOvernightBooking && _hasDbRoomPricing);
       if (_selectedServices.isEmpty && !hasBaseResourcePricing) {
-        showGlassToast(context, "Sila pilih sekurang-kurangnya satu servis utama.", isError: true);
+        showGlassToast(context, 'booking.select_service_required'.tr(), isError: true);
         return;
       }
-      if (_bookingType == BookingType.petHotel) {
+      // If customer added multiple services in Step 2, verify total duration still fits chosen slot
+      if (!_isOvernightBooking &&
+          !_isFacilityBooking &&
+          _selectedTimeIndex >= 0 &&
+          _selectedTimeIndex < _times.length &&
+          !_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
+        showGlassToast(
+          context,
+          'booking.slot_no_longer_fits_duration'.tr(args: ['${_totalTime}m']),
+          isError: true,
+        );
+        if (_holdingRecordId != null) await _releaseHold();
+        if (mounted) {
+          setState(() {
+            _currentStep = 0;
+            _selectedTimeIndex = -1;
+          });
+        }
+        return;
+      }
+      if (_bookingType == BookingType.petHotel || _bookingType == BookingType.petService) {
         final petErr = _validatePetIntake();
         if (petErr != null) {
           showGlassToast(context, petErr, isError: true);
@@ -4345,17 +5640,24 @@ class _BookingsViewState extends State<BookingsView> {
     }
 
     // ───────── STEP 3: confirm & send to merchant ─────────
+    final currentUser = db.auth.currentUser;
+    if (currentUser == null) {
+      showGlassToast(context, 'stay_booking_extra.sign_in_to_book'.tr(), isError: true);
+      Navigator.pushNamed(context, '/login');
+      return;
+    }
+
     final String finalCustomerName = _customerNameCtrl.text.trim();
     final String finalCustomerPhone = _customerPhoneCtrl.text.trim();
     if (finalCustomerName.length < 2) {
-      showGlassToast(context, "Sila masukkan nama anda.", isError: true);
+      showGlassToast(context, 'booking.err_name_required'.tr(), isError: true);
       return;
     }
     if (!_isValidPhone(finalCustomerPhone)) {
-      showGlassToast(context, "Sila masukkan no. telefon yang sah supaya kedai boleh menghubungi anda.", isError: true);
+      showGlassToast(context, 'booking.err_phone_required'.tr(), isError: true);
       return;
     }
-    if (_bookingType == BookingType.petHotel) {
+    if (_bookingType == BookingType.petHotel || _bookingType == BookingType.petService) {
       final petErr = _validatePetIntake();
       if (petErr != null) {
         showGlassToast(context, petErr, isError: true);
@@ -4396,6 +5698,20 @@ class _BookingsViewState extends State<BookingsView> {
         setState(() => _currentStep = 0);
         return;
       }
+    } else {
+      // Live pre-CHIP verification for Courts & Services
+      await _refreshBookedSlots();
+      if (!mounted) return;
+      if (_selectedTimeIndex < 0 ||
+          _selectedTimeIndex >= _times.length ||
+          !_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
+        showGlassToast(context, 'booking.slot_taken_choose_another'.tr(), isError: true);
+        setState(() {
+          _currentStep = 0;
+          _selectedTimeIndex = -1;
+        });
+        return;
+      }
     }
 
     // Simpan nama & telefon untuk kemudahan tempahan seterusnya
@@ -4420,12 +5736,6 @@ class _BookingsViewState extends State<BookingsView> {
     final String? serviceId = (_selectedServices.isNotEmpty && _selectedServices.first < _servicesList.length)
         ? _servicesList[_selectedServices.first]["id"]
         : null;
-    final currentUser = db.auth.currentUser;
-    if (currentUser == null) {
-      showGlassToast(context, "Sesi tamat. Sila log masuk semula.", isError: true);
-      Navigator.pushNamed(context, '/login');
-      return;
-    }
 
     String combinedNotes = finalNotes;
     if (_hasAllergies) {
@@ -4436,8 +5746,10 @@ class _BookingsViewState extends State<BookingsView> {
 
     final String chosenPaymentType = _paymentMethods[_selectedPaymentIndex]["type"] as String;
     final String chosenPaymentName = (_paymentMethods[_selectedPaymentIndex]["nameKey"] as String).tr();
+    final double chargeNow = _payableNowAmount;
+    final bool isDepositOrder = _isDepositModeActive && chosenPaymentType != 'cash';
 
-    if ((chosenPaymentType == "fpx" || chosenPaymentType == "card") && _totalPrice < 10.0) {
+    if ((chosenPaymentType == "fpx" || chosenPaymentType == "card") && chargeNow < 10.0) {
       showGlassToast(context, 'booking.fpx_min_spend_error'.tr(), isError: true);
       return;
     }
@@ -4466,11 +5778,18 @@ class _BookingsViewState extends State<BookingsView> {
         : (_isFacilityBooking
             ? 'booking.players_unit'.tr(args: ['$_paxCount'])
             : '$_paxCount Pax');
-    final String? facilityEndTime = _isFacilityBooking
-        ? _formatEndTime(targetTime, _totalTime >= 60 ? _totalTime : _facilityDurationHours * 60)
+    final int bookingDurMins = _effectiveSlotDurationMins;
+    final String? slotEndTime = !_isOvernightBooking && targetTime.isNotEmpty
+        ? _formatEndTime(targetTime, bookingDurMins)
         : null;
-    final String? facilityTimeRange =
-        facilityEndTime != null ? '$targetTime – $facilityEndTime' : null;
+    final String? slotTimeRange =
+        slotEndTime != null ? '$targetTime – $slotEndTime' : null;
+    final List<Map<String, dynamic>> equipmentLines = _selectedEquipmentLines();
+    final List<Map<String, dynamic>> selectedServiceItems = _buildSelectedServicesMetadata();
+    final int depositPaidCents = isDepositOrder ? (chargeNow * 100).round() : 0;
+    final int balanceDueCents = isDepositOrder
+        ? ((_totalPrice - chargeNow).clamp(0.0, 999999.0) * 100).round()
+        : 0;
 
     final List<String> noteParts = [
       if (_bookingType == BookingType.dining || _isOvernightBooking || _bookingType == BookingType.facility)
@@ -4483,13 +5802,24 @@ class _BookingsViewState extends State<BookingsView> {
       if (_isOvernightBooking && _stayEta.isNotEmpty)
         '${(_bookingType == BookingType.petHotel ? 'stay_booking_extra.pet_eta_label' : 'stay_booking_extra.eta_label').tr()}: $_stayEta',
       if (stayReqLabels.isNotEmpty) stayReqLabels.join(', '),
-      if (_bookingType == BookingType.petHotel && _petProfiles.isNotEmpty)
+      if ((_bookingType == BookingType.petHotel || _bookingType == BookingType.petService) &&
+          _petProfiles.isNotEmpty)
         _petProfiles.map((p) => p.toCompactSummary()).join(' | '),
       if (_bookingType == BookingType.hospitality && _stayVehiclePlateCtrl.text.trim().isNotEmpty)
         '${'stay_booking_extra.vehicle_plate_label'.tr()}: ${_stayVehiclePlateCtrl.text.trim().toUpperCase()}',
-      if (_isFacilityBooking && facilityTimeRange != null)
-        '$facilityTimeRange (${'booking.hours_unit'.tr(args: ['$_facilityDurationHours'])})',
-      if (_bookingType != BookingType.petHotel && _industryDetailCtrl.text.trim().isNotEmpty)
+      if (_bookingType == BookingType.automotive && _automotiveVehicleType.isNotEmpty)
+        'Vehicle: $_automotiveVehicleType',
+      if (_isMuslimahSalon && _muslimahHairLength.isNotEmpty)
+        'Hair: $_muslimahHairLength${_muslimahPrivateRoom ? ' (Private Room)' : ''}',
+      if (_isSpaOrMassage)
+        'Therapist: $_spaTherapistGender · Pressure: $_spaPressure${_spaFocusAreas.isNotEmpty ? ' · Focus: ${_spaFocusAreas.join(', ')}' : ''}',
+      if (_isFacilityBooking && slotTimeRange != null)
+        '$slotTimeRange (${_formatDurationLabel(_facilityDurationMins)})',
+      if (equipmentLines.isNotEmpty)
+        'Gear: ${equipmentLines.map((e) => '${e['name']} ×${e['qty']}').join(', ')}',
+      if (_bookingType != BookingType.petHotel &&
+          _bookingType != BookingType.petService &&
+          _industryDetailCtrl.text.trim().isNotEmpty)
         _industryDetailCtrl.text.trim(),
       if (combinedNotes.isNotEmpty) combinedNotes,
     ];
@@ -4504,6 +5834,10 @@ class _BookingsViewState extends State<BookingsView> {
       'provider_name': staff["name"],
       if (_isFacilityBooking) 'court_name': staff["name"],
       if (_isFacilityBooking && selectionId != null) 'court_id': selectionId,
+      if (_isFacilityBooking && (staff['specialty'] ?? '').isNotEmpty)
+        'court_specs': staff['specialty'],
+      if (_isFacilityBooking && (staff['sport_type'] ?? '').isNotEmpty)
+        'sport_type': staff['sport_type'],
       if (_isOvernightBooking) 'room_name': staff["name"],
       if (_isOvernightBooking && selectionId != null) 'room_id': selectionId,
       if (_isOvernightBooking && assignedStayUnits.isNotEmpty) ...() {
@@ -4528,11 +5862,18 @@ class _BookingsViewState extends State<BookingsView> {
       if (_stayProfile != null) 'stay_kind': _stayProfile!.id,
       if (staffId != null) 'staff_id': staffId,
       if (serviceId != null && serviceId.isNotEmpty) 'service_id': serviceId,
+      if (selectedServiceItems.isNotEmpty) 'selected_services': selectedServiceItems,
+      if (equipmentLines.isNotEmpty) 'rented_equipment': equipmentLines,
       'addons_list': selectedAddonNames,
-      'estimated_duration_mins': _totalTime,
-      if (_isFacilityBooking) 'duration_hours': _facilityDurationHours,
-      if (facilityEndTime != null) 'end_time': facilityEndTime,
-      if (facilityTimeRange != null) 'time_range': facilityTimeRange,
+      'estimated_duration_mins': bookingDurMins,
+      if (_bufferMinutes > 0 && !_isFacilityBooking && !_isOvernightBooking)
+        'buffer_minutes': _bufferMinutes,
+      if (_isFacilityBooking) 'duration_hours': _facilityDurationMins / 60.0,
+      if (slotEndTime != null) 'end_time': slotEndTime,
+      if (slotTimeRange != null) 'time_range': slotTimeRange,
+      'payment_plan': isDepositOrder ? 'deposit' : 'full',
+      if (isDepositOrder) 'deposit_paid_cents': depositPaidCents,
+      if (isDepositOrder) 'balance_due_cents': balanceDueCents,
       'payment_method': overrideMethodName ?? chosenPaymentName,
       'payment_type': overrideMethodType ?? chosenPaymentType,
       'payment_status': currentPayStatus,
@@ -4556,12 +5897,23 @@ class _BookingsViewState extends State<BookingsView> {
       if (_isOvernightBooking && _stayEta.isNotEmpty) 'stay_eta': _stayEta,
       if (_isOvernightBooking && _staySpecialRequests.isNotEmpty)
         'stay_special_requests': _staySpecialRequests.toList(),
-      if (_bookingType == BookingType.petHotel) ...{
+      if (_bookingType == BookingType.petHotel || _bookingType == BookingType.petService) ...{
         'pet_profiles': _petProfiles.map((p) => p.toJson()).toList(),
         'pet_emergency_contact': _petEmergencyPhoneCtrl.text.trim(),
         if (_petPreferredVetCtrl.text.trim().isNotEmpty)
           'pet_preferred_vet': _petPreferredVetCtrl.text.trim(),
         'pet_policy_agreed': _petPolicyAgreed,
+      },
+      if (_bookingType == BookingType.automotive && _automotiveVehicleType.isNotEmpty)
+        'automotive_vehicle_type': _automotiveVehicleType,
+      if (_isMuslimahSalon) ...{
+        'muslimah_hair_length': _muslimahHairLength,
+        'muslimah_private_room': _muslimahPrivateRoom,
+      },
+      if (_isSpaOrMassage) ...{
+        'spa_therapist_gender': _spaTherapistGender,
+        'spa_pressure': _spaPressure,
+        if (_spaFocusAreas.isNotEmpty) 'spa_focus_areas': _spaFocusAreas.toList(),
       },
       if (_bookingType == BookingType.hospitality &&
           _stayVehiclePlateCtrl.text.trim().isNotEmpty)
@@ -4570,7 +5922,9 @@ class _BookingsViewState extends State<BookingsView> {
         'stay_house_rules_agreed': _stayHouseRulesAgreed,
       if (checkOutDate != null)
         'check_out_date': StayAvailabilityHelper.formatIsoDate(checkOutDate),
-      if (_bookingType != BookingType.petHotel && _industryDetailCtrl.text.trim().isNotEmpty)
+      if (_bookingType != BookingType.petHotel &&
+          _bookingType != BookingType.petService &&
+          _industryDetailCtrl.text.trim().isNotEmpty)
         'industry_detail': _industryDetailCtrl.text.trim(),
       'has_allergies_or_notes': _hasAllergies,
       'notes': noteParts.isNotEmpty
@@ -4586,11 +5940,7 @@ class _BookingsViewState extends State<BookingsView> {
         ? '${_fmtDayShortDate(_selectedCalendarDate)} → ${_fmtDayShortDate(_checkOutDate)}'
         : "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}";
 
-    // Jika pembayaran dalam talian (DuitNow QR atau FPX / Kad), kemas kini rekod 'holding' dahulu
-    // dengan harga sebenar, short_ref & payment_expires_at (10 minit) supaya pelayan CHIP boleh
-    // mengesahkan harga tanpa menghantar notifikasi awal ke Ngam Business sebelum bayaran selesai,
-    // serta muncul dalam Tempahan & Pesanan pelanggan sebagai "Menunggu Pembayaran"!
-    if (chosenPaymentType != "cash" && _totalPrice > 0) {
+    if (chosenPaymentType != "cash" && chargeNow > 0) {
       final nowUtc = DateTime.now().toUtc();
       final pendingMeta = {
         ...buildMetadataPayload('pending', ''),
@@ -4613,7 +5963,7 @@ class _BookingsViewState extends State<BookingsView> {
           });
         } on PostgrestException catch (e) {
           debugPrint('[BookingsView] pre-payment hold update warning: ${e.code} ${e.message}');
-          if (e.code == '23505') {
+          if (_isOverlapPgError(e)) {
             if (!mounted) return;
             showGlassToast(
               context,
@@ -4626,6 +5976,7 @@ class _BookingsViewState extends State<BookingsView> {
               _currentStep = 0;
               if (!_isOvernightBooking) _selectedTimeIndex = -1;
             });
+            _refreshBookedSlots();
             return;
           }
         } catch (e) {
@@ -4649,7 +6000,7 @@ class _BookingsViewState extends State<BookingsView> {
           _holdingRecordId = insertedHold['id']?.toString();
         } on PostgrestException catch (e) {
           debugPrint('[BookingsView] pre-payment hold insert warning: ${e.code} ${e.message}');
-          if (e.code == '23505') {
+          if (_isOverlapPgError(e)) {
             if (!mounted) return;
             showGlassToast(
               context,
@@ -4662,6 +6013,7 @@ class _BookingsViewState extends State<BookingsView> {
               _currentStep = 0;
               if (!_isOvernightBooking) _selectedTimeIndex = -1;
             });
+            _refreshBookedSlots();
             return;
           }
         } catch (e) {
@@ -4672,8 +6024,10 @@ class _BookingsViewState extends State<BookingsView> {
       if (!mounted) return;
       final bool paid = await CustomerPaymentModal.show(
         context: context,
-        amount: _totalPrice,
-        orderTitle: 'Tempahan $combinedServiceTitle - $_resolvedShopName',
+        amount: chargeNow,
+        orderTitle: isDepositOrder
+            ? 'Deposit $combinedServiceTitle - $_resolvedShopName'
+            : 'Tempahan $combinedServiceTitle - $_resolvedShopName',
         shopName: _resolvedShopName,
         orderId: shortBookingId,
         customerName: finalCustomerName,
@@ -4690,7 +6044,7 @@ class _BookingsViewState extends State<BookingsView> {
             resolvedPayMethodType = 'cash';
             resolvedPayMethodName = 'booking.pay_counter_title'.tr();
           } else {
-            paymentStatus = 'paid';
+            paymentStatus = isDepositOrder ? 'deposit_paid' : 'paid';
             if (method.trim().isNotEmpty) {
               resolvedPayMethodType = method.trim();
             }
@@ -4718,8 +6072,9 @@ class _BookingsViewState extends State<BookingsView> {
         }
         final meta = row?['booking_metadata'];
         final dbPayStatus = (meta is Map ? meta['payment_status'] : null)?.toString().toLowerCase() ?? '';
-        if (dbPayStatus == 'paid') {
+        if (dbPayStatus == 'paid' || dbPayStatus == 'deposit_paid') {
           confirmedByWebhook = true;
+          paymentStatus = dbPayStatus;
           if (row?['id'] != null) _holdingRecordId = row!['id'].toString();
           final dbRef = (meta is Map ? (meta['transaction_ref'] ?? meta['chip_purchase_id']) : null)?.toString() ?? '';
           if (dbRef.isNotEmpty) transactionRef = dbRef;
@@ -4744,7 +6099,7 @@ class _BookingsViewState extends State<BookingsView> {
                   shopImage: widget.shopImage,
                   providerName: staff["name"] ?? '',
                   date: formattedDateSummary,
-                  time: targetTime,
+                  time: slotTimeRange ?? targetTime,
                   totalPrice: "RM$_totalPriceLabel",
                   bookingId: shortBookingId,
                   status: 'holding',
@@ -4763,12 +6118,12 @@ class _BookingsViewState extends State<BookingsView> {
           showGlassToast(context, 'booking.payment_cancelled'.tr(), isError: true);
           return;
         }
-        paymentStatus = 'paid';
+        if (paymentStatus != 'deposit_paid') paymentStatus = 'paid';
         if (mounted) {
           showGlassToast(context, 'payment_modal.already_paid_detected'.tr());
         }
-      } else if (paymentStatus != 'unpaid') {
-        paymentStatus = 'paid';
+      } else if (paymentStatus != 'unpaid' && paymentStatus != 'deposit_paid') {
+        paymentStatus = isDepositOrder ? 'deposit_paid' : 'paid';
       }
     } else {
       paymentStatus = 'unpaid';
@@ -4813,7 +6168,9 @@ class _BookingsViewState extends State<BookingsView> {
 
       // 2) Fallback: release the hold and insert a fresh pending booking (cash/counter only)
       if (savedId == null) {
-        if (paymentStatus == 'paid' && oldHold != null && !oldHold.startsWith('local_')) {
+        if ((paymentStatus == 'paid' || paymentStatus == 'deposit_paid') &&
+            oldHold != null &&
+            !oldHold.startsWith('local_')) {
           // Online payment completed on gateway; keep hold row intact while webhook finalizes
           savedId = oldHold;
         } else {
@@ -4836,20 +6193,22 @@ class _BookingsViewState extends State<BookingsView> {
           } on PostgrestException catch (e) {
             debugPrint('[BookingsView] insert pending failed: ${e.code} ${e.message}');
             if (!mounted) return;
+            final isOverlap = _isOverlapPgError(e);
             showGlassToast(
               context,
-              e.code == '23505'
+              isOverlap
                   ? (_isOvernightBooking
                       ? 'stay_hub.room_unavailable_dates'.tr()
                       : 'booking.slot_taken_choose_another'.tr())
                   : 'booking.slot_reserve_failed'.tr(),
               isError: true,
             );
-            if (e.code == '23505') {
+            if (isOverlap) {
               setState(() {
                 _currentStep = 0;
                 if (!_isOvernightBooking) _selectedTimeIndex = -1;
               });
+              _refreshBookedSlots();
             }
             return;
           } catch (e) {
@@ -5061,6 +6420,12 @@ class _BookingsViewState extends State<BookingsView> {
       key: const ValueKey(0),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // 0. Service-First Quick Picker (Barbershop / Salon / Spa / Car Wash / Pet Grooming)
+        if (!_isFacilityBooking && !_isOvernightBooking && _servicesList.isNotEmpty) ...[
+          _buildServiceFirstQuickBar(isDark),
+          const SizedBox(height: 16),
+        ],
+
         // 1. Horizontal Glass Staff / Station / Suite Selector
         // (In Time-First facility mode — QR / Discover / general Book — courts appear right below Available Time)
         if (!_isTimeFirstFacilityMode) ...[
@@ -5338,8 +6703,10 @@ class _BookingsViewState extends State<BookingsView> {
 
                   final bool isSelected = pureSelected == pureThis;
                   final bool isToday = pureNow == pureThis;
-                  final bool isPast =
-                      pureThis.isBefore(pureNow) || pureThis.isAfter(maxDate);
+                  final bool isClosedOrHoliday = _isDateClosedOrHoliday(pureThis);
+                  final bool isPast = pureThis.isBefore(pureNow) ||
+                      pureThis.isAfter(maxDate) ||
+                      isClosedOrHoliday;
 
                   return GestureDetector(
                     behavior: HitTestBehavior.opaque,
@@ -5350,17 +6717,21 @@ class _BookingsViewState extends State<BookingsView> {
                             setState(() {
                               _selectedCalendarDate = thisDate;
                               final targetString =
-                                  _selectedCalendarDate.toIso8601String().substring(0, 10);
+                                  StayAvailabilityHelper.formatIsoDate(_selectedCalendarDate);
                               _selectedDateIndex = _dates.indexWhere((d) =>
                                   d['fullDate']!.substring(0, 10) ==
                                   targetString);
                               if (_selectedDateIndex == -1) {
                                 _selectedDateIndex = 0;
                               }
+                              _rebuildTimesForSelectedDate();
                               _selectedTimeIndex = -1;
                               _selectedTime = '';
                               _clampDurationForDate(_selectedDateIndex);
                             });
+                            if (!_isFacilityBooking && !_isOvernightBooking) {
+                              _loadPublicBookableStaffForDate(_selectedCalendarDate);
+                            }
                           },
                     child: Center(
                       child: AnimatedContainer(
@@ -5386,6 +6757,9 @@ class _BookingsViewState extends State<BookingsView> {
                             day.toString(),
                             style: TextStyle(
                               fontSize: 13.5,
+                              decoration: isClosedOrHoliday && !pureThis.isBefore(pureNow)
+                                  ? TextDecoration.lineThrough
+                                  : null,
                               fontWeight: isSelected || isToday
                                   ? FontWeight.w800
                                   : FontWeight.w600,
@@ -5412,15 +6786,14 @@ class _BookingsViewState extends State<BookingsView> {
 
         const SizedBox(height: 18),
 
-        // 3b. Match Duration Selector (1-4 Hours) for Futsal & Sports Courts
+        // 3b. Match Duration Selector (1h / 1.5h / 2h / 3h) for Sports Courts
         if (_isFacilityBooking) ...[
           _buildCourtDurationSelector(isDark),
           const SizedBox(height: 18),
         ],
 
-        // 4. Hourly Time Slot Picker (non-overnight only; overnight check-in/out is integrated in the calendar card above)
+        // 4. Time Slot Picker or Court × Time Availability Matrix
         if (!_isOvernightBooking)
-        // 4. Unified Available Time Card (matches Match Duration card template)
         _buildGlassBox(
           isDark: isDark,
           radius: 20,
@@ -5472,7 +6845,40 @@ class _BookingsViewState extends State<BookingsView> {
                       ],
                     ),
                   ),
-                  if (_isFacilityBooking) ...[
+                  if (_isFacilityBooking && _staffs.length >= 2) ...[
+                    const SizedBox(width: 6),
+                    GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _showCourtMatrixView = !_showCourtMatrixView);
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: _showCourtMatrixView
+                              ? _accentPrimary
+                              : _accentPrimary.withValues(alpha: isDark ? 0.16 : 0.10),
+                          borderRadius: BorderRadius.circular(100),
+                          border: Border.all(
+                            color: _accentPrimary.withValues(alpha: 0.45),
+                            width: 0.8,
+                          ),
+                        ),
+                        child: Text(
+                          _showCourtMatrixView
+                              ? 'booking.view_slots_grid'.tr()
+                              : 'booking.view_court_matrix'.tr(),
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            color: _showCourtMatrixView
+                                ? Colors.white
+                                : (isDark ? const Color(0xFF34D399) : _accentSecondary),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ] else if (_isFacilityBooking) ...[
                     const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -5537,6 +6943,8 @@ class _BookingsViewState extends State<BookingsView> {
                     ],
                   ),
                 )
+              else if (_isFacilityBooking && _showCourtMatrixView && _staffs.length >= 2)
+                _buildCourtAvailabilityMatrix(isDark)
               else
                 LayoutBuilder(
                   builder: (context, constraints) {
@@ -5578,7 +6986,7 @@ class _BookingsViewState extends State<BookingsView> {
         ),
 
         // 4b. Time-First Available Court Selector (for QR / Discover / general Book entry)
-        if (_isTimeFirstFacilityMode) ...[
+        if (_isTimeFirstFacilityMode && !_showCourtMatrixView) ...[
           const SizedBox(height: 18),
           _buildTimeFirstCourtSelector(isDark),
         ],
@@ -5803,23 +7211,28 @@ class _BookingsViewState extends State<BookingsView> {
           ),
           const SizedBox(height: 12),
           Row(
-            children: [1, 2, 3, 4].map((hours) {
-              final bool active = _facilityDurationHours == hours;
+            children: _courtDurationOptionsMins.asMap().entries.map((entry) {
+              final int idx = entry.key;
+              final int mins = entry.value;
+              final bool active = _facilityDurationMins == mins;
               final bool canFitAnySlot = _times.any(
-                (t) => _canFitDurationFrom(t, _selectedDateIndex, durationHours: hours),
+                (t) => _canFitDurationFrom(t, _selectedDateIndex, durationMins: mins),
               );
               return Expanded(
                 child: Padding(
-                  padding: EdgeInsets.only(right: hours < 4 ? 7 : 0),
+                  padding: EdgeInsets.only(
+                    right: idx < _courtDurationOptionsMins.length - 1 ? 7 : 0,
+                  ),
                   child: GestureDetector(
                     onTap: !canFitAnySlot
                         ? null
                         : () {
-                            if (_facilityDurationHours == hours) return;
+                            if (_facilityDurationMins == mins) return;
                             HapticFeedback.selectionClick();
                             bool clearedLateSlot = false;
                             setState(() {
-                              _facilityDurationHours = hours;
+                              _facilityDurationMins = mins;
+                              _facilityDurationHours = (mins / 60).ceil();
                               if (_selectedTimeIndex >= 0 &&
                                   _selectedTimeIndex < _times.length &&
                                   !_isTimeValid(_times[_selectedTimeIndex], _selectedDateIndex)) {
@@ -5880,7 +7293,7 @@ class _BookingsViewState extends State<BookingsView> {
                       ),
                       child: Center(
                         child: Text(
-                          'booking.hours_unit'.tr(args: ['$hours']),
+                          _formatDurationLabel(mins),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: active && canFitAnySlot ? FontWeight.w800 : FontWeight.w600,
@@ -6121,10 +7534,10 @@ class _BookingsViewState extends State<BookingsView> {
                                         : (isDark ? Colors.white : const Color(0xFF0F172A)),
                                   ),
                                 ),
-                                if ((court['role'] ?? '').isNotEmpty) ...[
+                                if ((court['specialty'] ?? '').isNotEmpty) ...[
                                   const SizedBox(height: 1),
                                   Text(
-                                    court['role']!,
+                                    court['specialty']!,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
@@ -6318,23 +7731,62 @@ class _BookingsViewState extends State<BookingsView> {
 
   Widget _buildStepTwoServicesAndAddons(bool isDark) {
     final bool isStayAddonsMode = _isOvernightBooking && _hasDbRoomPricing;
+    final List<Map<String, dynamic>> courtEquip = _activeCourtEquipmentList;
     return Column(
       key: const ValueKey(1),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_isFacilityBooking && courtEquip.isNotEmpty) ...[
+          _buildEquipmentRentalCard(isDark, courtEquip),
+          const SizedBox(height: 16),
+        ],
         if (_servicesList.isNotEmpty) ...[
-          Text(
-            isStayAddonsMode ? _addonsTitle : _mainServiceTitle,
-            style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w700,
-              color: isDark ? Colors.white : const Color(0xFF0F172A),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isStayAddonsMode ? _addonsTitle : _mainServiceTitle,
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+              ),
+              if (!_isOvernightBooking && !_isFacilityBooking && _selectedServices.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.12),
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                  child: Text(
+                    'booking.basket_summary_pill'.tr(args: [
+                      '${_selectedServices.length}',
+                      '${_totalTime}m',
+                    ]),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: _accentPrimary,
+                    ),
+                  ),
+                ),
+            ],
           ),
           if (isStayAddonsMode) ...[
             const SizedBox(height: 3),
             Text(
               'booking.stay_optional_addons_hint'.tr(),
+              style: TextStyle(
+                fontSize: 12,
+                color: isDark ? Colors.white54 : const Color(0xFF64748B),
+              ),
+            ),
+          ] else if (!_isFacilityBooking) ...[
+            const SizedBox(height: 3),
+            Text(
+              'booking.multi_service_hint'.tr(),
               style: TextStyle(
                 fontSize: 12,
                 color: isDark ? Colors.white54 : const Color(0xFF64748B),
@@ -6349,7 +7801,7 @@ class _BookingsViewState extends State<BookingsView> {
               index,
               isDark,
               _selectedServices,
-              false,
+              !_isOvernightBooking,
             ),
           ),
         ] else if (_addonsList.isEmpty && _isOvernightBooking) ...[
@@ -6423,14 +7875,31 @@ class _BookingsViewState extends State<BookingsView> {
             ),
           ),
         ],
-        if (_servicesList.isNotEmpty || _addonsList.isNotEmpty)
+        if (_servicesList.isNotEmpty || _addonsList.isNotEmpty || courtEquip.isNotEmpty)
           const SizedBox(height: 18),
-        if (_bookingType == BookingType.petHotel) ...[
+
+        // ─── Niche-Specific Intake Forms ────────────────────────────────
+        if (_bookingType == BookingType.automotive) ...[
+          _buildAutomotiveIntakeCard(isDark),
+          const SizedBox(height: 16),
+        ],
+        if (_isMuslimahSalon) ...[
+          _buildMuslimahSalonIntakeCard(isDark),
+          const SizedBox(height: 16),
+        ],
+        if (_isSpaOrMassage) ...[
+          _buildSpaIntakeCard(isDark),
+          const SizedBox(height: 16),
+        ],
+        if (_bookingType == BookingType.petHotel ||
+            _bookingType == BookingType.petService) ...[
           PetStayIntakeForm(
             pets: _petProfiles,
-            maxPets: ((int.tryParse(_selectedRoomMap?['max_guests'] ?? '4') ?? 4) *
-                    _stayRoomsCount)
-                .clamp(1, 20),
+            maxPets: _bookingType == BookingType.petHotel
+                ? ((int.tryParse(_selectedRoomMap?['max_guests'] ?? '4') ?? 4) *
+                        _stayRoomsCount)
+                    .clamp(1, 20)
+                : 6,
             emergencyPhoneCtrl: _petEmergencyPhoneCtrl,
             preferredVetCtrl: _petPreferredVetCtrl,
             policyAgreed: _petPolicyAgreed,
@@ -6664,6 +8133,10 @@ class _BookingsViewState extends State<BookingsView> {
       key: const ValueKey(2),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        if (_isFacilityBooking && _hasDbCourtPricing) ...[
+          _buildCourtPriceBreakdownCard(isDark),
+          const SizedBox(height: 12),
+        ],
         if (_isOvernightBooking) ...[
           if (wkday > 0) ...[
             _buildStayPriceBreakdownCard(
@@ -6699,9 +8172,17 @@ class _BookingsViewState extends State<BookingsView> {
             children: [
               if (_isFacilityBooking && _hasDbCourtPricing)
                 _buildReceiptRow(
-                  '${staff["name"]!} • ${'booking.court_rental_line'.tr(args: ['$_facilityDurationHours'])}',
+                  '${staff["name"]!} • ${_formatDurationLabel(_facilityDurationMins)}',
                   'RM${_fmtMoney(_calculateSelectedCourtTotal())}',
                   isDark,
+                ),
+              if (_isFacilityBooking && _selectedEquipmentQuantities.isNotEmpty)
+                ..._selectedEquipmentLines().map(
+                  (eq) => _buildReceiptRow(
+                    '${eq['name']} ×${eq['qty']}',
+                    'RM${_fmtMoney((eq['subtotal'] as num).toDouble())}',
+                    isDark,
+                  ),
                 ),
               if (_isOvernightBooking && _hasDbRoomPricing)
                 _buildReceiptRow(
@@ -6711,14 +8192,17 @@ class _BookingsViewState extends State<BookingsView> {
                 ),
               ..._selectedServices.where((i) => i >= 0 && i < _servicesList.length).map((i) {
                 final int mult = _serviceMultiplier(i);
-                final double unitPrice =
-                    _parseMoney(_servicesList[i]["price"]!);
-                final String title = mult > 1
-                    ? '${_servicesList[i]["name"]!} (x$mult)'
-                    : _servicesList[i]["name"]!;
-                final String priceStr = mult > 1
-                    ? 'RM${_fmtMoney(unitPrice * mult)}'
-                    : _servicesList[i]["price"]!;
+                final double unitPrice = _effectiveServiceUnitPrice(i);
+                final String? variant = _selectedServiceVariants[i];
+                final Set<String> mods = _selectedServiceModifiers[i] ?? const <String>{};
+                final parts = <String>[
+                  _servicesList[i]["name"]!,
+                  if (variant != null && variant.isNotEmpty) '($variant)',
+                  if (mods.isNotEmpty) '+ ${mods.join(', ')}',
+                  if (mult > 1) '(x$mult)',
+                ];
+                final String title = parts.join(' ');
+                final String priceStr = 'RM${_fmtMoney(unitPrice * mult)}';
                 return _buildReceiptRow(title, priceStr, isDark);
               }),
               ..._selectedAddons.map(
@@ -6827,6 +8311,15 @@ class _BookingsViewState extends State<BookingsView> {
                   HugeIcons.strokeRoundedClock01,
                   isDark,
                 ),
+                if (_bookingType == BookingType.petService && _petProfiles.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  PetProfileSummaryCard(
+                    pets: _petProfiles,
+                    emergencyPhone: _petEmergencyPhoneCtrl.text.trim(),
+                    preferredVet: _petPreferredVetCtrl.text.trim(),
+                    isDark: isDark,
+                  ),
+                ],
               ],
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -6860,7 +8353,7 @@ class _BookingsViewState extends State<BookingsView> {
                     ),
                     child: Text(
                       _isFacilityBooking
-                          ? 'booking.hours_unit_full'.tr(args: ['${(_totalTime / 60).ceil()}'])
+                          ? _formatDurationLabel(_facilityDurationMins)
                           : (_isOvernightBooking
                               ? 'booking.nights_unit'.tr(args: ['$_nightsCount'])
                               : "~$_totalTime mins"),
@@ -6961,26 +8454,19 @@ class _BookingsViewState extends State<BookingsView> {
                 ),
               ],
               if (_bookingType == BookingType.automotive ||
-                  _bookingType == BookingType.service ||
-                  _bookingType == BookingType.petService) ...[
+                  _bookingType == BookingType.service) ...[
                 const SizedBox(height: 12),
                 _buildPremiumInput(
                   isDark: isDark,
-                  label: _bookingType == BookingType.petService
-                      ? "booking.pet_detail_label".tr()
-                      : (_bookingType == BookingType.automotive
-                          ? "booking.vehicle_label".tr()
-                          : "booking.address_label".tr()),
-                  hint: _bookingType == BookingType.petService
-                      ? "booking.pet_detail_hint".tr()
-                      : (_bookingType == BookingType.automotive
-                          ? "booking.vehicle_hint".tr()
-                          : "booking.address_hint".tr()),
-                  icon: _bookingType == BookingType.petService
-                      ? HugeIcons.strokeRoundedSparkles
-                      : (_bookingType == BookingType.automotive
-                          ? HugeIcons.strokeRoundedCar01
-                          : HugeIcons.strokeRoundedLocation01),
+                  label: _bookingType == BookingType.automotive
+                      ? "booking.vehicle_label".tr()
+                      : "booking.address_label".tr(),
+                  hint: _bookingType == BookingType.automotive
+                      ? "booking.vehicle_hint".tr()
+                      : "booking.address_hint".tr(),
+                  icon: _bookingType == BookingType.automotive
+                      ? HugeIcons.strokeRoundedCar01
+                      : HugeIcons.strokeRoundedLocation01,
                   controller: _industryDetailCtrl,
                   keyboardType: TextInputType.text,
                 ),
@@ -7001,6 +8487,12 @@ class _BookingsViewState extends State<BookingsView> {
         const SizedBox(height: 16),
         _buildBookingVoucherSection(isDark),
         const SizedBox(height: 16),
+
+        // ─── Deposit vs Full Payment Plan Selector (when service has deposit_amount) ──
+        if (_canPayDepositOnline) ...[
+          _buildPaymentPlanCard(isDark),
+          const SizedBox(height: 16),
+        ],
 
         // ─── Unified Payment Method Card ────────────────────────────────
         _buildGlassBox(
@@ -7056,15 +8548,19 @@ class _BookingsViewState extends State<BookingsView> {
               ),
               const SizedBox(height: 14),
               ...List.generate(_paymentMethods.length, (i) {
-                if (_totalPrice < 10.0 &&
+                final double payNow = _payableNowAmount;
+                if (payNow < 10.0 &&
                     _selectedPaymentIndex < _paymentMethods.length &&
-                    (_paymentMethods[_selectedPaymentIndex]["type"] == "fpx" || _paymentMethods[_selectedPaymentIndex]["type"] == "card")) {
+                    (_paymentMethods[_selectedPaymentIndex]["type"] == "fpx" ||
+                        _paymentMethods[_selectedPaymentIndex]["type"] == "card")) {
                   _selectedPaymentIndex = 0;
                 }
                 final String pType = (_paymentMethods[i]["type"] ?? '').toString();
                 final bool isFpx = pType == "fpx" || pType == "card";
-                final bool isFpxDisabled = isFpx && _totalPrice < 10.0;
-                final bool isSel = _selectedPaymentIndex == i && !isFpxDisabled;
+                final bool isFpxDisabled = isFpx && payNow < 10.0;
+                final bool isCashDisabled = pType == "cash" && _payDepositOnly && _canPayDepositOnline;
+                final bool isDisabled = isFpxDisabled || isCashDisabled;
+                final bool isSel = _selectedPaymentIndex == i && !isDisabled;
 
                 final String methodName = (_paymentMethods[i]["nameKey"] as String).tr();
                 final String? badgeKey = _paymentMethods[i]["badgeKey"] as String?;
@@ -7080,7 +8576,7 @@ class _BookingsViewState extends State<BookingsView> {
 
                 return AnimatedOpacity(
                   duration: const Duration(milliseconds: 200),
-                  opacity: isFpxDisabled ? 0.45 : 1.0,
+                  opacity: isDisabled ? 0.45 : 1.0,
                   child: Padding(
                     padding: EdgeInsets.only(bottom: i < _paymentMethods.length - 1 ? 8 : 0),
                     child: GestureDetector(
@@ -7092,6 +8588,14 @@ class _BookingsViewState extends State<BookingsView> {
                             'booking.fpx_min_spend_error'.tr(),
                             isError: true,
                           );
+                          return;
+                        }
+                        if (isCashDisabled) {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            _payDepositOnly = false;
+                            _selectedPaymentIndex = i;
+                          });
                           return;
                         }
                         HapticFeedback.selectionClick();
@@ -7133,7 +8637,7 @@ class _BookingsViewState extends State<BookingsView> {
                               child: Center(
                                 child: HugeIcon(
                                   icon: _paymentMethods[i]["icon"],
-                                  color: isFpxDisabled
+                                  color: isDisabled
                                       ? Colors.grey
                                       : (isSel
                                           ? _accentPrimary
@@ -7157,7 +8661,7 @@ class _BookingsViewState extends State<BookingsView> {
                                           style: TextStyle(
                                             fontSize: 13.5,
                                             fontWeight: isSel ? FontWeight.w800 : FontWeight.w700,
-                                            color: isFpxDisabled
+                                            color: isDisabled
                                                 ? (isDark ? Colors.white38 : Colors.black38)
                                                 : (isDark ? Colors.white : const Color(0xFF0F172A)),
                                           ),
@@ -7215,7 +8719,7 @@ class _BookingsViewState extends State<BookingsView> {
                               icon: isSel
                                   ? HugeIcons.strokeRoundedCheckmarkCircle02
                                   : HugeIcons.strokeRoundedCircle,
-                              color: isFpxDisabled
+                              color: isDisabled
                                   ? Colors.transparent
                                   : (isSel
                                       ? _accentPrimary
@@ -7229,6 +8733,36 @@ class _BookingsViewState extends State<BookingsView> {
                   ),
                 );
               }),
+            ],
+          ),
+        ),
+
+        const SizedBox(height: 14),
+
+        // ─── Cancellation & Reschedule Policy Notice ────────────────────
+        _buildGlassBox(
+          isDark: isDark,
+          radius: 16,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          child: Row(
+            children: [
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedShield01,
+                size: 16,
+                color: _accentPrimary,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'booking.cancellation_policy_notice'
+                      .tr(args: ['$_cancellationCutoffHours']),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    height: 1.35,
+                    color: isDark ? Colors.white60 : const Color(0xFF475569),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -7308,7 +8842,9 @@ class _BookingsViewState extends State<BookingsView> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Text(
-                    "booking.grand_total".tr(),
+                    _isDepositModeActive
+                        ? "booking.pay_deposit_now_label".tr()
+                        : "booking.grand_total".tr(),
                     style: TextStyle(
                       fontSize: 14.5,
                       fontWeight: FontWeight.w700,
@@ -7316,7 +8852,7 @@ class _BookingsViewState extends State<BookingsView> {
                     ),
                   ),
                   Text(
-                    "RM$_totalPriceLabel",
+                    "RM${_fmtMoney(_payableNowAmount)}",
                     style: TextStyle(
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
@@ -7326,6 +8862,30 @@ class _BookingsViewState extends State<BookingsView> {
                   ),
                 ],
               ),
+              if (_isDepositModeActive) ...[
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      "booking.balance_at_shop_label".tr(),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                      ),
+                    ),
+                    Text(
+                      "RM${_fmtMoney((_totalPrice - _payableNowAmount).clamp(0.0, 999999.0))}",
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                        color: isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -7704,7 +9264,9 @@ class _BookingsViewState extends State<BookingsView> {
                           date: _isOvernightBooking
                               ? '${_fmtDayShortDate(_selectedCalendarDate)} → ${_fmtDayShortDate(_checkOutDate)}'
                               : "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}",
-                          time: _effectiveTargetTime,
+                          time: _selectedTimeRangeLabel.isNotEmpty
+                              ? _selectedTimeRangeLabel
+                              : _effectiveTargetTime,
                           totalPrice: "RM$_totalPriceLabel",
                           bookingId: _generatedBookingId,
                           status: 'pending',
@@ -7773,6 +9335,23 @@ class _BookingsViewState extends State<BookingsView> {
     bool isMultiSelect,
   ) {
     final bool isSelected = stateSet.contains(index);
+    final String itemId = (item['id'] ?? '').trim();
+    final Map<String, dynamic>? rawProd =
+        !isMultiSelect || stateSet == _selectedServices ? _rawServiceProducts[itemId] : null;
+    final List<Map<String, dynamic>> variants =
+        rawProd != null ? _extractProductVariants(rawProd) : const [];
+    final List<Map<String, dynamic>> modifiers =
+        rawProd != null ? _extractProductModifiers(rawProd) : const [];
+    final double depositAmt = double.tryParse(item['deposit_amount'] ?? '') ?? 0.0;
+    final String? chosenVar = _selectedServiceVariants[index];
+    final Set<String> chosenMods = _selectedServiceModifiers[index] ?? const <String>{};
+    final double effectivePrice = stateSet == _selectedServices
+        ? _effectiveServiceUnitPrice(index)
+        : _parseMoney(item['price'] ?? '');
+    final int effectiveDur = stateSet == _selectedServices
+        ? _effectiveServiceDurationMins(index)
+        : (int.tryParse((item['time'] ?? '').replaceAll(RegExp(r'[^0-9]'), '')) ?? 0);
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: GestureDetector(
@@ -7782,12 +9361,22 @@ class _BookingsViewState extends State<BookingsView> {
             if (isMultiSelect) {
               if (isSelected) {
                 stateSet.remove(index);
+                if (stateSet == _selectedServices) {
+                  _selectedServiceVariants.remove(index);
+                  _selectedServiceModifiers.remove(index);
+                }
               } else {
                 stateSet.add(index);
+                if (stateSet == _selectedServices && variants.isNotEmpty) {
+                  _autoSelectDefaultVariantForService(index, variants);
+                }
               }
             } else {
               stateSet.clear();
               stateSet.add(index);
+              if (stateSet == _selectedServices && variants.isNotEmpty) {
+                _autoSelectDefaultVariantForService(index, variants);
+              }
             }
           });
           _refreshBookingVoucher();
@@ -7797,76 +9386,231 @@ class _BookingsViewState extends State<BookingsView> {
           radius: 18,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           fillColor: isSelected
-              ? const Color(0xFF2563EB).withValues(alpha: isDark ? 0.20 : 0.12)
+              ? _accentPrimary.withValues(alpha: isDark ? 0.18 : 0.10)
               : null,
-          borderColor: isSelected ? const Color(0xFF3B82F6) : null,
-          child: Row(
+          borderColor: isSelected ? _accentPrimary : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              HugeIcon(
-                icon: isSelected
-                    ? (isMultiSelect
-                        ? HugeIcons.strokeRoundedCheckmarkSquare02
-                        : HugeIcons.strokeRoundedCheckmarkCircle02)
-                    : (isMultiSelect
-                        ? HugeIcons.strokeRoundedSquare
-                        : HugeIcons.strokeRoundedCircle),
-                color: isSelected
-                    ? const Color(0xFF3B82F6)
-                    : (isDark ? Colors.white54 : const Color(0xFF64748B)),
-                size: 20,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item["name"]!,
+              Row(
+                children: [
+                  HugeIcon(
+                    icon: isSelected
+                        ? (isMultiSelect
+                            ? HugeIcons.strokeRoundedCheckmarkSquare02
+                            : HugeIcons.strokeRoundedCheckmarkCircle02)
+                        : (isMultiSelect
+                            ? HugeIcons.strokeRoundedSquare
+                            : HugeIcons.strokeRoundedCircle),
+                    color: isSelected
+                        ? _accentPrimary
+                        : (isDark ? Colors.white54 : const Color(0xFF64748B)),
+                    size: 20,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item["name"]!,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight:
+                                isSelected ? FontWeight.w700 : FontWeight.w600,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (effectiveDur > 0)
+                              Text(
+                                '${effectiveDur}m',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? Colors.white54
+                                      : const Color(0xFF64748B),
+                                ),
+                              ),
+                            if (depositAmt > 0)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF59E0B)
+                                      .withValues(alpha: isDark ? 0.18 : 0.12),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  'booking.deposit_badge'
+                                      .tr(args: ['RM${_fmtMoney(depositAmt)}']),
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: isDark
+                                        ? const Color(0xFFFCD34D)
+                                        : const Color(0xFFB45309),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? _accentPrimary.withValues(alpha: 0.18)
+                          : (isDark
+                              ? Colors.white.withValues(alpha: 0.08)
+                              : Colors.black.withValues(alpha: 0.05)),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'RM${_fmtMoney(effectivePrice)}',
                       style: TextStyle(
-                        fontSize: 14,
-                        fontWeight:
-                            isSelected ? FontWeight.w700 : FontWeight.w600,
-                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: isSelected
+                            ? _accentPrimary
+                            : (isDark ? Colors.white : const Color(0xFF0F172A)),
                       ),
                     ),
-                    if ((item["time"] ?? '').isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        item["time"]!,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: isDark
-                              ? Colors.white54
-                              : const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? const Color(0xFF3B82F6).withValues(alpha: 0.18)
-                      : (isDark
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : Colors.black.withValues(alpha: 0.05)),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  item["price"]!,
+              if (isSelected && variants.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'booking.select_option_variant'.tr(),
                   style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: isSelected
-                        ? const Color(0xFF3B82F6)
-                        : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
                   ),
                 ),
-              ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: variants.map((v) {
+                    final vName = (v['name'] ?? '').toString();
+                    final vPrice = (v['price'] as num?)?.toDouble() ?? 0.0;
+                    final bool active = chosenVar == vName;
+                    return GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _selectedServiceVariants[index] = vName);
+                        _refreshBookingVoucher();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? _accentPrimary
+                              : (isDark
+                                  ? Colors.white.withValues(alpha: 0.07)
+                                  : Colors.black.withValues(alpha: 0.05)),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          vPrice > 0 ? '$vName • RM${_fmtMoney(vPrice)}' : vName,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: active
+                                ? Colors.white
+                                : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+              if (isSelected && modifiers.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'booking.optional_addons_label'.tr(),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: modifiers.map((m) {
+                    final mName = (m['name'] ?? '').toString();
+                    final mPrice = (m['price'] as num?)?.toDouble() ?? 0.0;
+                    final mDur = (m['duration_minutes'] as num?)?.toInt() ?? 0;
+                    final bool active = chosenMods.contains(mName);
+                    final extras = <String>[
+                      if (mPrice > 0) '+RM${_fmtMoney(mPrice)}',
+                      if (mDur > 0) '+${mDur}m',
+                    ];
+                    return GestureDetector(
+                      onTap: () {
+                        HapticFeedback.selectionClick();
+                        setState(() {
+                          final set = _selectedServiceModifiers.putIfAbsent(
+                            index,
+                            () => <String>{},
+                          );
+                          if (active) {
+                            set.remove(mName);
+                          } else {
+                            set.add(mName);
+                          }
+                        });
+                        _refreshBookingVoucher();
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: active
+                              ? _accentPrimary.withValues(alpha: isDark ? 0.28 : 0.16)
+                              : (isDark
+                                  ? Colors.white.withValues(alpha: 0.06)
+                                  : Colors.black.withValues(alpha: 0.04)),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: active
+                                ? _accentPrimary
+                                : (isDark
+                                    ? Colors.white.withValues(alpha: 0.10)
+                                    : Colors.black.withValues(alpha: 0.08)),
+                          ),
+                        ),
+                        child: Text(
+                          extras.isEmpty ? mName : '$mName (${extras.join(' · ')})',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: active
+                                ? _accentPrimary
+                                : (isDark ? Colors.white70 : const Color(0xFF334155)),
+                          ),
+                        ),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
             ],
           ),
         ),

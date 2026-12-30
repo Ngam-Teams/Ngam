@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import '../../widgets/ngam_skeleton_shimmer.dart';
@@ -7,11 +6,12 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../widgets/glass_nav_button.dart';
+import '../../widgets/liquid_glass_compat.dart';
 import '../../widgets/ngam_network_image.dart';
 import '../explore/bookings_view.dart';
 
 /// Dedicated Availability-First Universal Search Hub for Sports & Courts
-/// (Futsal, Badminton, Pickleball, Padel, Football, Tennis).
+/// (Futsal, Badminton, Pickleball, Padel, Tennis, Football).
 /// Flow: Sport/Location -> Date -> Start Time & Duration -> Open Courts -> Pre-filled Booking.
 class SportsDiscoveryHubScreen extends StatefulWidget {
   final String initialSportFilter;
@@ -31,30 +31,51 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
 
   late DateTime _selectedDate;
   late List<DateTime> _upcomingDates;
-  String _selectedSport = 'all'; // all, futsal, badminton, pickleball, padel, football
+  String _selectedSport = 'all'; // all, futsal, badminton, pickleball, padel, tennis, football
   String _selectedTimeSlot = '20:00';
   int _durationHours = 1;
   bool _isLoading = true;
   bool _isSearchCollapsed = false;
 
-  static const List<String> _timeSlots = [
-    '8:00',
-    '9:00',
+  static const List<String> _allTimeSlots = [
+    '08:00',
+    '09:00',
     '10:00',
     '11:00',
     '12:00',
+    '13:00',
     '14:00',
     '15:00',
     '16:00',
     '17:00',
+    '18:00',
     '19:00',
     '20:00',
     '21:00',
     '22:00',
+    '23:00',
   ];
 
   List<_CourtCandidate> _allCourts = [];
   List<Map<String, dynamic>> _dateBookings = [];
+
+  bool get _isSelectedDateToday {
+    final now = DateTime.now();
+    return _selectedDate.year == now.year &&
+        _selectedDate.month == now.month &&
+        _selectedDate.day == now.day;
+  }
+
+  List<String> get _visibleTimeSlots {
+    if (!_isSelectedDateToday) return _allTimeSlots;
+    final now = DateTime.now();
+    final nowMins = now.hour * 60 + now.minute;
+    final future = _allTimeSlots.where((slot) {
+      final mins = _parseTimeToMinutes(slot);
+      return mins != null && mins > nowMins;
+    }).toList();
+    return future;
+  }
 
   @override
   void initState() {
@@ -66,10 +87,21 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
       (i) => _selectedDate.add(Duration(days: i)),
     );
     _selectedSport = widget.initialSportFilter;
-    // Default to next sensible evening/upcoming slot
-    final nextHour = (now.hour + 1).clamp(8, 22);
-    final candidateSlot = '$nextHour:00';
-    _selectedTimeSlot = _timeSlots.contains(candidateSlot) ? candidateSlot : '20:00';
+
+    // Default to next upcoming slot today; if all today's slots passed, advance to tomorrow 09:00.
+    final todaySlots = _visibleTimeSlots;
+    if (todaySlots.isEmpty && _upcomingDates.length > 1) {
+      _selectedDate = _upcomingDates[1];
+      _selectedTimeSlot = '20:00';
+    } else if (todaySlots.isNotEmpty) {
+      final nextHour = (now.hour + 1).clamp(8, 23);
+      final candidateSlot = '${nextHour.toString().padLeft(2, '0')}:00';
+      _selectedTimeSlot =
+          todaySlots.contains(candidateSlot) ? candidateSlot : todaySlots.first;
+    } else {
+      _selectedTimeSlot = '20:00';
+    }
+
     _scrollCtrl.addListener(_onScroll);
     _loadCourtsInventory();
   }
@@ -93,17 +125,25 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
     final cGroup = (biz['category_group'] ?? '').toString().toLowerCase();
     final bType = (biz['business_type'] ?? '').toString().toLowerCase();
     final ind = (biz['business_industry'] ?? '').toString().toLowerCase();
+    if (bType == 'fitness_gym' ||
+        bType == 'yoga_pilates' ||
+        bType == 'swimming_academy') {
+      return false;
+    }
     return cGroup == 'sports' ||
         bType.contains('futsal') ||
         bType.contains('badminton') ||
         bType.contains('pickleball') ||
         bType.contains('padel') ||
+        bType.contains('tennis') ||
         bType.contains('court') ||
         ind.contains('sport') ||
         ind.contains('sukan') ||
         ind.contains('futsal') ||
         ind.contains('badminton') ||
         ind.contains('pickleball') ||
+        ind.contains('tennis') ||
+        ind.contains('tenis') ||
         ind.contains('gelanggang');
   }
 
@@ -154,15 +194,20 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
       final List<_CourtCandidate> courts = [];
       for (final biz in sportsBusinesses) {
         final bid = biz['id'].toString();
-        final oh = settingsByBiz[bid]?['operating_hours'] ?? biz['operating_hours'];
-        final rawCourts =
-            (oh is Map && oh['courts'] is List) ? (oh['courts'] as List) : const [];
+        final rawOh = settingsByBiz[bid]?['operating_hours'] ?? biz['operating_hours'];
+        final Map<String, dynamic> oh =
+            rawOh is Map ? Map<String, dynamic>.from(rawOh) : const {};
+        final rawCourts = (oh['courts'] is List) ? (oh['courts'] as List) : const [];
 
         if (rawCourts.isNotEmpty) {
           for (final c in rawCourts.whereType<Map>()) {
             final court = Map<String, dynamic>.from(c);
             if (court['is_active'] == false) continue;
-            courts.add(_CourtCandidate(business: biz, court: court));
+            courts.add(_CourtCandidate(
+              business: biz,
+              court: court,
+              operatingHours: oh,
+            ));
           }
         }
       }
@@ -189,18 +234,23 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
 
     try {
       final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
-      final rows = await Supabase.instance.client
-          .from('bookings')
-          .select('business_id, staff_id, service_name, booking_date, booking_time, duration_hours, status')
-          .inFilter('business_id', ids)
-          .eq('booking_date', dateStr);
+      final res = await Supabase.instance.client.rpc(
+        'get_booked_slots_batch',
+        params: {
+          'p_business_ids': ids,
+          'p_booking_date': dateStr,
+        },
+      );
 
-      final active = (rows as List)
+      final active = (res is List ? res : const [])
           .whereType<Map>()
           .map((e) => Map<String, dynamic>.from(e))
           .where((b) {
             final st = (b['status'] ?? '').toString().toLowerCase();
-            return st != 'cancelled' && st != 'rejected' && st != 'no_show';
+            return st != 'cancelled' &&
+                st != 'rejected' &&
+                st != 'no_show' &&
+                st != 'completed';
           })
           .toList();
 
@@ -211,38 +261,216 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
         });
       }
     } catch (e) {
-      debugPrint('[SportsHub] Error loading bookings: $e');
+      debugPrint('[SportsHub] Error loading batch bookings: $e');
       if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  int _parseStartHour(String slot) {
-    final parts = slot.split(':');
-    return int.tryParse(parts.first) ?? 20;
+  int? _parseTimeToMinutes(String raw) {
+    final clean = raw.trim().toUpperCase();
+    if (clean.isEmpty) return null;
+    final m = RegExp(r'^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$').firstMatch(clean);
+    if (m == null) return null;
+    int h = int.tryParse(m.group(1)!) ?? -1;
+    final min = int.tryParse(m.group(2)!) ?? -1;
+    final ampm = m.group(3) ?? '';
+    if (min < 0 || min > 59) return null;
+    if (ampm == 'PM' && h < 12) h += 12;
+    if (ampm == 'AM' && h == 12) h = 0;
+    if (h < 0 || h > 23) return null;
+    return h * 60 + min;
+  }
+
+  bool _isStaleHold(Map<String, dynamic> b) {
+    if ((b['status'] ?? '').toString().toLowerCase() != 'holding') return false;
+    final meta = b['booking_metadata'];
+    if (meta is Map) {
+      final expStr = meta['payment_expires_at']?.toString().trim() ?? '';
+      final expDt = expStr.isNotEmpty ? DateTime.tryParse(expStr) : null;
+      if (expDt != null && DateTime.now().toUtc().isAfter(expDt.toUtc())) {
+        return true;
+      }
+    }
+    final created = DateTime.tryParse('${b['created_at']}');
+    if (created == null) return false;
+    return DateTime.now().toUtc().difference(created.toUtc()) >
+        const Duration(minutes: 10);
+  }
+
+  bool _isVenueOpenForWindow(
+    Map<String, dynamic> oh,
+    int reqStartMins,
+    int reqEndMins,
+  ) {
+    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
+    // Check special_holidays closure
+    final holidays = oh['special_holidays'];
+    if (holidays is List) {
+      for (final h in holidays.whereType<Map>()) {
+        final hDate = (h['date'] ?? '').toString().trim();
+        if (hDate.length >= 10 &&
+            hDate.substring(0, 10) == dateStr &&
+            h['is_closed'] != false) {
+          return false;
+        }
+      }
+    }
+
+    int openMins = _parseTimeToMinutes((oh['open_time'] ?? '08:00').toString()) ?? 480;
+    int closeMins = _parseTimeToMinutes((oh['close_time'] ?? '23:00').toString()) ?? 1380;
+
+    // Check weekly_schedule for exact weekday open/close
+    final weekly = oh['weekly_schedule'];
+    if (weekly is List && weekly.isNotEmpty) {
+      const enDays = [
+        'monday',
+        'tuesday',
+        'wednesday',
+        'thursday',
+        'friday',
+        'saturday',
+        'sunday',
+      ];
+      const msDays = [
+        'isnin',
+        'selasa',
+        'rabu',
+        'khamis',
+        'jumaat',
+        'sabtu',
+        'ahad',
+      ];
+      final wd = _selectedDate.weekday - 1;
+      for (final entry in weekly.whereType<Map>()) {
+        final dayLabel = (entry['day'] ?? '').toString().trim().toLowerCase();
+        if (dayLabel == enDays[wd] ||
+            dayLabel == msDays[wd] ||
+            dayLabel.startsWith(enDays[wd].substring(0, 3))) {
+          if (entry['isOpen'] == false || entry['is_open'] == false) {
+            return false;
+          }
+          final dayOpen = _parseTimeToMinutes((entry['open'] ?? '').toString());
+          final dayClose = _parseTimeToMinutes((entry['close'] ?? '').toString());
+          if (dayOpen != null) openMins = dayOpen;
+          if (dayClose != null) closeMins = dayClose;
+          break;
+        }
+      }
+    }
+
+    final bool wrapsMidnight = closeMins <= openMins && closeMins > 0;
+    final int effClose = wrapsMidnight ? closeMins + 1440 : (closeMins == 0 ? 1440 : closeMins);
+    final int effReqStart =
+        (wrapsMidnight && reqStartMins < closeMins) ? reqStartMins + 1440 : reqStartMins;
+    final int effReqEnd = effReqStart + (reqEndMins - reqStartMins);
+
+    return effReqStart >= openMins && effReqEnd <= effClose;
   }
 
   bool _isCourtOpenForSlot(_CourtCandidate item) {
     final bid = item.business['id'].toString();
-    final cid = (item.court['id'] ?? '').toString();
-    final cName = (item.court['name'] ?? '').toString().toLowerCase();
+    final cid = (item.court['id'] ?? '').toString().trim().toLowerCase();
+    final cName = (item.court['name'] ?? '').toString().trim().toLowerCase();
+    final dateStr = DateFormat('yyyy-MM-dd').format(_selectedDate);
 
-    final int reqStart = _parseStartHour(_selectedTimeSlot);
-    final int reqEnd = reqStart + _durationHours;
+    final int? rawReqStart = _parseTimeToMinutes(_selectedTimeSlot);
+    if (rawReqStart == null) return false;
 
+    // Skip past slots if selected date is today
+    if (_isSelectedDateToday) {
+      final now = DateTime.now();
+      final nowMins = now.hour * 60 + now.minute;
+      if (rawReqStart <= nowMins) return false;
+    }
+
+    final int durMins = _durationHours * 60;
+    final int rawReqEnd = rawReqStart + durMins;
+
+    // Respect venue's operating hours
+    if (!_isVenueOpenForWindow(item.operatingHours, rawReqStart, rawReqEnd)) {
+      return false;
+    }
+
+    final int openMins =
+        _parseTimeToMinutes((item.operatingHours['open_time'] ?? '08:00').toString()) ?? 480;
+    final int closeMins =
+        _parseTimeToMinutes((item.operatingHours['close_time'] ?? '23:00').toString()) ?? 1380;
+    final bool wrapsMidnight = closeMins <= openMins && closeMins > 0;
+    final int reqStart =
+        (wrapsMidnight && rawReqStart < closeMins) ? rawReqStart + 1440 : rawReqStart;
+    final int reqEnd = reqStart + durMins;
+
+    // Respect merchant's manual blocked_slots
+    final rawBlocked = item.operatingHours['blocked_slots'];
+    if (rawBlocked is List) {
+      for (final blk in rawBlocked.whereType<Map>()) {
+        final blkDate = (blk['date'] ?? '').toString().trim();
+        if (blkDate.length < 10 || blkDate.substring(0, 10) != dateStr) continue;
+        final blkCourt = (blk['court_id'] ?? blk['resource_id'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+        final appliesToCourt =
+            blkCourt.isEmpty || blkCourt == 'all' || (cid.isNotEmpty && blkCourt == cid);
+        if (!appliesToCourt) continue;
+        int blkStart = _parseTimeToMinutes((blk['start_time'] ?? '00:00').toString()) ?? 0;
+        int blkEnd = _parseTimeToMinutes((blk['end_time'] ?? '23:59').toString()) ?? 1440;
+        if (wrapsMidnight && blkStart < closeMins) blkStart += 1440;
+        if (blkEnd <= blkStart) blkEnd += 1440;
+        if (reqStart < blkEnd && blkStart < reqEnd) {
+          return false;
+        }
+      }
+    }
+
+    // Check booked slots returned by get_booked_slots_batch
     for (final b in _dateBookings) {
       if (b['business_id']?.toString() != bid) continue;
-      final bStaff = (b['staff_id'] ?? '').toString();
-      final bSvc = (b['service_name'] ?? '').toString().toLowerCase();
-      final matchesCourt =
-          (cid.isNotEmpty && bStaff == cid) || (cName.isNotEmpty && bSvc.contains(cName));
+      if (_isStaleHold(b)) continue;
+      final rawBDate = (b['booking_date'] ?? '').toString().trim();
+      final bDate = rawBDate.length >= 10 ? rawBDate.substring(0, 10) : rawBDate;
+      if (bDate != dateStr) continue;
+
+      final meta = b['booking_metadata'] is Map
+          ? Map<String, dynamic>.from(b['booking_metadata'] as Map)
+          : const <String, dynamic>{};
+
+      final bCourtId = (meta['court_id'] ?? b['staff_id'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+      final bCourtName = (meta['court_name'] ?? meta['provider_name'] ?? '')
+          .toString()
+          .trim()
+          .toLowerCase();
+
+      final bool matchesCourt = (cid.isNotEmpty && bCourtId == cid) ||
+          (bCourtId.isEmpty &&
+              cName.isNotEmpty &&
+              bCourtName.isNotEmpty &&
+              (bCourtName == cName ||
+                  bCourtName.contains(cName) ||
+                  cName.contains(bCourtName)));
       if (!matchesCourt) continue;
 
-      final bTime = (b['booking_time'] ?? '').toString();
-      final bStart = _parseStartHour(bTime);
-      final bDur = ((b['duration_hours'] as num?)?.toInt() ?? 1).clamp(1, 6);
-      final bEnd = bStart + bDur;
+      final bStartRaw = _parseTimeToMinutes((b['booking_time'] ?? '').toString());
+      if (bStartRaw == null) continue;
+      final int bStart =
+          (wrapsMidnight && bStartRaw < closeMins) ? bStartRaw + 1440 : bStartRaw;
 
-      // Overlap check: [reqStart, reqEnd) overlaps [bStart, bEnd)
+      int bDurMins = 60;
+      final estMins = (meta['estimated_duration_mins'] as num?)?.toInt() ??
+          int.tryParse((meta['estimated_duration_mins'] ?? '').toString());
+      final durHrs = (meta['duration_hours'] as num?)?.toDouble() ??
+          double.tryParse((meta['duration_hours'] ?? '').toString());
+      if (estMins != null && estMins > 0) {
+        bDurMins = estMins;
+      } else if (durHrs != null && durHrs > 0) {
+        bDurMins = (durHrs * 60).round();
+      }
+      final bufMins = ((meta['buffer_minutes'] as num?)?.toInt() ?? 0).clamp(0, 60);
+      final int bEnd = bStart + bDurMins + bufMins;
+
       if (reqStart < bEnd && bStart < reqEnd) {
         return false;
       }
@@ -252,24 +480,45 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
 
   double _calculateSlotTotal(Map<String, dynamic> court) {
     final double dayRate = (court['hourly_rate'] as num?)?.toDouble() ?? 0.0;
-    final double nightRate = (court['night_rate'] as num?)?.toDouble() ?? dayRate;
+    final double nightRate = (court['night_rate'] as num?)?.toDouble() ?? 0.0;
+    final double weekendRate = (court['weekend_rate'] as num?)?.toDouble() ?? 0.0;
+    final double weekendNightRate =
+        (court['weekend_night_rate'] as num?)?.toDouble() ?? 0.0;
     final int nightStart = (court['night_start_hour'] as num?)?.toInt() ?? 19;
-    final int startHr = _parseStartHour(_selectedTimeSlot);
+    final bool isWeekend =
+        _selectedDate.weekday == DateTime.saturday ||
+            _selectedDate.weekday == DateTime.sunday;
+    final int startMins = _parseTimeToMinutes(_selectedTimeSlot) ?? 1200;
+    final int steps = (_durationHours * 2).clamp(1, 16);
     double sum = 0.0;
-    for (int i = 0; i < _durationHours; i++) {
-      final hr = (startHr + i) % 24;
+    for (int i = 0; i < steps; i++) {
+      final hr = ((startMins + i * 30) ~/ 60) % 24;
       final bool isNight = hr >= nightStart || hr < 5;
-      sum += (isNight && nightRate > 0) ? nightRate : dayRate;
+      double slotRate;
+      if (isNight) {
+        if (isWeekend && weekendNightRate > 0) {
+          slotRate = weekendNightRate;
+        } else if (nightRate > 0) {
+          slotRate = nightRate;
+        } else if (isWeekend && weekendRate > 0) {
+          slotRate = weekendRate;
+        } else {
+          slotRate = dayRate;
+        }
+      } else {
+        slotRate = (isWeekend && weekendRate > 0) ? weekendRate : dayRate;
+      }
+      sum += slotRate * 0.5;
     }
-    return sum;
+    return double.parse(sum.toStringAsFixed(2));
   }
 
   String _fmtMoney(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
 
-  List<(_CourtCandidate, bool)> get _filteredResults {
+  List<_VenueGroup> get _filteredResults {
     final q = _searchCtrl.text.trim().toLowerCase();
-    final List<(_CourtCandidate, bool)> out = [];
+    final Map<String, List<(_CourtCandidate, bool)>> groupedByBiz = {};
 
     for (final item in _allCourts) {
       final hay = [
@@ -283,38 +532,43 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
         item.court['surface'],
       ].map((e) => (e ?? '').toString().toLowerCase()).join(' ');
 
-      if (_selectedSport != 'all' && !hay.contains(_selectedSport)) {
-        continue;
+      if (_selectedSport != 'all') {
+        final bool matchSport = _selectedSport == 'tennis'
+            ? (hay.contains('tennis') || hay.contains('tenis'))
+            : hay.contains(_selectedSport);
+        if (!matchSport) continue;
       }
       if (q.isNotEmpty && !hay.contains(q)) {
         continue;
       }
-      out.add((item, _isCourtOpenForSlot(item)));
+      final bid = item.business['id'].toString();
+      groupedByBiz.putIfAbsent(bid, () => []).add((item, _isCourtOpenForSlot(item)));
     }
 
-    // Group by business/venue ID (1 card per premise, showing open status & lowest price)
-    final Map<String, (_CourtCandidate, bool)> byBiz = {};
-    for (final entry in out) {
-      final bid = entry.$1.business['id'].toString();
-      final existing = byBiz[bid];
-      if (existing == null) {
-        byBiz[bid] = entry;
-      } else {
-        final betterOpen = entry.$2 && !existing.$2;
-        final sameOpenCheaper = entry.$2 == existing.$2 &&
-            _calculateSlotTotal(entry.$1.court) < _calculateSlotTotal(existing.$1.court);
-        if (betterOpen || sameOpenCheaper) {
-          byBiz[bid] = entry;
-        }
+    final List<_VenueGroup> out = [];
+    for (final entries in groupedByBiz.values) {
+      final openEntries = entries.where((e) => e.$2).toList();
+      final int openCount = openEntries.length;
+      final int totalCount = entries.length;
+      final pool = openEntries.isNotEmpty ? openEntries : entries;
+      pool.sort((a, b) =>
+          _calculateSlotTotal(a.$1.court).compareTo(_calculateSlotTotal(b.$1.court)));
+      out.add(_VenueGroup(
+        bestCourt: pool.first.$1,
+        openCourtsCount: openCount,
+        totalCourtsCount: totalCount,
+      ));
+    }
+
+    out.sort((a, b) {
+      if (a.isOpen != b.isOpen) return a.isOpen ? -1 : 1;
+      if (a.openCourtsCount != b.openCourtsCount) {
+        return b.openCourtsCount.compareTo(a.openCourtsCount);
       }
-    }
-
-    final grouped = byBiz.values.toList();
-    grouped.sort((a, b) {
-      if (a.$2 != b.$2) return a.$2 ? -1 : 1;
-      return _calculateSlotTotal(a.$1.court).compareTo(_calculateSlotTotal(b.$1.court));
+      return _calculateSlotTotal(a.bestCourt.court)
+          .compareTo(_calculateSlotTotal(b.bestCourt.court));
     });
-    return grouped;
+    return out;
   }
 
   void _bookCourt(_CourtCandidate item) {
@@ -324,15 +578,17 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
         : ((item.court['image_url']?.toString().trim().isNotEmpty == true)
             ? item.court['image_url'].toString().trim()
             : (biz['business_logo_url'] ?? '').toString());
+    final bestCourtId = (item.court['id'] ?? '').toString().trim();
 
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => BookingsView(
           shopId: biz['id'].toString(),
-          shopName: (biz['business_name'] ?? 'Ngam Sports').toString(),
+          shopName: (biz['business_name'] ?? 'sports_hub.brand_name'.tr()).toString(),
           category: (biz['business_type'] ?? biz['business_industry'] ?? 'sports').toString(),
           shopImage: shopImg,
+          initialCourtId: bestCourtId.isNotEmpty ? bestCourtId : null,
           initialCheckIn: _selectedDate,
           initialTimeSlot: _selectedTimeSlot,
           initialDurationHours: _durationHours,
@@ -355,8 +611,14 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
     const accent = Color(0xFF10B981);
     const accentDark = Color(0xFF059669);
 
+    final visibleSlots = _visibleTimeSlots;
+    if (visibleSlots.isNotEmpty && !visibleSlots.contains(_selectedTimeSlot)) {
+      _selectedTimeSlot = visibleSlots.first;
+    }
+
     final results = _filteredResults;
-    final openCount = results.where((e) => e.$2).length;
+    final openCourtsTotal =
+        results.fold<int>(0, (sum, g) => sum + g.openCourtsCount);
 
     final sportChips = [
       ('all', 'sports_hub.filter_all'.tr()),
@@ -364,6 +626,7 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
       ('badminton', 'sports_hub.filter_badminton'.tr()),
       ('pickleball', 'sports_hub.filter_pickleball'.tr()),
       ('padel', 'sports_hub.filter_padel'.tr()),
+      ('tennis', 'sports_hub.filter_tennis'.tr()),
       ('football', 'sports_hub.filter_football'.tr()),
     ];
 
@@ -384,355 +647,384 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
                   // Top spacing below floating sticky header
                   const SliverToBoxAdapter(child: SizedBox(height: 64)),
 
-              // Universal Sports Search Capsule (Venue + Date Strip + Time + Duration)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: surface,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(
-                        color: accent.withValues(alpha: isDark ? 0.28 : 0.18),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
-                          blurRadius: 18,
-                          offset: const Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Search venue / city
-                        TextField(
-                          controller: _searchCtrl,
-                          onChanged: (_) => setState(() {}),
-                          style: TextStyle(
-                            color: textPrimary,
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w600,
+                  // Universal Sports Search Capsule (Venue + Date Strip + Time + Duration)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: surface,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                            color: accent.withValues(alpha: isDark ? 0.28 : 0.18),
                           ),
-                          decoration: InputDecoration(
-                            hintText: 'sports_hub.where_hint'.tr(),
-                            hintStyle: TextStyle(color: textSecondary, fontSize: 13),
-                            prefixIcon: const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: HugeIcon(
-                                icon: HugeIcons.strokeRoundedSearch01,
-                                color: accent,
-                                size: 18,
-                              ),
-                            ),
-                            filled: true,
-                            fillColor: isDark
-                                ? Colors.white.withValues(alpha: 0.05)
-                                : const Color(0xFFF1F5F9),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 11,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(14),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-
-                        // 14-day horizontal date strip
-                        SizedBox(
-                          height: 60,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: _upcomingDates.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 7),
-                            itemBuilder: (ctx, i) {
-                              final d = _upcomingDates[i];
-                              final selected = d == _selectedDate;
-                              return GestureDetector(
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _selectedDate = d);
-                                  _loadBookingsForDate();
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 180),
-                                  width: 50,
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? accent
-                                        : (isDark
-                                            ? Colors.white.withValues(alpha: 0.05)
-                                            : const Color(0xFFF1F5F9)),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(
-                                        DateFormat('EEE').format(d),
-                                        style: TextStyle(
-                                          color: selected
-                                              ? Colors.white.withValues(alpha: 0.9)
-                                              : textSecondary,
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${d.day}',
-                                        style: TextStyle(
-                                          color: selected ? Colors.white : textPrimary,
-                                          fontSize: 15,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Time Slot + Duration Row
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'sports_hub.time_slot_label'.tr(),
-                              style: TextStyle(
-                                color: textSecondary,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            Row(
-                              children: [1, 2, 3].map((hrs) {
-                                final active = _durationHours == hrs;
-                                return Padding(
-                                  padding: const EdgeInsets.only(left: 6),
-                                  child: GestureDetector(
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      setState(() => _durationHours = hrs);
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: active
-                                            ? accent.withValues(alpha: 0.2)
-                                            : Colors.transparent,
-                                        borderRadius: BorderRadius.circular(10),
-                                        border: Border.all(
-                                          color: active ? accent : borderColor,
-                                        ),
-                                      ),
-                                      child: Text(
-                                        'booking.hours_unit'.tr(args: ['$hrs']),
-                                        style: TextStyle(
-                                          color: active ? accent : textSecondary,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                );
-                              }).toList(),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+                              blurRadius: 18,
+                              offset: const Offset(0, 6),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          height: 36,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            physics: const BouncingScrollPhysics(),
-                            itemCount: _timeSlots.length,
-                            separatorBuilder: (_, __) => const SizedBox(width: 7),
-                            itemBuilder: (ctx, i) {
-                              final slot = _timeSlots[i];
-                              final selected = slot == _selectedTimeSlot;
-                              return GestureDetector(
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  setState(() => _selectedTimeSlot = slot);
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
-                                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? accent
-                                        : (isDark
-                                            ? Colors.white.withValues(alpha: 0.05)
-                                            : const Color(0xFFF1F5F9)),
-                                    borderRadius: BorderRadius.circular(11),
-                                  ),
-                                  child: Text(
-                                    slot,
-                                    style: TextStyle(
-                                      color: selected ? Colors.white : textPrimary,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Search venue / city
+                            TextField(
+                              controller: _searchCtrl,
+                              onChanged: (_) => setState(() {}),
+                              style: TextStyle(
+                                color: textPrimary,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'sports_hub.where_hint'.tr(),
+                                hintStyle: TextStyle(color: textSecondary, fontSize: 13),
+                                prefixIcon: const Padding(
+                                  padding: EdgeInsets.all(12),
+                                  child: HugeIcon(
+                                    icon: HugeIcons.strokeRoundedSearch01,
+                                    color: accent,
+                                    size: 18,
                                   ),
                                 ),
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // Sport Type Filter Chips
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    child: Row(
-                      children: sportChips.map((chip) {
-                        final active = _selectedSport == chip.$1;
-                        return Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: GestureDetector(
-                            onTap: () {
-                              HapticFeedback.selectionClick();
-                              setState(() => _selectedSport = chip.$1);
-                            },
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 8,
-                              ),
-                              decoration: BoxDecoration(
-                                color: active
-                                    ? accent
-                                    : (isDark
-                                        ? Colors.white.withValues(alpha: 0.06)
-                                        : Colors.white),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: active ? accent : borderColor,
+                                filled: true,
+                                fillColor: isDark
+                                    ? Colors.white.withValues(alpha: 0.05)
+                                    : const Color(0xFFF1F5F9),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 11,
                                 ),
-                              ),
-                              child: Text(
-                                chip.$2,
-                                style: TextStyle(
-                                  color: active ? Colors.white : textPrimary,
-                                  fontSize: 12,
-                                  fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: BorderSide.none,
                                 ),
                               ),
                             ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ),
-              ),
+                            const SizedBox(height: 12),
 
-              // Open Courts Count
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                  child: Text(
-                    'sports_hub.available_count'.tr(args: ['$openCount']),
-                    style: TextStyle(
-                      color: textSecondary,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
+                            // 14-day horizontal date strip
+                            SizedBox(
+                              height: 60,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                physics: const BouncingScrollPhysics(),
+                                itemCount: _upcomingDates.length,
+                                separatorBuilder: (_, __) => const SizedBox(width: 7),
+                                itemBuilder: (ctx, i) {
+                                  final d = _upcomingDates[i];
+                                  final selected = d == _selectedDate;
+                                  return GestureDetector(
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() {
+                                        _selectedDate = d;
+                                        final nextSlots = _visibleTimeSlots;
+                                        if (nextSlots.isNotEmpty &&
+                                            !nextSlots.contains(_selectedTimeSlot)) {
+                                          _selectedTimeSlot = nextSlots.first;
+                                        }
+                                      });
+                                      _loadBookingsForDate();
+                                    },
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 180),
+                                      width: 50,
+                                      decoration: BoxDecoration(
+                                        color: selected
+                                            ? accent
+                                            : (isDark
+                                                ? Colors.white.withValues(alpha: 0.05)
+                                                : const Color(0xFFF1F5F9)),
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      child: Column(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          Text(
+                                            DateFormat('EEE').format(d),
+                                            style: TextStyle(
+                                              color: selected
+                                                  ? Colors.white.withValues(alpha: 0.9)
+                                                  : textSecondary,
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            '${d.day}',
+                                            style: TextStyle(
+                                              color: selected ? Colors.white : textPrimary,
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 12),
 
-              // Results
-              if (_isLoading)
-                SliverFillRemaining(
-                  hasScrollBody: true,
-                  child: NgamSkeletonShimmer.cardList(cardHeight: 130),
-                )
-              else if (results.isEmpty)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Image.asset(
-                          'assets/icons/clay/sports.png',
-                          width: 68,
-                          height: 68,
-                          fit: BoxFit.contain,
+                            // Time Slot + Duration Row
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'sports_hub.time_slot_label'.tr(),
+                                  style: TextStyle(
+                                    color: textSecondary,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Row(
+                                  children: [1, 2, 3].map((hrs) {
+                                    final active = _durationHours == hrs;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(left: 6),
+                                      child: GestureDetector(
+                                        onTap: () {
+                                          HapticFeedback.selectionClick();
+                                          setState(() => _durationHours = hrs);
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 9,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: active
+                                                ? accent.withValues(alpha: 0.2)
+                                                : Colors.transparent,
+                                            borderRadius: BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: active ? accent : borderColor,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            'booking.hours_unit'.tr(args: ['$hrs']),
+                                            style: TextStyle(
+                                              color: active ? accent : textSecondary,
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            if (visibleSlots.isEmpty)
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isDark
+                                      ? Colors.white.withValues(alpha: 0.04)
+                                      : const Color(0xFFF1F5F9),
+                                  borderRadius: BorderRadius.circular(11),
+                                ),
+                                child: Text(
+                                  'booking.no_slots_today'.tr(),
+                                  style: TextStyle(
+                                    color: textSecondary,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              )
+                            else
+                              SizedBox(
+                                height: 36,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  physics: const BouncingScrollPhysics(),
+                                  itemCount: visibleSlots.length,
+                                  separatorBuilder: (_, __) => const SizedBox(width: 7),
+                                  itemBuilder: (ctx, i) {
+                                    final slot = visibleSlots[i];
+                                    final selected = slot == _selectedTimeSlot;
+                                    return GestureDetector(
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        setState(() => _selectedTimeSlot = slot);
+                                      },
+                                      child: AnimatedContainer(
+                                        duration: const Duration(milliseconds: 160),
+                                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: selected
+                                              ? accent
+                                              : (isDark
+                                                  ? Colors.white.withValues(alpha: 0.05)
+                                                  : const Color(0xFFF1F5F9)),
+                                          borderRadius: BorderRadius.circular(11),
+                                        ),
+                                        child: Text(
+                                          slot,
+                                          style: TextStyle(
+                                            color: selected ? Colors.white : textPrimary,
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                              ),
+                          ],
                         ),
-                        const SizedBox(height: 14),
-                        Text(
-                          'sports_hub.empty_title'.tr(),
-                          style: TextStyle(
-                            color: textPrimary,
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'sports_hub.empty_desc'.tr(),
-                          style: TextStyle(color: textSecondary, fontSize: 13),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                )
-              else
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 32),
-                  sliver: SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (ctx, idx) {
-                        final (item, isOpen) = results[idx];
-                        return _buildCourtCard(
-                          item: item,
-                          isOpen: isOpen,
-                          isDark: isDark,
-                          surface: surface,
-                          textPrimary: textPrimary,
-                          textSecondary: textSecondary,
-                          borderColor: borderColor,
-                          accent: accent,
-                          accentDark: accentDark,
-                        );
-                      },
-                      childCount: results.length,
+
+                  // Sport Type Filter Chips
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        child: Row(
+                          children: sportChips.map((chip) {
+                            final active = _selectedSport == chip.$1;
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: GestureDetector(
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _selectedSport = chip.$1);
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 180),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: active
+                                        ? accent
+                                        : (isDark
+                                            ? Colors.white.withValues(alpha: 0.06)
+                                            : Colors.white),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: active ? accent : borderColor,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    chip.$2,
+                                    style: TextStyle(
+                                      color: active ? Colors.white : textPrimary,
+                                      fontSize: 12,
+                                      fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      ),
                     ),
                   ),
-                ),
+
+                  // Open Courts Count
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+                      child: Text(
+                        'sports_hub.available_count'.tr(args: ['$openCourtsTotal']),
+                        style: TextStyle(
+                          color: textSecondary,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Results
+                  if (_isLoading)
+                    SliverFillRemaining(
+                      hasScrollBody: true,
+                      child: NgamSkeletonShimmer.cardList(cardHeight: 130),
+                    )
+                  else if (results.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: const EdgeInsets.all(32),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Image.asset(
+                              'assets/icons/clay/sports.png',
+                              width: 68,
+                              height: 68,
+                              fit: BoxFit.contain,
+                            ),
+                            const SizedBox(height: 14),
+                            Text(
+                              'sports_hub.empty_title'.tr(),
+                              style: TextStyle(
+                                color: textPrimary,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'sports_hub.empty_desc'.tr(),
+                              style: TextStyle(color: textSecondary, fontSize: 13),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 2, 16, 32),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (ctx, idx) {
+                            final group = results[idx];
+                            return _buildCourtCard(
+                              group: group,
+                              isDark: isDark,
+                              surface: surface,
+                              textPrimary: textPrimary,
+                              textSecondary: textSecondary,
+                              borderColor: borderColor,
+                              accent: accent,
+                              accentDark: accentDark,
+                            );
+                          },
+                          childCount: results.length,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
-            // Sticky Floating Top Header + Collapsible Sticky Search Pill
+            // Sticky Floating Top Header + Collapsible 1:1 Liquid Glass Search Pill
             Positioned(
               top: 10,
               left: 16,
@@ -782,51 +1074,67 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
                                   curve: Curves.easeOutCubic,
                                 );
                               },
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(100),
-                                child: BackdropFilter(
-                                  filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-                                  child: Container(
-                                    height: 40,
-                                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                                    decoration: BoxDecoration(
+                              child: GlassContainer(
+                                useOwnLayer: true,
+                                quality: GlassQuality.standard,
+                                shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+                                settings: LiquidGlassSettings(
+                                  thickness: 0.1,
+                                  blur: 2.0,
+                                  glassColor: isDark
+                                      ? Colors.white.withValues(alpha: 0.08)
+                                      : Colors.white.withValues(alpha: 0.15),
+                                  lightIntensity: isDark ? 0.3 : 1.0,
+                                  ambientStrength: isDark ? 0.15 : 0.4,
+                                  saturation: 1.0,
+                                ),
+                                child: Container(
+                                  height: 40,
+                                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(50.0),
+                                    border: Border.all(
                                       color: isDark
-                                          ? const Color(0xFF0C0C0C).withValues(alpha: 0.80)
-                                          : Colors.white.withValues(alpha: 0.90),
-                                      borderRadius: BorderRadius.circular(100),
-                                      border: Border.all(
-                                        color: isDark
-                                            ? Colors.white.withValues(alpha: 0.14)
-                                            : Colors.black.withValues(alpha: 0.08),
-                                      ),
+                                          ? Colors.white.withValues(alpha: 0.15)
+                                          : Colors.white.withValues(alpha: 0.4),
+                                      width: 0.8,
                                     ),
-                                    child: Row(
-                                      children: [
-                                        const HugeIcon(
-                                          icon: HugeIcons.strokeRoundedSearch01,
-                                          color: accent,
-                                          size: 16,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: isDark ? 0.35 : 0.12,
                                         ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: Text(
-                                            '${_searchCtrl.text.trim().isEmpty ? 'sports_hub.filter_all'.tr() : _searchCtrl.text.trim()} • ${DateFormat('d MMM').format(_selectedDate)} $_selectedTimeSlot • ${_durationHours}h',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: textPrimary,
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w600,
-                                            ),
+                                        blurRadius: 24,
+                                        offset: const Offset(0, 8),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      const HugeIcon(
+                                        icon: HugeIcons.strokeRoundedSearch01,
+                                        color: accent,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Text(
+                                          '${_searchCtrl.text.trim().isEmpty ? 'sports_hub.filter_all'.tr() : _searchCtrl.text.trim()} • ${DateFormat('d MMM').format(_selectedDate)} $_selectedTimeSlot • ${'booking.hours_unit'.tr(args: ['$_durationHours'])}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: textPrimary,
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
                                           ),
                                         ),
-                                        HugeIcon(
-                                          icon: HugeIcons.strokeRoundedArrowDown01,
-                                          color: textSecondary,
-                                          size: 16,
-                                        ),
-                                      ],
-                                    ),
+                                      ),
+                                      HugeIcon(
+                                        icon: HugeIcons.strokeRoundedArrowDown01,
+                                        color: textSecondary,
+                                        size: 16,
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
@@ -844,8 +1152,7 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
   }
 
   Widget _buildCourtCard({
-    required _CourtCandidate item,
-    required bool isOpen,
+    required _VenueGroup group,
     required bool isDark,
     required Color surface,
     required Color textPrimary,
@@ -854,12 +1161,14 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
     required Color accent,
     required Color accentDark,
   }) {
+    final item = group.bestCourt;
+    final bool isOpen = group.isOpen;
     final biz = item.business;
     final court = item.court;
     final String shopName = (biz['business_name'] ?? '').toString().trim();
     final String courtName = shopName.isNotEmpty
         ? shopName
-        : (court['name'] ?? 'Court').toString();
+        : (court['name'] ?? 'sports_hub.default_court'.tr()).toString();
     final String city = (biz['business_city'] ?? '').toString().trim();
     final String img = (biz['business_cover_url']?.toString().trim().isNotEmpty == true)
         ? biz['business_cover_url'].toString().trim()
@@ -867,9 +1176,14 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
             ? court['image_url'].toString().trim()
             : (biz['business_logo_url'] ?? '').toString().trim());
     final bool isIndoor = court['is_indoor'] == true;
-    final bool hasLed = court['has_led'] != false;
+    final bool hasLed = court['has_led'] == true;
     final double total = _calculateSlotTotal(court);
     final Color statusColor = isOpen ? accent : const Color(0xFFEF4444);
+    final String availBadgeText = isOpen
+        ? 'sports_hub.courts_free_of_total'.tr(
+            args: ['${group.openCourtsCount}', '${group.totalCourtsCount}'],
+          )
+        : 'sports_hub.booked_badge'.tr();
 
     return GestureDetector(
       onTap: () => _bookCourt(item),
@@ -939,9 +1253,7 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
                           borderRadius: BorderRadius.circular(100),
                         ),
                         child: Text(
-                          isOpen
-                              ? 'sports_hub.available_badge'.tr()
-                              : 'sports_hub.booked_badge'.tr(),
+                          availBadgeText,
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 10.5,
@@ -1051,9 +1363,25 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
 class _CourtCandidate {
   final Map<String, dynamic> business;
   final Map<String, dynamic> court;
+  final Map<String, dynamic> operatingHours;
 
   const _CourtCandidate({
     required this.business,
     required this.court,
+    this.operatingHours = const {},
+  });
+}
+
+class _VenueGroup {
+  final _CourtCandidate bestCourt;
+  final int openCourtsCount;
+  final int totalCourtsCount;
+
+  bool get isOpen => openCourtsCount > 0;
+
+  const _VenueGroup({
+    required this.bestCourt,
+    required this.openCourtsCount,
+    required this.totalCourtsCount,
   });
 }

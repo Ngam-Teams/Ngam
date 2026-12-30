@@ -1,7 +1,6 @@
 import '../../widgets/liquid_glass_compat.dart';
 import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
-import '../../l10n/generated/app_localizations.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../widgets/stable_masonry.dart';
@@ -19,6 +18,7 @@ import '../../services/saved_service.dart';
 import '../../services/store_cart_service.dart';
 import 'business_products_view.dart';
 import 'bookings_view.dart';
+import 'court_detail_screen.dart';
 import 'product_detail_screen.dart';
 import '../../utils/ngam_category_catalog.dart';
 import '../../utils/stay_display_helper.dart';
@@ -98,22 +98,103 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
   String? _activeHolidayName;
   String? _syncedIndustry;
   String? _syncedBusinessType;
+  List<Map<String, dynamic>> _bookableStaff = [];
+  Map<String, dynamic>? _queueSummary;
 
-  bool get _isFutsalStore {
+  static const Set<String> _sportsCourtTypes = {
+    'futsal_court',
+    'badminton_court',
+    'pickleball_court',
+    'sports_complex',
+  };
+
+  bool get _isSportsCourtStore {
     final bType = (_syncedBusinessType ??
             _effectiveOperatingHours?['business_type']?.toString() ??
             widget.shop['business_type']?.toString() ??
             '')
         .toLowerCase()
         .trim();
-    if (bType == 'futsal_court') return true;
-    final name = (_syncedName ?? widget.shop['name']?.toString() ?? '').toLowerCase();
-    final cat = _shopCategory.toLowerCase();
-    return name.contains('futsal') || cat.contains('futsal');
+    if (_sportsCourtTypes.contains(bType)) return true;
+    if (_activeCourts.isNotEmpty) return true;
+    final blob =
+        '${(_syncedName ?? widget.shop['name']?.toString() ?? '')} $_shopCategory'
+            .toLowerCase();
+    return blob.contains('futsal') ||
+        blob.contains('badminton') ||
+        blob.contains('pickleball') ||
+        blob.contains('padel') ||
+        blob.contains('gelanggang');
+  }
+
+  List<List<dynamic>> _sportIconForType([String? explicitSport]) {
+    final s = (explicitSport ??
+            _syncedBusinessType ??
+            _effectiveOperatingHours?['business_type']?.toString() ??
+            widget.shop['business_type']?.toString() ??
+            _shopCategory)
+        .toLowerCase();
+    if (s.contains('badminton') ||
+        s.contains('pickleball') ||
+        s.contains('padel') ||
+        s.contains('tennis') ||
+        s.contains('squash')) {
+      return HugeIcons.strokeRoundedBadminton;
+    }
+    if (s.contains('complex') || s.contains('arena')) {
+      return HugeIcons.strokeRoundedChampion;
+    }
+    return HugeIcons.strokeRoundedFootballPitch;
+  }
+
+  List<ProductModel> get _serviceProducts =>
+      _allProducts.where((p) => p.isService).toList();
+
+  List<ProductModel> get _retailProducts =>
+      _allProducts.where((p) => p.isProduct).toList();
+
+  bool get _shouldShowCartIcon {
+    if (_retailProducts.isNotEmpty) return true;
+    if (_activeRooms.isNotEmpty || _activeCourts.isNotEmpty || _serviceProducts.isNotEmpty) {
+      return false;
+    }
+    return _enableOrder;
+  }
+
+  Future<void> _loadPublicStaffAndQueue() async {
+    final bid = _shopId.trim();
+    if (bid.isEmpty) return;
+    try {
+      final results = await Future.wait([
+        Supabase.instance.client
+            .rpc('get_public_bookable_staff', params: {'p_business_id': bid})
+            .catchError((_) => const []),
+        Supabase.instance.client
+            .rpc('get_public_queue_summary', params: {'p_business_id': bid})
+            .catchError((_) => null),
+      ]);
+      if (!mounted) return;
+      final staffRaw = results[0];
+      final queueRaw = results[1];
+      setState(() {
+        if (staffRaw is List) {
+          _bookableStaff = staffRaw
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .where((s) => (s['name']?.toString().trim().isNotEmpty ?? false))
+              .toList();
+        }
+        if (queueRaw is Map) {
+          _queueSummary = Map<String, dynamic>.from(queueRaw);
+        }
+      });
+    } catch (e) {
+      debugPrint('[BusinessStoreView] staff/queue summary load error: $e');
+    }
   }
 
   StayProfileConfig? get _stayProfile {
-    if (_isFutsalStore) return null;
+    if (_isSportsCourtStore) return null;
     return StayProfileConfig.resolve(
       businessType: (_syncedBusinessType ??
               _effectiveOperatingHours?['business_type'] ??
@@ -1117,6 +1198,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     _stayRoomsCount = (widget.initialRoomsCount ?? 1).clamp(1, 20);
     _initStream();
     _loadReviewSummary();
+    _loadPublicStaffAndQueue();
     if (_stayCheckIn != null || _stayProfile != null) {
       _loadStayBookings();
     }
@@ -1311,7 +1393,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
   }
 
   void _filterProducts() {
-    _filteredProducts = _allProducts.where((p) {
+    _filteredProducts = _retailProducts.where((p) {
       return _selectedCategory == 'All items' ||
           p.category == _selectedCategory;
     }).toList();
@@ -1476,18 +1558,13 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     );
   }
 
-  void _openBookings({String? initialCourtId, String? initialRoomId}) {
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) {
-      showGlassToast(
-        context,
-        'Sila log masuk untuk membuat tempahan servis.',
-        isError: true,
-      );
-      Navigator.pushNamed(context, '/login');
-      return;
-    }
-
+  void _openBookings({
+    String? initialCourtId,
+    String? initialRoomId,
+    String? initialServiceId,
+    String? initialServiceName,
+    String? initialStaffId,
+  }) {
     final resolvedBookingCategory = _stayProfile?.id ??
         ((_syncedBusinessType ?? '').trim().isNotEmpty
             ? _syncedBusinessType!.trim()
@@ -1503,12 +1580,24 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           shopImage: _coverUrl.isNotEmpty ? _coverUrl : (_logoUrl.isNotEmpty ? _logoUrl : (widget.shop['image'] ?? '')),
           initialCourtId: initialCourtId,
           initialRoomId: initialRoomId,
+          initialServiceId: initialServiceId,
+          initialServiceName: initialServiceName,
+          initialStaffId: initialStaffId,
           initialCheckIn: _stayCheckIn,
           initialNights: _stayNights,
           initialPax: _stayGuests,
         ),
       ),
     );
+  }
+
+  String? get _liveQueueBadgeText {
+    final q = _queueSummary;
+    if (q == null) return null;
+    final waiting = (q['waiting_count'] as num?)?.toInt() ?? 0;
+    final estMins = (q['estimated_wait_mins'] as num?)?.toInt() ?? 0;
+    if (waiting <= 0) return null;
+    return 'store.live_queue_badge'.tr(args: ['$waiting', '$estMins']);
   }
 
   void _openStoreInfo() {
@@ -1672,17 +1761,17 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
   }
 
   Widget _buildBookingEmptyStateCard(bool isDark, Color textPrimary, Color textSecondary) {
-    final bool isFutsal = _isFutsalStore;
+    final bool isSports = _isSportsCourtStore;
     final stayProfile = _stayProfile;
-    final bool isStay = !isFutsal && stayProfile != null;
-    final Color accent = isFutsal
+    final bool isStay = !isSports && stayProfile != null;
+    final Color accent = isSports
         ? const Color(0xFF10B981)
         : (isStay ? stayProfile.accentColor : const Color(0xFF3B82F6));
-    final Color accentDark = isFutsal
+    final Color accentDark = isSports
         ? const Color(0xFF059669)
         : (isStay ? stayProfile.accentSecondary : const Color(0xFF2563EB));
-    final dynamic heroIcon = isFutsal
-        ? HugeIcons.strokeRoundedFootballPitch
+    final dynamic heroIcon = isSports
+        ? _sportIconForType()
         : (isStay
             ? stayProfile.primaryIcon
             : HugeIcons.strokeRoundedCalendar03);
@@ -1746,7 +1835,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             ),
             const SizedBox(height: 16),
             Text(
-              isFutsal
+              isSports
                   ? 'store.booking_futsal_hero_title'.tr()
                   : (isStay
                       ? stayProfile.storeHeroTitleKey.tr()
@@ -1760,7 +1849,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             ),
             const SizedBox(height: 8),
             Text(
-              isFutsal
+              isSports
                   ? 'store.booking_futsal_hero_desc'.tr()
                   : (isStay
                       ? stayProfile.storeHeroDescKey.tr()
@@ -1777,7 +1866,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               spacing: 8,
               runSpacing: 8,
               alignment: WrapAlignment.center,
-              children: isFutsal
+              children: isSports
                   ? [
                       featurePill(HugeIcons.strokeRoundedClock01, 'store.booking_pill_multi_hour'.tr()),
                       featurePill(HugeIcons.strokeRoundedSparkles, 'store.booking_pill_night_led'.tr()),
@@ -1808,7 +1897,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   size: 20,
                 ),
                 label: Text(
-                  isFutsal
+                  isSports
                       ? 'store.booking_futsal_cta_btn'.tr()
                       : (isStay
                           ? stayProfile.storeHeroCtaKey.tr()
@@ -1840,14 +1929,17 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     final String courtId = (court['id'] ?? court['name'] ?? '').toString();
     final String name = (court['name'] ?? '').toString().trim();
     final String surface = (court['surface'] ?? '').toString().trim();
-    final double dayRate = (court['hourly_rate'] as num?)?.toDouble() ?? 0.0;
+    final String sportType = (court['sport_type'] ?? '').toString().trim();
+    final double dayRate = (court['hourly_rate'] as num?)?.toDouble() ??
+        (court['day_rate'] as num?)?.toDouble() ??
+        0.0;
     final double nightRate = (court['night_rate'] as num?)?.toDouble() ?? 0.0;
     final int nightStart = (court['night_start_hour'] as num?)?.toInt() ?? 19;
     final int maxPlayers = (court['max_players'] as num?)?.toInt() ?? 10;
     final bool isIndoor = court['is_indoor'] == true;
-    final bool hasLed = court['has_led'] == true;
-
+    final bool hasLed = court['has_led'] == true || court['has_lighting'] == true;
     final String courtImg = (court['image_url'] ?? '').toString().trim();
+    final sportIcon = _sportIconForType(sportType.isNotEmpty ? sportType : null);
 
     Widget tagPill(String label, Color color) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
@@ -1866,8 +1958,29 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           ),
         );
 
+    void openCourtDetails() {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => CourtDetailScreen(
+            courtId: courtId,
+            courtData: court,
+            shop: {
+              ...widget.shop,
+              'id': _shopId,
+              'name': _shopName,
+              'business_name': _shopName,
+              'cover': _coverUrl,
+              if (_syncedOperatingHours != null) 'operating_hours': _syncedOperatingHours,
+            },
+            categoryLabel: sportType.isNotEmpty ? sportType : _shopCategory,
+          ),
+        ),
+      );
+    }
+
     return GestureDetector(
-      onTap: () => _openBookings(initialCourtId: courtId),
+      onTap: openCourtDetails,
       child: _glassBox(
         isDark: isDark,
         radius: 22,
@@ -1878,8 +1991,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             Row(
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 52,
+                  height: 52,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
@@ -1894,21 +2007,21 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   child: courtImg.isNotEmpty
                       ? NgamNetworkImage(
                           imageUrl: courtImg,
-                          width: 48,
-                          height: 48,
+                          width: 52,
+                          height: 52,
                           cacheWidth: 200,
                           fit: BoxFit.cover,
-                          errorBuilder: (_) => const Center(
+                          errorBuilder: (_) => Center(
                             child: HugeIcon(
-                              icon: HugeIcons.strokeRoundedFootballPitch,
+                              icon: sportIcon,
                               color: emerald,
                               size: 22,
                             ),
                           ),
                         )
-                      : const Center(
+                      : Center(
                           child: HugeIcon(
-                            icon: HugeIcons.strokeRoundedFootballPitch,
+                            icon: sportIcon,
                             color: emerald,
                             size: 22,
                           ),
@@ -1942,18 +2055,21 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [emerald, emeraldDark]),
-                    borderRadius: BorderRadius.circular(100),
-                  ),
-                  child: Text(
-                    'store.court_book_btn'.tr(),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
+                GestureDetector(
+                  onTap: () => _openBookings(initialCourtId: courtId),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [emerald, emeraldDark]),
+                      borderRadius: BorderRadius.circular(100),
+                    ),
+                    child: Text(
+                      'store.court_book_btn'.tr(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
@@ -1964,8 +2080,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               spacing: 6,
               runSpacing: 6,
               children: [
+                if (sportType.isNotEmpty) tagPill(sportType.toUpperCase(), emerald),
                 tagPill('booking.players_unit'.tr(args: ['$maxPlayers']), const Color(0xFF38BDF8)),
-                if (isIndoor) tagPill('Indoor', const Color(0xFFA78BFA)),
+                if (isIndoor) tagPill('store.indoor_tag'.tr(), const Color(0xFFA78BFA)),
                 if (hasLed) tagPill('LED', const Color(0xFFFBBF24)),
               ],
             ),
@@ -2022,6 +2139,239 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                 ],
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBookableStaffCarousel(bool isDark, Color textPrimary, Color textSecondary) {
+    if (_bookableStaff.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const HugeIcon(icon: HugeIcons.strokeRoundedUserGroup, color: Color(0xFF42A5F5), size: 16),
+            const SizedBox(width: 7),
+            Text(
+              'store.staff_carousel_title'.tr(),
+              style: TextStyle(color: textPrimary, fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 112,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            itemCount: _bookableStaff.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (context, index) {
+              final s = _bookableStaff[index];
+              final staffId = (s['id'] ?? '').toString();
+              final name = (s['name'] ?? '').toString().trim();
+              final designation = (s['designation'] ?? '').toString().trim();
+              final avatarUrl = (s['avatar_url'] ?? '').toString().trim();
+              final onLeave = s['is_on_leave'] == true;
+              final initials = name.isNotEmpty
+                  ? name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0].toUpperCase()).join()
+                  : '?';
+
+              return GestureDetector(
+                onTap: onLeave ? null : () => _openBookings(initialStaffId: staffId),
+                child: Opacity(
+                  opacity: onLeave ? 0.5 : 1.0,
+                  child: _glassBox(
+                    isDark: isDark,
+                    radius: 18,
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: SizedBox(
+                      width: 96,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFF42A5F5).withValues(alpha: 0.16),
+                              border: Border.all(color: const Color(0xFF42A5F5).withValues(alpha: 0.4)),
+                            ),
+                            clipBehavior: Clip.antiAlias,
+                            child: avatarUrl.isNotEmpty
+                                ? NgamNetworkImage(
+                                    imageUrl: avatarUrl,
+                                    width: 44,
+                                    height: 44,
+                                    cacheWidth: 160,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_) => Center(
+                                      child: Text(initials, style: const TextStyle(color: Color(0xFF42A5F5), fontWeight: FontWeight.w800)),
+                                    ),
+                                  )
+                                : Center(
+                                    child: Text(initials, style: const TextStyle(color: Color(0xFF42A5F5), fontWeight: FontWeight.w800)),
+                                  ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: textPrimary, fontSize: 12, fontWeight: FontWeight.w700),
+                          ),
+                          if (onLeave)
+                            Text(
+                              'store.staff_on_leave'.tr(),
+                              maxLines: 1,
+                              style: const TextStyle(color: Colors.amber, fontSize: 10, fontWeight: FontWeight.w600),
+                            )
+                          else if (designation.isNotEmpty)
+                            Text(
+                              designation,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: textSecondary, fontSize: 10.5),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStoreServiceCard(
+    ProductModel service,
+    bool isDark,
+    Color textPrimary,
+    Color textSecondary,
+  ) {
+    const accent = Color(0xFF3B82F6);
+    double minPrice = service.price;
+    if (service.variants.isNotEmpty) {
+      final vPrices = service.variants
+          .map((v) => service.variantEffectivePrice(v))
+          .where((p) => p > 0)
+          .toList();
+      if (vPrices.isNotEmpty) {
+        vPrices.sort();
+        minPrice = vPrices.first;
+      }
+    }
+    final priceText = service.variants.isNotEmpty
+        ? 'store.price_from'.tr(args: ['RM ${_fmtCourtMoney(minPrice)}'])
+        : 'RM ${_fmtCourtMoney(minPrice)}';
+
+    return GestureDetector(
+      onTap: () => _openBookings(
+        initialServiceId: service.id,
+        initialServiceName: service.name,
+      ),
+      child: _glassBox(
+        isDark: isDark,
+        radius: 20,
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            if (service.imageUrl.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: NgamNetworkImage(
+                  imageUrl: service.imageUrl,
+                  width: 58,
+                  height: 58,
+                  cacheWidth: 200,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_) => Container(
+                    width: 58,
+                    height: 58,
+                    color: accent.withValues(alpha: 0.14),
+                    child: const Center(child: HugeIcon(icon: HugeIcons.strokeRoundedScissor, color: accent, size: 22)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+            ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    service.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: textPrimary, fontSize: 14.5, fontWeight: FontWeight.w800),
+                  ),
+                  if (service.description.trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      service.description.trim(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: textSecondary, fontSize: 12, height: 1.3),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        priceText,
+                        style: const TextStyle(color: accent, fontSize: 14, fontWeight: FontWeight.w900),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: isDark ? 0.16 : 0.1),
+                          borderRadius: BorderRadius.circular(100),
+                        ),
+                        child: Text(
+                          '${service.durationMinutes}m',
+                          style: const TextStyle(color: accent, fontSize: 10.5, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      if (service.depositAmount > 0)
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.16 : 0.1),
+                            borderRadius: BorderRadius.circular(100),
+                          ),
+                          child: Text(
+                            'store.service_deposit_tag'.tr(args: ['RM${_fmtCourtMoney(service.depositAmount)}']),
+                            style: const TextStyle(color: Color(0xFF10B981), fontSize: 10.5, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF3B82F6), Color(0xFF2563EB)]),
+                borderRadius: BorderRadius.circular(100),
+              ),
+              child: Text(
+                'store.court_book_btn'.tr(),
+                style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w800),
+              ),
+            ),
           ],
         ),
       ),
@@ -2260,31 +2610,50 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     required VoidCallback onTap,
     required bool isDark,
     required Color textPrimary,
+    String? badge,
   }) {
     return GestureDetector(
       onTap: onTap,
       child: _glassBox(
         isDark: isDark,
         radius: 16,
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            HugeIcon(icon: icon, color: color, size: 15),
-            const SizedBox(width: 4),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: textPrimary,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                HugeIcon(icon: icon, color: color, size: 15),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
+            if (badge != null && badge.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(
+                badge,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -2402,18 +2771,21 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           ),
         ),
         const SizedBox(width: 12),
-        _liquidGlassBox(
-          isDark: isDark,
-          radius: 100,
-          child: SizedBox(
-            width: 50,
-            height: 50,
-            child: Center(
-              child: HugeIcon(
-                icon: HugeIcons.strokeRoundedMoreHorizontal,
-                color: isDark ? Colors.white70 : Colors.black87,
-                size: 22,
-                strokeWidth: 2.0,
+        GestureDetector(
+          onTap: _openStoreInfo,
+          child: _liquidGlassBox(
+            isDark: isDark,
+            radius: 100,
+            child: SizedBox(
+              width: 50,
+              height: 50,
+              child: Center(
+                child: HugeIcon(
+                  icon: HugeIcons.strokeRoundedMoreHorizontal,
+                  color: isDark ? Colors.white70 : Colors.black87,
+                  size: 22,
+                  strokeWidth: 2.0,
+                ),
               ),
             ),
           ),
@@ -2515,6 +2887,53 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     }
 
     if (_filteredProducts.isEmpty) {
+      if ((_serviceProducts.isNotEmpty || _bookableStaff.isNotEmpty) &&
+          _selectedCategory == 'All items') {
+        return ListView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 40),
+          children: [
+            if (_bookableStaff.isNotEmpty) ...[
+              _buildBookableStaffCarousel(isDark, textPrimary, textSecondary),
+              const SizedBox(height: 18),
+            ],
+            if (_serviceProducts.isNotEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  children: [
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedSparkles,
+                      color: Color(0xFF6366F1),
+                      size: 16,
+                    ),
+                    const SizedBox(width: 7),
+                    Text(
+                      'store.services_section_title'.tr(),
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              ..._serviceProducts.map(
+                (svc) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _buildStoreServiceCard(
+                    svc,
+                    isDark,
+                    textPrimary,
+                    textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        );
+      }
       if (_activeCourts.isNotEmpty && _selectedCategory == 'All items') {
         return ListView.separated(
           physics: const BouncingScrollPhysics(),
@@ -2738,7 +3157,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Welcome to',
+                    'store.welcome_to'.tr(),
                     style: TextStyle(
                       color: textSecondary,
                       fontSize: 12,
@@ -2814,23 +3233,25 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             child: _buildQuickActionButton(
                               icon: HugeIcons.strokeRoundedTicket01,
                               label: 'store.walkin_queue_btn'.tr(),
+                              badge: _liveQueueBadgeText,
                               color: const Color(0xFF10B981),
                               onTap: _openWalkInQueue,
                               isDark: isDark,
                               textPrimary: textPrimary,
                             ),
                           ),
-                          if (_enableBooking || _enableMembership) const SizedBox(width: 8),
+                          if ((_enableBooking && _stayProfile == null) || _enableMembership)
+                            const SizedBox(width: 8),
                         ],
                         if (_enableBooking && _stayProfile == null) ...[
                           Expanded(
                             child: _buildQuickActionButton(
-                              icon: _isFutsalStore
-                                  ? HugeIcons.strokeRoundedFootballPitch
+                              icon: _isSportsCourtStore
+                                  ? _sportIconForType()
                                   : (_stayProfile?.primaryIcon ??
                                       HugeIcons.strokeRoundedCalendar03),
-                              label: AppLocalizations.of(context)?.bookNow ?? 'Book Slot',
-                              color: _isFutsalStore
+                              label: 'store.book_slot_btn'.tr(),
+                              color: _isSportsCourtStore
                                   ? const Color(0xFF10B981)
                                   : (_stayProfile?.accentColor ?? Colors.blue),
                               onTap: _openBookings,
@@ -2847,8 +3268,10 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                                   ? HugeIcons.strokeRoundedCheckmarkCircle02
                                   : HugeIcons.strokeRoundedCrown02,
                               label: _isStoreMember
-                                  ? 'Ahli Kedai'
-                                  : (_isJoiningMember ? 'Mendaftar...' : 'Sertai Ahli'),
+                                  ? 'store.member_active'.tr()
+                                  : (_isJoiningMember
+                                      ? 'store.member_joining'.tr()
+                                      : 'store.join_member'.tr()),
                               color: _isStoreMember
                                   ? const Color(0xFF10B981)
                                   : const Color(0xFFF59E0B),
@@ -2883,7 +3306,10 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Hours: ${_formatTime(_openHour, _openMinute)} - ${_formatTime(_closeHour, _closeMinute)}',
+                                'store.hours_label'.tr(args: [
+                                  _formatTime(_openHour, _openMinute),
+                                  _formatTime(_closeHour, _closeMinute),
+                                ]),
                                 style: TextStyle(
                                   color: textSecondary,
                                   fontSize: 12,
@@ -3036,7 +3462,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          'Welcome to',
+                          'store.welcome_to'.tr(),
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.85),
                             fontSize: 12,
@@ -3192,23 +3618,25 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                           child: _buildQuickActionButton(
                             icon: HugeIcons.strokeRoundedTicket01,
                             label: 'store.walkin_queue_btn'.tr(),
+                            badge: _liveQueueBadgeText,
                             color: const Color(0xFF10B981),
                             onTap: _openWalkInQueue,
                             isDark: isDark,
                             textPrimary: textPrimary,
                           ),
                         ),
-                        if (_enableBooking || _enableMembership) const SizedBox(width: 8),
+                        if ((_enableBooking && _stayProfile == null) || _enableMembership)
+                          const SizedBox(width: 8),
                       ],
                       if (_enableBooking && _stayProfile == null) ...[
                         Expanded(
                           child: _buildQuickActionButton(
-                            icon: _isFutsalStore
-                                ? HugeIcons.strokeRoundedFootballPitch
+                            icon: _isSportsCourtStore
+                                ? _sportIconForType()
                                 : (_stayProfile?.primaryIcon ??
                                     HugeIcons.strokeRoundedCalendar03),
-                            label: AppLocalizations.of(context)?.bookNow ?? 'Book Slot',
-                            color: _isFutsalStore
+                            label: 'store.book_slot_btn'.tr(),
+                            color: _isSportsCourtStore
                                 ? const Color(0xFF10B981)
                                 : (_stayProfile?.accentColor ?? Colors.blue),
                             onTap: _openBookings,
@@ -3225,8 +3653,10 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                                 ? HugeIcons.strokeRoundedCheckmarkCircle02
                                 : HugeIcons.strokeRoundedCrown02,
                             label: _isStoreMember
-                                ? 'Ahli Kedai'
-                                : (_isJoiningMember ? 'Mendaftar...' : 'Sertai Ahli'),
+                                ? 'store.member_active'.tr()
+                                : (_isJoiningMember
+                                    ? 'store.member_joining'.tr()
+                                    : 'store.join_member'.tr()),
                             color: _isStoreMember
                                 ? const Color(0xFF10B981)
                                 : const Color(0xFFF59E0B),
@@ -3240,7 +3670,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                   const SizedBox(height: 16),
                 ] else
                   const SizedBox(height: 4),
-                if (_isSettingsLoaded && (_allProducts.isNotEmpty || _enableOrder)) ...[
+                if (_isSettingsLoaded && (_retailProducts.isNotEmpty || _enableOrder)) ...[
                   // Search Bar
                   _buildSearchBar(isDark, textPrimary),
                   const SizedBox(height: 20),
@@ -3253,7 +3683,62 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
           ),
         ),
 
-        // 1b. Scrollable Sports / Futsal Court Cards (directly from database)
+        // 1a. Bookable Staff Carousel (Barbershop / Salon / Spa / Grooming)
+        if (_isSettingsLoaded && !_isLoading && _bookableStaff.isNotEmpty)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: _buildBookableStaffCarousel(isDark, textPrimary, textSecondary),
+            ),
+          ),
+
+        // 1a-ii. Bookable Services Menu (Direct booking cards)
+        if (_isSettingsLoaded && !_isLoading && _serviceProducts.isNotEmpty)
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              0,
+              20,
+              (_filteredProducts.isEmpty && _activeCourts.isEmpty && _activeRooms.isEmpty) ? 100 : 20,
+            ),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  if (index == 0) {
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: [
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedSparkles,
+                            color: Color(0xFF6366F1),
+                            size: 16,
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            'store.services_section_title'.tr(),
+                            style: TextStyle(
+                              color: textPrimary,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                  final svc = _serviceProducts[index - 1];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _buildStoreServiceCard(svc, isDark, textPrimary, textSecondary),
+                  );
+                },
+                childCount: _serviceProducts.length + 1,
+              ),
+            ),
+          ),
+
+        // 1b. Scrollable Sports Court Cards (directly from database)
         if (_isSettingsLoaded && !_isLoading && _activeCourts.isNotEmpty)
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
@@ -3270,9 +3755,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Row(
                         children: [
-                          const HugeIcon(
-                            icon: HugeIcons.strokeRoundedFootballPitch,
-                            color: Color(0xFF10B981),
+                          HugeIcon(
+                            icon: _sportIconForType(),
+                            color: const Color(0xFF10B981),
                             size: 16,
                           ),
                           const SizedBox(width: 7),
@@ -3370,7 +3855,11 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               },
             ),
           )
-        else if (_filteredProducts.isEmpty && _activeCourts.isEmpty && _activeRooms.isEmpty)
+        else if (_filteredProducts.isEmpty &&
+            _activeCourts.isEmpty &&
+            _activeRooms.isEmpty &&
+            _serviceProducts.isEmpty &&
+            _bookableStaff.isEmpty)
           SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
@@ -3582,8 +4071,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                                 transitionBuilder: (child, anim) =>
                                     ScaleTransition(scale: anim, child: child),
                                 child: isSaved
-                                    ? const Icon(
-                                        Icons.bookmark_rounded,
+                                    ? const HugeIcon(
+                                        icon: HugeIcons.strokeRoundedBookmarkCheck01,
                                         key: ValueKey(true),
                                         color: Color(0xFFFBBF24),
                                         size: 20,
@@ -3613,8 +4102,8 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                                   showGlassToast(
                                     context,
                                     nowSaved
-                                        ? 'Kedai disimpan ke koleksi anda'
-                                        : 'Kedai dikeluarkan dari simpanan',
+                                        ? 'store.saved_to_collection'.tr()
+                                        : 'store.removed_from_saved'.tr(),
                                     icon: HugeIcons.strokeRoundedBookmark02,
                                   );
                                 }
@@ -3630,7 +4119,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                               ),
                               onTap: _openShopChat,
                             ),
-                            if (_allProducts.isNotEmpty || _activeRooms.isEmpty)
+                            if (_shouldShowCartIcon)
                               _buildNavbarGlassIconTap(
                                 isDark: isDark,
                                 width: 36.0,
@@ -3666,7 +4155,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
                                 if (user == null) {
                                   showGlassToast(
                                     context,
-                                    'Sila log masuk untuk melihat troli & membuat pesanan.',
+                                    'store.login_required_cart'.tr(),
                                     isError: true,
                                   );
                                   Navigator.pushNamed(context, '/login');

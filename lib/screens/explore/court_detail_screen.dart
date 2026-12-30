@@ -4,6 +4,7 @@ import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/liquid_glass_compat.dart';
 
 import '../../widgets/glass_toast.dart';
@@ -13,20 +14,20 @@ import 'business_store_view.dart';
 
 /// Dedicated Sports Court / Facility Detail Page shown before entering
 /// [BookingsView] when tapping any sports court card from Home or Store.
-/// Displays court hero photo, day/night hourly rates, specs (surface, capacity,
-/// indoor/outdoor, LED lighting), amenities/features, and Book Court CTA.
+/// Displays court hero photo, day/night/weekend hourly rates, specs (surface,
+/// capacity, indoor/outdoor, LED lighting), amenities/features, and Book Court CTA.
 class CourtDetailScreen extends StatefulWidget {
   final String courtId;
   final Map<String, dynamic> courtData;
   final Map<String, dynamic> shop;
-  final String categoryLabel;
+  final String? categoryLabel;
 
   const CourtDetailScreen({
     super.key,
     required this.courtId,
     required this.courtData,
     required this.shop,
-    this.categoryLabel = 'Sports',
+    this.categoryLabel,
   });
 
   @override
@@ -34,14 +35,54 @@ class CourtDetailScreen extends StatefulWidget {
 }
 
 class _CourtDetailScreenState extends State<CourtDetailScreen> {
+  static const String _likedCourtsPrefKey = 'liked_courts';
+
   final ScrollController _scrollController = ScrollController();
   bool _isScrolledPastHero = false;
   bool _isLiked = false;
+
+  String get _courtPrefId {
+    final sid = (widget.shop['id'] ?? '').toString().trim();
+    final cid = widget.courtId.trim();
+    return sid.isNotEmpty ? '$sid::$cid' : cid;
+  }
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
+    _loadLikedState();
+  }
+
+  Future<void> _loadLikedState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final liked = prefs.getStringList(_likedCourtsPrefKey) ?? const [];
+      final isLiked =
+          liked.contains(_courtPrefId) || liked.contains(widget.courtId.trim());
+      if (mounted && isLiked != _isLiked) {
+        setState(() => _isLiked = isLiked);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleLiked() async {
+    HapticFeedback.lightImpact();
+    final next = !_isLiked;
+    setState(() => _isLiked = next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final liked = List<String>.from(
+        prefs.getStringList(_likedCourtsPrefKey) ?? const [],
+      );
+      if (next) {
+        if (!liked.contains(_courtPrefId)) liked.add(_courtPrefId);
+      } else {
+        liked.remove(_courtPrefId);
+        liked.remove(widget.courtId.trim());
+      }
+      await prefs.setStringList(_likedCourtsPrefKey, liked);
+    } catch (_) {}
   }
 
   void _onScroll() {
@@ -63,7 +104,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     final courtId = widget.courtId;
     final courtData = widget.courtData;
     final shop = widget.shop;
-    final categoryLabel = widget.categoryLabel;
+    final String categoryLabel = (widget.categoryLabel != null &&
+            widget.categoryLabel!.trim().isNotEmpty &&
+            widget.categoryLabel!.trim().toLowerCase() != 'sports')
+        ? widget.categoryLabel!.trim()
+        : 'court_detail.default_category'.tr();
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
     final Color bg = isDark ? const Color(0xFF0A0C12) : const Color(0xFFF6F7FB);
     final Color cardBg = isDark ? const Color(0xFF131722) : Colors.white;
@@ -76,7 +121,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
     final String shopId = (shop['id'] ?? '').toString();
     final String shopName =
-        (shop['name'] ?? shop['business_name'] ?? 'Ngam Sports').toString();
+        (shop['name'] ?? shop['business_name'] ?? 'sports_hub.brand_name'.tr())
+            .toString();
     final String shopLogo =
         (shop['business_logo_url'] ?? shop['logo_url'] ?? shop['image'] ?? '').toString();
     final String shopCover =
@@ -85,16 +131,18 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         (shop['business_type'] ?? shop['business_industry'] ?? shop['category'] ?? categoryLabel)
             .toString();
 
-    final String courtName = (courtData['name'] ?? 'Court').toString().trim();
+    final String courtName =
+        (courtData['name'] ?? 'sports_hub.default_court'.tr()).toString().trim();
     final String courtImage = (courtData['image_url'] ?? '').toString().trim();
     final String heroImage = courtImage.isNotEmpty ? courtImage : shopCover;
     final String surface = (courtData['surface'] ?? '').toString().trim();
     final double dayRate = (courtData['hourly_rate'] as num?)?.toDouble() ?? 0.0;
     final double nightRate = (courtData['night_rate'] as num?)?.toDouble() ?? 0.0;
+    final double weekendRate = (courtData['weekend_rate'] as num?)?.toDouble() ?? 0.0;
     final int nightStartHour = (courtData['night_start_hour'] as num?)?.toInt() ?? 19;
     final int maxPlayers = (courtData['max_players'] as num?)?.toInt() ?? 10;
     final bool isIndoor = courtData['is_indoor'] == true;
-    final bool hasLed = courtData['has_led'] != false;
+    final bool hasLed = courtData['has_led'] == true;
     final String description = (courtData['description'] ?? '').toString().trim();
     final List<String> features = (courtData['features'] is List)
         ? (courtData['features'] as List).map((e) => e.toString()).toList()
@@ -118,6 +166,8 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
         ),
       );
     }
+
+    final double bottomPad = MediaQuery.of(context).padding.bottom;
 
     return Scaffold(
       backgroundColor: bg,
@@ -208,7 +258,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                   ((MediaQuery.sizeOf(context).width - 920.0) / 2).clamp(16.0, double.infinity),
                   16,
                   ((MediaQuery.sizeOf(context).width - 920.0) / 2).clamp(16.0, double.infinity),
-                  110,
+                  120,
                 ),
                 sliver: SliverList(
                   delegate: SliverChildListDelegate([
@@ -279,7 +329,11 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                                     ),
                                   ),
                                 ),
-                                HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, color: textSecondary, size: 18),
+                                HugeIcon(
+                                  icon: HugeIcons.strokeRoundedArrowRight01,
+                                  color: textSecondary,
+                                  size: 18,
+                                ),
                               ],
                             ),
                           ),
@@ -313,6 +367,17 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                               ],
                             ],
                           ),
+                          if (weekendRate > 0) ...[
+                            const SizedBox(height: 10),
+                            _rateTile(
+                              label: 'court_detail.weekend_rate'.tr(),
+                              value: '${fmtRate(weekendRate)} / ${'court_detail.per_hour'.tr()}',
+                              color: const Color(0xFFF59E0B),
+                              isDark: isDark,
+                              textPrimary: textPrimary,
+                              textSecondary: textSecondary,
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -345,7 +410,9 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                                 child: _specItem(
                                   icon: HugeIcons.strokeRoundedFootballPitch,
                                   label: 'court_detail.spec_surface'.tr(),
-                                  value: surface.isNotEmpty ? surface : 'court_detail.standard_surface'.tr(),
+                                  value: surface.isNotEmpty
+                                      ? surface
+                                      : 'court_detail.standard_surface'.tr(),
                                   color: accent,
                                   isDark: isDark,
                                   textPrimary: textPrimary,
@@ -510,113 +577,83 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             shop: shop,
           ),
 
-          // 3. Sleek Sticky Bottom Action Bar (Store + Book Court Now pill)
+          // 3. 1:1 Liquid Glass Floating Bottom Action Pill (Store + Book Court Now)
           Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-                child: Container(
-                  padding: EdgeInsets.fromLTRB(
-                    14,
-                    10,
-                    14,
-                    MediaQuery.of(context).padding.bottom > 0
-                        ? MediaQuery.of(context).padding.bottom + 6
-                        : 12,
+            left: 16,
+            right: 16,
+            bottom: bottomPad > 0 ? bottomPad + 8 : 14,
+            child: Center(
+              heightFactor: 1.0,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: GlassContainer(
+                  useOwnLayer: true,
+                  quality: GlassQuality.standard,
+                  shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+                  settings: LiquidGlassSettings(
+                    thickness: 0.1,
+                    blur: 2.0,
+                    glassColor: isDark
+                        ? Colors.white.withValues(alpha: 0.08)
+                        : Colors.white.withValues(alpha: 0.15),
+                    lightIntensity: isDark ? 0.3 : 1.0,
+                    ambientStrength: isDark ? 0.15 : 0.4,
+                    saturation: 1.0,
                   ),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF0C0C0C).withValues(alpha: 0.90)
-                        : Colors.white.withValues(alpha: 0.92),
-                    border: Border(top: BorderSide(color: border)),
-                  ),
-                  child: Row(
-                    children: [
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => BusinessStoreView(shop: shop),
-                              ),
-                            );
-                          },
-                          child: SizedBox(
-                            width: 60,
-                            height: 46,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                HugeIcon(
-                                  icon: HugeIcons.strokeRoundedStore03,
-                                  color: textPrimary,
-                                  size: 20,
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'court_detail.store_btn'.tr(),
-                                  style: TextStyle(
-                                    color: textSecondary,
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(50.0),
+                      border: Border.all(
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.15)
+                            : Colors.white.withValues(alpha: 0.4),
+                        width: 0.8,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(
+                            alpha: isDark ? 0.35 : 0.12,
                           ),
+                          blurRadius: 24,
+                          offset: const Offset(0, 8),
                         ),
-                      ),
-                      Container(
-                        width: 1,
-                        height: 26,
-                        margin: const EdgeInsets.symmetric(horizontal: 8),
-                        color: border,
-                      ),
-                      Expanded(
-                        child: Container(
-                          height: 48,
-                          decoration: BoxDecoration(
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF10B981), Color(0xFF059669)],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
                             borderRadius: BorderRadius.circular(999),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: 0.32),
-                                blurRadius: 12,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(999),
-                              onTap: openBookingFlow,
-                              child: Row(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => BusinessStoreView(shop: shop),
+                                ),
+                              );
+                            },
+                            child: SizedBox(
+                              width: 58,
+                              height: 46,
+                              child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  const HugeIcon(
-                                    icon: HugeIcons.strokeRoundedCalendar03,
-                                    color: Colors.white,
-                                    size: 18,
+                                  HugeIcon(
+                                    icon: HugeIcons.strokeRoundedStore03,
+                                    color: textPrimary,
+                                    size: 19,
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(height: 2),
                                   Text(
-                                    'court_detail.book_now_btn'.tr(),
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
+                                    'court_detail.store_btn'.tr(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: textSecondary,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ],
@@ -624,8 +661,60 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                        Container(
+                          width: 1,
+                          height: 26,
+                          margin: const EdgeInsets.symmetric(horizontal: 6),
+                          color: border,
+                        ),
+                        Expanded(
+                          child: Container(
+                            height: 48,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [Color(0xFF10B981), Color(0xFF059669)],
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                              ),
+                              borderRadius: BorderRadius.circular(999),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: accent.withValues(alpha: 0.32),
+                                  blurRadius: 12,
+                                  offset: const Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            child: Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(999),
+                                onTap: openBookingFlow,
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const HugeIcon(
+                                      icon: HugeIcons.strokeRoundedCalendar03,
+                                      color: Colors.white,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(
+                                      'court_detail.book_now_btn'.tr(),
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -705,7 +794,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                if (useWhiteIcon && iconColor == null && icon is! IconData)
+                if (useWhiteIcon && iconColor == null)
                   Transform.translate(
                     offset: const Offset(0, 1),
                     child: ImageFiltered(
@@ -717,9 +806,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                       ),
                     ),
                   ),
-                icon is IconData
-                    ? Icon(icon, size: 21, color: effectiveColor)
-                    : HugeIcon(icon: icon, size: 19, color: effectiveColor),
+                HugeIcon(icon: icon, size: 19, color: effectiveColor),
               ],
             ),
           ),
@@ -773,12 +860,9 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                 _buildNavbarGlassIconTap(
                   useWhiteIcon: useWhiteIcons,
                   width: 36.0,
-                  icon: _isLiked ? Icons.favorite : HugeIcons.strokeRoundedFavourite,
+                  icon: HugeIcons.strokeRoundedFavourite,
                   iconColor: _isLiked ? const Color(0xFFFE2C55) : null,
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    setState(() => _isLiked = !_isLiked);
-                  },
+                  onTap: _toggleLiked,
                 ),
               ],
             ),

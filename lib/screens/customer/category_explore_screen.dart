@@ -4,6 +4,8 @@ import 'package:hugeicons/hugeicons.dart';
 
 import '../../models/product_model.dart';
 import '../../utils/ngam_category_catalog.dart';
+import '../../widgets/glass_nav_button.dart';
+import '../../widgets/liquid_glass_compat.dart';
 import 'home_search_screen.dart';
 import 'stay_discovery_hub_screen.dart';
 import 'sports_discovery_hub_screen.dart';
@@ -92,8 +94,11 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
     const sportsCats = {
       'sports',
       'futsal',
+      'futsal_court',
       'badminton',
+      'badminton_court',
       'pickleball',
+      'pickleball_court',
       'padel',
       'football',
       'tennis',
@@ -114,14 +119,21 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
       return;
     }
     if (sportsCats.contains(low)) {
+      final normalizedSport = low.replaceAll('_court', '');
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => SportsDiscoveryHubScreen(
-            initialSportFilter:
-                {'futsal', 'badminton', 'pickleball', 'padel', 'football'}.contains(low)
-                    ? low
-                    : 'all',
+            initialSportFilter: {
+              'futsal',
+              'badminton',
+              'pickleball',
+              'padel',
+              'football',
+              'tennis',
+            }.contains(normalizedSport)
+                ? normalizedSport
+                : 'all',
           ),
         ),
       );
@@ -182,143 +194,42 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
     final Color textSecondary = isDark ? Colors.white60 : const Color(0xFF64748B);
     final sections = _filteredSections;
 
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 820),
-            child: Column(
-              children: [
-                // Top Header Bar
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        onPressed: () => Navigator.pop(context),
-                        style: IconButton.styleFrom(
-                          backgroundColor: isDark
-                              ? Colors.white.withValues(alpha: 0.06)
-                              : Colors.black.withValues(alpha: 0.05),
-                        ),
-                        icon: HugeIcon(
-                          icon: HugeIcons.strokeRoundedArrowLeft01,
-                          color: textPrimary,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'category_explore.title'.tr(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w800,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        GlassNavButton.safeNavBack(context, fallbackRoute: '/customer-home');
+      },
+      child: Scaffold(
+        backgroundColor: bgColor,
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 820),
+              child: Stack(
+                children: [
+                  // Main Category -> Sub-Category Tree List (flows cleanly underneath floating glass header)
+                  Positioned.fill(
+                    child: sections.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 112),
+                              child: Text(
+                                'category_explore.empty_search'.tr(),
+                                style: TextStyle(color: textSecondary, fontSize: 13.5),
                               ),
                             ),
-                            Text(
-                              'category_explore.subtitle'.tr(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Search Categories Field
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: TextField(
-                    controller: _searchCtrl,
-                    onChanged: (v) => setState(() => _query = v),
-                    style: TextStyle(color: textPrimary, fontSize: 13.5),
-                    decoration: InputDecoration(
-                      hintText: 'category_explore.search_hint'.tr(),
-                      hintStyle: TextStyle(color: textSecondary, fontSize: 13),
-                      prefixIcon: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: HugeIcon(
-                          icon: HugeIcons.strokeRoundedSearch01,
-                          color: textSecondary,
-                          size: 18,
-                        ),
-                      ),
-                      suffixIcon: _query.isNotEmpty
-                          ? IconButton(
-                              onPressed: () {
-                                _searchCtrl.clear();
-                                setState(() => _query = '');
-                              },
-                              icon: HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
-                                color: textSecondary,
-                                size: 18,
-                              ),
-                            )
-                          : null,
-                      filled: true,
-                      fillColor: isDark
-                          ? const Color(0xFF303030)
-                          : Colors.black.withValues(alpha: 0.04),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 11,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(
-                          color: isDark ? Colors.white12 : Colors.black12,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide(
-                          color: isDark ? Colors.white12 : Colors.black12,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: const BorderSide(
-                          color: Color(0xFF3B82F6),
-                          width: 1.2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                // Main Category -> Sub-Category Tree List
-                Expanded(
-                  child: sections.isEmpty
-                      ? Center(
-                          child: Text(
-                            'category_explore.empty_search'.tr(),
-                            style: TextStyle(color: textSecondary, fontSize: 13.5),
-                          ),
-                        )
-                      : ListView.separated(
-                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                          physics: const BouncingScrollPhysics(),
-                          itemCount: sections.length,
-                          separatorBuilder: (_, __) => const SizedBox(height: 12),
-                          itemBuilder: (context, idx) {
-                            final sec = sections[idx];
-                            final g = sec.group;
-                            final gLabel = g.titleKey.tr();
-                            final gCount = _countShops(g.id);
+                          )
+                        : ListView.separated(
+                            padding: const EdgeInsets.fromLTRB(16, 120, 16, 32),
+                            physics: const BouncingScrollPhysics(),
+                            itemCount: sections.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 12),
+                            itemBuilder: (context, idx) {
+                              final sec = sections[idx];
+                              final g = sec.group;
+                              final gLabel = g.titleKey.tr();
+                              final gCount = _countShops(g.id);
 
                             return Container(
                               padding: const EdgeInsets.all(14),
@@ -517,13 +428,130 @@ class _CategoryExploreScreenState extends State<CategoryExploreScreen> {
                                       );
                                     }).toList(),
                                   ),
-                                ],
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+
+                  // Floating Glass Header Bar + Glass Search Pill
+                  Positioned(
+                    top: 10,
+                    left: 16,
+                    right: 16,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            GlassNavButton.back(
+                              context: context,
+                              isDark: isDark,
+                              size: 42,
+                              iconSize: 20,
+                              fallbackRoute: '/customer-home',
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: GlassTitlePill(
+                                title: 'category_explore.title'.tr(),
+                                subtitle: 'category_explore.subtitle'.tr(),
+                                isDark: isDark,
+                                centerTitle: false,
+                                height: 42,
                               ),
-                            );
-                          },
+                            ),
+                          ],
                         ),
-                ),
-              ],
+                        const SizedBox(height: 10),
+                        GlassContainer(
+                          useOwnLayer: true,
+                          quality: GlassQuality.standard,
+                          shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+                          settings: LiquidGlassSettings(
+                            thickness: 0.1,
+                            blur: 2.0,
+                            glassColor: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : Colors.white.withValues(alpha: 0.15),
+                            lightIntensity: isDark ? 0.3 : 1.0,
+                            ambientStrength: isDark ? 0.15 : 0.4,
+                            saturation: 1.0,
+                          ),
+                          child: Container(
+                            height: 44,
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(50.0),
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.15)
+                                    : Colors.white.withValues(alpha: 0.4),
+                                width: 0.8,
+                              ),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                                  blurRadius: 24,
+                                  offset: const Offset(0, 8),
+                                ),
+                              ],
+                            ),
+                            child: Row(
+                              children: [
+                                HugeIcon(
+                                  icon: HugeIcons.strokeRoundedSearch01,
+                                  color: textSecondary,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: TextField(
+                                    controller: _searchCtrl,
+                                    onChanged: (v) => setState(() => _query = v),
+                                    style: TextStyle(
+                                      color: textPrimary,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    cursorColor: const Color(0xFF3B82F6),
+                                    decoration: InputDecoration(
+                                      hintText: 'category_explore.search_hint'.tr(),
+                                      hintStyle: TextStyle(
+                                        color: textSecondary,
+                                        fontSize: 13,
+                                      ),
+                                      border: InputBorder.none,
+                                      enabledBorder: InputBorder.none,
+                                      focusedBorder: InputBorder.none,
+                                      isDense: true,
+                                      filled: false,
+                                      contentPadding: EdgeInsets.zero,
+                                    ),
+                                  ),
+                                ),
+                                if (_query.isNotEmpty)
+                                  GestureDetector(
+                                    onTap: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _query = '');
+                                    },
+                                    child: HugeIcon(
+                                      icon: HugeIcons.strokeRoundedCancel01,
+                                      color: textSecondary,
+                                      size: 18,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

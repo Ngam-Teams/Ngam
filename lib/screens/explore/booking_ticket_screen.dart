@@ -151,7 +151,8 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     if (s == 'cancelled' || s == 'rejected' || s == 'no_show' || _isAwaitingPayment) {
       return false;
     }
-    final isPaid = (_displayPaymentStatus ?? '').toLowerCase() == 'paid';
+    final payLower = (_displayPaymentStatus ?? '').toLowerCase();
+    final isPaid = payLower == 'paid' || payLower == 'deposit_paid';
     return isPaid ||
         s == 'confirmed' ||
         s == 'ready' ||
@@ -719,7 +720,10 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
       }
     }
     if (dbTime.isNotEmpty) {
-      final shortTime = dbTime.length >= 5 ? dbTime.substring(0, 5) : dbTime;
+      final metaRange = (meta['time_range'] ?? '').toString().trim();
+      final shortTime = metaRange.isNotEmpty
+          ? metaRange
+          : (dbTime.length >= 5 ? dbTime.substring(0, 5) : dbTime);
       if (shortTime != _displayTime) {
         _displayTime = shortTime;
         dateOrTimeChanged = true;
@@ -753,7 +757,7 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
     if (dateOrTimeChanged && _currentStatus != 'cancelled') {
       _targetDateTime = _parseBookingDateTime(
         dbDate.isNotEmpty ? dbDate : _displayDate,
-        _displayTime,
+        dbTime.isNotEmpty ? dbTime : _displayTime,
       );
       _updateTimeLeft();
     }
@@ -765,7 +769,8 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
         (newStatus == 'confirmed' ||
             newStatus == 'in_progress' ||
             newStatus == 'checked_in' ||
-            newPayStatus == 'paid');
+            newPayStatus == 'paid' ||
+            newPayStatus == 'deposit_paid');
     if (becameEligible) {
       Future.microtask(() {
         if (!mounted) return;
@@ -900,17 +905,16 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
         year += 1;
       }
 
-      // 4. Safely Extract the Time (Ignoring spaces, AM/PM, etc.)
-      final cleanTimeStr = timeStr.toLowerCase().replaceAll(RegExp(r'\s+'), '');
+      // 4. Safely Extract the Start Time (handles both "20:00" and "20:00 – 22:00")
+      final firstSegment = timeStr.split(RegExp(r'[–\-]')).first.trim();
+      final cleanTimeStr = firstSegment.toLowerCase().replaceAll(RegExp(r'\s+'), '');
       bool isPM = cleanTimeStr.contains('pm');
       bool isAM = cleanTimeStr.contains('am');
 
-      // Strip away letters, leaving only the numbers and the colon
       final timeParts = cleanTimeStr.replaceAll(RegExp(r'[a-z]'), '').split(':');
       int hour = int.parse(timeParts[0]);
       int minute = timeParts.length > 1 ? int.parse(timeParts[1]) : 0;
 
-      // Convert to 24-hour time
       if (isPM && hour < 12) hour += 12;
       if (isAM && hour == 12) hour = 0;
 
@@ -1515,55 +1519,70 @@ Boleh saya sahkan tempahan saya? Terima kasih!
     }
   }
 
+  String get _formattedDisplayTimeWithDuration {
+    final range = (_rawBookingMeta['time_range'] ?? '').toString().trim();
+    final baseTime = range.isNotEmpty ? range : _displayTime;
+    final durHrs = (_rawBookingMeta['duration_hours'] as num?)?.toDouble() ?? 0.0;
+    final durMins = (_rawBookingMeta['estimated_duration_mins'] as num?)?.toInt() ?? 0;
+    if (durHrs > 0) {
+      final hStr = durHrs == durHrs.roundToDouble()
+          ? durHrs.toInt().toString()
+          : durHrs.toStringAsFixed(1);
+      return '$baseTime · ${'booking.hours_unit'.tr(args: [hStr])}';
+    }
+    if (durMins > 0 && range.isNotEmpty) {
+      return '$baseTime · ${durMins}m';
+    }
+    return baseTime;
+  }
+
   String get _providerLabel {
     if (_isStayBooking) {
       return _isPetHotelBooking
           ? 'stay_booking_extra.cabin_unit_label'.tr()
           : 'stay_booking_extra.room_unit_label'.tr();
     }
+    if ((_rawBookingMeta['court_id'] ?? '').toString().trim().isNotEmpty ||
+        (_rawBookingMeta['court_name'] ?? '').toString().trim().isNotEmpty ||
+        (_rawBookingMeta['booking_type'] ?? '').toString().toLowerCase() == 'facility') {
+      return 'booking.provider_court'.tr();
+    }
     final cat = _displayCategory.toLowerCase();
     if (cat.contains('hotel') || cat.contains('homestay') || cat.contains('resort') || cat.contains('chalet') || cat.contains('stay') || cat.contains('bilik') || cat.contains('penginapan')) {
       return 'stay_booking_extra.room_unit_label'.tr();
     }
     if (cat.contains('food') || cat.contains('restaurant') || cat.contains('cafe') || cat.contains('makan') || cat.contains('fnb') || cat.contains('dining')) {
-      return "Zon / Meja";
+      return 'booking.provider_dining'.tr();
     }
     if (cat.contains('auto') || cat.contains('workshop') || cat.contains('bengkel') || cat.contains('wash') || cat.contains('tyre')) {
-      return "Stesen / Servis";
+      return 'booking.provider_automotive'.tr();
     }
     if (cat.contains('health') || cat.contains('clinic') || cat.contains('klinik') || cat.contains('dental') || cat.contains('farmasi')) {
-      return "Doktor / Pakar";
+      return 'booking.provider_health'.tr();
     }
-    if (cat.contains('court') || cat.contains('sport') || cat.contains('badminton') || cat.contains('futsal') || cat.contains('kemudahan')) {
-      return "Gelanggang / Bilik";
+    if (cat.contains('court') ||
+        cat.contains('sport') ||
+        cat.contains('badminton') ||
+        cat.contains('futsal') ||
+        cat.contains('pickleball') ||
+        cat.contains('padel') ||
+        cat.contains('tennis') ||
+        cat.contains('squash') ||
+        cat.contains('kemudahan')) {
+      return 'booking.provider_court'.tr();
     }
     if (cat.contains('salon') || cat.contains('spa') || cat.contains('beauty') || cat.contains('facial') || cat.contains('massage') || cat.contains('urut')) {
-      return "Terapis / Bilik";
+      return 'booking.provider_beauty'.tr();
     }
     if (cat.contains('retail') || cat.contains('runcit') || cat.contains('butik') || cat.contains('boutique') || cat.contains('fashion')) {
-      return "Sesi / Butik";
+      return 'booking.provider_retail'.tr();
     }
-    return AppLocalizations.of(context)?.ticketProvider ?? "Pakar / Staf";
+    return 'booking.provider_general'.tr();
   }
 
   Future<void> _shareTicketToWhatsApp() async {
-    final cat = widget.category.toLowerCase();
-    String itemType = "Pakar/Staf";
-    if (cat.contains('food') || cat.contains('restaurant') || cat.contains('cafe') || cat.contains('makan') || cat.contains('fnb') || cat.contains('dining')) {
-      itemType = "Zon/Meja";
-    } else if (cat.contains('auto') || cat.contains('workshop') || cat.contains('bengkel') || cat.contains('wash') || cat.contains('tyre')) {
-      itemType = "Stesen/Servis";
-    } else if (cat.contains('health') || cat.contains('clinic') || cat.contains('dental') || cat.contains('farmasi')) {
-      itemType = "Doktor/Pakar";
-    } else if (cat.contains('court') || cat.contains('sport') || cat.contains('badminton') || cat.contains('futsal')) {
-      itemType = "Gelanggang/Bilik";
-    } else if (cat.contains('salon') || cat.contains('spa') || cat.contains('beauty') || cat.contains('facial') || cat.contains('massage') || cat.contains('urut')) {
-      itemType = "Terapis/Bilik";
-    } else if (cat.contains('retail') || cat.contains('runcit') || cat.contains('butik') || cat.contains('boutique') || cat.contains('fashion')) {
-      itemType = "Sesi/Butik";
-    }
-
-    final String displayPrice = widget.totalPrice.startsWith('RM') ? widget.totalPrice : 'RM ${widget.totalPrice}';
+    final String itemType = _providerLabel;
+    final String displayPrice = _displayTotalPrice.startsWith('RM') ? _displayTotalPrice : 'RM $_displayTotalPrice';
     final String displayRef = NgamRef.isValid(widget.bookingId)
         ? widget.bookingId.replaceAll('#', '').toUpperCase()
         : NgamRef.booking(_resolvedBookingDbId ?? widget.bookingDbId ?? widget.bookingId);
@@ -1573,10 +1592,10 @@ Boleh saya sahkan tempahan saya? Terima kasih!
 --------------------------------
 *No. Tempahan:* #$displayRef
 *Kedai:* ${widget.shopName}
-*Kategori:* ${widget.category}
-*$itemType:* ${widget.providerName}
-*Tarikh:* ${widget.date}
-*Masa:* ${widget.time}
+*Kategori:* $_displayCategory
+*$itemType:* $_displayProvider
+*Tarikh:* $_displayDate
+*Masa:* $_formattedDisplayTimeWithDuration
 *Jumlah:* $displayPrice
 *Status:* ${_currentStatus.toUpperCase()}
 
@@ -1601,7 +1620,7 @@ Disahkan melalui aplikasi *Ngam*.
         _currentStatus == 'rejected' ||
         _currentStatus == 'declined';
 
-    final String qrData = "ID:${widget.bookingId}|SHOP:${widget.shopName}|PROV:${widget.providerName}|DATE:${widget.date}|TIME:${widget.time}";
+    final String qrData = "ID:${widget.bookingId}|SHOP:${widget.shopName}|PROV:$_displayProvider|DATE:$_displayDate|TIME:$_displayTime";
 
     return PopScope(
       canPop: false,
@@ -1641,7 +1660,7 @@ Disahkan melalui aplikasi *Ngam*.
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
-                              "Tempahan Dibatalkan • Slot tidak lagi aktif",
+                              'booking.ticket_cancelled_banner'.tr(),
                               style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: isDark ? Colors.redAccent : Colors.red.shade700),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -1666,7 +1685,7 @@ Disahkan melalui aplikasi *Ngam*.
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
-                              "Dalam Pertikaian • Dana ditahan selamat oleh Ngam",
+                              'booking.ticket_disputed_banner'.tr(),
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.bold,
@@ -2008,7 +2027,8 @@ Disahkan melalui aplikasi *Ngam*.
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
-                                    color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                                    color: (isDark ? const Color(0xFF22D3EE) : const Color(0xFF0284C7))
+                                        .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
                                   child: Row(
@@ -2016,8 +2036,10 @@ Disahkan melalui aplikasi *Ngam*.
                                     children: [
                                       Text(
                                         displayRef,
-                                        style: const TextStyle(
-                                          color: Color(0xFF00E5FF),
+                                        style: TextStyle(
+                                          color: isDark
+                                              ? const Color(0xFF22D3EE)
+                                              : const Color(0xFF0284C7),
                                           fontWeight: FontWeight.w900,
                                           fontSize: 12,
                                           letterSpacing: 0.6,
@@ -2051,12 +2073,29 @@ Disahkan melalui aplikasi *Ngam*.
                         'category': _displayCategory,
                         'business_type': _displayCategory,
                       });
-                      final bool isPaid = (_displayPaymentStatus ?? '').toLowerCase() == 'paid';
+                      final payStatusLower = (_displayPaymentStatus ?? '').toLowerCase();
+                      final bool isPaid = payStatusLower == 'paid';
+                      final bool isDepositPaid = payStatusLower == 'deposit_paid';
+                      final int depCents =
+                          (_rawBookingMeta['deposit_paid_cents'] as num?)?.toInt() ?? 0;
+                      final int balCents =
+                          (_rawBookingMeta['balance_due_cents'] as num?)?.toInt() ?? 0;
+                      final String courtSpecs =
+                          (_rawBookingMeta['court_specs'] ?? '').toString().trim();
+                      final List<Map<String, dynamic>> rentedEquipment =
+                          (_rawBookingMeta['rented_equipment'] is List)
+                              ? (_rawBookingMeta['rented_equipment'] as List)
+                                  .whereType<Map>()
+                                  .map((e) => Map<String, dynamic>.from(e))
+                                  .toList()
+                              : const [];
                       final String payStatusLabel = isPaid
                           ? 'booking.status_paid'.tr()
-                          : (_isAwaitingPayment
-                              ? 'booking.status_awaiting_payment'.tr()
-                              : 'booking.status_pay_at_counter'.tr());
+                          : (isDepositPaid
+                              ? 'booking.status_deposit_paid'.tr()
+                              : (_isAwaitingPayment
+                                  ? 'booking.status_awaiting_payment'.tr()
+                                  : 'booking.status_pay_at_counter'.tr()));
                       final String payMethodLabel =
                           (_displayPaymentMethod != null && _displayPaymentMethod!.trim().isNotEmpty)
                               ? PaymentMethodFormatter.format(_displayPaymentMethod)
@@ -2065,6 +2104,8 @@ Disahkan melalui aplikasi *Ngam*.
                           .toString()
                           .replaceAll(RegExp(r'\[.*?\]'), '')
                           .trim();
+                      final Color accentRef =
+                          isDark ? const Color(0xFF22D3EE) : const Color(0xFF0284C7);
 
                       return Container(
                         width: double.infinity,
@@ -2103,12 +2144,12 @@ Disahkan melalui aplikasi *Ngam*.
                                       Container(
                                         padding: const EdgeInsets.all(7),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                                          color: accentRef.withValues(alpha: 0.12),
                                           borderRadius: BorderRadius.circular(10),
                                         ),
-                                        child: const HugeIcon(
+                                        child: HugeIcon(
                                           icon: HugeIcons.strokeRoundedInvoice02,
-                                          color: Color(0xFF00E5FF),
+                                          color: accentRef,
                                           size: 16,
                                         ),
                                       ),
@@ -2258,13 +2299,13 @@ Disahkan melalui aplikasi *Ngam*.
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                                          color: accentRef.withValues(alpha: 0.12),
                                           borderRadius: BorderRadius.circular(8),
                                         ),
                                         child: Text(
                                           displayRef,
-                                          style: const TextStyle(
-                                            color: Color(0xFF00E5FF),
+                                          style: TextStyle(
+                                            color: accentRef,
                                             fontWeight: FontWeight.w900,
                                             fontSize: 12,
                                             letterSpacing: 0.5,
@@ -2297,8 +2338,8 @@ Disahkan melalui aplikasi *Ngam*.
                               'booking.payment_status_label'.tr(),
                               payStatusLabel,
                               isDark,
-                              isSuccess: isPaid,
-                              isHighlight: !isPaid,
+                              isSuccess: isPaid || isDepositPaid,
+                              isHighlight: !isPaid && !isDepositPaid,
                             ),
 
                             _thinDivider(isDark),
@@ -2338,6 +2379,26 @@ Disahkan melalui aplikasi *Ngam*.
                               _buildDetailRow(
                                 _providerLabel,
                                 _displayProvider,
+                                isDark,
+                              ),
+                            ],
+
+                            if (courtSpecs.isNotEmpty) ...[
+                              _thinDivider(isDark),
+                              _buildDetailRow(
+                                'booking.court_specs_label'.tr(),
+                                courtSpecs,
+                                isDark,
+                              ),
+                            ],
+
+                            if (rentedEquipment.isNotEmpty) ...[
+                              _thinDivider(isDark),
+                              _buildDetailRow(
+                                'booking.equipment_rental_title'.tr(),
+                                rentedEquipment
+                                    .map((e) => '${e['name']} ×${e['qty'] ?? 1}')
+                                    .join(', '),
                                 isDark,
                               ),
                             ],
@@ -2489,10 +2550,21 @@ Disahkan melalui aplikasi *Ngam*.
                               _thinDivider(isDark),
                               _buildDetailRow(
                                 l10n.ticketTime,
-                                _displayTime,
+                                _formattedDisplayTimeWithDuration,
                                 isDark,
                                 isHighlight: true,
                               ),
+                              if (PetProfileSummaryCard.parseFromMetadata(_rawBookingMeta).isNotEmpty) ...[
+                                _thinDivider(isDark),
+                                PetProfileSummaryCard(
+                                  pets: PetProfileSummaryCard.parseFromMetadata(_rawBookingMeta),
+                                  emergencyPhone:
+                                      (_rawBookingMeta['pet_emergency_contact'] ?? '').toString().trim(),
+                                  preferredVet:
+                                      (_rawBookingMeta['pet_preferred_vet'] ?? '').toString().trim(),
+                                  isDark: isDark,
+                                ),
+                              ],
                             ],
 
                             if (rawNote.isNotEmpty) ...[
@@ -2543,6 +2615,25 @@ Disahkan melalui aplikasi *Ngam*.
                                   ],
                                 ),
                               ),
+                            ],
+
+                            if (isDepositPaid || depCents > 0) ...[
+                              _thinDivider(isDark),
+                              _buildDetailRow(
+                                'booking.deposit_paid_label'.tr(),
+                                'RM${(depCents / 100.0).toStringAsFixed(2)}',
+                                isDark,
+                                isSuccess: true,
+                              ),
+                              if (balCents > 0) ...[
+                                const SizedBox(height: 6),
+                                _buildDetailRow(
+                                  'booking.balance_at_shop_label'.tr(),
+                                  'RM${(balCents / 100.0).toStringAsFixed(2)}',
+                                  isDark,
+                                  isHighlight: true,
+                                ),
+                              ],
                             ],
 
                             const SizedBox(height: 14),
@@ -2872,7 +2963,7 @@ Disahkan melalui aplikasi *Ngam*.
     final Color valueColor = isSuccess
         ? const Color(0xFF10B981)
         : (isHighlight
-            ? const Color(0xFF00E5FF)
+            ? (isDark ? const Color(0xFF22D3EE) : const Color(0xFF0284C7))
             : (isDark ? Colors.white : const Color(0xFF0F172A)));
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2915,43 +3006,47 @@ Disahkan melalui aplikasi *Ngam*.
       case 'pending':
         statusColor = const Color(0xFFF59E0B);
         statusIcon = HugeIcons.strokeRoundedTime02;
-        statusTitle = 'Menunggu Pengesahan Peniaga';
-        statusSubtitle = 'Peniaga sedang menyemak slot tempahan anda';
+        statusTitle = 'booking.tracker_pending_title'.tr();
+        statusSubtitle = 'booking.tracker_pending_sub'.tr();
         currentStepIndex = 0;
         break;
       case 'preparing':
       case 'in_progress':
         statusColor = const Color(0xFF8B5CF6);
         statusIcon = HugeIcons.strokeRoundedHourglass;
-        statusTitle = 'Sedang Disediakan';
-        statusSubtitle = 'Peniaga sedang menyiapkan pesanan / slot anda';
+        statusTitle = 'booking.tracker_in_progress_title'.tr();
+        statusSubtitle = 'booking.tracker_in_progress_sub'.tr();
         currentStepIndex = 1;
         break;
       case 'ready':
         statusColor = const Color(0xFF10B981);
         statusIcon = HugeIcons.strokeRoundedShoppingCart02;
-        statusTitle = 'Sedia Untuk Diambil / Tiba';
-        statusSubtitle = 'Sila ke premis perniagaan sekarang!';
+        statusTitle = 'booking.tracker_ready_title'.tr();
+        statusSubtitle = 'booking.tracker_ready_sub'.tr();
         currentStepIndex = 2;
         break;
       case 'completed':
         statusColor = const Color(0xFF10B981);
         statusIcon = HugeIcons.strokeRoundedTickDouble01;
-        statusTitle = 'Tempahan Selesai';
-        statusSubtitle = 'Terima kasih atas kunjungan anda';
+        statusTitle = 'booking.tracker_completed_title'.tr();
+        statusSubtitle = 'booking.tracker_completed_sub'.tr();
         currentStepIndex = 2;
         break;
       case 'confirmed':
       default:
         statusColor = const Color(0xFF3B82F6);
         statusIcon = HugeIcons.strokeRoundedCheckmarkCircle02;
-        statusTitle = 'Tempahan Telah Disahkan';
-        statusSubtitle = 'Peniaga telah mengesahkan slot tempahan anda';
+        statusTitle = 'booking.tracker_confirmed_title'.tr();
+        statusSubtitle = 'booking.tracker_confirmed_sub'.tr();
         currentStepIndex = 1;
         break;
     }
 
-    final steps = ['Diterima', 'Disahkan', 'Sedia'];
+    final steps = [
+      'booking.tracker_step_received'.tr(),
+      'booking.tracker_step_confirmed'.tr(),
+      'booking.tracker_step_ready'.tr(),
+    ];
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

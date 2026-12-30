@@ -1,6 +1,6 @@
 {
-  "version": "1.0.433",
-  "build_number": 406,
-  "released_at": "2026-12-30T02:54:39Z",
-  "changelog": "Naik taraf penuh Hotel Haiwan (inklusif semua 7 spesies: kucing, anjing, arnab, burung, haiwan kecil, reptilia & lain-lain), borang pengambilan adaptif mengikut spesies, penapis spesies & kemudahan, header glassmorphism terapung aliran bawah penuh pada Hasil/Peta/Butiran Bilik, serta penyeragaman penuh NgamSwitch (gaya Profil Tetapan) di seluruh aplikasi."
+  "version": "1.0.434",
+  "build_number": 407,
+  "released_at": "2026-12-30T14:00:17Z",
+  "changelog": "Rombakan menyeluruh 5 gelombang sedia pelancaran: penapisan kategori dan sukan tepat (termasuk Pickleball, Padel, Tenis), matriks ketersediaan gelanggang gaya Playtomic (slot 1j/1.5j/2j/3j, kadar siang/malam/hujung minggu, sewa peralatan), enjin tempahan servis berbilang item gaya Fresha dengan staf sebenar (RPC + semakan cuti langsung), pilihan bayaran deposit atau penuh, borang khas Car Wash/Pet Grooming/Muslimah Salon/Spa, giliran pintar adaptif mengikut niche, penyegerakan QR tiket tempahan & kesetiaan, serta penyeragaman penuh Liquid Glassmorphism, HugeIcons dan terjemahan 1:1 EN/MS."
 }

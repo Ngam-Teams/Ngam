@@ -60,9 +60,9 @@ class CustomerHomeFeedView extends StatefulWidget {
 class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   final GlobalKey<RefreshIndicatorState> _refreshIndicatorKey =
       GlobalKey<RefreshIndicatorState>();
-  String _locationName = 'Bangi Sentral, Selangor';
+  String _locationName = '';
   // ignore: unused_field
-  String _userName = 'Pelanggan';
+  String _userName = '';
   List<Map<String, dynamic>> _nearbyShops = [];
   final Map<String, Map<String, dynamic>> _opHoursByBiz = {};
   final Set<String> _readyCatalogBizIds = {};
@@ -226,7 +226,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
 
   String get _shortLocationLabel {
     final trimmed = _locationName.trim();
-    if (trimmed.isEmpty) return 'customer.location'.tr();
+    if (trimmed.isEmpty) return 'customer.default_location'.tr();
     final firstPart = trimmed.split(',').first.trim();
     return firstPart.isNotEmpty ? firstPart : trimmed;
   }
@@ -266,7 +266,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
     try {
       final user = Supabase.instance.client.auth.currentUser;
       if (user != null) {
-        String resolvedName = 'Pelanggan';
+        String resolvedName = 'customer.default_guest_name'.tr();
 
         // 1. Keutamaan Pertama: Semak metadata display_name / nickname yang ditetapkan pengguna
         final metaDisplayName = user.userMetadata?['display_name'] ??
@@ -330,7 +330,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         if (!silent && mounted) {
           showGlassToast(
             context,
-            'Sila hidupkan perkhidmatan GPS / Lokasi pada telefon anda.',
+            'customer.gps_disabled_toast'.tr(),
             type: GlassToastType.warning,
           );
         }
@@ -347,7 +347,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         if (!silent && mounted) {
           showGlassToast(
             context,
-            'Kebenaran lokasi diperlukan untuk mengesan kawasan semasa anda.',
+            'customer.location_permission_toast'.tr(),
             type: GlassToastType.warning,
           );
         }
@@ -377,9 +377,12 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       if (mounted) {
         await _applyPosition(freshPos);
         if (!silent && mounted) {
+          final detectedLabel = _locationName.trim().isNotEmpty
+              ? _locationName.trim()
+              : 'customer.default_location'.tr();
           showGlassToast(
             context,
-            'Lokasi dikesan: $_locationName',
+            'customer.location_detected_toast'.tr(args: [detectedLabel]),
             icon: HugeIcons.strokeRoundedLocation01,
             type: GlassToastType.success,
           );
@@ -696,7 +699,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       for (var row in data) {
         if (row is! Map) continue;
         final map = Map<String, dynamic>.from(row);
-        map['name'] = map['business_name'] ?? map['trading_name'] ?? map['name'] ?? 'Kedai Pilihan';
+        map['name'] = map['business_name'] ?? map['trading_name'] ?? map['name'] ?? 'customer.featured_shop_fallback'.tr();
         map['category'] = map['business_industry'] ?? map['category'] ?? 'Service';
         if (_userLat != null && _userLng != null && map['latitude'] != null && map['longitude'] != null) {
           final dLat = double.tryParse(map['latitude'].toString()) ?? 0.0;
@@ -917,7 +920,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         final m = Map<String, dynamic>.from(row);
         final id = m['id']?.toString() ?? '';
         if (id.isEmpty) continue;
-        m['name'] = m['business_name'] ?? m['trading_name'] ?? m['name'] ?? 'Ngam Partner';
+        m['name'] = m['business_name'] ?? m['trading_name'] ?? m['name'] ?? 'customer.default_partner_name'.tr();
         m['category'] = m['business_industry'] ?? m['category'] ?? 'Service';
         shopsById[id] = m;
       }
@@ -960,237 +963,22 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       _hasLoadedReadinessMeta = true;
       _enrichShopsWithReadiness();
 
-      // 1. Aggregate active Sports / Futsal Courts into 1 Smart Venue Card per venue
-      final List<ProductModel> venueCourtItems = [];
-      for (final entry in opHoursByBiz.entries) {
-        final bizId = entry.key;
-        final op = entry.value;
-        final rawCourts = op['courts'];
-        if (rawCourts is! List || rawCourts.isEmpty) continue;
-        final shop = shopsById[bizId];
-        if (shop == null) continue;
-
-        final List<Map<String, dynamic>> activeCourts = [];
-        double minRate = 0.0;
-        final Set<double> distinctRates = {};
-        final List<String> uniqueSurfaces = [];
-        bool hasIndoor = false;
-        bool hasLed = false;
-        String firstCourtImg = '';
-
-        for (final rawC in rawCourts.whereType<Map>()) {
-          if (rawC['is_active'] == false) continue;
-          final c = Map<String, dynamic>.from(rawC);
-          final cName = (c['name'] ?? '').toString().trim();
-          if (cName.isEmpty) continue;
-          activeCourts.add(c);
-          final r = (c['hourly_rate'] as num?)?.toDouble() ?? 0.0;
-          if (r > 0) {
-            distinctRates.add(r);
-            if (minRate == 0.0 || r < minRate) minRate = r;
-          }
-          final surf = (c['surface'] ?? '').toString().trim();
-          if (surf.isNotEmpty && !uniqueSurfaces.contains(surf)) {
-            uniqueSurfaces.add(surf);
-          }
-          if (c['is_indoor'] == true) hasIndoor = true;
-          if (c['has_led'] == true) hasLed = true;
-          final img = (c['image_url'] ?? '').toString().trim();
-          if (firstCourtImg.isEmpty && img.isNotEmpty) firstCourtImg = img;
-        }
-        if (activeCourts.isEmpty) continue;
-
-        final shopName = (shop['business_name'] ?? shop['name'] ?? 'Sports Venue').toString().trim();
-        final shopCover = (shop['business_cover_url'] ?? '').toString().trim();
-        final shopLogo = (shop['business_logo_url'] ?? shop['image'] ?? '').toString().trim();
-        final bestImg = shopCover.isNotEmpty
-            ? shopCover
-            : (firstCourtImg.isNotEmpty ? firstCourtImg : shopLogo);
-
-        final bizType = (op['business_type'] ?? shop['business_type'] ?? '').toString().toLowerCase();
-        final sportLabel = bizType.contains('futsal')
-            ? 'Futsal'
-            : bizType.contains('badminton')
-                ? 'Badminton'
-                : bizType.contains('pickleball')
-                    ? 'Pickleball'
-                    : bizType.contains('tennis')
-                        ? 'Tennis'
-                        : bizType.contains('gym') || bizType.contains('fitness')
-                            ? 'Fitness & Gym'
-                            : bizType.contains('yoga') || bizType.contains('pilates')
-                                ? 'Yoga & Pilates'
-                                : bizType.contains('swim')
-                                    ? 'Swimming'
-                                    : bizType.contains('sports_complex')
-                                        ? 'Sports Complex'
-                                        : 'customer.badge_sports'.tr();
-
-        final keyId = 'venue_court::$bizId';
-        _venueCardMetaById[keyId] = {
-          'kind': 'court_venue',
-          'count': activeCourts.length,
-          'surfaces': uniqueSurfaces.take(2).toList(),
-          'has_indoor': hasIndoor,
-          'has_led': hasLed,
-          'has_from': distinctRates.length > 1 || activeCourts.length > 1,
-        };
-        venueCourtItems.add(
-          ProductModel(
-            id: keyId,
-            shopId: bizId,
-            name: shopName,
-            description: uniqueSurfaces.join(' · '),
-            price: minRate,
-            category: sportLabel,
-            imageUrl: bestImg,
-            itemType: 'service',
-            durationMinutes: 60,
-            isActive: true,
-            stock: 99,
-            trackInventory: false,
-          ),
-        );
-      }
-
-      // 2. Aggregate Stay / Accommodation Properties (1 Smart Property Card per premis)
+      // Identify stay properties so stay room services remain in the dedicated Stay Hub
+      // while the Home Masonry Feed stays focused on F&B, Retail & Services.
       final Set<String> stayShopIds = {};
-      final List<ProductModel> venueStayItems = [];
       for (final entry in shopsById.entries) {
         final bizId = entry.key;
-        final shop = entry.value;
-        final op = opHoursByBiz[bizId];
-        final stayProfile = _resolveStayProfile(shop, op);
-        if (stayProfile == null) continue;
-        stayShopIds.add(bizId);
-
-        final rawRooms = op?['rooms'];
-        final List<Map<String, dynamic>> activeRooms = (rawRooms is List)
-            ? rawRooms
-                .whereType<Map>()
-                .map((e) => Map<String, dynamic>.from(e))
-                .where((r) => r['is_active'] != false && (r['name'] ?? '').toString().trim().isNotEmpty)
-                .toList()
-            : const [];
-
-        final fallbackStayServices = activeRooms.isEmpty
-            ? parsedProducts.where((p) => p.shopId == bizId && p.isService).toList()
-            : const <ProductModel>[];
-
-        double minNightRate = 0.0;
-        final Set<double> distinctRates = {};
-        int totalUnits = 0;
-        int maxBedrooms = 0;
-        int maxGuests = 0;
-        bool hasWholeUnit = false;
-        bool hasRoomType = false;
-        final List<String> uniqueAmenities = [];
-        String firstRoomImg = '';
-
-        for (final r in activeRooms) {
-          final rate = (r['night_rate'] as num?)?.toDouble() ?? 0.0;
-          if (rate > 0) {
-            distinctRates.add(rate);
-            if (minNightRate == 0.0 || rate < minNightRate) minNightRate = rate;
-          }
-          final u = (r['units_count'] as num?)?.toInt() ?? 1;
-          totalUnits += u > 0 ? u : 1;
-          final beds = (r['bedrooms'] as num?)?.toInt() ?? 0;
-          if (beds > maxBedrooms) maxBedrooms = beds;
-          final guests = (r['max_guests'] as num?)?.toInt() ?? 0;
-          if (guests > maxGuests) maxGuests = guests;
-          if (StayProfileConfig.isWholeOrSuiteMode(r['unit_mode']?.toString())) {
-            hasWholeUnit = true;
-          } else {
-            hasRoomType = true;
-          }
-          if (r['amenities'] is List) {
-            for (final a in r['amenities'] as List) {
-              final ak = a.toString().trim();
-              if (ak.isNotEmpty && !uniqueAmenities.contains(ak)) {
-                uniqueAmenities.add(ak);
-              }
-            }
-          }
-          final rImg = (r['image_url'] ?? '').toString().trim();
-          if (firstRoomImg.isEmpty && rImg.isNotEmpty) firstRoomImg = rImg;
+        if (_resolveStayProfile(entry.value, opHoursByBiz[bizId]) != null) {
+          stayShopIds.add(bizId);
         }
-
-        if (activeRooms.isEmpty && fallbackStayServices.isNotEmpty) {
-          for (final p in fallbackStayServices) {
-            if (p.minPrice > 0) {
-              distinctRates.add(p.minPrice);
-              if (minNightRate == 0.0 || p.minPrice < minNightRate) {
-                minNightRate = p.minPrice;
-              }
-            }
-            if (p.maxPax > maxGuests) maxGuests = p.maxPax;
-            if (firstRoomImg.isEmpty && p.imageUrl.trim().isNotEmpty) {
-              firstRoomImg = p.imageUrl.trim();
-            }
-          }
-          totalUnits = fallbackStayServices.length;
-        }
-
-        final int unitTypeCount = activeRooms.isNotEmpty
-            ? activeRooms.length
-            : fallbackStayServices.length;
-        final shopName = (shop['business_name'] ?? shop['name'] ?? 'Penginapan Ngam').toString().trim();
-        final shopCover = (shop['business_cover_url'] ?? '').toString().trim();
-        final shopLogo = (shop['business_logo_url'] ?? shop['image'] ?? '').toString().trim();
-        final bestImg = shopCover.isNotEmpty
-            ? shopCover
-            : (firstRoomImg.isNotEmpty ? firstRoomImg : shopLogo);
-
-        final formattedCat = NgamCategoryCatalog.formatShopLabel(shop);
-        final stayBadgeLabel = formattedCat.isNotEmpty && formattedCat.toLowerCase() != 'service'
-            ? formattedCat
-            : stayProfile.badgeFallbackKey.tr();
-        final bool isWholeUnit = hasWholeUnit && !hasRoomType ||
-            (!hasRoomType && stayProfile.prefersWholeUnit);
-
-        final keyId = 'venue_stay::$bizId';
-        _venueCardMetaById[keyId] = {
-          'kind': 'stay_venue',
-          'stay_kind': stayProfile.id,
-          'count': unitTypeCount,
-          'total_units': totalUnits,
-          'is_whole_unit': isWholeUnit,
-          'bedrooms': maxBedrooms,
-          'max_guests': maxGuests,
-          'amenities': uniqueAmenities.take(2).toList(),
-          'has_from': unitTypeCount > 1 || distinctRates.length > 1,
-        };
-        venueStayItems.add(
-          ProductModel(
-            id: keyId,
-            shopId: bizId,
-            name: shopName,
-            description: stayBadgeLabel,
-            price: minNightRate,
-            category: stayBadgeLabel,
-            imageUrl: bestImg,
-            itemType: 'service',
-            durationMinutes: 1440,
-            isActive: true,
-            stock: 99,
-            trackInventory: false,
-          ),
-        );
       }
 
-      final nonStayParsedProducts = parsedProducts
+      final combinedProducts = parsedProducts
           .where((p) =>
               !(stayShopIds.contains(p.shopId) && p.isService) &&
               !p.id.startsWith('venue_court::') &&
               !p.id.startsWith('venue_stay::'))
           .toList();
-
-      // Option A: Home Masonry Feed stays clean for F&B, Retail & Services.
-      // Stays & Sports Courts live in their dedicated Availability-First Hubs.
-      final combinedProducts = <ProductModel>[
-        ...nonStayParsedProducts,
-      ];
 
       final activeVouchers = rawVouchers
           .whereType<Map>()
@@ -2441,7 +2229,10 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   }
 
   Widget _buildNearbyBentoCard(bool isDark) {
-    final shops = _nearbyShops.take(2).toList();
+    final shops = _nearbyShops
+        .where(NgamCategoryCatalog.isShopReadyForDiscovery)
+        .take(2)
+        .toList();
 
     return _buildBentoGlassContainer(
       isDark: isDark,
@@ -2835,7 +2626,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                 final shop = shopById[product.shopId] ??
                     {
                       'id': product.shopId,
-                      'name': 'Ngam Partner',
+                      'name': 'customer.default_partner_name'.tr(),
                       'category':
                           product.category.isNotEmpty ? product.category : 'Service',
                     };
@@ -3085,7 +2876,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                 _discoveryShopMetaById[product.shopId] ??
                 {
                   'id': product.shopId,
-                  'name': product.name.isNotEmpty ? product.name : 'Ngam Partner',
+                  'name': product.name.isNotEmpty ? product.name : 'customer.default_partner_name'.tr(),
                   'category': product.category.isNotEmpty ? product.category : 'Service',
                 };
             return _buildDiscoveryProductCard(product, shop, isDark);
