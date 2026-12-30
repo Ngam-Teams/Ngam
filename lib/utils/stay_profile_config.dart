@@ -107,12 +107,14 @@ class StayProfileConfig {
 
   String unitModeTagKey(String? rawMode) {
     final m = (rawMode ?? '').trim().toLowerCase();
-    final isWholeOrSuite = m == 'whole_unit' || m == 'pet_suite';
     if (isPetHotel) {
-      return isWholeOrSuite
-          ? 'store.stay_pet_suite_tag'
-          : 'store.stay_pet_cabin_tag';
+      if (m == 'pet_playpen') return 'store.stay_pet_playpen_tag';
+      if (m == 'whole_unit' || m == 'pet_suite') {
+        return 'store.stay_pet_suite_tag';
+      }
+      return 'store.stay_pet_cabin_tag';
     }
+    final isWholeOrSuite = m == 'whole_unit' || m == 'pet_suite';
     return isWholeOrSuite ? 'store.stay_whole_unit_tag' : 'store.stay_room_tag';
   }
 
@@ -123,6 +125,8 @@ class StayProfileConfig {
         return HugeIcons.strokeRoundedHome11;
       case 'pet_suite':
         return HugeIcons.strokeRoundedHome01;
+      case 'pet_playpen':
+        return HugeIcons.strokeRoundedSparkles;
       case 'pet_cabin':
         return HugeIcons.strokeRoundedBedDouble;
       case 'room':
@@ -136,6 +140,20 @@ class StayProfileConfig {
     final m = (rawMode ?? '').trim().toLowerCase();
     return m == 'whole_unit' || m == 'pet_suite';
   }
+
+  /// Key pet-hotel amenities exposed as filter pills in the Discovery Hub & Results.
+  static const List<String> petHotelFilterAmenities = [
+    'pet_cctv',
+    'ac',
+    'pet_vet_on_call',
+    'pet_separate_species_zone',
+    'pet_separate_cat_zone',
+    'pet_outdoor_run',
+    'pet_cage_free',
+    'pet_grooming_avail',
+    'pet_taxi',
+    'pet_medication_support',
+  ];
 
   String amenityLabelKey(String key) =>
       _storeAmenityLabels[key] ?? 'store.stay_amenity_$key';
@@ -167,7 +185,12 @@ class StayProfileConfig {
     'pet_air_purifier': 'store.stay_amenity_pet_air_purifier',
     'pet_vet_on_call': 'store.stay_amenity_pet_vet_on_call',
     'pet_separate_cat_zone': 'store.stay_amenity_pet_separate_cat_zone',
+    'pet_separate_species_zone': 'store.stay_amenity_pet_separate_species_zone',
+    'pet_outdoor_run': 'store.stay_amenity_pet_outdoor_run',
+    'pet_cage_free': 'store.stay_amenity_pet_cage_free',
     'pet_grooming_avail': 'store.stay_amenity_pet_grooming_avail',
+    'pet_taxi': 'store.stay_amenity_pet_taxi',
+    'pet_medication_support': 'store.stay_amenity_pet_medication_support',
   };
 
   static const Color _stayPurple = Color(0xFF8B5CF6);
@@ -302,7 +325,7 @@ class StayProfileConfig {
       'feeding_schedule',
       'daily_photo_update',
       'medication_notes',
-      'multi_cat_discount',
+      'multi_pet_discount',
     ],
   );
 
