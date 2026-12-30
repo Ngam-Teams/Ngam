@@ -110,8 +110,18 @@ class StayRoomDetailScreen extends StatelessWidget {
         return (HugeIcons.strokeRoundedHospital02, const Color(0xFFEF4444));
       case 'pet_separate_cat_zone':
         return (HugeIcons.strokeRoundedShield01, const Color(0xFFF59E0B));
+      case 'pet_separate_species_zone':
+        return (HugeIcons.strokeRoundedGridView, const Color(0xFF10B981));
+      case 'pet_outdoor_run':
+        return (HugeIcons.strokeRoundedSun03, const Color(0xFF22C55E));
+      case 'pet_cage_free':
+        return (HugeIcons.strokeRoundedHome11, const Color(0xFF38BDF8));
       case 'pet_grooming_avail':
         return (HugeIcons.strokeRoundedScissor, const Color(0xFFC084FC));
+      case 'pet_taxi':
+        return (HugeIcons.strokeRoundedCar01, const Color(0xFF60A5FA));
+      case 'pet_medication_support':
+        return (HugeIcons.strokeRoundedFirstAidKit, const Color(0xFFFB7185));
       default:
         return (HugeIcons.strokeRoundedCheckmarkCircle02, stayProfile.accentColor);
     }
@@ -134,6 +144,9 @@ class StayRoomDetailScreen extends StatelessWidget {
 
     final String bedType = (room['bed_type'] ?? '').toString().trim();
     final String description = (room['description'] ?? '').toString().trim();
+    final String dimensions = (room['dimensions'] ?? '').toString().trim();
+    final String maxPetSize =
+        (room['max_pet_size'] ?? '').toString().trim().toLowerCase();
     final String unitMode = (room['unit_mode'] ?? 'room').toString();
     final double nightRate = (room['night_rate'] as num?)?.toDouble() ?? 0.0;
     final double weekendRate = (room['weekend_rate'] as num?)?.toDouble() ?? 0.0;
@@ -152,8 +165,14 @@ class StayRoomDetailScreen extends StatelessWidget {
     final int effectiveUnits = StayAvailabilityHelper.effectiveUnitsCount(room);
     final int? displayedUnits =
         hideBookingBar ? null : (remainingUnits ?? effectiveUnits);
-    final String checkInTime = (room['check_in_time'] ?? '15:00').toString().trim();
-    final String checkOutTime = (room['check_out_time'] ?? '12:00').toString().trim();
+    final String checkInTime = (room['check_in_time'] ??
+            (stayProfile.isPetHotel ? '10:00' : '15:00'))
+        .toString()
+        .trim();
+    final String checkOutTime = (room['check_out_time'] ??
+            (stayProfile.isPetHotel ? '18:00' : '12:00'))
+        .toString()
+        .trim();
     final int safeNights = (nights ?? 1).clamp(1, 30);
     final int safeRooms = (roomsCount ?? 1).clamp(1, 20);
     final bool hasDateContext = !hideBookingBar && checkIn != null;
@@ -192,9 +211,41 @@ class StayRoomDetailScreen extends StatelessWidget {
       specCards.add(
         Expanded(
           child: _specCard(
-            icon: HugeIcons.strokeRoundedUserGroup,
+            icon: stayProfile.isPetHotel
+                ? HugeIcons.strokeRoundedSparkles
+                : HugeIcons.strokeRoundedUserGroup,
             value: stayProfile.storeCapacityPillKey.tr(args: ['$maxGuests']),
             tint: accent,
+            surface: surface,
+            textPrimary: textPrimary,
+            isDark: isDark,
+          ),
+        ),
+      );
+    }
+    if (stayProfile.isPetHotel && dimensions.isNotEmpty) {
+      if (specCards.isNotEmpty) specCards.add(const SizedBox(width: 10));
+      specCards.add(
+        Expanded(
+          child: _specCard(
+            icon: HugeIcons.strokeRoundedHome01,
+            value: dimensions,
+            tint: const Color(0xFF38BDF8),
+            surface: surface,
+            textPrimary: textPrimary,
+            isDark: isDark,
+          ),
+        ),
+      );
+    }
+    if (stayProfile.isPetHotel && maxPetSize.isNotEmpty) {
+      if (specCards.isNotEmpty) specCards.add(const SizedBox(width: 10));
+      specCards.add(
+        Expanded(
+          child: _specCard(
+            icon: HugeIcons.strokeRoundedShield01,
+            value: 'pet_stay.size_$maxPetSize'.tr(),
+            tint: const Color(0xFF10B981),
             surface: surface,
             textPrimary: textPrimary,
             isDark: isDark,
@@ -430,7 +481,9 @@ class StayRoomDetailScreen extends StatelessWidget {
                             child: _timeBlock(
                               icon: HugeIcons.strokeRoundedLogin03,
                               tint: const Color(0xFF10B981),
-                              label: 'store.stay_checkin_label'.tr(),
+                              label: stayProfile.isPetHotel
+                                  ? 'store.pet_dropoff_label'.tr()
+                                  : 'store.stay_checkin_label'.tr(),
                               time: checkInTime,
                               textPrimary: textPrimary,
                               textSecondary: textSecondary,
@@ -449,7 +502,9 @@ class StayRoomDetailScreen extends StatelessWidget {
                             child: _timeBlock(
                               icon: HugeIcons.strokeRoundedLogout03,
                               tint: const Color(0xFFF59E0B),
-                              label: 'store.stay_checkout_label'.tr(),
+                              label: stayProfile.isPetHotel
+                                  ? 'store.pet_pickup_label'.tr()
+                                  : 'store.stay_checkout_label'.tr(),
                               time: checkOutTime,
                               textPrimary: textPrimary,
                               textSecondary: textSecondary,
@@ -741,7 +796,9 @@ class StayRoomDetailScreen extends StatelessWidget {
                               .where((u) => u.isNotEmpty)
                               .map((u) => <String, dynamic>{
                                     'url': u,
-                                    'category': 'bedroom',
+                                    'category': stayProfile.isPetHotel
+                                        ? 'pet_enclosures'
+                                        : 'bedroom',
                                   })
                               .toList()
                           : const <Map<String, dynamic>>[];
@@ -1033,15 +1090,52 @@ class StayRoomDetailScreen extends StatelessWidget {
             ],
           ),
 
-          // 3. Floating Top Back Button
+          // 3. Soft Top Scrim + Floating Ngam Glassmorphism Top Bar (content flows underneath)
           Positioned(
-            top: MediaQuery.paddingOf(context).top + 12,
+            top: 0,
+            left: 0,
+            right: 0,
+            height: MediaQuery.paddingOf(context).top + 72,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.55, 1.0],
+                    colors: [
+                      Colors.black.withValues(alpha: isDark ? 0.55 : 0.28),
+                      Colors.black.withValues(alpha: isDark ? 0.25 : 0.10),
+                      Colors.transparent,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 10,
             left: 16,
-            child: GlassNavButton.back(
-              context: context,
-              isDark: true,
-              size: 42,
-              iconSize: 20,
+            right: 16,
+            child: Row(
+              children: [
+                GlassNavButton.back(
+                  context: context,
+                  isDark: isDark,
+                  size: 44,
+                  iconSize: 20,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: GlassTitlePill(
+                    title: shopName.isNotEmpty ? shopName : name,
+                    subtitle: stayProfile.unitModeTagKey(unitMode).tr(),
+                    isDark: isDark,
+                    centerTitle: false,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                  ),
+                ),
+              ],
             ),
           ),
 
@@ -1057,7 +1151,7 @@ class StayRoomDetailScreen extends StatelessWidget {
               shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
               settings: LiquidGlassSettings(
                 thickness: 0.1,
-                blur: 2.0,
+                blur: 12.0,
                 glassColor: isDark
                     ? Colors.white.withValues(alpha: 0.08)
                     : Colors.white.withValues(alpha: 0.15),
@@ -1238,10 +1332,28 @@ class StayRoomDetailScreen extends StatelessWidget {
     required Color textSecondary,
   }) {
     final p = petPolicies ?? const <String, dynamic>{};
-    final rawSpecies = p['accepted_species'];
-    final species = (rawSpecies is List && rawSpecies.isNotEmpty)
-        ? rawSpecies.map((e) => e.toString().trim().toLowerCase()).toList()
-        : const ['cat'];
+    final rawRoomSpecies = room['accepted_species'];
+    final rawPolSpecies = p['accepted_species'];
+    final List<String> species = (rawRoomSpecies is List && rawRoomSpecies.isNotEmpty)
+        ? rawRoomSpecies
+            .map((e) => e.toString().trim().toLowerCase())
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : ((rawPolSpecies is List && rawPolSpecies.isNotEmpty)
+            ? rawPolSpecies
+                .map((e) => e.toString().trim().toLowerCase())
+                .where((e) => e.isNotEmpty)
+                .toList()
+            : const ['cat', 'dog', 'rabbit', 'bird', 'small_pet', 'reptile']);
+    final rawSizes = p['accepted_sizes'];
+    final List<String> sizes = (rawSizes is List && rawSizes.isNotEmpty)
+        ? rawSizes
+            .map((e) => e.toString().trim().toLowerCase())
+            .where((e) => e.isNotEmpty)
+            .toList()
+        : const <String>[];
+    final String facilityEnv =
+        (p['facility_environment'] ?? '').toString().trim().toLowerCase();
     final reqVacc = p['require_vaccination'] != false;
     final reqFlea = p['require_flea_free'] != false;
     final reqNeutered = p['require_neutered'] == true;
@@ -1286,8 +1398,20 @@ class StayRoomDetailScreen extends StatelessWidget {
             spacing: 7,
             runSpacing: 7,
             children: [
+              if (facilityEnv.isNotEmpty)
+                _policyBadge(
+                  'pet_stay.env_$facilityEnv'.tr(),
+                  const Color(0xFF0EA5E9),
+                  isDark,
+                ),
               for (final sp in species)
                 _policyBadge('pet_stay.species_$sp'.tr(), accent, isDark),
+              for (final sz in sizes)
+                _policyBadge(
+                  'pet_stay.size_$sz'.tr(),
+                  const Color(0xFF6366F1),
+                  isDark,
+                ),
               if (reqVacc)
                 _policyBadge(
                   'pet_stay.req_vaccine_badge'.tr(),

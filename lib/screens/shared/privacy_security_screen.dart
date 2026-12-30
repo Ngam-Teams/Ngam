@@ -8,6 +8,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../utils/glass_toast.dart';
 import '../../utils/ngam_surface_tokens.dart';
+import '../../widgets/ngam_switch.dart';
 import '../../widgets/password_setup_sheet.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../auth/login_screen.dart';
@@ -547,13 +548,9 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
                               child: const HugeIcon(icon: HugeIcons.strokeRoundedArrowDown01, color: Colors.grey, size: 20),
                             ),
                           const SizedBox(width: 8),
-                          Switch.adaptive(
+                          NgamSwitch(
                             value: appLockEnabled,
                             activeColor: Colors.blue,
-                            inactiveThumbColor: Colors.white,
-                            inactiveTrackColor: isDark ? Colors.grey.shade800 : Colors.grey.shade300,
-                            trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
-                            thumbIcon: WidgetStateProperty.resolveWith<Icon?>((states) => null),
                             onChanged: (val) {
                               _toggleAppLock(val);
                               if (!val) setState(() => _isTimeoutExpanded = false);
@@ -636,7 +633,7 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
           ),
           const SizedBox(width: 16),
           Expanded(child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, fontFamily: 'Inter'))),
-          Switch.adaptive(value: value, activeColor: Colors.blue, inactiveThumbColor: Colors.white, inactiveTrackColor: isDark ? Colors.grey.shade800 : Colors.grey.shade300, trackOutlineColor: WidgetStateProperty.all(Colors.transparent), thumbIcon: WidgetStateProperty.resolveWith<Icon?>((states) => null), onChanged: onChanged),
+          NgamSwitch(value: value, activeColor: Colors.blue, onChanged: onChanged),
         ],
       ),
     );

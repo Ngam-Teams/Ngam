@@ -178,7 +178,7 @@ class PetProfileSummaryCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                '${p.name} • ${p.displaySpecies} (${p.breed})',
+                '${p.name} • ${p.displaySpecies}${p.breed.isNotEmpty ? ' (${p.breed})' : ''}',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w800,
@@ -212,21 +212,36 @@ class PetProfileSummaryCard extends StatelessWidget {
           spacing: 6,
           runSpacing: 5,
           children: [
-            _pill(p.displayGender, accent),
-            _pill(p.displayNeutered, const Color(0xFF38BDF8)),
+            if (p.displaySize.isNotEmpty)
+              _pill(p.displaySize, const Color(0xFF6366F1)),
+            if (p.displayGender.isNotEmpty) _pill(p.displayGender, accent),
+            if (p.displayNeutered.isNotEmpty)
+              _pill(p.displayNeutered, const Color(0xFF38BDF8)),
             if (p.age.isNotEmpty) _pill(p.age, const Color(0xFFA78BFA)),
-            if (p.weightKg.isNotEmpty) _pill('${p.weightKg} kg', const Color(0xFF60A5FA)),
-            _pill(
-              p.displayVaccination,
-              isVaccOk ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-            ),
+            if (p.weightKg.isNotEmpty)
+              _pill('${p.weightKg} kg', const Color(0xFF60A5FA)),
+            if (p.displayVaccination.isNotEmpty)
+              _pill(
+                p.displayVaccination,
+                isVaccOk ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              ),
             if (p.fleaFreeConfirmed)
               _pill('pet_stay.summary_flea_free_ok'.tr(), const Color(0xFF10B981)),
-            _pill(p.displayDiet, accent),
+            if (p.housingPreference == 'bring_own_cage')
+              _pill(p.displayHousing, const Color(0xFF0EA5E9)),
+            if (p.displayDiet.isNotEmpty) _pill(p.displayDiet, accent),
             for (final t in p.temperaments)
               _pill('pet_stay.temp_$t'.tr(), const Color(0xFFEC4899)),
           ],
         ),
+        if (p.microchipOrTag.isNotEmpty && !hidePrivateContact) ...[
+          const SizedBox(height: 6),
+          _metaLine(
+            HugeIcons.strokeRoundedQrCode,
+            '${'pet_stay.microchip_label'.tr()}: ${p.microchipOrTag}',
+            textSecondary,
+          ),
+        ],
         if (p.feedingSchedule.isNotEmpty) ...[
           const SizedBox(height: 6),
           _metaLine(

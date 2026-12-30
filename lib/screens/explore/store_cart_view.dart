@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'order_status_tracker_screen.dart';
 import '../../widgets/ngam_network_image.dart';
+import '../../widgets/ngam_switch.dart';
 import 'qr_scanner_screen.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:ngam/widgets/glass_box.dart';
@@ -2780,7 +2781,7 @@ class _StoreCartViewState extends State<StoreCartView> {
                     ),
                   ],
                 ),
-                Switch(
+                NgamSwitch(
                   value: _isPreOrder,
                   activeColor: Colors.deepPurpleAccent,
                   onChanged: (val) {

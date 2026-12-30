@@ -7,13 +7,13 @@ import '../models/pet_stay_intake.dart';
 import '../services/r2_storage_service.dart';
 import 'glass_toast.dart';
 import 'ngam_network_image.dart';
+import 'ngam_switch.dart';
 
-/// Structured mandatory animal intake form for Cat Hotel & Pet Boarding bookings.
-/// Adapts dynamically to the number of pets (`pets.length`), supports quick breed
-/// chips, mandatory safety declarations (species, breed, gender, neutered,
-/// age, vaccination status, flea-free check, diet), optional vaccine card upload
-/// via Cloudflare R2 (`XFile` / `Uint8List`), temperament tags, medical notes,
-/// emergency contact, and preferred vet clinic.
+/// Structured species-adaptive animal intake form for all Pet Hotel stays
+/// (cats, dogs, rabbits, birds, small pets, reptiles, and other pets).
+/// Adapts dynamically per species (e.g. hides mammal-only neutering/core-vaccine
+/// prompts for birds, reptiles & small pets, while surfacing habitat/cage options
+/// and pet size tiers where relevant) and uses standardized [NgamSwitchTile]s.
 class PetStayIntakeForm extends StatefulWidget {
   final List<PetProfileEntry> pets;
   final int maxPets;
@@ -23,6 +23,7 @@ class PetStayIntakeForm extends StatefulWidget {
   final ValueChanged<bool> onPolicyAgreedChanged;
   final VoidCallback onChanged;
   final Map<String, dynamic>? petPolicies;
+  final List<String>? roomAcceptedSpecies;
   final Color accentColor;
   final bool isDark;
 
@@ -36,6 +37,7 @@ class PetStayIntakeForm extends StatefulWidget {
     required this.onPolicyAgreedChanged,
     required this.onChanged,
     this.petPolicies,
+    this.roomAcceptedSpecies,
     this.accentColor = const Color(0xFFF59E0B),
     required this.isDark,
   });
@@ -49,6 +51,14 @@ class _PetStayIntakeFormState extends State<PetStayIntakeForm> {
   final ImagePicker _picker = ImagePicker();
 
   List<String> get _allowedSpecies {
+    if (widget.roomAcceptedSpecies != null &&
+        widget.roomAcceptedSpecies!.isNotEmpty) {
+      final list = widget.roomAcceptedSpecies!
+          .map((e) => e.trim().toLowerCase())
+          .where((e) => PetProfileEntry.speciesOptions.contains(e))
+          .toList();
+      if (list.isNotEmpty) return list;
+    }
     final raw = widget.petPolicies?['accepted_species'];
     if (raw is List && raw.isNotEmpty) {
       final list = raw
@@ -311,7 +321,17 @@ class _PetStayIntakeFormState extends State<PetStayIntakeForm> {
                   selected: pet.species == sp,
                   onTap: () {
                     setState(() {
-                      pet.species = sp;
+                      if (pet.species != sp) {
+                        pet.species = sp;
+                        if (!pet.supportsNeutered) pet.neutered = null;
+                        if (!pet.isMammalWithVaccine) {
+                          pet.vaccinationStatus = '';
+                        }
+                        if (!pet.supportsPetSize) pet.petSize = '';
+                        if (!pet.supportsOwnHabitat) {
+                          pet.housingPreference = 'hotel_enclosure';
+                        }
+                      }
                     });
                     widget.onChanged();
                   },
@@ -333,7 +353,7 @@ class _PetStayIntakeFormState extends State<PetStayIntakeForm> {
             ],
             const SizedBox(height: 12),
 
-            // 2. Pet Name (Nama Haiwan)
+            // 2. Pet Name
             _fieldLabel('pet_stay.name_label'.tr()),
             TextFormField(
               key: ValueKey('pet_${index}_name_${widget.pets.length}'),
@@ -350,14 +370,20 @@ class _PetStayIntakeFormState extends State<PetStayIntakeForm> {
             ),
             const SizedBox(height: 12),
 
-            // 3. Breed (Baka) + Quick pick chips
-            _fieldLabel('pet_stay.breed_label'.tr()),
+            // 3. Breed / Subtype + Quick pick chips
+            _fieldLabel(
+              pet.requiresBreed
+                  ? 'pet_stay.breed_label'.tr()
+                  : 'pet_stay.breed_optional_label'.tr(),
+            ),
             TextFormField(
               key: ValueKey('pet_${index}_breed_${pet.breed.hashCode}_${pet.species}'),
               initialValue: pet.breed,
               style: TextStyle(color: textPrimary, fontSize: 13.5),
               decoration: _inputDeco(
-                'pet_stay.breed_hint'.tr(),
+                pet.requiresBreed
+                    ? 'pet_stay.breed_hint'.tr()
+                    : 'pet_stay.breed_subtype_hint'.tr(),
                 icon: HugeIcons.strokeRoundedFavourite,
               ),
               onChanged: (v) {
@@ -425,7 +451,27 @@ class _PetStayIntakeFormState extends State<PetStayIntakeForm> {
             ],
             const SizedBox(height: 12),
 
-            // 4. Gender & Neutered (2 columns)
+            // 3b. Pet Size Tier (for Dogs, Cats, Rabbits, Other)
+            if (pet.supportsPetSize) ...[
+              _fieldLabel('pet_stay.size_label'.tr()),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: PetProfileEntry.petSizeOptions.map((sz) {
+                  return _choicePill(
+                    label: 'pet_stay.size_$sz'.tr(),
+                    selected: pet.petSize == sz,
+                    onTap: () {
+                      setState(() => pet.petSize = pet.petSize == sz ? '' : sz);
+                      widget.onChanged();
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // 4. Gender & Neutered (species-aware: hides Neutered for birds/reptiles/small pets)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -433,7 +479,11 @@ class _PetStayIntakeFormState extends State<PetStayIntakeForm> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _fieldLabel('pet_stay.gender_label'.tr()),
+                      _fieldLabel(
+                        pet.requiresGender
+                            ? 'pet_stay.gender_label'.tr()
+                            : 'pet_stay.gender_optional_label'.tr(),
+                      ),
                       Wrap(
                         spacing: 6,
                         runSpacing: 6,
@@ -451,38 +501,40 @@ class _PetStayIntakeFormState extends State<PetStayIntakeForm> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _fieldLabel('pet_stay.neutered_label'.tr()),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          _choicePill(
-                            label: 'pet_stay.neutered_yes'.tr(),
-                            selected: pet.neutered == true,
-                            activeColor: const Color(0xFF10B981),
-                            onTap: () {
-                              setState(() => pet.neutered = true);
-                              widget.onChanged();
-                            },
-                          ),
-                          _choicePill(
-                            label: 'pet_stay.neutered_no'.tr(),
-                            selected: pet.neutered == false,
-                            onTap: () {
-                              setState(() => pet.neutered = false);
-                              widget.onChanged();
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
+                if (pet.supportsNeutered) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _fieldLabel('pet_stay.neutered_label'.tr()),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            _choicePill(
+                              label: 'pet_stay.neutered_yes'.tr(),
+                              selected: pet.neutered == true,
+                              activeColor: const Color(0xFF10B981),
+                              onTap: () {
+                                setState(() => pet.neutered = true);
+                                widget.onChanged();
+                              },
+                            ),
+                            _choicePill(
+                              label: 'pet_stay.neutered_no'.tr(),
+                              selected: pet.neutered == false,
+                              onTap: () {
+                                setState(() => pet.neutered = false);
+                                widget.onChanged();
+                              },
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
             const SizedBox(height: 12),
@@ -534,155 +586,140 @@ class _PetStayIntakeFormState extends State<PetStayIntakeForm> {
             ),
             const SizedBox(height: 12),
 
-            // 6. Vaccination Status + Optional Vaccine Card Upload
-            _fieldLabel('pet_stay.vaccine_label'.tr()),
-            Wrap(
-              spacing: 7,
-              runSpacing: 7,
-              children: PetProfileEntry.vaccinationOptions.map((v) {
-                final vColor = v == 'up_to_date'
-                    ? const Color(0xFF10B981)
-                    : (v == 'incomplete' ? accent : const Color(0xFFEF4444));
-                return _choicePill(
-                  label: 'pet_stay.vaccine_$v'.tr(),
-                  selected: pet.vaccinationStatus == v,
-                  activeColor: vColor,
-                  onTap: () {
-                    setState(() => pet.vaccinationStatus = v);
-                    widget.onChanged();
-                  },
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (pet.vaccineCardUrl.isNotEmpty) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: NgamNetworkImage(
-                        imageUrl: pet.vaccineCardUrl,
-                        fit: BoxFit.cover,
-                        cacheWidth: 160,
+            // 5b. Habitat / Own Cage Preference (for Rabbits, Birds, Small Pets, Reptiles)
+            if (pet.supportsOwnHabitat) ...[
+              _fieldLabel('pet_stay.housing_label'.tr()),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: PetProfileEntry.housingOptions.map((h) {
+                  return _choicePill(
+                    label: 'pet_stay.housing_$h'.tr(),
+                    selected: pet.housingPreference == h,
+                    activeColor: const Color(0xFF0EA5E9),
+                    onTap: () {
+                      setState(() => pet.housingPreference = h);
+                      widget.onChanged();
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+            ],
+
+            // 6. Vaccination Status + Vaccine Card Upload (Cats & Dogs only)
+            if (pet.isMammalWithVaccine) ...[
+              _fieldLabel('pet_stay.vaccine_label'.tr()),
+              Wrap(
+                spacing: 7,
+                runSpacing: 7,
+                children: PetProfileEntry.vaccinationOptions.map((v) {
+                  final vColor = v == 'up_to_date'
+                      ? const Color(0xFF10B981)
+                      : (v == 'incomplete' ? accent : const Color(0xFFEF4444));
+                  return _choicePill(
+                    label: 'pet_stay.vaccine_$v'.tr(),
+                    selected: pet.vaccinationStatus == v,
+                    activeColor: vColor,
+                    onTap: () {
+                      setState(() => pet.vaccinationStatus = v);
+                      widget.onChanged();
+                    },
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  if (pet.vaccineCardUrl.isNotEmpty) ...[
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: NgamNetworkImage(
+                          imageUrl: pet.vaccineCardUrl,
+                          fit: BoxFit.cover,
+                          cacheWidth: 160,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                ],
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: isUploading
-                        ? null
-                        : () => _pickAndUploadVaccineCard(index),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: accent,
-                      side: BorderSide(color: accent.withValues(alpha: 0.45)),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
+                    const SizedBox(width: 10),
+                  ],
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: isUploading
+                          ? null
+                          : () => _pickAndUploadVaccineCard(index),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: accent,
+                        side: BorderSide(color: accent.withValues(alpha: 0.45)),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: isUploading
-                        ? SizedBox(
-                            width: 15,
-                            height: 15,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
+                      icon: isUploading
+                          ? SizedBox(
+                              width: 15,
+                              height: 15,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: accent,
+                              ),
+                            )
+                          : HugeIcon(
+                              icon: HugeIcons.strokeRoundedImageUpload,
+                              size: 16,
                               color: accent,
                             ),
-                          )
-                        : HugeIcon(
-                            icon: HugeIcons.strokeRoundedImageUpload,
-                            size: 16,
-                            color: accent,
-                          ),
-                    label: Text(
-                      isUploading
-                          ? 'pet_stay.vaccine_card_uploading'.tr()
-                          : (pet.vaccineCardUrl.isNotEmpty
-                              ? 'pet_stay.vaccine_card_uploaded'.tr()
-                              : 'pet_stay.vaccine_card_upload'.tr()),
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                      label: Text(
+                        isUploading
+                            ? 'pet_stay.vaccine_card_uploading'.tr()
+                            : (pet.vaccineCardUrl.isNotEmpty
+                                ? 'pet_stay.vaccine_card_uploaded'.tr()
+                                : 'pet_stay.vaccine_card_upload'.tr()),
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
 
-            // 7. Mandatory Flea / Tick / Fungus Free Checkbox
-            InkWell(
-              borderRadius: BorderRadius.circular(13),
-              onTap: () {
-                setState(() => pet.fleaFreeConfirmed = !pet.fleaFreeConfirmed);
-                widget.onChanged();
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-                decoration: BoxDecoration(
+            // 7. Mandatory Healthy & Parasite-Free Declaration (Standardized NgamSwitchTile)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                color: pet.fleaFreeConfirmed
+                    ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.14 : 0.08)
+                    : (isDark
+                        ? Colors.white.withValues(alpha: 0.04)
+                        : Colors.black.withValues(alpha: 0.03)),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
                   color: pet.fleaFreeConfirmed
-                      ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.14 : 0.08)
-                      : (isDark
-                          ? Colors.white.withValues(alpha: 0.04)
-                          : Colors.black.withValues(alpha: 0.03)),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(
-                    color: pet.fleaFreeConfirmed
-                        ? const Color(0xFF10B981).withValues(alpha: 0.5)
-                        : (isDark ? Colors.white12 : Colors.black12),
-                  ),
+                      ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                      : (isDark ? Colors.white12 : Colors.black12),
                 ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 1),
-                      child: HugeIcon(
-                        icon: pet.fleaFreeConfirmed
-                            ? HugeIcons.strokeRoundedCheckmarkCircle02
-                            : HugeIcons.strokeRoundedCircle,
-                        color: pet.fleaFreeConfirmed
-                            ? const Color(0xFF10B981)
-                            : textSecondary,
-                        size: 19,
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'pet_stay.flea_free_title'.tr(),
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                              color: textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'pet_stay.flea_free_sub'.tr(),
-                            style: TextStyle(
-                              fontSize: 11,
-                              height: 1.35,
-                              color: textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              ),
+              child: NgamSwitchTile(
+                contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                activeColor: const Color(0xFF10B981),
+                title: 'pet_stay.flea_free_title'.tr(),
+                subtitle: 'pet_stay.flea_free_sub'.tr(),
+                value: pet.fleaFreeConfirmed,
+                onChanged: (v) {
+                  setState(() => pet.fleaFreeConfirmed = v);
+                  widget.onChanged();
+                },
               ),
             ),
             const SizedBox(height: 12),
@@ -746,7 +783,24 @@ class _PetStayIntakeFormState extends State<PetStayIntakeForm> {
             ),
             const SizedBox(height: 12),
 
-            // 10. Medical / Allergies / Medications
+            // 10. Optional Microchip / Tag ID
+            _fieldLabel('pet_stay.microchip_label'.tr()),
+            TextFormField(
+              key: ValueKey('pet_${index}_microchip_${widget.pets.length}'),
+              initialValue: pet.microchipOrTag,
+              style: TextStyle(color: textPrimary, fontSize: 13),
+              decoration: _inputDeco(
+                'pet_stay.microchip_hint'.tr(),
+                icon: HugeIcons.strokeRoundedQrCode,
+              ),
+              onChanged: (v) {
+                pet.microchipOrTag = v;
+                widget.onChanged();
+              },
+            ),
+            const SizedBox(height: 12),
+
+            // 11. Medical / Allergies / Medications
             _fieldLabel('pet_stay.medical_label'.tr()),
             TextFormField(
               key: ValueKey('pet_${index}_medical_${widget.pets.length}'),
@@ -914,68 +968,29 @@ class _PetStayIntakeFormState extends State<PetStayIntakeForm> {
               ),
               const SizedBox(height: 12),
 
-              // Mandatory Pet Boarding Declaration
-              InkWell(
-                borderRadius: BorderRadius.circular(13),
-                onTap: () => widget.onPolicyAgreedChanged(!widget.policyAgreed),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
+              // Mandatory Pet Boarding Policy Declaration (Standardized NgamSwitchTile)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: widget.policyAgreed
+                      ? accent.withValues(alpha: isDark ? 0.16 : 0.10)
+                      : (isDark
+                          ? Colors.white.withValues(alpha: 0.04)
+                          : Colors.black.withValues(alpha: 0.03)),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(
                     color: widget.policyAgreed
-                        ? accent.withValues(alpha: isDark ? 0.16 : 0.10)
-                        : (isDark
-                            ? Colors.white.withValues(alpha: 0.04)
-                            : Colors.black.withValues(alpha: 0.03)),
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(
-                      color: widget.policyAgreed
-                          ? accent.withValues(alpha: 0.55)
-                          : (isDark ? Colors.white12 : Colors.black12),
-                    ),
+                        ? accent.withValues(alpha: 0.55)
+                        : (isDark ? Colors.white12 : Colors.black12),
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(top: 1),
-                        child: HugeIcon(
-                          icon: widget.policyAgreed
-                              ? HugeIcons.strokeRoundedCheckmarkCircle02
-                              : HugeIcons.strokeRoundedCircle,
-                          color: widget.policyAgreed ? accent : textSecondary,
-                          size: 19,
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'pet_stay.policy_agree_title'.tr(),
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w800,
-                                color: textPrimary,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'pet_stay.policy_agree_sub'.tr(),
-                              style: TextStyle(
-                                fontSize: 11,
-                                height: 1.35,
-                                color: textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                ),
+                child: NgamSwitchTile(
+                  contentPadding: const EdgeInsets.symmetric(vertical: 4),
+                  activeColor: accent,
+                  title: 'pet_stay.policy_agree_title'.tr(),
+                  subtitle: 'pet_stay.policy_agree_sub'.tr(),
+                  value: widget.policyAgreed,
+                  onChanged: widget.onPolicyAgreedChanged,
                 ),
               ),
             ],

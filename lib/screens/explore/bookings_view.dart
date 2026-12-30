@@ -19,6 +19,7 @@ import '../../widgets/voucher_selection_sheet.dart';
 import '../../widgets/customer_payment_modal.dart';
 import '../../widgets/hold_repeat_button.dart';
 import '../../widgets/ngam_network_image.dart';
+import '../../widgets/ngam_switch.dart';
 import '../../utils/ngam_category_catalog.dart';
 import '../../utils/stay_display_helper.dart';
 import '../../utils/ngam_ref.dart';
@@ -1108,11 +1109,33 @@ class _BookingsViewState extends State<BookingsView> {
         p['no_parties'] == true;
   }
 
+  List<String>? get _resolvedPetAcceptedSpecies {
+    final roomId = _selectedRoomMap?['id'] ?? '';
+    final rawRoom = roomId.isNotEmpty ? _rawStayRooms[roomId] : null;
+    final rawRoomSp = rawRoom?['accepted_species'];
+    if (rawRoomSp is List && rawRoomSp.isNotEmpty) {
+      final list = rawRoomSp
+          .map((e) => e.toString().trim().toLowerCase())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (list.isNotEmpty) return list;
+    }
+    final rawPolSp = _petPoliciesRaw?['accepted_species'];
+    if (rawPolSp is List && rawPolSp.isNotEmpty) {
+      final list = rawPolSp
+          .map((e) => e.toString().trim().toLowerCase())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (list.isNotEmpty) return list;
+    }
+    return null;
+  }
+
   void _syncPetProfilesToCount(int targetCount) {
     final safeCount = targetCount.clamp(1, 20);
-    final rawAllowed = _petPoliciesRaw?['accepted_species'];
-    final defaultSpecies = (rawAllowed is List && rawAllowed.isNotEmpty)
-        ? rawAllowed.first.toString().trim().toLowerCase()
+    final allowed = _resolvedPetAcceptedSpecies;
+    final defaultSpecies = (allowed != null && allowed.isNotEmpty)
+        ? allowed.first
         : 'cat';
     while (_petProfiles.length < safeCount) {
       _petProfiles.add(PetProfileEntry(species: defaultSpecies));
@@ -1141,11 +1164,13 @@ class _BookingsViewState extends State<BookingsView> {
     }
     final reqVacc = _petPoliciesRaw?['require_vaccination'] == true;
     final reqNeut = _petPoliciesRaw?['require_neutered'] == true;
+    final allowed = _resolvedPetAcceptedSpecies;
     for (int i = 0; i < _petProfiles.length; i++) {
       final err = _petProfiles[i].validate(
         i,
         requireVaccination: reqVacc,
         requireNeutered: reqNeut,
+        acceptedSpecies: allowed,
       );
       if (err != null) return err;
     }
@@ -6420,6 +6445,7 @@ class _BookingsViewState extends State<BookingsView> {
               }
             },
             petPolicies: _petPoliciesRaw,
+            roomAcceptedSpecies: _resolvedPetAcceptedSpecies,
             accentColor: _accentPrimary,
             isDark: isDark,
           ),
@@ -6465,9 +6491,9 @@ class _BookingsViewState extends State<BookingsView> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Switch.adaptive(
+                NgamSwitch(
                   value: _hasAllergies,
-                  activeTrackColor: _accentPrimary,
+                  activeColor: _accentPrimary,
                   onChanged: (val) => setState(() => _hasAllergies = val),
                 ),
               ],
@@ -8194,7 +8220,9 @@ class _BookingsViewState extends State<BookingsView> {
     final Color textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final Color textSecondary = isDark ? Colors.white60 : Colors.black54;
     final List<String> reqKeys = isPet
-        ? PetProfileEntry.petSpecialRequestKeys
+        ? PetProfileEntry.specialRequestKeysForSpecies(
+            _petProfiles.map((p) => p.species).toSet(),
+          )
         : const [
             'req_early_checkin',
             'req_late_checkout',
