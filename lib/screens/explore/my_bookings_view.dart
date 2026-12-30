@@ -2168,45 +2168,74 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
     final String shopId = (item['shopId'] ?? '').toString().trim();
     final String bookingDbId = (item['db_id'] ?? '').toString().trim();
     final String myProvider = (item['providerName'] ?? '').toString().trim().toLowerCase();
+    final String myCourtId = (rawMeta['court_id'] ?? '').toString().trim().toLowerCase();
+    final String myStaffId = (rawMeta['staff_id'] ?? '').toString().trim().toLowerCase();
+    final int myDurationMins = (() {
+      final est = (rawMeta['estimated_duration_mins'] as num?)?.toInt() ??
+          int.tryParse((rawMeta['estimated_duration_mins'] ?? '').toString());
+      if (est != null && est > 0) return est;
+      final hrs = (rawMeta['duration_hours'] as num?)?.toDouble() ??
+          double.tryParse((rawMeta['duration_hours'] ?? '').toString());
+      if (hrs != null && hrs > 0) return (hrs * 60).round();
+      return 60;
+    })();
+    final int myBufferMins =
+        ((rawMeta['buffer_minutes'] as num?)?.toInt() ?? 0).clamp(0, 60);
 
     int openH = 9;
     int closeH = 22;
+    int slotStepMins = myCourtId.isNotEmpty ? 60 : 30;
     List<Map<String, dynamic>> bookedSlots = [];
     bool loadingSlots = shopId.length > 20;
 
     List<String> buildShopHours(int startH, int endH) {
       final out = <String>[];
-      if (endH > startH) {
-        for (int h = startH; h < endH; h++) {
-          out.add('${h.toString().padLeft(2, '0')}:00');
-        }
-      } else if (endH < startH) {
-        for (int h = startH; h < 24; h++) {
-          out.add('${h.toString().padLeft(2, '0')}:00');
-        }
-        for (int h = 0; h < endH; h++) {
-          out.add('${h.toString().padLeft(2, '0')}:00');
-        }
+      final int startMins = startH * 60;
+      final int endMins = endH > startH ? endH * 60 : (endH + 24) * 60;
+      final int step = slotStepMins.clamp(15, 60);
+      for (int m = startMins; m + myDurationMins <= endMins; m += step) {
+        final norm = m % 1440;
+        final h = norm ~/ 60;
+        final min = norm % 60;
+        out.add('${h.toString().padLeft(2, '0')}:${min.toString().padLeft(2, '0')}');
       }
       return out;
     }
 
+    int? parseTimeMins(String raw) {
+      final p = raw.trim().split(':');
+      if (p.length < 2) return null;
+      final h = int.tryParse(p[0]);
+      final m = int.tryParse(p[1].replaceAll(RegExp(r'[^0-9]'), ''));
+      if (h == null || m == null) return null;
+      return h * 60 + m;
+    }
+
     bool isSlotAvailableForDate(String hhmm, DateTime date) {
-      final parts = hhmm.split(':');
-      final h = int.tryParse(parts[0]) ?? 0;
-      final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+      final slotRaw = parseTimeMins(hhmm);
+      if (slotRaw == null) return false;
+      final h = slotRaw ~/ 60;
+      final m = slotRaw % 60;
+      final bool wrapsMidnight = closeH <= openH && closeH > 0;
       // Block past times if date is today
       if (date.year == now.year && date.month == now.month && date.day == now.day) {
-        final slotDt = DateTime(date.year, date.month, date.day, h, m);
+        final slotDt = (wrapsMidnight && h < closeH)
+            ? DateTime(date.year, date.month, date.day + 1, h, m)
+            : DateTime(date.year, date.month, date.day, h, m);
         if (!slotDt.isAfter(now)) return false;
       }
       final dateStr =
           '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
-      final slotMins = h * 60 + m;
+      final int slotMins =
+          (wrapsMidnight && slotRaw < closeH * 60) ? slotRaw + 1440 : slotRaw;
+      final int slotEnd = slotMins + myDurationMins + myBufferMins;
+
       for (final b in bookedSlots) {
         if (bookingDbId.isNotEmpty && b['id']?.toString() == bookingDbId) continue;
         final bStatus = (b['status'] ?? '').toString().toLowerCase();
-        if (const ['cancelled', 'rejected', 'declined', 'no_show'].contains(bStatus)) continue;
+        if (const ['cancelled', 'rejected', 'declined', 'no_show', 'completed'].contains(bStatus)) {
+          continue;
+        }
         final rawBDate = b['booking_date']?.toString().trim() ?? '';
         final bDate = rawBDate.length >= 10 ? rawBDate.substring(0, 10) : rawBDate;
         if (bDate != dateStr) continue;
@@ -2214,28 +2243,41 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
         final meta = b['booking_metadata'] is Map
             ? Map<String, dynamic>.from(b['booking_metadata'] as Map)
             : <String, dynamic>{};
-        final bProv = (meta['provider_name'] ?? '').toString().trim().toLowerCase();
-        if (myProvider.isNotEmpty &&
+        final bCourtId = (meta['court_id'] ?? '').toString().trim().toLowerCase();
+        final bStaffId = (b['staff_id'] ?? meta['staff_id'] ?? '').toString().trim().toLowerCase();
+        final bProv = (meta['provider_name'] ?? meta['court_name'] ?? '')
+            .toString()
+            .trim()
+            .toLowerCase();
+
+        if (myCourtId.isNotEmpty) {
+          if (bCourtId.isNotEmpty && bCourtId != myCourtId) continue;
+        } else if (myStaffId.isNotEmpty) {
+          if (bStaffId.isNotEmpty && bStaffId != myStaffId) continue;
+        } else if (myProvider.isNotEmpty &&
             !myProvider.contains('mana-mana') &&
+            !myProvider.contains('any') &&
             bProv.isNotEmpty &&
             !bProv.contains('mana-mana') &&
+            !bProv.contains('any') &&
             bProv != myProvider &&
             !bProv.contains(myProvider) &&
             !myProvider.contains(bProv)) {
           continue;
         }
 
-        final bTime = (b['booking_time'] ?? '').toString().trim();
-        final bp = bTime.split(':');
-        if (bp.length >= 2) {
-          final bh = int.tryParse(bp[0]);
-          final bm = int.tryParse(bp[1]);
-          if (bh != null && bm != null) {
-            final bStart = bh * 60 + bm;
-            final bDur = (meta['estimated_duration_mins'] as num?)?.toInt() ?? 60;
-            final bEnd = bStart + (bDur > 60 ? bDur : 60);
-            if (slotMins < bEnd && (slotMins + 60) > bStart) return false;
+        final bStartRaw = parseTimeMins((b['booking_time'] ?? '').toString());
+        if (bStartRaw != null) {
+          final bStart =
+              (wrapsMidnight && bStartRaw < closeH * 60) ? bStartRaw + 1440 : bStartRaw;
+          int bDur = (meta['estimated_duration_mins'] as num?)?.toInt() ?? 0;
+          if (bDur <= 0) {
+            final hrs = (meta['duration_hours'] as num?)?.toDouble() ?? 0.0;
+            bDur = hrs > 0 ? (hrs * 60).round() : 60;
           }
+          final bBuf = ((meta['buffer_minutes'] as num?)?.toInt() ?? 0).clamp(0, 60);
+          final bEnd = bStart + bDur + bBuf;
+          if (slotMins < bEnd && slotEnd > bStart) return false;
         }
       }
       return true;
@@ -2257,7 +2299,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
               Future.wait([
                 Supabase.instance.client
                     .from('business_settings')
-                    .select('operating_hours')
+                    .select('operating_hours, slot_duration')
                     .eq('business_id', shopId)
                     .maybeSingle()
                     .catchError((_) => null),
@@ -2267,12 +2309,18 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
               ]).then((results) {
                 if (!ctx.mounted) return;
                 final settings = results[0];
-                if (settings is Map && settings['operating_hours'] is Map) {
-                  final op = settings['operating_hours'] as Map;
-                  final oStr = op['open_time']?.toString() ?? '';
-                  final cStr = op['close_time']?.toString() ?? '';
-                  if (oStr.contains(':')) openH = int.tryParse(oStr.split(':')[0]) ?? 9;
-                  if (cStr.contains(':')) closeH = int.tryParse(cStr.split(':')[0]) ?? 22;
+                if (settings is Map) {
+                  final sd = (settings['slot_duration'] as num?)?.toInt();
+                  if (myCourtId.isEmpty && sd != null && sd >= 15 && sd <= 60) {
+                    slotStepMins = sd;
+                  }
+                  if (settings['operating_hours'] is Map) {
+                    final op = settings['operating_hours'] as Map;
+                    final oStr = op['open_time']?.toString() ?? '';
+                    final cStr = op['close_time']?.toString() ?? '';
+                    if (oStr.contains(':')) openH = int.tryParse(oStr.split(':')[0]) ?? 9;
+                    if (cStr.contains(':')) closeH = int.tryParse(cStr.split(':')[0]) ?? 22;
+                  }
                 }
                 final rpcRes = results[1];
                 if (rpcRes is List) {
@@ -2291,7 +2339,10 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                     selectedTime = tmrAvail.isNotEmpty ? tmrAvail.first : '';
                   } else if (avail.isNotEmpty && !avail.contains(selectedTime)) {
                     final rawCurrent = (item['time'] ?? '').toString().trim();
-                    final normCurrent = rawCurrent.length >= 5 ? rawCurrent.substring(0, 5) : rawCurrent;
+                    final curMins = parseTimeMins(rawCurrent);
+                    final normCurrent = curMins != null
+                        ? '${(curMins ~/ 60).toString().padLeft(2, '0')}:${(curMins % 60).toString().padLeft(2, '0')}'
+                        : rawCurrent;
                     selectedTime = avail.contains(normCurrent) ? normCurrent : avail.first;
                   }
                 });
@@ -2520,38 +2571,43 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                     ),
                   )
                 else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: availableTimes.map((t) {
-                      final sel = t == selectedTime;
-                      return GestureDetector(
-                        onTap: () => setModal(() => selectedTime = t),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 160),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                          decoration: BoxDecoration(
-                            color: sel
-                                ? const Color(0xFF2563EB)
-                                : (isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF1F5F9)),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: sel
-                                  ? const Color(0xFF3B82F6)
-                                  : (isDark ? Colors.white.withValues(alpha: 0.09) : Colors.black.withValues(alpha: 0.06)),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 200),
+                    child: SingleChildScrollView(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: availableTimes.map((t) {
+                          final sel = t == selectedTime;
+                          return GestureDetector(
+                            onTap: () => setModal(() => selectedTime = t),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                              decoration: BoxDecoration(
+                                color: sel
+                                    ? const Color(0xFF2563EB)
+                                    : (isDark ? Colors.white.withValues(alpha: 0.06) : const Color(0xFFF1F5F9)),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: sel
+                                      ? const Color(0xFF3B82F6)
+                                      : (isDark ? Colors.white.withValues(alpha: 0.09) : Colors.black.withValues(alpha: 0.06)),
+                                ),
+                              ),
+                              child: Text(
+                                t,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: sel ? Colors.white : textPrimary,
+                                ),
+                              ),
                             ),
-                          ),
-                          child: Text(
-                            t,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                              color: sel ? Colors.white : textPrimary,
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                          );
+                        }).toList(),
+                      ),
+                    ),
                   ),
                 const SizedBox(height: 22),
                 SizedBox(
@@ -2571,22 +2627,52 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                             setModal(() => isSaving = true);
                             final newDateStr =
                                 '${pickedDate.year}-${pickedDate.month.toString().padLeft(2, '0')}-${pickedDate.day.toString().padLeft(2, '0')}';
+                            final parsedSel = parseTimeMins(selectedTime);
+                            final String time24h = parsedSel != null
+                                ? '${(parsedSel ~/ 60).toString().padLeft(2, '0')}:${(parsedSel % 60).toString().padLeft(2, '0')}'
+                                : selectedTime;
                             try {
-                              await Supabase.instance.client.from('bookings').update({
-                                'booking_date': newDateStr,
-                                'booking_time': selectedTime,
-                              }).eq('id', item['db_id']);
+                              await Supabase.instance.client.rpc(
+                                'reschedule_customer_booking',
+                                params: {
+                                  'p_booking_id': bookingDbId,
+                                  'p_new_date': newDateStr,
+                                  'p_new_time': time24h,
+                                },
+                              );
                               if (ctx.mounted) Navigator.pop(ctx, true);
+                            } on PostgrestException catch (e) {
+                              setModal(() => isSaving = false);
+                              if (ctx.mounted) {
+                                final isConflict = e.code == '23P01' ||
+                                    e.code == '23505' ||
+                                    e.message.toLowerCase().contains('overlap') ||
+                                    e.message.toLowerCase().contains('bertindih');
+                                final serverMsg = e.message.trim();
+                                showGlassToast(
+                                  ctx,
+                                  isConflict
+                                      ? (serverMsg.isNotEmpty
+                                          ? serverMsg
+                                          : 'booking.slot_taken_choose_another'.tr())
+                                      : (serverMsg.isNotEmpty
+                                          ? serverMsg
+                                          : 'my_bookings.reschedule_failed'.tr()),
+                                  isError: true,
+                                );
+                              }
                             } catch (e) {
                               setModal(() => isSaving = false);
                               if (ctx.mounted) {
-                                final isConflict = e.toString().contains('23505') ||
-                                    e.toString().toLowerCase().contains('overlap');
+                                final errStr = e.toString();
+                                final isConflict = errStr.contains('23P01') ||
+                                    errStr.contains('23505') ||
+                                    errStr.toLowerCase().contains('overlap');
                                 showGlassToast(
                                   ctx,
                                   isConflict
                                       ? 'booking.slot_taken_choose_another'.tr()
-                                      : e.toString(),
+                                      : 'my_bookings.reschedule_failed'.tr(),
                                   isError: true,
                                 );
                               }
@@ -2612,6 +2698,7 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
     );
 
     if (saved == true && context.mounted) {
+      _scheduleSilentRefresh();
       showGlassToast(context, 'my_bookings.reschedule_success'.tr());
     }
   }
@@ -2648,6 +2735,26 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
     final String status = (item['status'] as String? ?? 'pending').toLowerCase();
     final bool isAwaitingPayment = item['isAwaitingPayment'] == true ||
         (status == 'holding' && (item['paymentStatus']?.toString().toLowerCase() == 'pending'));
+    final String payStatusLow = (item['paymentStatus']?.toString() ?? '').toLowerCase();
+    final bool isDepositPaid = payStatusLow == 'deposit_paid';
+    final Map<String, dynamic> cardMeta = item['rawMeta'] is Map
+        ? Map<String, dynamic>.from(item['rawMeta'] as Map)
+        : const {};
+    final double balanceDueRm = (() {
+      final balCents = (cardMeta['balance_due_cents'] as num?)?.toDouble();
+      if (balCents != null && balCents > 0) return balCents / 100.0;
+      final balRm = (cardMeta['balance_due_rm'] as num?)?.toDouble() ??
+          double.tryParse((cardMeta['balance_due_rm'] ?? '').toString());
+      if (balRm != null && balRm > 0) return balRm;
+      final fullCents = (cardMeta['full_total_cents'] as num?)?.toDouble();
+      final depCents = (cardMeta['deposit_cents'] as num?)?.toDouble();
+      if (fullCents != null && depCents != null && fullCents > depCents) {
+        return (fullCents - depCents) / 100.0;
+      }
+      return 0.0;
+    })();
+    String fmtCardMoney(double v) =>
+        v == v.roundToDouble() ? v.toInt().toString() : v.toStringAsFixed(2);
     final String serviceName = item['serviceName']?.toString() ?? 'my_bookings.default_service'.tr();
     final String providerName = item['providerName']?.toString() ?? 'my_bookings.default_staff'.tr();
     final String provLower = providerName.trim().toLowerCase();
@@ -2884,6 +2991,58 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                           color: isDark ? const Color(0xFF00E5FF) : const Color(0xFF0097A7),
                         ),
                       ),
+                    ],
+                  ),
+                ],
+                if (isDepositPaid) ...[
+                  const SizedBox(height: 8),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF10B981).withValues(alpha: isDark ? 0.16 : 0.12),
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const HugeIcon(
+                              icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+                              size: 11,
+                              color: Color(0xFF10B981),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'my_bookings.deposit_paid_badge'.tr(),
+                              style: TextStyle(
+                                color: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (balanceDueRm > 0)
+                        Flexible(
+                          child: Text(
+                            'my_bookings.balance_due_label'.tr(
+                              args: ['RM${fmtCardMoney(balanceDueRm)}'],
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.amber.shade300 : const Color(0xFFB45309),
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ],

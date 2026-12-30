@@ -81,7 +81,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
         await Future.wait([
           _supabase
               .from('businesses')
-              .select('id, business_name, operating_hours')
+              .select('id, business_name')
               .inFilter('id', bizIds)
               .timeout(const Duration(seconds: 5))
               .then((res) {
@@ -89,8 +89,19 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                   final id = b['id']?.toString() ?? '';
                   final name = b['business_name']?.toString().trim() ?? '';
                   if (id.isNotEmpty && name.isNotEmpty) bizNames[id] = name;
-                  if (id.isNotEmpty && b['operating_hours'] is Map) {
-                    bizSettings[id] = Map<String, dynamic>.from(b['operating_hours'] as Map);
+                }
+              })
+              .catchError((_) {}),
+          _supabase
+              .from('business_settings')
+              .select('business_id, operating_hours')
+              .inFilter('business_id', bizIds)
+              .timeout(const Duration(seconds: 5))
+              .then((res) {
+                for (final s in (res as List)) {
+                  final bid = s['business_id']?.toString() ?? '';
+                  if (bid.isNotEmpty && s['operating_hours'] is Map) {
+                    bizSettings[bid] = Map<String, dynamic>.from(s['operating_hours'] as Map);
                   }
                 }
               })

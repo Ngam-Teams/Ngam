@@ -6,15 +6,18 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import '../../widgets/ngam_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:share_plus/share_plus.dart';
 import 'bookings_view.dart';
 import 'dart:math';
 import 'package:ngam/l10n/generated/app_localizations.dart';
+import '../../config/app_env_urls.dart';
 import '../../widgets/glass_box.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'business_store_view.dart';
@@ -139,54 +142,23 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
   List<Map<String, dynamic>> _realShops = [];
 
   List<Map<String, dynamic>> _getCategoryTree(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    return [
-      {
-        'label': l10n.exploreCatBeauty,
-        'id': 'group_beauty',
-        'icon': HugeIcons.strokeRoundedScissor,
-        'sub': [
-          {'label': l10n.exploreCatBarber, 'id': 'barber'},
-          {'label': l10n.exploreCatHealth, 'id': 'health'}, {'label': 'Salun & Spa', 'id': 'salon'},
-        ]
-      },
-      {
-        'label': l10n.exploreCatFood,
-        'id': 'group_food',
-        'icon': HugeIcons.strokeRoundedRestaurant01,
-        'sub': [
-          {'label': l10n.exploreCatRestaurant, 'id': 'food'},
-          {'label': l10n.exploreCatCafe, 'id': 'cafe'},
-        ]
-      },
-      {
-        'label': l10n.exploreCatAuto,
-        'id': 'group_auto',
-        'icon': HugeIcons.strokeRoundedCar01,
-        'sub': [
-          {'label': l10n.exploreCatWorkshop, 'id': 'workshop'},
-          {'label': l10n.exploreCatGas, 'id': 'gas'},
-        ]
-      },
-      {
-        'label': l10n.exploreCatDaily,
-        'id': 'group_daily',
-        'icon': HugeIcons.strokeRoundedShoppingBasket01,
-        'sub': [
-          {'label': l10n.exploreCatSupermarket, 'id': 'market'},
-          {'label': l10n.exploreCatBanking, 'id': 'bank'},
-        ]
-      },
-      {
-        'label': l10n.exploreCatCommunity,
-        'id': 'group_community',
-        'icon': HugeIcons.strokeRoundedMosque02,
-        'sub': [
-          {'label': l10n.exploreCatSchool, 'id': 'school'},
-          {'label': l10n.exploreCatReligion, 'id': 'religion'},
-        ]
-      }
-    ];
+    return NgamCategoryCatalog.groups.map((g) {
+      return {
+        'label': g.titleKey.tr(),
+        'id': g.id,
+        'icon': g.icon,
+        'color': g.color,
+        'synonyms': g.groupSynonyms,
+        'sub': g.children
+            .map((c) => {
+                  'label': c.titleKey.tr(),
+                  'id': c.id,
+                  'icon': c.icon,
+                  'synonyms': c.synonyms,
+                })
+            .toList(),
+      };
+    }).toList();
   }
 
   LatLng _getDynamicCenterOffset(Map<String, dynamic> shop, double targetZoom, {bool? panelOpen}) {
@@ -336,21 +308,39 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
         .listen((data) async {
       if (!mounted) return;
 
-      //  SYNC OPENING HOURS FROM business_settings
-      Map<String, dynamic> settingsMap = {};
-      try {
-        final settingsList = await Supabase.instance.client
+      //  SYNC OPENING HOURS FROM business_settings + READY CATALOG IDs
+      final Map<String, dynamic> settingsMap = {};
+      final Set<String> readyCatalogBizIds = {};
+      bool hasLoadedReadiness = false;
+
+      await Future.wait([
+        Supabase.instance.client
             .from('business_settings')
-            .select('business_id, operating_hours');
-        for (var s in (settingsList as List)) {
-          final bId = s['business_id']?.toString();
-          if (bId != null) {
-            settingsMap[bId] = s['operating_hours'];
+            .select('business_id, operating_hours')
+            .then((settingsList) {
+          for (var s in (settingsList as List)) {
+            final bId = s['business_id']?.toString();
+            if (bId != null) {
+              settingsMap[bId] = s['operating_hours'];
+            }
           }
-        }
-      } catch (e) {
-        debugPrint('Error fetching business_settings: $e');
-      }
+        }).catchError((e) {
+          debugPrint('Error fetching business_settings: $e');
+        }),
+        Supabase.instance.client
+            .rpc('get_ready_business_ids')
+            .then((readyRes) {
+          if (readyRes is List) {
+            hasLoadedReadiness = true;
+            for (final r in readyRes.whereType<Map>()) {
+              final bid = r['business_id']?.toString() ?? '';
+              if (bid.isNotEmpty) readyCatalogBizIds.add(bid);
+            }
+          }
+        }).catchError((e) {
+          debugPrint('Error fetching ready business IDs: $e');
+        }),
+      ]);
 
       if (!mounted) return;
 
@@ -364,8 +354,9 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
         return true;
       });
 
-      // Transform the raw DB data into your UI format
-      List<Map<String, dynamic>> updatedShops = publishedWithValidCoords.map<Map<String, dynamic>>((row) {
+      // Transform the raw DB data into UI format & filter by discovery readiness
+      final List<Map<String, dynamic>> updatedShops = publishedWithValidCoords
+          .map<Map<String, dynamic>>((row) {
         final bId = row['id']?.toString() ?? '';
         final opHours = settingsMap[bId];
 
@@ -389,14 +380,25 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
           }
         }
 
+        final fallbackName = 'explore.unknown_business'.tr();
+        final rawBizName = (row['business_name'] ?? '').toString().trim();
+        final shopName = rawBizName.isNotEmpty ? rawBizName : fallbackName;
+
         return {
           'id': row['id'],
-          'name': row['business_name'] ?? 'Unknown Business',
-          'business_name': row['business_name'] ?? 'Unknown Business',
+          'name': shopName,
+          'business_name': shopName,
+          'business_handle': (row['business_handle'] ?? row['handle'] ?? '').toString().trim(),
           'category': row['business_industry'] ?? 'service',
+          'business_industry': row['business_industry'] ?? 'service',
+          'business_type': row['business_type'] ?? (opHours is Map ? opHours['business_type'] : null),
+          'category_group': row['category_group'] ?? (opHours is Map ? opHours['category_group'] : null),
+          'booking_mode': row['booking_mode'] ?? (opHours is Map ? opHours['booking_mode'] : null),
+          'is_open': row['is_open'],
+          if (hasLoadedReadiness) 'has_active_catalog': readyCatalogBizIds.contains(bId),
           'location': LatLng(
-              (row['latitude'] as num).toDouble(),
-              (row['longitude'] as num).toDouble(),
+            (row['latitude'] as num).toDouble(),
+            (row['longitude'] as num).toDouble(),
           ),
           'image': (row['business_logo_url'] as String?)?.isNotEmpty == true
               ? row['business_logo_url']
@@ -410,7 +412,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
           'business_cover_url': (row['business_cover_url'] as String?)?.isNotEmpty == true
               ? row['business_cover_url']
               : '',
-          'phone': row['business_phone'] ?? '',
+          'phone': (row['business_phone'] ?? '').toString().trim(),
           'address': row['address_line'] ?? row['address_city'] ?? '',
           'openHour': parsedOpenHour,
           'openMinute': parsedOpenMin,
@@ -423,9 +425,11 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
           'reviews': (row['total_reviews'] as num?)?.toInt() ??
               (row['review_count'] as num?)?.toInt() ??
               0,
-          'services': ['General Services'],
+          'services': <String>[],
         };
-      }).toList();
+      })
+          .where(NgamCategoryCatalog.isShopReadyForDiscovery)
+          .toList();
 
       setState(() {
         _realShops = updatedShops;
@@ -433,7 +437,6 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
       });
     }, onError: (error) {
       debugPrint('Supabase Stream Error: $error');
-      // If Realtime is not enabled, the stream will throw an error here.
     });
   }
 
@@ -683,10 +686,17 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
       _pendingRetries = 0;
       ExploreView.pendingSearch.value = null;
       final id = req.categoryId!;
-      String label = id;
+      String label = NgamCategoryCatalog.titleKeyFor(id)?.tr() ?? id;
       for (final g in _getCategoryTree(context)) {
-        for (final s in g['sub']) {
-          if (s['id'] == id) label = s['label'];
+        if (g['id'] == id) {
+          label = g['label'].toString();
+          break;
+        }
+        for (final s in (g['sub'] as List)) {
+          if (s['id'] == id) {
+            label = s['label'].toString();
+            break;
+          }
         }
       }
       _executeCategorySearch(id, label);
@@ -704,12 +714,16 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     _killFocus();
     _searchController.text = categoryLabel;
 
-    List<String> targetIds = [];
+    List<String> targetIds = [categoryId];
     if (isGroup) {
-      var group = _getCategoryTree(context).firstWhere((g) => g['id'] == categoryId);
-      targetIds = (group['sub'] as List).map((s) => s['id'] as String).toList();
-    } else {
-      targetIds = [categoryId];
+      final tree = _getCategoryTree(context);
+      final matchIdx = tree.indexWhere((g) => g['id'] == categoryId);
+      if (matchIdx >= 0) {
+        targetIds = [
+          categoryId,
+          ...(tree[matchIdx]['sub'] as List).map((s) => s['id'].toString()),
+        ];
+      }
     }
 
     List<Map<String, dynamic>> results = _nearbyShops.where((shop) {
@@ -767,25 +781,52 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
       List<Map<String, dynamic>> shopMatches = [];
 
       for (var group in _getCategoryTree(context)) {
-        if (group['label'].toLowerCase().contains(q)) {
-          catMatches.add({'type': 'group', 'label': group['label'], 'id': group['id'], 'icon': group['icon'], 'sub': group['sub']});
+        final gLabel = group['label'].toString().toLowerCase();
+        final gId = group['id'].toString().toLowerCase();
+        final gSyns = (group['synonyms'] as List?)?.cast<String>() ?? const <String>[];
+        if (gLabel.contains(q) || gId.contains(q) || gSyns.any((s) => s.contains(q))) {
+          catMatches.add({
+            'type': 'group',
+            'label': group['label'],
+            'id': group['id'],
+            'icon': group['icon'],
+            'sub': group['sub'],
+          });
         }
-        for (var sub in group['sub']) {
-          if (sub['label'].toLowerCase().contains(q)) {
-            catMatches.add({'type': 'sub', 'label': sub['label'], 'id': sub['id'], 'icon': group['icon']});
+        for (var sub in (group['sub'] as List)) {
+          final sLabel = sub['label'].toString().toLowerCase();
+          final sId = sub['id'].toString().toLowerCase();
+          final sSyns = (sub['synonyms'] as List?)?.cast<String>() ?? const <String>[];
+          if (sLabel.contains(q) || sId.contains(q) || sSyns.any((s) => s.contains(q))) {
+            catMatches.add({
+              'type': 'sub',
+              'label': sub['label'],
+              'id': sub['id'],
+              'icon': sub['icon'] ?? group['icon'],
+            });
           }
         }
       }
 
       for (var shop in _nearbyShops) {
-        final name = shop['name'].toString().toLowerCase();
-        if (name.startsWith(q) || name.contains(" $q")) {
+        final name = (shop['name'] ?? '').toString().toLowerCase();
+        final catLabel = NgamCategoryCatalog.formatShopLabel(shop);
+        if (name.contains(q)) {
           shopMatches.add({'shop': shop, 'match_reason': null});
+        } else if (catLabel.toLowerCase().contains(q) ||
+            NgamCategoryCatalog.matchesShop(shop, q)) {
+          shopMatches.add({
+            'shop': shop,
+            'match_reason': AppLocalizations.of(context)!.searchMatchProvides(catLabel),
+          });
         } else if (shop['services'] != null) {
           List<String> services = List<String>.from(shop['services']);
           var matchedSrv = services.where((s) => s.toLowerCase().contains(q));
           if (matchedSrv.isNotEmpty) {
-            shopMatches.add({'shop': shop, 'match_reason': AppLocalizations.of(context)!.searchMatchProvides(matchedSrv.first)}); //  Localized
+            shopMatches.add({
+              'shop': shop,
+              'match_reason': AppLocalizations.of(context)!.searchMatchProvides(matchedSrv.first),
+            });
           }
         }
       }
@@ -983,7 +1024,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
         if (mounted) {
           showGlassToast(
             context,
-            'Sila hidupkan perkhidmatan GPS / Lokasi pada telefon anda.',
+            'customer.gps_disabled_toast'.tr(),
             type: GlassToastType.warning,
           );
         }
@@ -998,7 +1039,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
           if (mounted) {
             showGlassToast(
               context,
-              'Kebenaran lokasi diperlukan untuk mencari kedai berdekatan.',
+              'explore.location_permission_required'.tr(),
               type: GlassToastType.warning,
             );
           }
@@ -1014,7 +1055,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
       );
       if (mounted) {
         _updateUserLocation(LatLng(freshPos.latitude, freshPos.longitude), moveMap: true);
-        showGlassToast(context, 'Lokasi anda telah dikemas kini.', type: GlassToastType.success);
+        showGlassToast(context, 'explore.location_updated'.tr(), type: GlassToastType.success);
       }
     } catch (e) {
       debugPrint('GPS button position fetch error: $e');
@@ -1070,59 +1111,131 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     });
   }
 
-
   String _getDistanceString(LatLng shopLocation) {
     double m = Geolocator.distanceBetween(
-        _currentLocation.latitude,
-        _currentLocation.longitude,
-        shopLocation.latitude,
-        shopLocation.longitude
+      _currentLocation.latitude,
+      _currentLocation.longitude,
+      shopLocation.latitude,
+      shopLocation.longitude,
     );
     // Returns just "447 m" or "1.2 km"
-    return m < 1000 ? "${m.toStringAsFixed(0)} m" : "${(m / 1000)
-        .toStringAsFixed(1)} km";
+    return m < 1000 ? "${m.toStringAsFixed(0)} m" : "${(m / 1000).toStringAsFixed(1)} km";
+  }
+
+  Map<String, dynamic>? _todayScheduleEntry(Map<String, dynamic> shop, DateTime now) {
+    final oh = shop['operating_hours'];
+    if (oh is! Map) return null;
+    final weekly = oh['weekly_schedule'];
+    if (weekly is! List || weekly.isEmpty) return null;
+    const dayNames = [
+      'Monday',
+      'Tuesday',
+      'Wednesday',
+      'Thursday',
+      'Friday',
+      'Saturday',
+      'Sunday',
+    ];
+    final todayName = dayNames[now.weekday - 1].toLowerCase();
+    for (final item in weekly) {
+      if (item is Map && (item['day']?.toString().toLowerCase() ?? '') == todayName) {
+        return Map<String, dynamic>.from(item);
+      }
+    }
+    return null;
+  }
+
+  DateTime _getTodayCloseDateTime(Map<String, dynamic> shop, DateTime now) {
+    int closeH = shop['closeHour'] ?? 22;
+    int closeM = shop['closeMinute'] ?? 0;
+    final todayItem = _todayScheduleEntry(shop, now);
+    final closeStr = todayItem?['close']?.toString();
+    if (closeStr != null && closeStr.contains(':')) {
+      final p = closeStr.split(':');
+      final h = int.tryParse(p[0]);
+      final m = int.tryParse(p[1]);
+      if (h != null && m != null) {
+        closeH = h;
+        closeM = m;
+      }
+    }
+    return DateTime(now.year, now.month, now.day, closeH, closeM);
   }
 
   ShopStatus _getShopStatus(Map<String, dynamic> shop) {
-    // Read hours AND minutes from the data, default to 0 if missing
-    final int openHour = shop['openHour'] ?? 9;
-    final int openMin = shop['openMinute'] ?? 0;
-    final int closeHour = shop['closeHour'] ?? 22;
-    final int closeMin = shop['closeMinute'] ?? 0;
-
     final DateTime now = DateTime.now();
+    final oh = shop['operating_hours'];
 
-    // Create the time objects for today
-    DateTime openTime = DateTime(
-        now.year, now.month, now.day, openHour, openMin);
-    DateTime closeTime = DateTime(
-        now.year, now.month, now.day, closeHour, closeMin);
+    // 1. Check special holidays
+    if (oh is Map && oh['special_holidays'] is List) {
+      final todayDateStr =
+          '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+      for (final rawH in (oh['special_holidays'] as List)) {
+        if (rawH is! Map) continue;
+        final hDate = rawH['date']?.toString();
+        final bool isClosed = rawH['isClosed'] == true || rawH['is_closed'] == true;
+        if (hDate == todayDateStr && isClosed) {
+          return ShopStatus.closed;
+        }
+      }
+    }
+
+    // 2. Check manual open/close toggle & rush mode
+    if (shop['is_open'] == false) {
+      return ShopStatus.closed;
+    }
+    if (oh is Map && oh['is_rush_mode'] == true) {
+      return ShopStatus.closed;
+    }
+
+    // 3. Check weekly schedule for today
+    int openHour = shop['openHour'] ?? 9;
+    int openMin = shop['openMinute'] ?? 0;
+    int closeHour = shop['closeHour'] ?? 22;
+    int closeMin = shop['closeMinute'] ?? 0;
+
+    final todayItem = _todayScheduleEntry(shop, now);
+    if (todayItem != null) {
+      final bool isOpenToday =
+          todayItem['isOpen'] != false && todayItem['is_open'] != false;
+      if (!isOpenToday) {
+        return ShopStatus.closed;
+      }
+      final openStr = todayItem['open']?.toString();
+      final closeStr = todayItem['close']?.toString();
+      if (openStr != null && openStr.contains(':')) {
+        final p = openStr.split(':');
+        openHour = int.tryParse(p[0]) ?? openHour;
+        openMin = int.tryParse(p[1]) ?? openMin;
+      }
+      if (closeStr != null && closeStr.contains(':')) {
+        final p = closeStr.split(':');
+        closeHour = int.tryParse(p[0]) ?? closeHour;
+        closeMin = int.tryParse(p[1]) ?? closeMin;
+      }
+    }
+
+    DateTime openTime = DateTime(now.year, now.month, now.day, openHour, openMin);
+    DateTime closeTime = DateTime(now.year, now.month, now.day, closeHour, closeMin);
 
     // Midnight Rollover Logic (e.g., 6PM to 3AM)
     if (closeTime.isBefore(openTime)) {
       if (now.isAfter(openTime)) {
-        // We are currently in the evening, closing is tomorrow morning
         closeTime = closeTime.add(const Duration(days: 1));
       } else {
-        // We are currently in the early morning, opening was yesterday evening
         openTime = openTime.subtract(const Duration(days: 1));
       }
     }
 
-    // 1. Check if Closed
     if (now.isBefore(openTime) || now.isAfter(closeTime)) {
       return ShopStatus.closed;
     }
 
-    // 2. Check if Closing Soon (Within 30 minutes)
-    final int minutesLeft = closeTime
-        .difference(now)
-        .inMinutes;
+    final int minutesLeft = closeTime.difference(now).inMinutes;
     if (minutesLeft >= 0 && minutesLeft <= 30) {
       return ShopStatus.closingSoon;
     }
 
-    // 3. Otherwise Open
     return ShopStatus.open;
   }
 
@@ -1130,44 +1243,259 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     return isDark
         ? LiquidGlassSettings(
       thickness: 0.1,
-      blur: blur, // <--- NOW USES THE CUSTOM BLUR
-      // Crystal clear
+      blur: blur,
       refractiveIndex: 1.0,
       glassColor: Colors.transparent,
-      // No dark tint
       lightAngle: 45.0,
       lightIntensity: 0.1,
       ambientStrength: 1.0,
-      // No dimming of the map
       saturation: 1.0,
       chromaticAberration: 0.0,
     )
         : LiquidGlassSettings(
       thickness: 0.1,
-      blur: blur, // <--- NOW USES THE CUSTOM BLUR
-      // Crystal clear
+      blur: blur,
       refractiveIndex: 1.0,
       glassColor: Colors.transparent,
-      // No white tint
       lightAngle: 45.0,
       lightIntensity: 0.2,
       ambientStrength: 1.0,
-      // No dimming of the map
       saturation: 1.0,
       chromaticAberration: 0.0,
     );
   }
 
   // --- ACTION BUTTON LOGIC ---
-  final String _shopPhoneNumber = "+60123456789"; // The target phone number
+  String _extractShopPhone(Map<String, dynamic> shop) {
+    final oh = shop['operating_hours'];
+    final candidates = [
+      shop['phone'],
+      shop['business_phone'],
+      shop['contact'],
+      if (oh is Map) oh['phone'],
+      if (oh is Map) oh['whatsapp'],
+    ];
+    for (final c in candidates) {
+      final s = (c ?? '').toString().trim();
+      if (s.isNotEmpty) return s;
+    }
+    return '';
+  }
 
-  Future<void> _makeCall() async {
-    final Uri uri = Uri(scheme: 'tel', path: _shopPhoneNumber);
+  String _normalizePhoneForChat(String rawPhone) {
+    final digits = rawPhone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (digits.startsWith('+')) return digits.substring(1);
+    if (digits.startsWith('0')) return '6$digits';
+    return digits;
+  }
+
+  Future<void> _makeCall(Map<String, dynamic> shop) async {
+    final phone = _extractShopPhone(shop);
+    if (phone.isEmpty) {
+      showGlassToast(
+        context,
+        'explore.no_phone_available'.tr(),
+        type: GlassToastType.warning,
+      );
+      return;
+    }
+    final Uri uri = Uri(scheme: 'tel', path: phone);
     if (await canLaunchUrl(uri)) {
       await launchUrl(uri);
-    } else {
-      debugPrint("Could not launch dialer");
+    } else if (mounted) {
+      showGlassToast(
+        context,
+        'explore.call_launch_failed'.tr(),
+        isError: true,
+      );
     }
+  }
+
+  void _shareShop(Map<String, dynamic> shop, bool isDark) {
+    final String shopName =
+        (shop['name'] ?? shop['business_name'] ?? 'explore.unknown_business'.tr())
+            .toString()
+            .trim();
+    final String shopId = (shop['id'] ?? '').toString().trim();
+    final String handle = (shop['business_handle'] ?? shop['handle'] ?? '').toString().trim();
+    final String shareUrl = AppEnvUrls.storeUrl(
+      handle: handle.isNotEmpty ? handle : null,
+      businessId: shopId.isNotEmpty ? shopId : null,
+    );
+    final String shareMessage = 'explore.share_shop_message'.tr(args: [shopName, shareUrl]);
+    final Color textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final Color textSecondary = isDark ? Colors.white60 : const Color(0xFF64748B);
+
+    HapticFeedback.lightImpact();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      builder: (ctx) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            0,
+            16,
+            16 + MediaQuery.of(ctx).padding.bottom,
+          ),
+          child: GlassContainer(
+            useOwnLayer: true,
+            quality: GlassQuality.standard,
+            shape: const LiquidRoundedSuperellipse(borderRadius: 28.0),
+            settings: LiquidGlassSettings(
+              thickness: 0.1,
+              blur: 14.0,
+              glassColor: isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : Colors.white.withValues(alpha: 0.85),
+              lightIntensity: isDark ? 0.3 : 1.0,
+              ambientStrength: isDark ? 0.15 : 0.4,
+              saturation: 1.0,
+            ),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 18),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28.0),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.15)
+                      : Colors.white.withValues(alpha: 0.5),
+                  width: 0.9,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: isDark ? Colors.white24 : Colors.black12,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    shopName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: textPrimary,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    shareUrl.replaceFirst('https://', ''),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: textSecondary, fontSize: 12),
+                  ),
+                  const SizedBox(height: 14),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedCopy01,
+                      color: Color(0xFF3B82F6),
+                      size: 22,
+                    ),
+                    title: Text(
+                      'explore.copy_store_link'.tr(),
+                      style: TextStyle(color: textPrimary, fontWeight: FontWeight.w600),
+                    ),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      await Clipboard.setData(ClipboardData(text: shareUrl));
+                      if (mounted) {
+                        showGlassToast(
+                          context,
+                          'share_sheet.link_copied'.tr(),
+                          icon: HugeIcons.strokeRoundedCopy01,
+                        );
+                      }
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedWhatsapp,
+                      color: Color(0xFF10B981),
+                      size: 22,
+                    ),
+                    title: Text(
+                      'store.whatsapp'.tr(),
+                      style: TextStyle(color: textPrimary, fontWeight: FontWeight.w600),
+                    ),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      final waUri = Uri.parse(
+                        'https://wa.me/?text=${Uri.encodeComponent(shareMessage)}',
+                      );
+                      if (await canLaunchUrl(waUri)) {
+                        await launchUrl(waUri, mode: LaunchMode.externalApplication);
+                      } else {
+                        await Clipboard.setData(ClipboardData(text: shareUrl));
+                        if (mounted) {
+                          showGlassToast(
+                            context,
+                            'share_sheet.link_copied'.tr(),
+                            icon: HugeIcons.strokeRoundedCopy01,
+                          );
+                        }
+                      }
+                    },
+                  ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedShare01,
+                      color: Color(0xFF8B5CF6),
+                      size: 22,
+                    ),
+                    title: Text(
+                      'explore.share_more_options'.tr(),
+                      style: TextStyle(color: textPrimary, fontWeight: FontWeight.w600),
+                    ),
+                    onTap: () async {
+                      Navigator.pop(ctx);
+                      try {
+                        await SharePlus.instance.share(
+                          ShareParams(
+                            text: shareMessage,
+                            subject: '$shopName | Ngam',
+                          ),
+                        );
+                      } catch (_) {
+                        await Clipboard.setData(ClipboardData(text: shareUrl));
+                        if (mounted) {
+                          showGlassToast(
+                            context,
+                            'share_sheet.link_copied'.tr(),
+                            icon: HugeIcons.strokeRoundedCopy01,
+                          );
+                        }
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _getDirections(
@@ -1189,9 +1517,6 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
         _selectedShop = shop;
         _navTargetShop = shop;
       });
-      // Close mobile modal bottom sheet ONLY when triggered from that open sheet.
-      // Never call Navigator.of(context).pop() on ExploreView's own context
-      // (doing so pops ExploreView back to Home on desktop or pushed routes!).
       if (sheetContext != null &&
           ExploreView.isMobileProfileSheetOpen &&
           sheetContext.mounted &&
@@ -1201,9 +1526,10 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
       }
     }
 
+    final destName = (shop['name'] ?? 'explore.destination'.tr()).toString();
     showGlassToast(
       context,
-      'Menyediakan laluan ke ${shop['name']}...',
+      'explore.preparing_route'.tr(args: [destName]),
       icon: HugeIcons.strokeRoundedRoute01,
     );
 
@@ -1244,7 +1570,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
           final int mins = (durSeconds / 60).round();
           String durStr = mins > 0 ? '$mins min' : '1 min';
 
-          String instruction = 'Menuju ke arah ${shop['name'] ?? 'destinasi'}';
+          String instruction = 'explore.heading_towards'.tr(args: [destName]);
           dynamic maneuverIcon = HugeIcons.strokeRoundedNavigation03;
           String nextManeuverDist = '';
           final List<Map<String, dynamic>> parsedSteps = [];
@@ -1267,19 +1593,25 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
 
               if (modifier.contains('left')) {
                 stepIcon = HugeIcons.strokeRoundedArrowTurnBackward;
-                stepInstruction = sName.isNotEmpty ? 'Belok kiri ke $sName' : 'Belok kiri di hadapan';
+                stepInstruction = sName.isNotEmpty
+                    ? 'explore.nav_turn_left_onto'.tr(args: [sName])
+                    : 'explore.nav_turn_left_ahead'.tr();
               } else if (modifier.contains('right')) {
                 stepIcon = HugeIcons.strokeRoundedArrowTurnForward;
-                stepInstruction = sName.isNotEmpty ? 'Belok kanan ke $sName' : 'Belok kanan di hadapan';
+                stepInstruction = sName.isNotEmpty
+                    ? 'explore.nav_turn_right_onto'.tr(args: [sName])
+                    : 'explore.nav_turn_right_ahead'.tr();
               } else if (modifier.contains('u-turn') || modifier.contains('uturn')) {
                 stepIcon = HugeIcons.strokeRoundedNavigation03;
-                stepInstruction = 'Buat pusingan U';
+                stepInstruction = 'explore.nav_u_turn'.tr();
               } else if (type == 'arrive') {
                 stepIcon = HugeIcons.strokeRoundedFlag01;
-                stepInstruction = 'Tiba di ${shop['name'] ?? 'Destinasi'}';
+                stepInstruction = 'explore.nav_arrive_at'.tr(args: [destName]);
               } else {
                 stepIcon = HugeIcons.strokeRoundedArrowUp01;
-                stepInstruction = sName.isNotEmpty ? 'Terus ke $sName' : 'Teruskan perjalanan';
+                stepInstruction = sName.isNotEmpty
+                    ? 'explore.nav_continue_onto'.tr(args: [sName])
+                    : 'explore.nav_continue_straight'.tr();
               }
 
               parsedSteps.add({
@@ -1336,7 +1668,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
         _routePoints = [_currentLocation, LatLng(destLat, destLng)];
         _navDistance = _getDistanceString(shop['location']);
         _navDuration = '~10 min';
-        _navInstruction = 'Menuju ke arah ${shop['name']}';
+        _navInstruction = 'explore.heading_towards'.tr(args: [destName]);
         _nextManeuverDistance = _navDistance;
         _navBearing = _calculateBearing(_currentLocation, LatLng(destLat, destLng));
         _navManeuverIcon = HugeIcons.strokeRoundedNavigation03;
@@ -1364,7 +1696,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     } catch (_) {}
     showGlassToast(
       context,
-      'Mod pandu arah ditamatkan',
+      'explore.nav_ended'.tr(),
       icon: HugeIcons.strokeRoundedCheckmarkCircle02,
     );
   }
@@ -1429,129 +1761,143 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
   }
 
   Widget _buildNavigationHUD(bool isDark, {required bool isDesktop}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark
-            ? const Color(0xFF0F1522).withValues(alpha: 0.94)
-            : Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: const Color(0xFF00E5FF).withValues(alpha: 0.35),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF00E5FF).withValues(alpha: 0.18),
-            blurRadius: 20,
-            offset: const Offset(0, 6),
-          ),
-        ],
+    return GlassContainer(
+      useOwnLayer: true,
+      quality: GlassQuality.standard,
+      shape: const LiquidRoundedSuperellipse(borderRadius: 24.0),
+      settings: LiquidGlassSettings(
+        thickness: 0.1,
+        blur: 2.0,
+        glassColor: isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.15),
+        lightIntensity: isDark ? 0.3 : 1.0,
+        ambientStrength: isDark ? 0.15 : 0.4,
+        saturation: 1.0,
       ),
-      child: Row(
-        children: [
-          // Maneuver Icon in glowing cyan circle
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
-                  blurRadius: 10,
-                ),
-              ],
-            ),
-            child: Center(
-              child: HugeIcon(
-                icon: _navManeuverIcon,
-                color: Colors.black,
-                size: 24,
-              ),
-            ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(24.0),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.15)
+                : Colors.white.withValues(alpha: 0.4),
+            width: 0.8,
           ),
-          const SizedBox(width: 12),
-          // Prominent Distance & Instruction (Just like Tesla / Cockpit HUD)
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    if (_nextManeuverDistance.isNotEmpty) ...[
-                      Text(
-                        _nextManeuverDistance,
-                        style: const TextStyle(
-                          color: Color(0xFF00E5FF),
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.5,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            // Maneuver Icon in glowing cyan circle
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF00E5FF), Color(0xFF0284C7)],
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF00E5FF).withValues(alpha: 0.45),
+                    blurRadius: 10,
+                  ),
+                ],
+              ),
+              child: Center(
+                child: HugeIcon(
+                  icon: _navManeuverIcon,
+                  color: Colors.black,
+                  size: 24,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            // Prominent Distance & Instruction
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      if (_nextManeuverDistance.isNotEmpty) ...[
+                        Text(
+                          _nextManeuverDistance,
+                          style: const TextStyle(
+                            color: Color(0xFF00E5FF),
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: Text(
+                          _navInstruction,
+                          style: TextStyle(
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      const SizedBox(width: 8),
                     ],
-                    Expanded(
-                      child: Text(
-                        _navInstruction,
-                        style: TextStyle(
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '•  $_navDuration  •  $_navDistance  •  ${_navTargetShop?['name'] ?? ''}',
+                    style: TextStyle(
+                      color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '•  $_navDuration  •  $_navDistance  •  ${_navTargetShop?['name'] ?? ''}',
-                  style: TextStyle(
-                    color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          const SizedBox(width: 8),
-          // Close button
-          Tooltip(
-            message: 'Tamat Navigasi',
-            child: GestureDetector(
-              onTap: _stopNavigation,
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.redAccent.withValues(alpha: 0.15),
-                  border: Border.all(
-                    color: Colors.redAccent.withValues(alpha: 0.35),
+            const SizedBox(width: 8),
+            // Close button
+            Tooltip(
+              message: 'explore.end_navigation'.tr(),
+              child: GestureDetector(
+                onTap: _stopNavigation,
+                child: Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.redAccent.withValues(alpha: 0.15),
+                    border: Border.all(
+                      color: Colors.redAccent.withValues(alpha: 0.35),
+                    ),
                   ),
-                ),
-                child: const Center(
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedCancel01,
-                    color: Colors.redAccent,
-                    size: 15,
+                  child: const Center(
+                    child: HugeIcon(
+                      icon: HugeIcons.strokeRoundedCancel01,
+                      color: Colors.redAccent,
+                      size: 15,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1561,317 +1907,391 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     if (_navTargetShop == null) return const SizedBox.shrink();
 
     final shop = _navTargetShop!;
-    final String name = shop['name']?.toString() ?? 'Destinasi';
+    final String name = shop['name']?.toString() ?? 'explore.destination'.tr();
     final String? logoUrl = (shop['business_logo_url'] ?? shop['logo_url'] ?? shop['image'])?.toString().trim();
-    final String category = shop['category']?.toString() ?? 'Perniagaan';
+    final String category = NgamCategoryCatalog.formatShopLabel(shop);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0F1522).withValues(alpha: 0.94) : Colors.white.withValues(alpha: 0.96),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.3) : Colors.black.withValues(alpha: 0.1),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: isDark ? const Color(0xFF00E5FF).withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.12),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
+    return GlassContainer(
+      useOwnLayer: true,
+      quality: GlassQuality.standard,
+      shape: const LiquidRoundedSuperellipse(borderRadius: 24.0),
+      settings: LiquidGlassSettings(
+        thickness: 0.1,
+        blur: 2.0,
+        glassColor: isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.white.withValues(alpha: 0.15),
+        lightIntensity: isDark ? 0.3 : 1.0,
+        ambientStrength: isDark ? 0.15 : 0.4,
+        saturation: 1.0,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Destination header row
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: Row(
-              children: [
-                // Thumbnail
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    width: 48,
-                    height: 48,
-                    color: isDark ? Colors.white10 : Colors.black12,
-                    child: (logoUrl != null && logoUrl.isNotEmpty)
-                        ? NgamNetworkImage(
-                            imageUrl: logoUrl,
-                            cacheWidth: 200,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)),
-                          )
-                        : const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                // Title & Category
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isDark ? Colors.white : const Color(0xFF0F172A),
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              _navDuration,
-                              style: const TextStyle(
-                                color: Color(0xFF00E5FF),
-                                fontWeight: FontWeight.bold,
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              '• $_navDistance • $category',
-                              style: TextStyle(
-                                color: isDark ? Colors.white60 : const Color(0xFF64748B),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // Toggle steps button
-                if (_parsedNavSteps.isNotEmpty)
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        _isNavStepsExpanded = !_isNavStepsExpanded;
-                      });
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            'Laluan',
-                            style: TextStyle(
-                              color: isDark ? Colors.white70 : const Color(0xFF334155),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          HugeIcon(icon: _isNavStepsExpanded ? HugeIcons.strokeRoundedArrowDown01 : HugeIcons.strokeRoundedArrowUp01,
-                            color: isDark ? Colors.white70 : const Color(0xFF334155),
-                            size: 18,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-
-          // Expandable turn-by-turn steps
-          if (_isNavStepsExpanded && _parsedNavSteps.isNotEmpty)
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 250),
-              constraints: const BoxConstraints(maxHeight: 180),
-              margin: const EdgeInsets.symmetric(horizontal: 16),
-              decoration: BoxDecoration(
-                color: isDark ? Colors.black.withValues(alpha: 0.25) : const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: ListView.separated(
-                shrinkWrap: true,
-                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-                itemCount: _parsedNavSteps.length,
-                separatorBuilder: (_, __) => Divider(
-                  height: 8,
-                  color: isDark ? Colors.white10 : Colors.black12,
-                ),
-                itemBuilder: (context, i) {
-                  final step = _parsedNavSteps[i];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 28,
-                          height: 28,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-                          ),
-                          child: Center(
-                            child: HugeIcon(
-                              icon: step['icon'] ?? HugeIcons.strokeRoundedArrowUp01,
-                              color: const Color(0xFF00E5FF),
-                              size: 14,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            step['instruction'] ?? '',
-                            style: TextStyle(
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          step['distance'] ?? '',
-                          style: TextStyle(
-                            color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-
-          // Action buttons bar
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
-            child: Row(
-              children: [
-                // Buka di Waze / Google Maps
-                Expanded(
-                  child: ElevatedButton.icon(
-                    onPressed: () => _openExternalMaps(shop),
-                    icon: const HugeIcon(
-                      icon: HugeIcons.strokeRoundedRoute01,
-                      color: Colors.black,
-                      size: 18,
-                    ),
-                    label: const Text(
-                      'Buka Waze / Maps',
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF00E5FF),
-                      foregroundColor: Colors.black,
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                // Recenter Route
-                IconButton.filledTonal(
-                  onPressed: () => _fitRouteBounds(_routePoints),
-                  icon: const HugeIcon(
-                    icon: HugeIcons.strokeRoundedTarget02,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                  style: IconButton.styleFrom(
-                    backgroundColor: isDark ? Colors.white12 : Colors.black12,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    padding: const EdgeInsets.all(12),
-                  ),
-                  tooltip: 'Pusatkan Laluan',
-                ),
-                const SizedBox(width: 6),
-                // Tamat Navigasi
-                IconButton.filled(
-                  onPressed: _stopNavigation,
-                  icon: const HugeIcon(
-                    icon: HugeIcons.strokeRoundedCancel01,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    padding: const EdgeInsets.all(12),
-                  ),
-                  tooltip: 'Tamat Pandu Arah',
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _showMessageOptions(BuildContext context, bool isDark) {
-    final l10n = AppLocalizations.of(context)!; //  Fetch l10n
-    BottomNavCustomer.isVisible.value = false;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        margin: const EdgeInsets.all(24),
-        padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(24.0),
+          border: Border.all(
+            color: isDark
+                ? Colors.white.withValues(alpha: 0.15)
+                : Colors.white.withValues(alpha: 0.4),
+            width: 0.8,
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.2),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
-            )
+              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+              blurRadius: 24,
+              offset: const Offset(0, 8),
+            ),
           ],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Destination header row
             Padding(
-              padding: const EdgeInsets.only(bottom: 8, top: 4),
-              child: Text(
-                l10n.msgVia, //  Localized
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: isDark ? Colors.white : Colors.black87),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+              child: Row(
+                children: [
+                  // Thumbnail
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Container(
+                      width: 48,
+                      height: 48,
+                      color: isDark ? Colors.white10 : Colors.black12,
+                      child: (logoUrl != null && logoUrl.isNotEmpty)
+                          ? NgamNetworkImage(
+                              imageUrl: logoUrl,
+                              cacheWidth: 200,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_) => const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)),
+                            )
+                          : const HugeIcon(icon: HugeIcons.strokeRoundedStore01, color: Color(0xFF00E5FF)),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  // Title & Category
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                _navDuration,
+                                style: const TextStyle(
+                                  color: Color(0xFF00E5FF),
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                '• $_navDistance • $category',
+                                style: TextStyle(
+                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Toggle steps button
+                  if (_parsedNavSteps.isNotEmpty)
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _isNavStepsExpanded = !_isNavStepsExpanded;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'explore.route_steps'.tr(),
+                              style: TextStyle(
+                                color: isDark ? Colors.white70 : const Color(0xFF334155),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            HugeIcon(
+                              icon: _isNavStepsExpanded ? HugeIcons.strokeRoundedArrowDown01 : HugeIcons.strokeRoundedArrowUp01,
+                              color: isDark ? Colors.white70 : const Color(0xFF334155),
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-            Divider(color: isDark ? Colors.white12 : Colors.black12),
-            _buildMessageOption(l10n.msgWhatsApp, "https://wa.me/${_shopPhoneNumber.replaceAll('+', '')}", isDark, HugeIcons.strokeRoundedWhatsapp), //  Localized
-            _buildMessageOption(l10n.msgTelegram, "https://t.me/$_shopPhoneNumber", isDark, HugeIcons.strokeRoundedTelegram), //  Localized
-            _buildMessageOption(l10n.msgSMS, "sms:$_shopPhoneNumber", isDark, HugeIcons.strokeRoundedMessage01), //  Localized
+
+            // Expandable turn-by-turn steps
+            if (_isNavStepsExpanded && _parsedNavSteps.isNotEmpty)
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                constraints: const BoxConstraints(maxHeight: 180),
+                margin: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: isDark ? Colors.black.withValues(alpha: 0.25) : const Color(0xFFF1F5F9),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
+                  itemCount: _parsedNavSteps.length,
+                  separatorBuilder: (_, __) => Divider(
+                    height: 8,
+                    color: isDark ? Colors.white10 : Colors.black12,
+                  ),
+                  itemBuilder: (context, i) {
+                    final step = _parsedNavSteps[i];
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
+                            ),
+                            child: Center(
+                              child: HugeIcon(
+                                icon: step['icon'] ?? HugeIcons.strokeRoundedArrowUp01,
+                                color: const Color(0xFF00E5FF),
+                                size: 14,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              step['instruction'] ?? '',
+                              style: TextStyle(
+                                color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            step['distance'] ?? '',
+                            style: TextStyle(
+                              color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+
+            // Action buttons bar
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _openExternalMaps(shop),
+                      icon: const HugeIcon(
+                        icon: HugeIcons.strokeRoundedRoute01,
+                        color: Colors.black,
+                        size: 18,
+                      ),
+                      label: Text(
+                        'explore.open_maps_app'.tr(),
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF00E5FF),
+                        foregroundColor: Colors.black,
+                        elevation: 0,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  // Recenter Route
+                  IconButton.filledTonal(
+                    onPressed: () => _fitRouteBounds(_routePoints),
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedTarget02,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: isDark ? Colors.white12 : Colors.black12,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.all(12),
+                    ),
+                    tooltip: 'explore.recenter_route'.tr(),
+                  ),
+                  const SizedBox(width: 6),
+                  // End Navigation
+                  IconButton.filled(
+                    onPressed: _stopNavigation,
+                    icon: const HugeIcon(
+                      icon: HugeIcons.strokeRoundedCancel01,
+                      color: Colors.white,
+                      size: 18,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.redAccent.withValues(alpha: 0.85),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      padding: const EdgeInsets.all(12),
+                    ),
+                    tooltip: 'explore.end_navigation'.tr(),
+                  ),
+                ],
+              ),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _showMessageOptions(BuildContext context, Map<String, dynamic> shop, bool isDark) {
+    final phone = _extractShopPhone(shop);
+    if (phone.isEmpty) {
+      showGlassToast(
+        context,
+        'explore.no_phone_available'.tr(),
+        type: GlassToastType.warning,
+      );
+      return;
+    }
+
+    final normalizedWa = _normalizePhoneForChat(phone);
+    final telegramHandle = '+$normalizedWa';
+    final l10n = AppLocalizations.of(context)!;
+    BottomNavCustomer.isVisible.value = false;
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          20,
+          0,
+          20,
+          20 + MediaQuery.of(ctx).padding.bottom,
+        ),
+        child: GlassContainer(
+          useOwnLayer: true,
+          quality: GlassQuality.standard,
+          shape: const LiquidRoundedSuperellipse(borderRadius: 24.0),
+          settings: LiquidGlassSettings(
+            thickness: 0.1,
+            blur: 14.0,
+            glassColor: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.white.withValues(alpha: 0.85),
+            lightIntensity: isDark ? 0.3 : 1.0,
+            ambientStrength: isDark ? 0.15 : 0.4,
+            saturation: 1.0,
+          ),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(24.0),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.15)
+                    : Colors.white.withValues(alpha: 0.5),
+                width: 0.8,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8, top: 4),
+                  child: Text(
+                    l10n.msgVia,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                ),
+                Divider(color: isDark ? Colors.white12 : Colors.black12),
+                _buildMessageOption(
+                  l10n.msgWhatsApp,
+                  'https://wa.me/$normalizedWa',
+                  isDark,
+                  HugeIcons.strokeRoundedWhatsapp,
+                ),
+                _buildMessageOption(
+                  l10n.msgTelegram,
+                  'https://t.me/$telegramHandle',
+                  isDark,
+                  HugeIcons.strokeRoundedTelegram,
+                ),
+                _buildMessageOption(
+                  l10n.msgSMS,
+                  'sms:$phone',
+                  isDark,
+                  HugeIcons.strokeRoundedMessage01,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     ).then((_) {
@@ -2077,22 +2497,31 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
 
                         //  FIXED: Use the official cluster tap handler!
                         onMarkerTap: (Marker marker) {
-                          // Find which shop belongs to the tapped marker using its Key
-                          final shopName = (marker.key as ValueKey).value;
-                          final index = _displayedShops.indexWhere((s) => s['name'] == shopName);
+                          final shopKey = (marker.key as ValueKey).value;
+                          final index = _displayedShops.indexWhere(
+                            (s) => (s['id']?.toString() ?? '') == shopKey,
+                          );
                           if (index != -1) {
                             _onMapPinTapped(_displayedShops[index], index);
                           }
                         },
 
-                        markers: _displayedShops.asMap().entries.where((e) => e.value != _selectedShop).map((e) {
+                        markers: _displayedShops
+                            .asMap()
+                            .entries
+                            .where((e) =>
+                                _selectedShop == null ||
+                                (e.value['id']?.toString() ?? '') !=
+                                    (_selectedShop!['id']?.toString() ?? ''))
+                            .map((e) {
                           final Map<String, dynamic> shop = e.value;
+                          final markerKey = shop['id']?.toString() ?? '${e.key}';
                           return Marker(
-                            key: ValueKey(shop['name']), //  ADDED: Unique key to identify the shop
+                            key: ValueKey(markerKey),
                             point: shop['location'],
                             width: 30,
                             height: 30,
-                            child: _buildMarkerPin(shop, false), //  REMOVED GestureDetector from here
+                            child: _buildMarkerPin(shop, false),
                           );
                         }).toList(),
 
@@ -2647,7 +3076,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                         children: [
                           ListTile(
                               contentPadding: EdgeInsets.zero,
-                              title: Text("All ${group['label']}", style: const TextStyle(color: Colors.blue, fontSize: 14, fontWeight: FontWeight.bold)),
+                              title: Text(AppLocalizations.of(context)!.searchAll(group['label']), style: const TextStyle(color: Colors.blue, fontSize: 14, fontWeight: FontWeight.bold)),
                               trailing: HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, color: Colors.blue.withValues(alpha: 0.5), size: 16),
                               onTap: () {
                                 _hideKeyboardOnly();
@@ -2855,7 +3284,9 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                       itemCount: _displayedShops.length,
                       itemBuilder: (context, i) {
                         final shop = _displayedShops[i];
-                        final isSelected = _selectedShop != null && _selectedShop!['name'] == shop['name'];
+                        final isSelected = _selectedShop != null &&
+                            (_selectedShop!['id']?.toString() ?? '') ==
+                                (shop['id']?.toString() ?? '');
                         return _AnimatedPressable(
                           onTap: () => _onCarouselCardTapped(shop, i, true),
                           child: Padding(
@@ -2933,7 +3364,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
     ];
 
     return TweenAnimationBuilder<double>(
-      key: ValueKey("popup_${shop['name']}"),
+      key: ValueKey("popup_${shop['id'] ?? shop['name']}"),
       tween: Tween<double>(begin: 0.0, end: 1.0),
       duration: const Duration(milliseconds: 400),
       curve: Curves.easeOutBack,
@@ -3810,7 +4241,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                               null,
                               isDark,
                               false,
-                              onTap: _makeCall,
+                              onTap: () => _makeCall(shop),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -3821,7 +4252,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                               null,
                               isDark,
                               false,
-                              onTap: () => _showMessageOptions(context, isDark),
+                              onTap: () => _showMessageOptions(context, shop, isDark),
                             ),
                           ),
                           const SizedBox(width: 10),
@@ -4302,15 +4733,18 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                _buildInnerGlassCard(
-                                  isDark: isDark,
-                                  radius: 100,
-                                  padding: const EdgeInsets.all(12),
-                                  child: HugeIcon(
-                                    icon: HugeIcons.strokeRoundedShare01,
-                                    color: isDark ? Colors.white : _lightModeGray,
-                                    size: 20,
-                                    strokeWidth: 2.0,
+                                GestureDetector(
+                                  onTap: () => _shareShop(shop, isDark),
+                                  child: _buildInnerGlassCard(
+                                    isDark: isDark,
+                                    radius: 100,
+                                    padding: const EdgeInsets.all(12),
+                                    child: HugeIcon(
+                                      icon: HugeIcons.strokeRoundedShare01,
+                                      color: isDark ? Colors.white : _lightModeGray,
+                                      size: 20,
+                                      strokeWidth: 2.0,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -4328,7 +4762,9 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                   Expanded(
                                     child: _buildStatItem(
                                       HugeIcons.strokeRoundedStar,
-                                      (shop['rating'] ?? 5.0).toString(),
+                                      (((shop['rating'] as num?)?.toDouble() ?? 0.0) > 0)
+                                          ? ((shop['rating'] as num).toDouble()).toStringAsFixed(1)
+                                          : 'review.new_listing_badge'.tr(),
                                       AppLocalizations.of(context)!.rating,
                                       isDark,
                                     ),
@@ -4366,7 +4802,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                     null,
                                     isDark,
                                     false,
-                                    onTap: _makeCall,
+                                    onTap: () => _makeCall(shop),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
@@ -4377,7 +4813,7 @@ class _ExploreViewState extends State<ExploreView> with TickerProviderStateMixin
                                     null,
                                     isDark,
                                     false,
-                                    onTap: () => _showMessageOptions(context, isDark),
+                                    onTap: () => _showMessageOptions(context, shop, isDark),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
