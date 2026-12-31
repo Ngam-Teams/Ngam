@@ -589,7 +589,7 @@ class _VoucherScreenState extends State<VoucherScreen> {
                               letterSpacing: 0.8,
                             ),
                             decoration: InputDecoration(
-                              hintText: 'Masukkan kod baucar (cth: NGAMBARU)',
+                              hintText: 'Masukkan kod baucar (NGAMBARU)',
                               hintStyle: TextStyle(
                                 color: textSecondary,
                                 fontSize: 13.5,
