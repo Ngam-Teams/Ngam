@@ -2,10 +2,44 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ngam/services/voucher_service.dart';
 
 void main() {
+  final kopingam = <String, dynamic>{
+    'code': 'KOPINGAM',
+    'is_platform': true,
+    'applicable_scope': 'category',
+    'applicable_categories': ['cafe', 'coffee', 'f&b'],
+    'category_label': 'Kafe & F&B',
+    'discount_type': 'fixed',
+    'discount_value': 3.0,
+    'min_spend': 10.0,
+  };
+
+  final style10 = <String, dynamic>{
+    'code': 'STYLE10',
+    'is_platform': true,
+    'applicable_scope': 'category',
+    'applicable_categories': ['barber', 'salon', 'grooming'],
+    'category_label': 'Barber & Dandanan',
+    'discount_type': 'percentage',
+    'discount_value': 10.0,
+    'min_spend': 20.0,
+  };
+
+  final ngambaru = <String, dynamic>{
+    'code': 'NGAMBARU',
+    'is_platform': true,
+    'applicable_scope': 'all',
+    'applicable_categories': ['all'],
+    'discount_type': 'fixed',
+    'discount_value': 5.0,
+    'min_spend': 20.0,
+  };
+
   group('Voucher Category Compatibility Tests', () {
+    test('curatedPromos is intentionally empty in production', () {
+      expect(VoucherService.curatedPromos, isEmpty);
+    });
+
     test('KOPINGAM is strictly forbidden for Barber', () {
-      final kopingam = VoucherService.curatedPromos.firstWhere((p) => p['code'] == 'KOPINGAM');
-      
       final barberRes = VoucherService.checkVoucherEligibility(
         kopingam,
         subtotal: 30.0,
@@ -18,8 +52,6 @@ void main() {
     });
 
     test('KOPINGAM is accepted for Cafe / F&B', () {
-      final kopingam = VoucherService.curatedPromos.firstWhere((p) => p['code'] == 'KOPINGAM');
-      
       final cafeRes = VoucherService.checkVoucherEligibility(
         kopingam,
         subtotal: 15.0,
@@ -31,8 +63,6 @@ void main() {
     });
 
     test('STYLE10 is strictly forbidden for Cafe / Restaurant', () {
-      final style10 = VoucherService.curatedPromos.firstWhere((p) => p['code'] == 'STYLE10');
-      
       final cafeRes = VoucherService.checkVoucherEligibility(
         style10,
         subtotal: 50.0,
@@ -45,8 +75,6 @@ void main() {
     });
 
     test('STYLE10 is accepted for Barber / Salon', () {
-      final style10 = VoucherService.curatedPromos.firstWhere((p) => p['code'] == 'STYLE10');
-      
       final barberRes = VoucherService.checkVoucherEligibility(
         style10,
         subtotal: 30.0,
@@ -58,8 +86,6 @@ void main() {
     });
 
     test('NGAMBARU is accepted for all categories', () {
-      final ngambaru = VoucherService.curatedPromos.firstWhere((p) => p['code'] == 'NGAMBARU');
-      
       final barberRes = VoucherService.checkVoucherEligibility(
         ngambaru,
         subtotal: 25.0,

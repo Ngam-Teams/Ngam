@@ -15,7 +15,9 @@ import '../../services/booking_notification_service.dart'; //  ADD THIS LINE
 import '../../services/chip_payment_service.dart';
 import '../../widgets/glass_toast.dart'; //  ADD THIS TO YOUR IMPORTS
 import '../../services/voucher_service.dart';
+import '../../services/ngam_coins_service.dart';
 import '../../widgets/voucher_selection_sheet.dart';
+import '../../widgets/ngam_coins_checkout_card.dart';
 import '../../widgets/customer_payment_modal.dart';
 import '../../widgets/hold_repeat_button.dart';
 import '../../widgets/ngam_network_image.dart';
@@ -139,6 +141,7 @@ class _BookingsViewState extends State<BookingsView> {
   Map<String, dynamic>? _selectedVoucher;
   double _voucherDiscount = 0.0;
   bool _userDismissedVoucher = false;
+  bool _useNgamCoins = false;
 
   int _frontCardIndex = 0;
   int _currentStep = 0;
@@ -1284,9 +1287,21 @@ class _BookingsViewState extends State<BookingsView> {
     return double.parse(total.toStringAsFixed(2));
   }
 
+  NgamCoinsCalculation get _coinCalc =>
+      NgamCoinsService.calculateCheckoutRedemption(
+        availableCoins: NgamCoinsService.balanceNotifier.value,
+        orderSubtotal: _subtotal,
+        payableAfterVoucher: (_subtotal - _voucherDiscount).clamp(0.0, 999999.0),
+      );
+
+  int get _coinsToUse => _useNgamCoins ? _coinCalc.redeemableCoins : 0;
+
+  double get _coinDiscountAmount => _useNgamCoins ? _coinCalc.discountRm : 0.0;
+
   double get _totalPrice {
     final sub = _subtotal;
-    final total = (sub - _voucherDiscount).clamp(0.0, 999999.0);
+    final total =
+        (sub - _voucherDiscount - _coinDiscountAmount).clamp(0.0, 999999.0);
     return double.parse(total.toStringAsFixed(2));
   }
 
@@ -3839,6 +3854,7 @@ class _BookingsViewState extends State<BookingsView> {
   @override
   void initState() {
     super.initState();
+    NgamCoinsService.init();
     final currentUser = Supabase.instance.client.auth.currentUser;
     // Benarkan pelawat belum log masuk melihat bilik, tarikh & harga secara bebas.
     // Pengesahan log masuk hanya diminta apabila mereka benar-benar menekan butang Tempah / Sahkan.
@@ -5883,7 +5899,13 @@ class _BookingsViewState extends State<BookingsView> {
         'voucher_id': _selectedVoucher!['id'].toString(),
       if (_selectedVoucher != null) 'voucher_code': _selectedVoucher!['code'],
       if (_voucherDiscount > 0) 'discount_amount': _voucherDiscount,
-      if (_voucherDiscount > 0) 'original_subtotal': "RM${_fmtMoney(_subtotal)}",
+      if (_coinsToUse > 0 && _coinDiscountAmount > 0) ...{
+        'coins_used': _coinsToUse,
+        'coin_discount_amount': _coinDiscountAmount,
+        'coin_subsidy_funded_by': 'platform',
+      },
+      if (_voucherDiscount > 0 || _coinDiscountAmount > 0)
+        'original_subtotal': "RM${_fmtMoney(_subtotal)}",
       'shop_name': _resolvedShopName,
       'shop_image': widget.shopImage,
       'category': widget.category,
@@ -6036,7 +6058,9 @@ class _BookingsViewState extends State<BookingsView> {
         initialMethod: chosenPaymentType,
         holdDurationSeconds: 600,
         voucherCode: _selectedVoucher != null ? _selectedVoucher!['code']?.toString() : null,
-        discountAmount: _voucherDiscount > 0 ? _voucherDiscount : null,
+        discountAmount: (_voucherDiscount + _coinDiscountAmount) > 0
+            ? (_voucherDiscount + _coinDiscountAmount)
+            : null,
         onPaymentSuccess: (method, ref) async {
           final lowerM = method.trim().toLowerCase();
           if (lowerM.contains('cash') || lowerM.contains('tunai')) {
@@ -6242,6 +6266,20 @@ class _BookingsViewState extends State<BookingsView> {
           customerPhone: finalCustomerPhone,
         );
       }
+    }
+
+    if (_coinsToUse > 0 && _coinDiscountAmount > 0) {
+      final coinBookingRef = savedId.isNotEmpty
+          ? 'spend:booking:$savedId'
+          : 'spend:booking:$shortBookingId';
+      await NgamCoinsService.redeemForCheckout(
+        referenceKey: coinBookingRef,
+        coinsToUse: _coinsToUse,
+        subtotalRm: _subtotal,
+        bookingId: savedId,
+        businessId: widget.shopId,
+        title: _resolvedShopName,
+      );
     }
 
     final dateStr = formattedDateSummary;
@@ -8486,6 +8524,14 @@ class _BookingsViewState extends State<BookingsView> {
 
         const SizedBox(height: 16),
         _buildBookingVoucherSection(isDark),
+        const SizedBox(height: 12),
+        NgamCoinsCheckoutCard(
+          isDark: isDark,
+          orderSubtotal: _subtotal,
+          payableAfterVoucher: (_subtotal - _voucherDiscount).clamp(0.0, 999999.0),
+          enabled: _useNgamCoins,
+          onChanged: (val) => setState(() => _useNgamCoins = val),
+        ),
         const SizedBox(height: 16),
 
         // ─── Deposit vs Full Payment Plan Selector (when service has deposit_amount) ──
@@ -8775,7 +8821,7 @@ class _BookingsViewState extends State<BookingsView> {
           padding: const EdgeInsets.all(16),
           child: Column(
             children: [
-              if (_voucherDiscount > 0) ...[
+              if (_voucherDiscount > 0 || (_coinsToUse > 0 && _coinDiscountAmount > 0)) ...[
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -8798,38 +8844,74 @@ class _BookingsViewState extends State<BookingsView> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        const HugeIcon(
-                          icon: HugeIcons.strokeRoundedTicket01,
-                          color: Color(0xFF10B981),
-                          size: 14,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          "${'booking.voucher_discount_label'.tr()} ${_selectedVoucher != null ? '(${_selectedVoucher!['code']})' : ''}",
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
+                if (_voucherDiscount > 0) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedTicket01,
                             color: Color(0xFF10B981),
+                            size: 14,
                           ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      "-RM${_fmtMoney(_voucherDiscount)}",
-                      style: const TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF10B981),
+                          const SizedBox(width: 6),
+                          Text(
+                            "${'booking.voucher_discount_label'.tr()} ${_selectedVoucher != null ? '(${_selectedVoucher!['code']})' : ''}",
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFF10B981),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ],
-                ),
+                      Text(
+                        "-RM${_fmtMoney(_voucherDiscount)}",
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFF10B981),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (_coinsToUse > 0 && _coinDiscountAmount > 0) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          const HugeIcon(
+                            icon: HugeIcons.strokeRoundedCoins01,
+                            color: Color(0xFFF59E0B),
+                            size: 14,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'coins.checkout_summary_label'.tr(args: ['$_coinsToUse']),
+                            style: const TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                              color: Color(0xFFF59E0B),
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        "-RM${_fmtMoney(_coinDiscountAmount)}",
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFF59E0B),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 Divider(
                   height: 22,
                   color: isDark

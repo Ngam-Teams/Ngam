@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../utils/ngam_ref.dart';
+import 'ngam_coins_service.dart';
 
 class EreceiptService {
   static const String _receiptsKey = 'ngam_saved_ereceipts_v1';
@@ -16,7 +17,13 @@ class EreceiptService {
   static bool _initialized = false;
 
   static Future<void> init() async {
-    if (_initialized) return;
+    NgamCoinsService.registerBalanceMirror((balance) {
+      totalPointsNotifier.value = balance;
+    });
+    if (_initialized) {
+      await NgamCoinsService.init();
+      return;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_receiptsKey);
@@ -35,9 +42,14 @@ class EreceiptService {
             pts += (r['points_earned'] as num?)?.toInt() ?? 0;
           }
         }
+        if (pts > 0) {
+          await prefs.setInt(_pointsKey, pts);
+        }
       }
       totalPointsNotifier.value = pts;
       _initialized = true;
+      await NgamCoinsService.init();
+      totalPointsNotifier.value = NgamCoinsService.balanceNotifier.value;
     } catch (e) {
       debugPrint('[EreceiptService] Init error: $e');
     }
@@ -198,7 +210,19 @@ class EreceiptService {
     }
 
     final total = (receipt['total'] as num?)?.toDouble() ?? 0.0;
-    final pts = computePoints(total);
+    final src = (receipt['source'] ?? 'receipt').toString().toLowerCase();
+    final orderId = (receipt['order_id'] ?? '').toString().trim();
+    final earnRes = await NgamCoinsService.earnFromReceipt(
+      referenceKey: 'earn:$claimKey',
+      amountRm: total,
+      source: src,
+      orderId: src != 'booking' && orderId.isNotEmpty ? orderId : null,
+      bookingId: src == 'booking' && orderId.isNotEmpty ? orderId : null,
+      businessId: receipt['business_id']?.toString(),
+      title: (receipt['shop_name'] ?? 'Ngam Coins').toString(),
+      description: receipt['ref']?.toString(),
+    );
+    final pts = (earnRes['coinsEarned'] as num?)?.toInt() ?? computePoints(total);
     receipt['points_claimed'] = true;
     receipt['points_earned'] = pts;
     receipt['claimed_at'] = DateTime.now().toIso8601String();
@@ -214,11 +238,11 @@ class EreceiptService {
     current.insert(0, receipt);
 
     savedReceiptsNotifier.value = current;
-    totalPointsNotifier.value = totalPointsNotifier.value + pts;
+    totalPointsNotifier.value = NgamCoinsService.balanceNotifier.value;
     await _persist();
 
     return {
-      'alreadyClaimed': false,
+      'alreadyClaimed': earnRes['alreadyClaimed'] == true,
       'pointsEarned': pts,
       'totalPoints': totalPointsNotifier.value,
       'receipt': receipt,
@@ -295,7 +319,6 @@ class EreceiptService {
         }
 
         bool autoCreditedAny = false;
-        int addedPoints = 0;
 
         for (final raw in rows) {
           final r = Map<String, dynamic>.from(raw as Map);
@@ -349,14 +372,22 @@ class EreceiptService {
             mapped['points_earned'] = existing['points_earned'] ?? computePoints(total);
             mapped['claimed_at'] = existing['claimed_at'];
           } else {
-            // Auto-credit points for logged-in user's paid/completed orders
-            final pts = computePoints(total);
+            // Auto-credit Ngam Coins for logged-in user's paid/completed orders
+            final earnRes = await NgamCoinsService.earnFromReceipt(
+              referenceKey: 'earn:$key',
+              amountRm: total,
+              source: isPos ? 'pos' : 'online',
+              orderId: oid,
+              businessId: mapped['business_id']?.toString(),
+              title: mapped['shop_name']?.toString(),
+              description: shortRef,
+            );
+            final pts = (earnRes['coinsEarned'] as num?)?.toInt() ?? computePoints(total);
             mapped['points_claimed'] = true;
             mapped['points_earned'] = pts;
             mapped['claimed_at'] = DateTime.now().toIso8601String();
             mapped['saved_at'] = mapped['saved_at'] ?? DateTime.now().toIso8601String();
             autoCreditedAny = true;
-            addedPoints += pts;
           }
           byKey[key] = mapped;
         }
@@ -482,13 +513,21 @@ class EreceiptService {
               mapped['points_earned'] = existing['points_earned'] ?? computePoints(total);
               mapped['claimed_at'] = existing['claimed_at'];
             } else if (total > 0) {
-              final pts = computePoints(total);
+              final earnRes = await NgamCoinsService.earnFromReceipt(
+                referenceKey: 'earn:$key',
+                amountRm: total,
+                source: 'booking',
+                bookingId: bid,
+                businessId: mapped['business_id']?.toString(),
+                title: mapped['shop_name']?.toString(),
+                description: shortRef,
+              );
+              final pts = (earnRes['coinsEarned'] as num?)?.toInt() ?? computePoints(total);
               mapped['points_claimed'] = true;
               mapped['points_earned'] = pts;
               mapped['claimed_at'] = DateTime.now().toIso8601String();
               mapped['saved_at'] = mapped['saved_at'] ?? DateTime.now().toIso8601String();
               autoCreditedAny = true;
-              addedPoints += pts;
             }
             byKey[key] = mapped;
           }
@@ -506,7 +545,7 @@ class EreceiptService {
               return db.compareTo(da);
             });
           savedReceiptsNotifier.value = mergedList;
-          totalPointsNotifier.value = totalPointsNotifier.value + addedPoints;
+          totalPointsNotifier.value = NgamCoinsService.balanceNotifier.value;
           await _persist();
         }
       } catch (e) {

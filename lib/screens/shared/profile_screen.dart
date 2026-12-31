@@ -4,7 +4,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:shimmer/shimmer.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ngam/widgets/glass_box.dart';
 
 import '../../providers/auth_provider.dart';
@@ -44,65 +43,12 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  static String? _cachedUid;
-  static int _cachedOrdersCount = 0;
-  static int _cachedBookingsCount = 0;
-
-  int _ordersCount = 0;
-  int _bookingsCount = 0;
-  String? _loadedForUid;
   bool _isCheckingUpdate = false;
 
   @override
   void initState() {
     super.initState();
     EreceiptService.init();
-    final uid = Supabase.instance.client.auth.currentUser?.id;
-    if (uid != null && uid == _cachedUid) {
-      _ordersCount = _cachedOrdersCount;
-      _bookingsCount = _cachedBookingsCount;
-    }
-    if (uid != null) {
-      _loadedForUid = uid;
-      _loadStats(uid);
-    }
-  }
-
-  Future<void> _loadStats([String? overrideUid]) async {
-    final uid = overrideUid ??
-        context.read<AuthProvider>().user?.id ??
-        Supabase.instance.client.auth.currentUser?.id;
-    if (uid == null || uid.isEmpty) return;
-
-    try {
-      final client = Supabase.instance.client;
-      final results = await Future.wait<int>([
-        client
-            .from('orders')
-            .count(CountOption.exact)
-            .eq('owner_user_id', uid)
-            .catchError((_) => _ordersCount),
-        client
-            .from('bookings')
-            .count(CountOption.exact)
-            .eq('customer_id', uid)
-            .neq('status', 'holding')
-            .catchError((_) => _bookingsCount),
-      ]);
-
-      final ordersCount = results[0];
-      final bookingsCount = results[1];
-      _cachedUid = uid;
-      _cachedOrdersCount = ordersCount;
-      _cachedBookingsCount = bookingsCount;
-
-      if (mounted) {
-        setState(() {
-          _ordersCount = ordersCount;
-          _bookingsCount = bookingsCount;
-        });
-      }
-    } catch (_) {}
   }
 
   Widget _buildProfileHeaderShimmer(bool isDark) {
@@ -162,18 +108,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final user = authProvider.user;
     final isDark = themeProvider.isDarkMode;
     final bool isProfileLoading = user == null && authProvider.isInitializing;
-
-
-    if (user != null && _loadedForUid != user.id) {
-      _loadedForUid = user.id;
-      if (_cachedUid == user.id) {
-        _ordersCount = _cachedOrdersCount;
-        _bookingsCount = _cachedBookingsCount;
-      }
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _loadStats(user.id);
-      });
-    }
 
     return Scaffold(
       backgroundColor: NgamSurfaceTokens.scaffoldBg(isDark),
@@ -311,72 +245,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                         const SizedBox(height: 20),
 
-                        // ─── Bahagian Stat / Statistik (Hanya jika Log Masuk) ───
+                        // ─── Akaun (Kad Pantas 4x2 = 8 Ikon) ───────────────
                         if (user != null) ...[
-                          _buildSectionHeader('profile.statistics'.tr()),
-                          ValueListenableBuilder<int>(
-                            valueListenable: EreceiptService.totalPointsNotifier,
-                            builder: (context, pts, _) {
-                              return Row(
-                                children: [
-                                  _StatCardGlass(
-                                    isDark: isDark,
-                                    label: 'profile.stat_orders'.tr(),
-                                    value: '$_ordersCount',
-                                    icon: HugeIcons.strokeRoundedInvoice01,
-                                    onTap: () async {
-                                      await Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => const MyBookingsView(
-                                            initialCategoryFilter: 2,
-                                          ),
-                                        ),
-                                      );
-                                      if (mounted) _loadStats();
-                                    },
-                                  ),
-                                  const SizedBox(width: 10),
-                                  _StatCardGlass(
-                                    isDark: isDark,
-                                    label: 'profile.stat_bookings'.tr(),
-                                    value: '$_bookingsCount',
-                                    icon: HugeIcons.strokeRoundedCalendar03,
-                                    onTap: () async {
-                                      await Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => const MyBookingsView(
-                                            initialCategoryFilter: 1,
-                                          ),
-                                        ),
-                                      );
-                                      if (mounted) _loadStats();
-                                    },
-                                  ),
-                                  const SizedBox(width: 10),
-                                  _StatCardGlass(
-                                    isDark: isDark,
-                                    label: 'profile.stat_points'.tr(),
-                                    value: '$pts',
-                                    icon: HugeIcons.strokeRoundedStar,
-                                    onTap: () async {
-                                      await Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (_) => const WalletScreen(),
-                                        ),
-                                      );
-                                      if (mounted) _loadStats();
-                                    },
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 18),
-
-                          // ─── Akaun (Kad Pantas 4x2 = 8 Ikon) ───────────────
                           _buildSectionHeader("profile.account".tr()),
                           _buildGlassSection(
                             isDark,
@@ -718,23 +588,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               Expanded(
-                child: ValueListenableBuilder<int>(
-                  valueListenable: EreceiptService.totalPointsNotifier,
-                  builder: (context, pts, _) {
-                    return _buildQuickGridItem(
-                      isDark: isDark,
-                      icon: HugeIcons.strokeRoundedInvoice01,
-                      label: 'profile.grid_receipts'.tr(),
-                      accent: const Color(0xFF10B981),
-                      badgeText: pts > 0 ? '$pts' : null,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const MyReceiptsScreen(),
-                        ),
-                      ),
-                    );
-                  },
+                child: _buildQuickGridItem(
+                  isDark: isDark,
+                  icon: HugeIcons.strokeRoundedInvoice01,
+                  label: 'profile.grid_receipts'.tr(),
+                  accent: const Color(0xFF10B981),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MyReceiptsScreen(),
+                    ),
+                  ),
                 ),
               ),
               Expanded(
@@ -752,15 +616,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               Expanded(
-                child: _buildQuickGridItem(
-                  isDark: isDark,
-                  icon: HugeIcons.strokeRoundedCreditCard,
-                  label: 'profile.grid_wallet'.tr(),
-                  accent: AppTheme.primary,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const WalletScreen()),
-                  ),
+                child: ValueListenableBuilder<int>(
+                  valueListenable: EreceiptService.totalPointsNotifier,
+                  builder: (context, coins, _) {
+                    return _buildQuickGridItem(
+                      isDark: isDark,
+                      icon: HugeIcons.strokeRoundedCoins01,
+                      label: 'profile.grid_wallet'.tr(),
+                      accent: const Color(0xFFF59E0B),
+                      badgeText: coins > 0 ? '$coins' : null,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const WalletScreen()),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],
@@ -1316,93 +1186,4 @@ class _ProfileScreenState extends State<ProfileScreen> {
     color: Colors.grey,
     size: 17,
   );
-}
-
-
-// ─── Kad Stat jenis Glass ────────────────────────────────────
-class _StatCardGlass extends StatelessWidget {
-  final String label;
-  final String value;
-  final dynamic icon;
-  final bool isDark;
-  final VoidCallback? onTap;
-
-  const _StatCardGlass({
-    required this.label,
-    required this.value,
-    required this.icon,
-    required this.isDark,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: GlassContainer(
-        useOwnLayer: true,
-        quality: GlassQuality.standard,
-        shape: LiquidRoundedSuperellipse(borderRadius: 24.0),
-        settings: LiquidGlassSettings(
-          thickness: 0.1,
-          blur: 15,
-          refractiveIndex: 1.0,
-          glassColor: Colors.transparent,
-          lightAngle: 45.0,
-          lightIntensity: isDark ? 0.1 : 0.2,
-          ambientStrength: 1.0,
-          saturation: 1.0,
-          chromaticAberration: 0.0,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(24.0),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : Colors.white.withValues(alpha: 0.4),
-            borderRadius: BorderRadius.circular(24.0),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: isDark ? 0.15 : 0.6),
-              width: 1.0,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Column(
-            children: [
-              HugeIcon(icon: icon, size: 22, color: AppTheme.primary),
-              const SizedBox(height: 8),
-              Text(
-                value,
-                style: GoogleFonts.outfit(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w900,
-                  color: isDark ? Colors.white : Colors.black87,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: isDark ? Colors.white54 : Colors.black54,
-                ),
-              ),
-            ],
-          ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
