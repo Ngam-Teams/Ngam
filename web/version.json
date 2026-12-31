@@ -1,6 +1,6 @@
 {
-  "version": "1.0.437",
-  "build_number": 410,
-  "released_at": "2026-12-31T13:52:36Z",
-  "changelog": "• Perlindungan nombor telefon unik bagi setiap akaun pengguna untuk keselamatan akaun\n• Pemilik akaun yang sama kekal boleh menggunakan nombor sama merentas Ngam, Ngam Business & Ngam Teams"
+  "version": "1.0.438",
+  "build_number": 411,
+  "released_at": "2026-12-31T14:35:27Z",
+  "changelog": "• Susun atur halaman Profil dikemas kini supaya lebih ringkas dan kemas"
 }
