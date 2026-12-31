@@ -1,6 +1,6 @@
 {
-  "version": "1.0.438",
-  "build_number": 411,
-  "released_at": "2026-12-31T14:35:27Z",
-  "changelog": "• Susun atur halaman Profil dikemas kini supaya lebih ringkas dan kemas"
+  "version": "1.0.439",
+  "build_number": 412,
+  "released_at": "2026-12-31T15:08:33Z",
+  "changelog": "• Pelancaran dompet Ngam Coins baharu dengan baki langsung, nilai RM & sejarah transaksi\n• Tebus Ngam Coins terus semasa pembayaran Troli & Tempahan (100 Coins = RM 1.00, sehingga 10% diskaun)\n• Ganjaran e-Resit & pesanan kini diselaraskan terus ke dompet Ngam Coins anda"
 }

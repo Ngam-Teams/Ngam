@@ -588,23 +588,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               Expanded(
-                child: ValueListenableBuilder<int>(
-                  valueListenable: EreceiptService.totalPointsNotifier,
-                  builder: (context, pts, _) {
-                    return _buildQuickGridItem(
-                      isDark: isDark,
-                      icon: HugeIcons.strokeRoundedInvoice01,
-                      label: 'profile.grid_receipts'.tr(),
-                      accent: const Color(0xFF10B981),
-                      badgeText: pts > 0 ? '$pts' : null,
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const MyReceiptsScreen(),
-                        ),
-                      ),
-                    );
-                  },
+                child: _buildQuickGridItem(
+                  isDark: isDark,
+                  icon: HugeIcons.strokeRoundedInvoice01,
+                  label: 'profile.grid_receipts'.tr(),
+                  accent: const Color(0xFF10B981),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const MyReceiptsScreen(),
+                    ),
+                  ),
                 ),
               ),
               Expanded(
@@ -622,15 +616,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
               ),
               Expanded(
-                child: _buildQuickGridItem(
-                  isDark: isDark,
-                  icon: HugeIcons.strokeRoundedCreditCard,
-                  label: 'profile.grid_wallet'.tr(),
-                  accent: AppTheme.primary,
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const WalletScreen()),
-                  ),
+                child: ValueListenableBuilder<int>(
+                  valueListenable: EreceiptService.totalPointsNotifier,
+                  builder: (context, coins, _) {
+                    return _buildQuickGridItem(
+                      isDark: isDark,
+                      icon: HugeIcons.strokeRoundedCoins01,
+                      label: 'profile.grid_wallet'.tr(),
+                      accent: const Color(0xFFF59E0B),
+                      badgeText: coins > 0 ? '$coins' : null,
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const WalletScreen()),
+                      ),
+                    );
+                  },
                 ),
               ),
             ],

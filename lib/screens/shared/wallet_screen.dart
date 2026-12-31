@@ -14,9 +14,11 @@ import '../../providers/auth_provider.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/ngam_ref.dart';
 import '../../services/chip_payment_service.dart';
+import '../../services/ngam_coins_service.dart';
 import '../../services/payment_service.dart';
 import '../../services/supabase_service.dart';
 import '../../widgets/glass_toast.dart';
+import '../../widgets/ngam_coins_wallet_view.dart';
 
 
 class WalletScreen extends StatefulWidget {
@@ -29,6 +31,7 @@ class WalletScreen extends StatefulWidget {
 
 class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderStateMixin {
   int _frontCardIndex = 0;
+  int _walletTabIndex = 0; // 0 = Ngam Coins, 1 = NgamPay
   Timer? _autoScrollTimer;
   
   final ValueNotifier<List<Map<String, dynamic>>> _savedMethods = ValueNotifier([]);
@@ -45,6 +48,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
     super.initState();
     _startAutoScroll();
     _loadMethods();
+    NgamCoinsService.init(forceRefresh: true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _loadTransactions();
     });
@@ -181,13 +185,6 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
 
     if (!ChipPaymentService.onlinePaymentEnabled) {
       final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-      final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-      final cardBg = isDark
-          ? Colors.white.withValues(alpha: 0.05)
-          : Colors.white.withValues(alpha: 0.92);
-      final borderColor = isDark
-          ? Colors.white.withValues(alpha: 0.10)
-          : Colors.black.withValues(alpha: 0.07);
 
       return PopScope(
         canPop: false,
@@ -201,7 +198,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
                   child: Row(
                     children: [
                       GlassNavButton.back(
@@ -225,63 +222,8 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
                     ],
                   ),
                 ),
-                Expanded(
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 520),
-                        child: Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: BoxDecoration(
-                          color: cardBg,
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 60,
-                              height: 60,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF42A5F5).withValues(alpha: 0.14),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Center(
-                                child: HugeIcon(
-                                  icon: HugeIcons.strokeRoundedWallet01,
-                                  color: Color(0xFF42A5F5),
-                                  size: 28,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'wallet.coming_soon_title'.tr(),
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.inter(
-                                color: textPrimary,
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'wallet.coming_soon_desc'.tr(),
-                              textAlign: TextAlign.center,
-                              style: GoogleFonts.inter(
-                                color: textSecondary,
-                                fontSize: 13,
-                                height: 1.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      ),
-                    ),
-                  ),
+                const Expanded(
+                  child: NgamCoinsWalletView(showNgamPayComingSoon: true),
                 ),
               ],
             ),
@@ -298,7 +240,7 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
       },
       child: Scaffold(
         backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        floatingActionButton: _buildAddButton(context, isDark),
+        floatingActionButton: _walletTabIndex == 1 ? _buildAddButton(context, isDark) : null,
         floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
         body: Stack(
         children: [
@@ -334,60 +276,117 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
                 final isNgamPayActive = currentMethod["id"] == "ngam_pay";
 
                 final safeHeight = MediaQuery.of(context).size.height - MediaQuery.of(context).padding.top - MediaQuery.of(context).padding.bottom;
-                final contentHeight = 68 + stackHeight + (virtualCards.length > 1 ? 44 : 24) + 60 + 70; // padding atas + stack + hint + butang-butang + gap kasi besar
+                final contentHeight = 122 + stackHeight + (virtualCards.length > 1 ? 44 : 24) + 60 + 70;
                 final drawerSize = (1.0 - (contentHeight / safeHeight)).clamp(0.2, 0.85);
 
                 return Stack(
                   children: [
-                    Column(
-                      children: [
-                        const SizedBox(height: 68),
-                        // TIMBUNAN KAD (STACK)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 0),
-                          child: _buildCardStack(virtualCards, isDark, cardHeight, stackHeight, cardWidth),
-                        ),
-                        
-                        if (virtualCards.length > 1) ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              HugeIcon(icon: HugeIcons.strokeRoundedArrowUpDown, size: 16, color: isDark ? Colors.white54 : Colors.black54),
-                              const SizedBox(width: 8),
-                              Text("wallet.swipe_hint".tr(), style: TextStyle(color: isDark ? Colors.white54 : Colors.black54, fontSize: 13, fontWeight: FontWeight.w500)),
-                            ],
+                    if (_walletTabIndex == 0)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 118),
+                        child: NgamCoinsWalletView(showNgamPayComingSoon: false),
+                      )
+                    else ...[
+                      Column(
+                        children: [
+                          const SizedBox(height: 122),
+                          // TIMBUNAN KAD (STACK)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 0),
+                            child: _buildCardStack(virtualCards, isDark, cardHeight, stackHeight, cardWidth),
                           ),
-                          const SizedBox(height: 12),
-                        ] else ...[
-                          const SizedBox(height: 24),
+                          
+                          if (virtualCards.length > 1) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                HugeIcon(icon: HugeIcons.strokeRoundedArrowUpDown, size: 16, color: isDark ? Colors.white54 : Colors.black54),
+                                const SizedBox(width: 8),
+                                Text("wallet.swipe_hint".tr(), style: TextStyle(color: isDark ? Colors.white54 : Colors.black54, fontSize: 13, fontWeight: FontWeight.w500)),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                          ] else ...[
+                            const SizedBox(height: 24),
+                          ],
+                          
+                          // BUTANG ACTION DINAMIK
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 300),
+                            child: isNgamPayActive 
+                                ? _buildNgamPayActions(context, isDark, currentMethod)
+                                : _buildCreditCardActions(isDark, currentMethod),
+                          ),
                         ],
-                        
-                        // BUTANG ACTION DINAMIK
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 300),
-                          child: isNgamPayActive 
-                              ? _buildNgamPayActions(context, isDark, currentMethod)
-                              : _buildCreditCardActions(isDark, currentMethod),
-                        ),
-                      ],
-                    ),
+                      ),
 
-                    // LACI TRANSAKSI BOLEH DRAG
-                    DraggableScrollableSheet(
-                      initialChildSize: drawerSize,
-                      minChildSize: drawerSize,
-                      maxChildSize: 0.9,
-                      snap: true,
-                      builder: (context, scrollController) {
-                        return _buildTransactionsDrawer(isDark, scrollController);
-                      }
-                    ),
+                      // LACI TRANSAKSI BOLEH DRAG
+                      DraggableScrollableSheet(
+                        initialChildSize: drawerSize,
+                        minChildSize: drawerSize,
+                        maxChildSize: 0.9,
+                        snap: true,
+                        builder: (context, scrollController) {
+                          return _buildTransactionsDrawer(isDark, scrollController);
+                        }
+                      ),
+                    ],
 
                     FloatingTopBar(
                       isDark: isDark,
                       title: "wallet.title".tr(),
                       fallbackRoute: '/tab/profile',
+                    ),
+
+                    Positioned(
+                      top: 64,
+                      left: 16,
+                      right: 16,
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.06)
+                                  : Colors.black.withValues(alpha: 0.05),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: isDark
+                                    ? Colors.white.withValues(alpha: 0.10)
+                                    : Colors.black.withValues(alpha: 0.06),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: _buildWalletSegmentButton(
+                                    isDark: isDark,
+                                    selected: _walletTabIndex == 0,
+                                    icon: HugeIcons.strokeRoundedCoins01,
+                                    label: 'coins.tab_coins'.tr(),
+                                    activeColor: const Color(0xFFF59E0B),
+                                    onTap: () => setState(() => _walletTabIndex = 0),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                Expanded(
+                                  child: _buildWalletSegmentButton(
+                                    isDark: isDark,
+                                    selected: _walletTabIndex == 1,
+                                    icon: HugeIcons.strokeRoundedWallet01,
+                                    label: 'wallet.ngam_pay'.tr(),
+                                    activeColor: AppTheme.primary,
+                                    onTap: () => setState(() => _walletTabIndex = 1),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 );
@@ -399,6 +398,65 @@ class _WalletScreenState extends State<WalletScreen> with SingleTickerProviderSt
     ),
   );
 }
+
+  Widget _buildWalletSegmentButton({
+    required bool isDark,
+    required bool selected,
+    required dynamic icon,
+    required String label,
+    required Color activeColor,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(vertical: 9, horizontal: 10),
+          decoration: BoxDecoration(
+            color: selected
+                ? (isDark ? activeColor.withValues(alpha: 0.22) : Colors.white)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+            border: selected
+                ? Border.all(
+                    color: activeColor.withValues(alpha: isDark ? 0.45 : 0.35),
+                  )
+                : null,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              HugeIcon(
+                icon: icon,
+                size: 16,
+                color: selected
+                    ? activeColor
+                    : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 12.5,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                    color: selected
+                        ? (isDark ? Colors.white : const Color(0xFF0F172A))
+                        : (isDark ? Colors.white60 : const Color(0xFF64748B)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   // ==========================================
   // TUKANG RENDER TIMBUNAN KAD

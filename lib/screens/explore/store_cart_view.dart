@@ -15,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/product_model.dart';
 import '../../services/chip_payment_service.dart';
 import '../../services/easyparcel_customer_service.dart';
+import '../../services/ngam_coins_service.dart';
 import '../../services/store_membership_service.dart';
 import '../../services/voucher_service.dart';
 import '../../utils/business_industry_helper.dart';
@@ -23,6 +24,7 @@ import '../../widgets/glass_toast.dart';
 import '../../widgets/hold_repeat_button.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/customer_payment_modal.dart';
+import '../../widgets/ngam_coins_checkout_card.dart';
 import '../../widgets/voucher_selection_sheet.dart';
 
 // ============================================================
@@ -110,6 +112,7 @@ class _StoreCartViewState extends State<StoreCartView> {
   bool _userDismissedVoucher = false;
   double _discountAmount = 0.0;
   Map<String, dynamic>? _voucher;
+  bool _useNgamCoins = false;
   bool _isProcessing = false;
   bool _checkoutInFlight = false;
   String? _activeDraftOrderId;
@@ -1045,6 +1048,7 @@ class _StoreCartViewState extends State<StoreCartView> {
   @override
   void initState() {
     super.initState();
+    NgamCoinsService.init();
     _items = widget.cartItems
         .map((c) => CartItem(
               product: c.product,
@@ -1200,7 +1204,20 @@ class _StoreCartViewState extends State<StoreCartView> {
     return _subtotal >= 50.0 ? 0.0 : 5.00;
   }
 
-  double get _total => (_subtotal + _deliveryFee - _discountAmount).clamp(0.0, 999999.0);
+  NgamCoinsCalculation get _coinCalc =>
+      NgamCoinsService.calculateCheckoutRedemption(
+        availableCoins: NgamCoinsService.balanceNotifier.value,
+        orderSubtotal: _subtotal,
+        payableAfterVoucher: (_subtotal - _discountAmount).clamp(0.0, 999999.0),
+      );
+
+  int get _coinsToUse => _useNgamCoins ? _coinCalc.redeemableCoins : 0;
+
+  double get _coinDiscountAmount => _useNgamCoins ? _coinCalc.discountRm : 0.0;
+
+  double get _total =>
+      (_subtotal + _deliveryFee - _discountAmount - _coinDiscountAmount)
+          .clamp(0.0, 999999.0);
 
   String? get _shopCategory =>
       (_syncedBusinessIndustry ??
@@ -1692,8 +1709,13 @@ class _StoreCartViewState extends State<StoreCartView> {
       final String voucherNote = (_voucherApplied && _voucher != null)
           ? '[PROMO ${_voucher!['code']} -RM${_discountAmount.toStringAsFixed(2)}] '
           : '';
+      final int coinsUsed = _coinsToUse;
+      final double coinDiscountRm = _coinDiscountAmount;
+      final String coinsNote = (coinsUsed > 0 && coinDiscountRm > 0)
+          ? '[COINS -$coinsUsed / -RM${coinDiscountRm.toStringAsFixed(2)}] '
+          : '';
 
-      final String finalNotes = '$tablePrefix[$fulfillmentLabel] $courierTag$voucherNote${_notesController.text.trim()}'.trim();
+      final String finalNotes = '$tablePrefix[$fulfillmentLabel] $courierTag$voucherNote$coinsNote${_notesController.text.trim()}'.trim();
 
       final String customerPhone = (user.phone?.isNotEmpty == true)
           ? user.phone!
@@ -1754,7 +1776,9 @@ class _StoreCartViewState extends State<StoreCartView> {
       if (reusedOrderId != null) {
         orderId = reusedOrderId;
       } else {
-        final int discountCents = (_discountAmount * 100).round().clamp(0, 99999999);
+        final double combinedDiscountRm = _discountAmount + coinDiscountRm;
+        final int discountCents = (combinedDiscountRm * 100).round().clamp(0, 99999999);
+        final int coinDiscountCents = (coinDiscountRm * 100).round().clamp(0, 99999999);
         final baseOrderData = {
           'business_id': widget.shop['id'],
           'owner_user_id': user.id,
@@ -1762,6 +1786,8 @@ class _StoreCartViewState extends State<StoreCartView> {
           if (customerPhone.isNotEmpty) 'customer_phone': customerPhone,
           'total': _total,
           if (discountCents > 0) 'discount_cents': discountCents,
+          if (coinsUsed > 0) 'coins_used': coinsUsed,
+          if (coinDiscountCents > 0) 'coin_discount_cents': coinDiscountCents,
           if (_fulfillmentMode == 3 && _deliveryFee > 0) 'shipping_fee': _deliveryFee,
           if (_fulfillmentMode == 3 && _selectedCourier != null) ...{
             'courier_name': _selectedCourier!.courierName,
@@ -1789,8 +1815,9 @@ class _StoreCartViewState extends State<StoreCartView> {
           debugPrint('[StoreCartView] Insert failed ($insertErr), retrying with source=online while preserving discount & shipping...');
           try {
             // Fallback 1: Kekalkan discount_cents & semua kolum kurier, cuma tukar source -> 'online'
-            // (elak orders_source_check gugurkan diskaun baucar!)
             final sourceFallback = Map<String, dynamic>.from(baseOrderData)
+              ..remove('coins_used')
+              ..remove('coin_discount_cents')
               ..['source'] = 'online';
             orderRes = await Supabase.instance.client
                 .from('orders')
@@ -1800,8 +1827,10 @@ class _StoreCartViewState extends State<StoreCartView> {
           } catch (shippingColErr) {
             debugPrint('[StoreCartView] Fallback 1 failed ($shippingColErr), retrying without optional shipping columns (keeping discount_cents)...');
             try {
-              // Fallback 2: Buang kolum kurier baharu sahaja, TETAP kekalkan discount_cents
+              // Fallback 2: Buang kolum kurier & coins baharu sahaja, TETAP kekalkan discount_cents
               final noShippingFallback = Map<String, dynamic>.from(baseOrderData)
+                ..remove('coins_used')
+                ..remove('coin_discount_cents')
                 ..remove('shipping_fee')
                 ..remove('courier_name')
                 ..remove('shipping_service_id')
@@ -1908,7 +1937,9 @@ class _StoreCartViewState extends State<StoreCartView> {
           customerEmail: user.email,
           customerPhone: customerPhone,
           voucherCode: (_voucherApplied && _voucher != null) ? _voucher!['code']?.toString() : null,
-          discountAmount: (_voucherApplied && _discountAmount > 0) ? _discountAmount : null,
+          discountAmount: ((_voucherApplied ? _discountAmount : 0.0) + coinDiscountRm) > 0
+              ? ((_voucherApplied ? _discountAmount : 0.0) + coinDiscountRm)
+              : null,
           initialMethod: _selectedPaymentMethod,
           holdDurationSeconds: 3600,
           onPaymentSuccess: (method, txRef) async {
@@ -1998,6 +2029,18 @@ class _StoreCartViewState extends State<StoreCartView> {
           businessId: widget.shop['id']?.toString(),
           orderId: orderId,
           customerPhone: customerPhone,
+        );
+      }
+
+      // Tolak Ngam Coins secara atomik (idempoten mengikut orderId)
+      if (coinsUsed > 0 && coinDiscountRm > 0) {
+        await NgamCoinsService.redeemForCheckout(
+          referenceKey: 'spend:order:$orderId',
+          coinsToUse: coinsUsed,
+          subtotalRm: _subtotal,
+          orderId: orderId,
+          businessId: widget.shop['id']?.toString(),
+          title: _shopName,
         );
       }
 
@@ -2494,6 +2537,18 @@ class _StoreCartViewState extends State<StoreCartView> {
                         // Interactive Voucher Section
                         _buildVoucherSection(isDark, textPrimary, textSecondary),
 
+                        const SizedBox(height: 12),
+
+                        // Shopee-style Ngam Coins Redemption Toggle
+                        NgamCoinsCheckoutCard(
+                          isDark: isDark,
+                          orderSubtotal: _subtotal,
+                          payableAfterVoucher:
+                              (_subtotal - _discountAmount).clamp(0.0, 999999.0),
+                          enabled: _useNgamCoins,
+                          onChanged: (val) => setState(() => _useNgamCoins = val),
+                        ),
+
                         const SizedBox(height: 18),
 
                         // Seksyen Pilihan Kaedah Pembayaran (Payment Method Selection)
@@ -2534,6 +2589,15 @@ class _StoreCartViewState extends State<StoreCartView> {
                               if (_voucherApplied) ...[
                                 const SizedBox(height: 8),
                                 _summaryRow('Diskaun${_voucher != null ? ' (${_voucher!['code']})' : ''}', '-RM ${_discountAmount.toStringAsFixed(2)}', Colors.green, Colors.green),
+                              ],
+                              if (_coinsToUse > 0 && _coinDiscountAmount > 0) ...[
+                                const SizedBox(height: 8),
+                                _summaryRow(
+                                  'coins.checkout_summary_label'.tr(args: ['$_coinsToUse']),
+                                  '-RM ${_coinDiscountAmount.toStringAsFixed(2)}',
+                                  const Color(0xFFF59E0B),
+                                  const Color(0xFFF59E0B),
+                                ),
                               ],
                               Divider(color: isDark ? Colors.white12 : Colors.black12, height: 24),
                               _summaryRow(
