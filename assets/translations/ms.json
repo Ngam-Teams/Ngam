@@ -2038,7 +2038,8 @@
     "version_footer": "Ngam v{}",
     "whats_new": "Apa yang Baharu",
     "check_updates_tooltip": "Semak kemas kini & info versi terkini",
-    "fallback_changelog": "Pembaikan pepijat dan peningkatan kestabilan."
+    "fallback_changelog": "Pembaikan pepijat dan peningkatan kestabilan.",
+    "whats_new_title": "Apa yang Baharu"
   },
   "feed_comments": {
     "title": "Komen",

@@ -71,7 +71,7 @@ class _BottomNavCustomerState extends State<BottomNavCustomer> {
         NavItem(
           icon: _reloadingTab == 0
               ? HugeIcons.strokeRoundedRefresh
-              : HugeIcons.strokeRoundedHome11,
+              : HugeIcons.strokeRoundedHome01,
           title: 'nav.home'.tr(),
         ),
         NavItem(

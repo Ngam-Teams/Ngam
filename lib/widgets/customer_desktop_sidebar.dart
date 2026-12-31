@@ -44,7 +44,7 @@ class CustomerDesktopSidebar extends StatelessWidget {
   }
 
   static const List<({dynamic icon, String label})> navItems = [
-    (icon: HugeIcons.strokeRoundedHome11, label: 'Utama'),
+    (icon: HugeIcons.strokeRoundedHome01, label: 'Utama'),
     (icon: HugeIcons.strokeRoundedMaps, label: 'Terokai Peta'),
     (icon: HugeIcons.strokeRoundedPlayCircle02, label: 'Ngam Feed'),
     (icon: HugeIcons.strokeRoundedInvoice01, label: 'Aktiviti'),
@@ -57,7 +57,7 @@ class CustomerDesktopSidebar extends StatelessWidget {
     final authProvider = context.watch<AuthProvider>();
     final user = authProvider.user;
     final localizedNavItems = [
-      (icon: HugeIcons.strokeRoundedHome11, label: 'nav.home'.tr()),
+      (icon: HugeIcons.strokeRoundedHome01, label: 'nav.home'.tr()),
       (icon: HugeIcons.strokeRoundedMaps, label: 'nav.discover'.tr()),
       (icon: HugeIcons.strokeRoundedPlayCircle02, label: 'nav.feed'.tr()),
       (icon: HugeIcons.strokeRoundedInvoice01, label: 'nav.activity'.tr()),
