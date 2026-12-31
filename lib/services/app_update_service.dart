@@ -32,7 +32,7 @@ class AppReleaseInfo {
 }
 
 class AppUpdateService {
-  static const String fallbackVersion = '1.0.434';
+  static const String fallbackVersion = '1.0.435';
   static const String _compiledVersion = String.fromEnvironment('APP_VERSION');
   static String get _bundledVersion =>
       _compiledVersion.isNotEmpty ? _compiledVersion : fallbackVersion;
@@ -463,13 +463,13 @@ class AppUpdateService {
                                 ),
                               ),
 
-                              // Changelog Box
+                              // Changelog Box ("What's New")
                               if (changelogText.isNotEmpty) ...[
-                                const SizedBox(height: 12),
+                                const SizedBox(height: 14),
                                 Container(
-                                  constraints: const BoxConstraints(maxHeight: 110),
+                                  constraints: const BoxConstraints(maxHeight: 190),
                                   width: double.infinity,
-                                  padding: const EdgeInsets.all(12),
+                                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                                   decoration: BoxDecoration(
                                     color: Colors.black.withValues(alpha: 0.25),
                                     borderRadius: BorderRadius.circular(14),
@@ -478,14 +478,38 @@ class AppUpdateService {
                                     ),
                                   ),
                                   child: SingleChildScrollView(
-                                    child: Text(
-                                      changelogText,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        color: Colors.white.withValues(alpha: 0.65),
-                                        fontFamily: 'monospace',
-                                        height: 1.35,
-                                      ),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const HugeIcon(
+                                              icon: HugeIcons.strokeRoundedSparkles,
+                                              color: Color(0xFF42A5F5),
+                                              size: 14,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(
+                                              'app_update.whats_new_title'.tr(),
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w800,
+                                                color: Colors.white,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          changelogText,
+                                          style: TextStyle(
+                                            fontSize: 12.2,
+                                            color: Colors.white.withValues(alpha: 0.82),
+                                            height: 1.5,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),

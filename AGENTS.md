@@ -36,6 +36,15 @@
   3. Syncs `AppUpdateService.fallbackVersion` in `app_update_service.dart`.
   4. Appends `(vX.Y.Z+B)` to the commit subject if not already present.
 - After completing and verifying changes, update `web/version.json`'s `changelog`, commit (letting `.githooks` bump the version), and push automatically.
+- **Standardized "What's New" Changelog Format (MANDATORY for every `web/version.json` update):**
+  - **NEVER** write a raw developer paragraph or include internal code/widget names (e.g., `heightFactor`, `EdgeInsets.zero`, `GridView`, `StoreReadinessCard`).
+  - **ALWAYS** write clean, well-structured, user-friendly bullet points separated by `\n` (displayed under *"Apa yang Baharu"* / *"What's New"* in the app update dialog):
+    ```
+    • Penambahbaikan susun atur & paparan halaman Analisis agar lebih kemas
+    • Rekaan baharu kad Keterlihatan Kedai dengan senarai semak interaktif
+    • Pengesahan borang terus pada ruangan input dengan mesej ralat jelas
+    ```
+  - Keep each bullet concise (1 clear benefit/fix per line), accurate, and easy for everyday customers/merchants to understand.
 - To bypass for a single commit, run `SKIP_VERSION_BUMP=1 git commit ...`.
 
 ## 5. Supabase SQL Migration Naming & Header Standard (ALL-CAPS)

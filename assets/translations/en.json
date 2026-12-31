@@ -2038,7 +2038,8 @@
     "version_footer": "Ngam v{}",
     "whats_new": "What's New",
     "check_updates_tooltip": "Check for updates & release info",
-    "fallback_changelog": "Bug fixes and stability improvements."
+    "fallback_changelog": "Bug fixes and stability improvements.",
+    "whats_new_title": "What's New"
   },
   "feed_comments": {
     "title": "Comments",
