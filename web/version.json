@@ -1,6 +1,6 @@
 {
-  "version": "1.0.436",
-  "build_number": 409,
-  "released_at": "2026-12-31T10:47:07Z",
-  "changelog": "• Semua teks petunjuk borang kini lebih kemas dan ringkas tanpa awalan \"cth.\""
+  "version": "1.0.437",
+  "build_number": 410,
+  "released_at": "2026-12-31T13:52:36Z",
+  "changelog": "• Perlindungan nombor telefon unik bagi setiap akaun pengguna untuk keselamatan akaun\n• Pemilik akaun yang sama kekal boleh menggunakan nombor sama merentas Ngam, Ngam Business & Ngam Teams"
 }

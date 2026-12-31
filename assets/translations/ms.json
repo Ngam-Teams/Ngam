@@ -955,7 +955,8 @@
     "avatar_pick_error": "Ralat memilih gambar: {}",
     "badge_verified_runner": "Runner Sah",
     "badge_customer": "Pelanggan",
-    "default_user": "Pengguna Ngam"
+    "default_user": "Pengguna Ngam",
+    "phone_already_used": "Nombor telefon ini sudah didaftarkan pada akaun Ngam lain."
   },
   "review": {
     "title": "Nilai & Ulas",

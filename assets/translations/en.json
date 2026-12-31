@@ -955,7 +955,8 @@
     "avatar_pick_error": "Error selecting picture: {}",
     "badge_verified_runner": "Verified Runner",
     "badge_customer": "Customer",
-    "default_user": "Ngam User"
+    "default_user": "Ngam User",
+    "phone_already_used": "This phone number is already linked to another Ngam account."
   },
   "review": {
     "title": "Rate & Review",
