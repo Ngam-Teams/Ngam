@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../utils/constants.dart';
 
@@ -76,6 +77,13 @@ class SupabaseService {
 
       await client.from('users').update(updates).eq('id', userId);
       return null;
+    } on PostgrestException catch (e) {
+      if (e.code == '23505' &&
+          (e.message.contains('idx_users_unique_normalized_phone') ||
+              e.message.contains('user_phone'))) {
+        return 'account.phone_already_used'.tr();
+      }
+      return e.message;
     } catch (e) {
       return e.toString().replaceAll('Exception: ', '');
     }
