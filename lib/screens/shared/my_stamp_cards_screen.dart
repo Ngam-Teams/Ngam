@@ -22,9 +22,12 @@ class MyStampCardsScreen extends StatefulWidget {
 
 class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
   final _supabase = Supabase.instance.client;
+  final TextEditingController _searchCtrl = TextEditingController();
   List<Map<String, dynamic>> _myCards = [];
   bool _isLoading = true;
   String _selectedFilter = 'all'; // 'all' | 'stamps' | 'points' | 'member_only'
+  String _searchQuery = '';
+  bool _showSearchBar = false;
 
   // Ngam-tuned accents for stamp cards
   static const List<Color> _stampAccents = [
@@ -52,9 +55,55 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     _loadMembershipCards();
   }
 
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  /// Returns empty string for placeholder/invalid phone values like 'N/A', 'null', '-'
+  static String _sanitizePhone(String? raw) {
+    final trimmed = (raw ?? '').trim();
+    if (trimmed.isEmpty) return '';
+    final lower = trimmed.toLowerCase();
+    if (lower == 'n/a' ||
+        lower == 'na' ||
+        lower == 'null' ||
+        lower == 'none' ||
+        lower == '-' ||
+        lower == 'undefined') {
+      return '';
+    }
+    return trimmed;
+  }
+
+  static String _buildUniversalMemberId(String userId) {
+    final clean = userId.replaceAll('-', '').trim().toUpperCase();
+    if (clean.length >= 8) {
+      return 'NGM-${clean.substring(0, 8)}';
+    }
+    if (clean.isNotEmpty) {
+      return 'NGM-$clean';
+    }
+    return 'NGM-MEMBER';
+  }
+
   List<Map<String, dynamic>> get _filteredCards {
-    if (_selectedFilter == 'all') return _myCards;
-    return _myCards.where((c) => c['mode'] == _selectedFilter).toList();
+    final q = _searchQuery.trim().toLowerCase();
+    return _myCards.where((c) {
+      if (_selectedFilter != 'all' && c['mode'] != _selectedFilter) {
+        return false;
+      }
+      if (q.isNotEmpty) {
+        final shopName = (c['shopName']?.toString() ?? '').toLowerCase();
+        final programTitle = (c['programTitle']?.toString() ?? '').toLowerCase();
+        final bizType = (c['businessType']?.toString() ?? '').toLowerCase();
+        if (!shopName.contains(q) && !programTitle.contains(q) && !bizType.contains(q)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
   }
 
   Future<void> _loadMembershipCards() async {
@@ -70,7 +119,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     }
 
     try {
-      // select('*') stays forward/backward compatible even before optional columns are migrated
       final rows = await _supabase
           .from('customer_loyalty_cards')
           .select('*')
@@ -171,7 +219,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
         if (bid.isEmpty) continue;
 
         final settings = bizSettings[bid];
-        // Only hide if the merchant explicitly disabled membership
         if (settings != null && settings['enable_membership'] == false) continue;
 
         final rawMode = settings?['membership_mode']?.toString().trim();
@@ -216,7 +263,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
             .clamp(0, 9999999);
         final pointsPerRm = ((settings?['points_per_rm'] as num?)?.toInt() ?? 1).clamp(1, 100);
         final pointsRedeemRate = ((settings?['points_redeem_rate'] as num?)?.toInt() ?? 20).clamp(1, 1000);
-        // Min redemption threshold defaults to 5x redeem rate (RM 5 equivalent), min 20 pts
         final minRedeemPts = (pointsRedeemRate * 5).clamp(20, 5000);
 
         final cardId = r['id']?.toString() ?? '$i';
@@ -320,22 +366,20 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     );
   }
 
-  void _showCounterQrModal({
-    required String title,
-    required String subtitle,
-    required String code,
+  void _showEnlargedQrModal({
+    required String name,
+    required String memberId,
     required String phone,
-    Color accentColor = const Color(0xFF42A5F5),
+    required String qrPayload,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final userId = _supabase.auth.currentUser?.id ?? '';
-    final qrPayload = phone.isNotEmpty ? phone : (userId.isNotEmpty ? userId : code);
+    final cleanPhone = _sanitizePhone(phone);
 
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      barrierColor: Colors.black.withValues(alpha: 0.45),
+      barrierColor: Colors.black.withValues(alpha: 0.55),
       builder: (ctx) {
         return ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
@@ -345,8 +389,8 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
               padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
               decoration: BoxDecoration(
                 color: isDark
-                    ? const Color(0xFF14161A).withValues(alpha: 0.94)
-                    : Colors.white.withValues(alpha: 0.96),
+                    ? const Color(0xFF14161A).withValues(alpha: 0.96)
+                    : Colors.white.withValues(alpha: 0.98),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                 border: Border.all(
                   color: isDark
@@ -377,7 +421,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                title,
+                                name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.outfit(
@@ -388,9 +432,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                subtitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
+                                'membership.qr_scan_counter'.tr(),
                                 style: TextStyle(
                                   color: isDark ? Colors.white60 : const Color(0xFF64748B),
                                   fontSize: 12.5,
@@ -427,41 +469,34 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                     ),
                     const SizedBox(height: 22),
                     Container(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(22),
                         border: Border.all(
                           color: isDark ? Colors.white24 : const Color(0xFFE2E8F0),
                         ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
-                          ),
-                        ],
                       ),
                       child: QrImageView(
                         data: qrPayload,
-                        size: 176,
+                        size: 220,
                         version: QrVersions.auto,
                       ),
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      code,
+                      memberId,
                       style: GoogleFonts.jetBrainsMono(
                         color: isDark ? Colors.white : const Color(0xFF0F172A),
-                        fontSize: 15,
+                        fontSize: 15.5,
                         fontWeight: FontWeight.w700,
                         letterSpacing: 1.0,
                       ),
                     ),
-                    if (phone.isNotEmpty) ...[
+                    if (cleanPhone.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(
-                        phone,
+                        cleanPhone,
                         style: GoogleFonts.outfit(
                           color: const Color(0xFF42A5F5),
                           fontSize: 14,
@@ -477,10 +512,8 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                       child: ElevatedButton(
                         onPressed: () => Navigator.pop(ctx),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: accentColor,
-                          foregroundColor: accentColor == _vipPlatinum
-                              ? _vipObsidian
-                              : Colors.white,
+                          backgroundColor: const Color(0xFF42A5F5),
+                          foregroundColor: Colors.white,
                           elevation: 0,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(999),
@@ -509,9 +542,14 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = Provider.of<AuthProvider>(context).user;
-    final phone = (user?.userPhone ?? '').trim();
+    final userId = _supabase.auth.currentUser?.id ?? '';
+    final cleanPhone = _sanitizePhone(user?.userPhone);
     final rawName = (user?.userName ?? '').trim();
     final name = rawName.isNotEmpty ? rawName : 'stamp.loyal_customer'.tr();
+    final memberId = _buildUniversalMemberId(userId);
+    final qrPayload = userId.isNotEmpty
+        ? 'NGAM-USER:$userId'
+        : (cleanPhone.isNotEmpty ? cleanPhone : memberId);
 
     final visibleCards = _filteredCards;
     final countLabel = visibleCards.length == 1
@@ -538,53 +576,57 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Title + Active count row (matching HTML header section)
+                      // 1. Single Big Universal Customer Member QR Pass at top
+                      _buildUniversalQrPassCard(
+                        isDark: isDark,
+                        name: name,
+                        memberId: memberId,
+                        phone: cleanPhone,
+                        qrPayload: qrPayload,
+                      ),
+                      const SizedBox(height: 18),
+
+                      // 2. Collapsible Search Store Input (toggled via top search button or always accessible)
+                      if (_showSearchBar) ...[
+                        _buildSearchField(isDark),
+                        const SizedBox(height: 12),
+                      ],
+
+                      // 3. Filter Chips + Active Count row (no duplicate "Memberships" title!)
                       Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'membership.title'.tr(),
-                            style: GoogleFonts.outfit(
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                              fontSize: 24,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.4,
+                          Expanded(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _buildFilterChip('all', 'membership.filter_all'.tr(), isDark),
+                                  const SizedBox(width: 8),
+                                  _buildFilterChip('stamps', 'membership.filter_stamps'.tr(), isDark),
+                                  const SizedBox(width: 8),
+                                  _buildFilterChip('points', 'membership.filter_points'.tr(), isDark),
+                                  const SizedBox(width: 8),
+                                  _buildFilterChip(
+                                    'member_only',
+                                    'membership.filter_member_only'.tr(),
+                                    isDark,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
+                          const SizedBox(width: 8),
                           Text(
                             countLabel,
                             style: TextStyle(
                               color: isDark ? Colors.white54 : const Color(0xFF64748B),
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w500,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 12),
-
-                      // Filter Chips (Semua | Kad Cop | Mata Ganjaran | Kelab Ahli)
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _buildFilterChip('all', 'membership.filter_all'.tr(), isDark),
-                            const SizedBox(width: 8),
-                            _buildFilterChip('stamps', 'membership.filter_stamps'.tr(), isDark),
-                            const SizedBox(width: 8),
-                            _buildFilterChip('points', 'membership.filter_points'.tr(), isDark),
-                            const SizedBox(width: 8),
-                            _buildFilterChip(
-                              'member_only',
-                              'membership.filter_member_only'.tr(),
-                              isDark,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 16),
 
                       if (_isLoading)
                         const Padding(
@@ -599,12 +641,12 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                         ...visibleCards.map((card) {
                           final mode = card['mode'] as String;
                           if (mode == 'points') {
-                            return _buildPointsCardItem(card, isDark, phone);
+                            return _buildPointsCardItem(card, isDark);
                           }
                           if (mode == 'member_only') {
-                            return _buildMemberClubCardItem(card, phone);
+                            return _buildMemberClubCardItem(card);
                           }
-                          return _buildStampCardItem(card, isDark, phone);
+                          return _buildStampCardItem(card, isDark);
                         }),
                     ],
                   ),
@@ -616,23 +658,235 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                 fallbackRoute: '/tab/profile',
                 actions: [
                   GlassNavButton(
-                    icon: HugeIcons.strokeRoundedQrCode,
-                    iconColor: const Color(0xFF42A5F5),
-                    tooltip: 'stamp.show_my_qr'.tr(),
+                    icon: _showSearchBar
+                        ? HugeIcons.strokeRoundedCancel01
+                        : HugeIcons.strokeRoundedSearch01,
+                    iconColor: _showSearchBar
+                        ? const Color(0xFF42A5F5)
+                        : (isDark ? Colors.white : const Color(0xFF0F172A)),
+                    tooltip: 'membership.search_hint'.tr(),
                     isDark: isDark,
                     size: 42,
-                    iconSize: 22,
-                    onTap: () => _showCounterQrModal(
-                      title: name,
-                      subtitle: 'membership.qr_scan_counter'.tr(),
-                      code: phone.isNotEmpty ? phone : 'NGAM-PASS',
-                      phone: phone,
-                    ),
+                    iconSize: 20,
+                    onTap: () {
+                      setState(() {
+                        _showSearchBar = !_showSearchBar;
+                        if (!_showSearchBar) {
+                          _searchCtrl.clear();
+                          _searchQuery = '';
+                        }
+                      });
+                    },
                   ),
                 ],
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Large always-visible Universal Ngam Member QR Pass card at top of screen
+  Widget _buildUniversalQrPassCard({
+    required bool isDark,
+    required String name,
+    required String memberId,
+    required String phone,
+    required String qrPayload,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? const [Color(0xFF1A2233), Color(0xFF11141C)]
+              : const [Color(0xFF0F172A), Color(0xFF1E293B)],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2563EB).withValues(alpha: isDark ? 0.18 : 0.16),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          // Top row: badge + user name
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const HugeIcon(
+                          icon: HugeIcons.strokeRoundedCheckmarkBadge01,
+                          color: Color(0xFF42A5F5),
+                          size: 14,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'membership.universal_pass_badge'.tr(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.outfit(
+                              color: const Color(0xFF60A5FA),
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.1,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.outfit(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+                ),
+                child: Text(
+                  memberId,
+                  style: GoogleFonts.jetBrainsMono(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Big scannable QR right on screen
+          GestureDetector(
+            onTap: () => _showEnlargedQrModal(
+              name: name,
+              memberId: memberId,
+              phone: phone,
+              qrPayload: qrPayload,
+            ),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.28),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: QrImageView(
+                data: qrPayload,
+                size: 172,
+                version: QrVersions.auto,
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          if (phone.isNotEmpty) ...[
+            Text(
+              phone,
+              style: GoogleFonts.outfit(
+                color: const Color(0xFF60A5FA),
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
+
+          Text(
+            'membership.universal_pass_desc'.tr(),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.72),
+              fontSize: 12,
+              height: 1.35,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSearchField(bool isDark) {
+    return Container(
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF181A20) : Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: TextField(
+        controller: _searchCtrl,
+        autofocus: true,
+        onChanged: (val) => setState(() => _searchQuery = val),
+        style: TextStyle(
+          color: isDark ? Colors.white : const Color(0xFF0F172A),
+          fontSize: 14,
+        ),
+        decoration: InputDecoration(
+          hintText: 'membership.search_hint'.tr(),
+          hintStyle: TextStyle(
+            color: isDark ? Colors.white38 : const Color(0xFF94A3B8),
+            fontSize: 13.5,
+          ),
+          prefixIcon: Padding(
+            padding: const EdgeInsets.all(12),
+            child: HugeIcon(
+              icon: HugeIcons.strokeRoundedSearch01,
+              color: isDark ? Colors.white54 : const Color(0xFF64748B),
+              size: 18,
+            ),
+          ),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  onPressed: () {
+                    _searchCtrl.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                  icon: HugeIcon(
+                    icon: HugeIcons.strokeRoundedCancel01,
+                    color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                    size: 17,
+                  ),
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         ),
       ),
     );
@@ -677,10 +931,15 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
   }
 
   Widget _buildEmptyState(bool isDark) {
+    final hasSearch = _searchQuery.trim().isNotEmpty;
     final isFiltered = _selectedFilter != 'all' && _myCards.isNotEmpty;
+    final message = hasSearch
+        ? 'membership.empty_search'.tr(args: [_searchQuery.trim()])
+        : (isFiltered ? 'membership.empty_filtered'.tr() : 'membership.empty_all'.tr());
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 22),
+      padding: const EdgeInsets.symmetric(vertical: 38, horizontal: 22),
       decoration: BoxDecoration(
         color: isDark ? const Color(0xFF181A20) : Colors.white,
         borderRadius: BorderRadius.circular(22),
@@ -691,23 +950,25 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
       child: Column(
         children: [
           Container(
-            width: 56,
-            height: 56,
+            width: 54,
+            height: 54,
             decoration: BoxDecoration(
               color: const Color(0xFF42A5F5).withValues(alpha: 0.12),
               shape: BoxShape.circle,
             ),
-            child: const Center(
+            child: Center(
               child: HugeIcon(
-                icon: HugeIcons.strokeRoundedLoyaltyCard,
-                color: Color(0xFF42A5F5),
-                size: 28,
+                icon: hasSearch
+                    ? HugeIcons.strokeRoundedSearch01
+                    : HugeIcons.strokeRoundedLoyaltyCard,
+                color: const Color(0xFF42A5F5),
+                size: 26,
               ),
             ),
           ),
           const SizedBox(height: 14),
           Text(
-            isFiltered ? 'membership.empty_filtered'.tr() : 'membership.empty_all'.tr(),
+            message,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: isDark ? Colors.white60 : const Color(0xFF64748B),
@@ -754,113 +1015,64 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     );
   }
 
-  /// Shared 2-button pill action row ("Buka Kedai" | "Tunjuk QR")
-  Widget _buildCardActionsRow({
+  /// Clean full-width "Buka Kedai" pill button (single QR is now at top)
+  Widget _buildOpenStoreButton({
     required bool isDark,
-    required Color primaryBg,
-    required Color primaryFg,
-    required VoidCallback onOpenStore,
-    required VoidCallback onShowQr,
+    required VoidCallback onTap,
     bool forceVipSurface = false,
   }) {
-    final secondaryBg = forceVipSurface
-        ? _vipObsidianElevated
-        : (isDark ? const Color(0xFF22252D) : Colors.white);
-    final secondaryBorder = forceVipSurface
-        ? _vipObsidianBorder
-        : (isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE2E8F0));
-    final secondaryFg = forceVipSurface
+    final bg = forceVipSurface
         ? _vipPlatinum
+        : (isDark ? const Color(0xFF22252D) : const Color(0xFFF8FAFC));
+    final border = forceVipSurface
+        ? Colors.transparent
+        : (isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0));
+    final fg = forceVipSurface
+        ? _vipObsidian
         : (isDark ? Colors.white : const Color(0xFF0F172A));
 
-    return Row(
-      children: [
-        Expanded(
-          child: Material(
-            color: secondaryBg,
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(999),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(999),
+        child: Container(
+          width: double.infinity,
+          height: 42,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(999),
-            child: InkWell(
-              onTap: onOpenStore,
-              borderRadius: BorderRadius.circular(999),
-              child: Container(
-                height: 44,
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: secondaryBorder, width: 1),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    HugeIcon(
-                      icon: HugeIcons.strokeRoundedStore01,
-                      color: secondaryFg,
-                      size: 17,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        'membership.open_store'.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
-                          color: secondaryFg,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
+            border: Border.all(color: border, width: 1),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              HugeIcon(
+                icon: HugeIcons.strokeRoundedStore01,
+                color: fg,
+                size: 17,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                'membership.open_store'.tr(),
+                style: GoogleFonts.outfit(
+                  color: fg,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
-            ),
+            ],
           ),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Material(
-            color: primaryBg,
-            borderRadius: BorderRadius.circular(999),
-            child: InkWell(
-              onTap: onShowQr,
-              borderRadius: BorderRadius.circular(999),
-              child: SizedBox(
-                height: 44,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    HugeIcon(
-                      icon: HugeIcons.strokeRoundedQrCode,
-                      color: primaryFg,
-                      size: 17,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        'membership.show_qr'.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
-                          color: primaryFg,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
   // ===========================================================================
   // 1. KAD COP DIGITAL (stamps)
   // ===========================================================================
-  Widget _buildStampCardItem(Map<String, dynamic> card, bool isDark, String phone) {
+  Widget _buildStampCardItem(Map<String, dynamic> card, bool isDark) {
     final int total = card['totalStamps'] as int;
     final int current = card['currentStamps'] as int;
     final int remaining = (total - current).clamp(0, total);
@@ -879,7 +1091,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     final progressText = 'stamp.stamps_progress'.tr(args: [current.toString(), total.toString()]);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 18),
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: cardBg,
@@ -898,7 +1110,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Shared Outer Frame Header
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -958,7 +1169,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Middle: 5-column Stamp Circle Grid
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
@@ -1039,7 +1249,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Reward Bar
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
@@ -1091,19 +1300,9 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Shared Actions Row
-          _buildCardActionsRow(
+          _buildOpenStoreButton(
             isDark: isDark,
-            primaryBg: effectiveAccent,
-            primaryFg: Colors.white,
-            onOpenStore: () => _openStore(card),
-            onShowQr: () => _showCounterQrModal(
-              title: card['shopName'] as String,
-              subtitle: '$progressText · ${card['rewardTitle']}',
-              code: card['memberCode'] as String,
-              phone: phone,
-              accentColor: effectiveAccent,
-            ),
+            onTap: () => _openStore(card),
           ),
         ],
       ),
@@ -1113,7 +1312,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
   // ===========================================================================
   // 2. KAD MATA GANJARAN (points) — Tema Amber/Gold
   // ===========================================================================
-  Widget _buildPointsCardItem(Map<String, dynamic> card, bool isDark, String phone) {
+  Widget _buildPointsCardItem(Map<String, dynamic> card, bool isDark) {
     final int points = card['pointsBalance'] as int;
     final int pointsPerRm = card['pointsPerRm'] as int;
     final int redeemRate = card['pointsRedeemRate'] as int;
@@ -1135,7 +1334,9 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
         ? _pointsAmber.withValues(alpha: 0.30)
         : const Color(0xFFFDE68A);
     final goldInk = isDark ? const Color(0xFFFDE68A) : const Color(0xFF451A03);
-    final goldMuted = isDark ? const Color(0xFFFCD34D).withValues(alpha: 0.8) : const Color(0xFF78350F);
+    final goldMuted = isDark
+        ? const Color(0xFFFCD34D).withValues(alpha: 0.8)
+        : const Color(0xFF78350F);
     final barBg = isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC);
 
     final subtitleText = (card['businessType'] as String).isNotEmpty
@@ -1145,7 +1346,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     final rmText = 'membership.points_est_rm'.tr(args: [estRm.toStringAsFixed(2)]);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 18),
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: cardBg,
@@ -1164,7 +1365,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Shared Outer Frame Header
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1225,7 +1425,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Middle: Large Points Balance + Cash Estimate + Progress Bar
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -1306,7 +1505,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Rate Bar
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
@@ -1343,19 +1541,9 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Shared Actions Row
-          _buildCardActionsRow(
+          _buildOpenStoreButton(
             isDark: isDark,
-            primaryBg: _pointsGold,
-            primaryFg: Colors.white,
-            onOpenStore: () => _openStore(card),
-            onShowQr: () => _showCounterQrModal(
-              title: card['shopName'] as String,
-              subtitle: '$pointsText ($rmText)',
-              code: card['memberCode'] as String,
-              phone: phone,
-              accentColor: _pointsGold,
-            ),
+            onTap: () => _openStore(card),
           ),
         ],
       ),
@@ -1365,10 +1553,10 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
   // ===========================================================================
   // 3. PAS KELAB AHLI (member_only) — Tema Obsidian/Platinum VIP
   // ===========================================================================
-  Widget _buildMemberClubCardItem(Map<String, dynamic> card, String phone) {
+  Widget _buildMemberClubCardItem(Map<String, dynamic> card) {
     final String tier = card['tier'] as String;
     final bool isVip = tier.toLowerCase().contains('vip');
-    final String tierLabel = isVip ? 'membership.vip_member'.tr() : 'membership.verified_member'.tr();
+    final String tierLabel = isVip ? tier : 'membership.verified_member'.tr();
     final int visits = card['totalVisits'] as int;
     final int voucherCount = card['activeVoucherCount'] as int;
     final DateTime? joinedAt = card['joinedAt'] as DateTime?;
@@ -1381,7 +1569,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
         : 'membership.view_member_vouchers'.tr();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 18),
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: _vipObsidian,
@@ -1398,7 +1586,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Shared Outer Frame Header
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1449,9 +1636,9 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const HugeIcon(
+                    HugeIcon(
                       icon: HugeIcons.strokeRoundedCheckmarkBadge01,
-                      color: Color(0xFF42A5F5),
+                      color: isVip ? const Color(0xFFF59E0B) : const Color(0xFF42A5F5),
                       size: 13,
                     ),
                     const SizedBox(width: 4),
@@ -1471,7 +1658,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Middle: Premium Membership Pass (ID Ahli + Lawatan + Faedah Aktif)
           Container(
             padding: const EdgeInsets.all(15),
             decoration: BoxDecoration(
@@ -1561,7 +1747,6 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           ),
           const SizedBox(height: 14),
 
-          // Quick link bar: Lihat Baucar Ahli
           Material(
             color: _vipObsidianElevated,
             borderRadius: BorderRadius.circular(12),
@@ -1603,20 +1788,10 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Shared Actions Row
-          _buildCardActionsRow(
+          _buildOpenStoreButton(
             isDark: true,
             forceVipSurface: true,
-            primaryBg: _vipPlatinum,
-            primaryFg: _vipObsidian,
-            onOpenStore: () => _openStore(card),
-            onShowQr: () => _showCounterQrModal(
-              title: card['shopName'] as String,
-              subtitle: '$tierLabel · $visitsText',
-              code: card['memberCode'] as String,
-              phone: phone,
-              accentColor: _vipPlatinum,
-            ),
+            onTap: () => _openStore(card),
           ),
         ],
       ),

@@ -1576,7 +1576,12 @@
     "show_qr": "Show QR",
     "qr_scan_counter": "Scan at store counter",
     "done": "Done",
-    "store_points_program": "Store Points Program"
+    "store_points_program": "Store Points Program",
+    "search_hint": "Search store...",
+    "empty_search": "No matching stores found for \"{}\".",
+    "universal_pass_badge": "NGAM MEMBER PASS",
+    "universal_pass_desc": "Show this single QR at any Ngam store to collect stamps, points & VIP visits",
+    "tap_to_enlarge": "Tap QR to enlarge"
   },
   "voucher": {
     "title": "Vouchers & Rewards",

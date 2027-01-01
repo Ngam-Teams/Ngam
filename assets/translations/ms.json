@@ -1576,7 +1576,12 @@
     "show_qr": "Tunjuk QR",
     "qr_scan_counter": "Imbas di kaunter kedai",
     "done": "Selesai",
-    "store_points_program": "Program Mata Kedai"
+    "store_points_program": "Program Mata Kedai",
+    "search_hint": "Cari nama kedai...",
+    "empty_search": "Tiada kedai ditemui untuk \"{}\".",
+    "universal_pass_badge": "PAS AHLI NGAM",
+    "universal_pass_desc": "Tunjuk 1 QR ini di mana-mana kedai Ngam untuk kumpul cop, mata & rekod lawatan",
+    "tap_to_enlarge": "Ketik QR untuk besarkan"
   },
   "voucher": {
     "title": "Baucar & Ganjaran",
