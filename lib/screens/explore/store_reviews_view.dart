@@ -6,6 +6,7 @@ import '../../services/verified_review_service.dart';
 import '../../utils/ngam_surface_tokens.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/ngam_network_image.dart';
+import '../../widgets/ngam_solid_star_icon.dart';
 import '../../widgets/verified_review_sheet.dart';
 
 // ============================================================
@@ -157,10 +158,9 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
             ),
           ),
           const SizedBox(width: 4),
-          const HugeIcon(
-            icon: HugeIcons.strokeRoundedStar,
+          const NgamSolidStarIcon(
             color: Color(0xFFF59E0B),
-            size: 12,
+            size: 12.5,
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -272,21 +272,6 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
         children: [
           Row(
             children: [
-              ClipOval(
-                child: SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: review.reviewerAvatar.isNotEmpty
-                      ? NgamNetworkImage(
-                          imageUrl: review.reviewerAvatar,
-                          cacheWidth: 120,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_) => _avatarInitial(initial),
-                        )
-                      : _avatarInitial(initial),
-                ),
-              ),
-              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -345,10 +330,9 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const HugeIcon(
-                      icon: HugeIcons.strokeRoundedStar,
+                    const NgamSolidStarIcon(
                       color: Color(0xFFF59E0B),
-                      size: 13,
+                      size: 13.5,
                     ),
                     const SizedBox(width: 4),
                     Text(

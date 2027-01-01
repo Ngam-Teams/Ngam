@@ -7,6 +7,7 @@ import '../screens/explore/store_reviews_view.dart';
 import '../services/verified_review_service.dart';
 import '../utils/ngam_surface_tokens.dart';
 import 'ngam_network_image.dart';
+import 'ngam_solid_star_icon.dart';
 import 'verified_review_sheet.dart';
 
 /// Verified Customer Reviews section with authentic Liquid Glassmorphism
@@ -303,22 +304,6 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
         children: [
           Row(
             children: [
-              // Avatar (WebGL-safe NgamNetworkImage)
-              ClipOval(
-                child: SizedBox(
-                  width: 38,
-                  height: 38,
-                  child: review.reviewerAvatar.isNotEmpty
-                      ? NgamNetworkImage(
-                          imageUrl: review.reviewerAvatar,
-                          cacheWidth: 120,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_) => _avatarInitial(initial),
-                        )
-                      : _avatarInitial(initial),
-                ),
-              ),
-              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -378,12 +363,11 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const HugeIcon(
-                      icon: HugeIcons.strokeRoundedStar,
+                    const NgamSolidStarIcon(
                       color: Color(0xFFF59E0B),
-                      size: 12,
+                      size: 13,
                     ),
-                    const SizedBox(width: 3),
+                    const SizedBox(width: 4),
                     Text(
                       '${review.rating}.0',
                       style: TextStyle(
@@ -542,8 +526,6 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
                 children: [
                   Row(
                     children: [
-                      bar(36, 36, radius: 18),
-                      const SizedBox(width: 10),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -612,9 +594,8 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
           // Section title + See All button
           Row(
             children: [
-              HugeIcon(
-                icon: HugeIcons.strokeRoundedStar,
-                color: const Color(0xFFF59E0B),
+              const NgamSolidStarIcon(
+                color: Color(0xFFF59E0B),
                 size: 18,
               ),
               const SizedBox(width: 8),

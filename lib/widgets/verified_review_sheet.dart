@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -55,6 +56,7 @@ class _VerifiedReviewSheetState extends State<VerifiedReviewSheet> {
   final TextEditingController _commentCtrl = TextEditingController();
   final ImagePicker _picker = ImagePicker();
   final List<XFile> _photos = [];
+  final List<Uint8List> _photoBytes = [];
 
   int _selectedItemIndex = 0;
   int _overallRating = 5;
@@ -94,14 +96,31 @@ class _VerifiedReviewSheetState extends State<VerifiedReviewSheet> {
     if (remaining <= 0) return;
     try {
       final picked = await _picker.pickMultiImage();
-      if (picked.isNotEmpty && mounted) {
+      if (picked.isEmpty) return;
+      final toAdd = picked.take(remaining).toList();
+      final bytesList = <Uint8List>[];
+      for (final file in toAdd) {
+        bytesList.add(await file.readAsBytes());
+      }
+      if (mounted) {
         setState(() {
-          _photos.addAll(picked.take(remaining));
+          _photos.addAll(toAdd);
+          _photoBytes.addAll(bytesList);
         });
       }
     } catch (e) {
       debugPrint('[VerifiedReviewSheet] pickPhotos error: $e');
     }
+  }
+
+  void _removePhotoAt(int index) {
+    if (index < 0 || index >= _photos.length) return;
+    setState(() {
+      _photos.removeAt(index);
+      if (index < _photoBytes.length) {
+        _photoBytes.removeAt(index);
+      }
+    });
   }
 
   Future<void> _submit() async {
@@ -148,6 +167,24 @@ class _VerifiedReviewSheetState extends State<VerifiedReviewSheet> {
     }
   }
 
+  Widget _buildStarIcon({
+    required bool active,
+    required double size,
+    required bool isDark,
+  }) {
+    if (active) {
+      return _SolidStarIcon(
+        size: size,
+        color: const Color(0xFFF59E0B),
+      );
+    }
+    return HugeIcon(
+      icon: HugeIcons.strokeRoundedStar,
+      color: NgamSurfaceTokens.textMuted(isDark),
+      size: size,
+    );
+  }
+
   Widget _buildSubRatingRow({
     required String label,
     required List<List<dynamic>> icon,
@@ -189,12 +226,10 @@ class _VerifiedReviewSheetState extends State<VerifiedReviewSheet> {
                       },
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 2.5, vertical: 2),
-                  child: HugeIcon(
-                    icon: HugeIcons.strokeRoundedStar,
-                    color: active
-                        ? const Color(0xFFF59E0B)
-                        : NgamSurfaceTokens.textMuted(isDark),
+                  child: _buildStarIcon(
+                    active: active,
                     size: 19,
+                    isDark: isDark,
                   ),
                 ),
               );
@@ -431,12 +466,10 @@ class _VerifiedReviewSheetState extends State<VerifiedReviewSheet> {
                                       },
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 5),
-                                  child: HugeIcon(
-                                    icon: HugeIcons.strokeRoundedStar,
-                                    color: active
-                                        ? const Color(0xFFF59E0B)
-                                        : NgamSurfaceTokens.textMuted(isDark),
+                                  child: _buildStarIcon(
+                                    active: active,
                                     size: 34,
+                                    isDark: isDark,
                                   ),
                                 ),
                               );
@@ -544,79 +577,141 @@ class _VerifiedReviewSheetState extends State<VerifiedReviewSheet> {
 
                     const SizedBox(height: 10),
 
-                    // Add photo button (Cloudflare R2 upload)
+                    // Square thumbnail preview boxes + dashed Add Photo box (Shopee/Airbnb style)
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: (_submitting || _photos.length >= 4) ? null : _pickPhotos,
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: widget.accentColor,
-                            side: BorderSide(
-                              color: widget.accentColor.withValues(alpha: 0.4),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 10,
-                            ),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          icon: HugeIcon(
-                            icon: HugeIcons.strokeRoundedImageAdd01,
-                            color: widget.accentColor,
-                            size: 17,
-                          ),
-                          label: Text(
-                            'review.add_photo'.tr(),
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
+                        Text(
+                          'review.add_photo'.tr(),
+                          style: TextStyle(
+                            color: textSecondary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
-                        const SizedBox(width: 10),
                         Text(
                           '${_photos.length}/4 • ${'review.photos_limit_hint'.tr()}',
                           style: TextStyle(color: textSecondary, fontSize: 11.5),
                         ),
                       ],
                     ),
-
-                    if (_photos.isNotEmpty) ...[
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _photos.asMap().entries.map((e) {
-                          return Chip(
-                            backgroundColor: NgamSurfaceTokens.subCardBg(isDark),
-                            side: BorderSide.none,
-                            avatar: HugeIcon(
-                              icon: HugeIcons.strokeRoundedImage01,
-                              color: widget.accentColor,
-                              size: 15,
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        for (int i = 0; i < _photos.length; i++)
+                          SizedBox(
+                            width: 82,
+                            height: 82,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              children: [
+                                Positioned.fill(
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color: NgamSurfaceTokens.subCardBg(isDark),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: NgamSurfaceTokens.divider(isDark),
+                                      ),
+                                    ),
+                                    child: ClipRRect(
+                                      borderRadius: BorderRadius.circular(13),
+                                      child: i < _photoBytes.length
+                                          ? Image.memory(
+                                              _photoBytes[i],
+                                              width: 82,
+                                              height: 82,
+                                              cacheWidth: 240,
+                                              fit: BoxFit.cover,
+                                              gaplessPlayback: true,
+                                            )
+                                          : Center(
+                                              child: HugeIcon(
+                                                icon: HugeIcons.strokeRoundedImage01,
+                                                color: textSecondary,
+                                                size: 24,
+                                              ),
+                                            ),
+                                    ),
+                                  ),
+                                ),
+                                if (!_submitting)
+                                  Positioned(
+                                    top: -6,
+                                    right: -6,
+                                    child: GestureDetector(
+                                      onTap: () => _removePhotoAt(i),
+                                      child: Container(
+                                        width: 22,
+                                        height: 22,
+                                        decoration: BoxDecoration(
+                                          color: Colors.black.withValues(alpha: 0.78),
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: Colors.white.withValues(alpha: 0.85),
+                                            width: 1.2,
+                                          ),
+                                        ),
+                                        child: const Center(
+                                          child: HugeIcon(
+                                            icon: HugeIcons.strokeRoundedCancel01,
+                                            color: Colors.white,
+                                            size: 12,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
                             ),
-                            label: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 120),
-                              child: Text(
-                                e.value.name,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: textPrimary, fontSize: 11.5),
+                          ),
+                        if (_photos.length < 4)
+                          GestureDetector(
+                            onTap: _submitting ? null : _pickPhotos,
+                            child: CustomPaint(
+                              painter: _DashedRRectPainter(
+                                color: widget.accentColor.withValues(alpha: isDark ? 0.55 : 0.45),
+                                radius: 14,
+                              ),
+                              child: Container(
+                                width: 82,
+                                height: 82,
+                                decoration: BoxDecoration(
+                                  color: widget.accentColor.withValues(alpha: isDark ? 0.08 : 0.05),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    HugeIcon(
+                                      icon: HugeIcons.strokeRoundedImageAdd01,
+                                      color: widget.accentColor,
+                                      size: 22,
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                                      child: Text(
+                                        'review.add_photo'.tr(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: widget.accentColor,
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
-                            deleteIcon: HugeIcon(
-                              icon: HugeIcons.strokeRoundedCancel01,
-                              color: textSecondary,
-                              size: 14,
-                            ),
-                            onDeleted: _submitting
-                                ? null
-                                : () => setState(() => _photos.removeAt(e.key)),
-                          );
-                        }).toList(),
-                      ),
-                    ],
+                          ),
+                      ],
+                    ),
 
                     const SizedBox(height: 18),
 
@@ -663,4 +758,113 @@ class _VerifiedReviewSheetState extends State<VerifiedReviewSheet> {
       ),
     );
   }
+}
+
+/// WASM-safe crisp solid rounded 5-point star icon for active ratings.
+class _SolidStarIcon extends StatelessWidget {
+  final double size;
+  final Color color;
+
+  const _SolidStarIcon({
+    required this.size,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _SolidStarPainter(color: color),
+      ),
+    );
+  }
+}
+
+class _SolidStarPainter extends CustomPainter {
+  final Color color;
+
+  const _SolidStarPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2 + size.height * 0.03;
+    final outerR = size.width * 0.46;
+    final innerR = outerR * 0.46;
+    const points = 5;
+
+    final pts = <Offset>[];
+    for (int i = 0; i < points * 2; i++) {
+      final r = i.isEven ? outerR : innerR;
+      final angle = -math.pi / 2 + (i * math.pi / points);
+      pts.add(Offset(cx + r * math.cos(angle), cy + r * math.sin(angle)));
+    }
+
+    final path = Path();
+    const cornerFraction = 0.22;
+    for (int i = 0; i < pts.length; i++) {
+      final prev = pts[(i - 1 + pts.length) % pts.length];
+      final curr = pts[i];
+      final next = pts[(i + 1) % pts.length];
+
+      final start = Offset.lerp(curr, prev, cornerFraction)!;
+      final end = Offset.lerp(curr, next, cornerFraction)!;
+      if (i == 0) {
+        path.moveTo(start.dx, start.dy);
+      } else {
+        path.lineTo(start.dx, start.dy);
+      }
+      path.quadraticBezierTo(curr.dx, curr.dy, end.dx, end.dy);
+    }
+    path.close();
+
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.fill
+      ..isAntiAlias = true;
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SolidStarPainter oldDelegate) =>
+      oldDelegate.color != color;
+}
+
+class _DashedRRectPainter extends CustomPainter {
+  final Color color;
+  final double radius;
+
+  const _DashedRRectPainter({
+    required this.color,
+    required this.radius,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 1.3
+      ..style = PaintingStyle.stroke;
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromLTWH(0.65, 0.65, size.width - 1.3, size.height - 1.3),
+      Radius.circular(radius),
+    );
+    final path = Path()..addRRect(rrect);
+    const dashLen = 5.5;
+    const gapLen = 4.0;
+    for (final metric in path.computeMetrics()) {
+      double dist = 0.0;
+      while (dist < metric.length) {
+        final next = math.min(dist + dashLen, metric.length);
+        canvas.drawPath(metric.extractPath(dist, next), paint);
+        dist += dashLen + gapLen;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashedRRectPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.radius != radius;
 }
