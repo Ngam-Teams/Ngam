@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../utils/glass_toast.dart';
+import '../utils/ngam_surface_tokens.dart';
 import '../utils/stay_availability_helper.dart';
 
 /// Result returned when the user selects a check-in / check-out date range.
@@ -267,12 +268,10 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF131624) : Colors.white;
-    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.09)
-        : Colors.black.withValues(alpha: 0.08);
+    final cardBg = NgamSurfaceTokens.cardBg(isDark);
+    final textPrimary = NgamSurfaceTokens.textPrimary(isDark);
+    final textSecondary = NgamSurfaceTokens.textSecondary(isDark);
+    final borderColor = NgamSurfaceTokens.divider(isDark);
     final softAccent = isDark ? widget.accentSoft : widget.accentSecondary;
 
     final locale = context.locale.languageCode;
@@ -337,13 +336,15 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
             color: cardBg,
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: borderColor),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.30 : 0.07),
-                blurRadius: 22,
-                offset: const Offset(0, 8),
-              ),
-            ],
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 14,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -423,10 +424,8 @@ class _StayScrollableCalendarCardState extends State<StayScrollableCalendarCard>
               Container(
                 padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
                 decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.03)
-                      : const Color(0xFFF8FAFC),
-                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(25)),
+                  color: NgamSurfaceTokens.subCardBg(isDark),
+                  borderRadius: const BorderRadius.vertical(bottom: Radius.circular(21)),
                   border: Border(top: BorderSide(color: borderColor)),
                 ),
                 child: Row(

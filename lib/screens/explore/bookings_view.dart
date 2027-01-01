@@ -25,6 +25,7 @@ import '../../widgets/ngam_switch.dart';
 import '../../utils/ngam_category_catalog.dart';
 import '../../utils/stay_display_helper.dart';
 import '../../utils/ngam_ref.dart';
+import '../../utils/ngam_surface_tokens.dart';
 import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_profile_config.dart';
 import '../../models/pet_stay_intake.dart';
@@ -4008,6 +4009,14 @@ class _BookingsViewState extends State<BookingsView> {
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final double screenWidth = MediaQuery.sizeOf(context).width;
+    final bool isDesktop = screenWidth >= 960;
+    final bool isTablet = screenWidth >= 640 && screenWidth < 960;
+    final bool useDesktopSplit =
+        isDesktop && !_isSubmitted && !_isUnconfiguredStayOrFacility;
+    final double contentMaxWidth =
+        isDesktop ? 1120.0 : (isTablet ? 720.0 : double.infinity);
+
     final int safeIdx =
         _staffs.isEmpty ? 0 : _frontCardIndex.clamp(0, _staffs.length - 1);
     final Map<String, String> activeStaff = _staffs.isNotEmpty
@@ -4021,6 +4030,64 @@ class _BookingsViewState extends State<BookingsView> {
                 "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?q=80&w=400",
           };
 
+    final Widget stepColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (widget.initialServiceName != null &&
+            widget.initialServiceName!.trim().isNotEmpty) ...[
+          _buildPreselectedServicePill(isDark),
+          const SizedBox(height: 14),
+        ],
+        Row(
+          children: [
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: _accentPrimary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: HugeIcon(
+                  icon: _providerSummaryIcon,
+                  size: 16,
+                  color: _accentPrimary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                child: Align(
+                  key: ValueKey<String>(_pageTitle),
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    _pageTitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: isDesktop ? 18 : 16,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                      color: NgamSurfaceTokens.textPrimary(isDark),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 300),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          child: _buildCurrentStep(isDark, activeStaff),
+        ),
+      ],
+    );
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, result) {
@@ -4028,175 +4095,89 @@ class _BookingsViewState extends State<BookingsView> {
         _handleBack();
       },
       child: Scaffold(
-        backgroundColor:
-            isDark ? const Color(0xFF0C0C0C) : const Color(0xFFEEF3F9),
+        backgroundColor: NgamSurfaceTokens.scaffoldBg(isDark),
         body: SizedBox.expand(
-          child: Stack(
-            children: [
-              // Ambient luminous gradient backdrop (light mode only — dark mode matches Ngam Business #0C0C0C)
-              if (!isDark) ...[
-                Positioned.fill(
-                  child: Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(0xFFF0F6FF),
-                          Color(0xFFE9EFF8),
-                          Color(0xFFF6F9FC),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: -90,
-                  left: -80,
-                  child: Container(
-                    width: 340,
-                    height: 340,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0xFF3B82F6).withValues(alpha: 0.16),
-                          const Color(0xFF3B82F6).withValues(alpha: 0.0),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: 160,
-                  right: -90,
-                  child: Container(
-                    width: 280,
-                    height: 280,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0xFF6366F1).withValues(alpha: 0.12),
-                          const Color(0xFF6366F1).withValues(alpha: 0.0),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                Positioned(
-                  bottom: 60,
-                  left: -60,
-                  child: Container(
-                    width: 260,
-                    height: 260,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          const Color(0xFF0EA5E9).withValues(alpha: 0.11),
-                          const Color(0xFF0EA5E9).withValues(alpha: 0.0),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-
-              SafeArea(
-                bottom: false,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: EdgeInsets.fromLTRB(
-                          16,
-                          72,
-                          16,
-                          _isSubmitted ? 40 : 120,
-                        ),
-                        child: _isSubmitted
-                            ? _buildSuccessState(isDark)
-                            : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (widget.initialServiceName != null &&
-                                      widget.initialServiceName!
-                                          .trim()
-                                          .isNotEmpty) ...[
-                                    _buildPreselectedServicePill(isDark),
-                                    const SizedBox(height: 14),
-                                  ],
-                                  Row(
-                                    children: [
-                                      Container(
-                                        width: 32,
-                                        height: 32,
-                                        decoration: BoxDecoration(
-                                          color: _accentPrimary.withValues(alpha: 0.14),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Center(
-                                          child: HugeIcon(
-                                            icon: _providerSummaryIcon,
-                                            size: 16,
-                                            color: _accentPrimary,
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: AnimatedSwitcher(
-                                          duration: const Duration(milliseconds: 240),
-                                          child: Align(
-                                            key: ValueKey<String>(_pageTitle),
-                                            alignment: Alignment.centerLeft,
-                                            child: Text(
-                                              _pageTitle,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 16,
-                                                fontWeight: FontWeight.w800,
-                                                letterSpacing: -0.2,
-                                                color: isDark
-                                                    ? Colors.white
-                                                    : const Color(0xFF0F172A),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 12),
-                                  AnimatedSwitcher(
-                                    duration:
-                                        const Duration(milliseconds: 300),
-                                    switchInCurve: Curves.easeOutCubic,
-                                    switchOutCurve: Curves.easeInCubic,
-                                    child: _buildCurrentStep(isDark, activeStaff),
-                                  ),
-                                ],
+          child: SafeArea(
+            bottom: false,
+            child: Stack(
+              children: [
+                if (useDesktopSplit)
+                  Positioned.fill(
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1120),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(0, 74, 0, 48),
+                                  child: stepColumn,
+                                ),
                               ),
+                              const SizedBox(width: 28),
+                              SizedBox(
+                                width: 360,
+                                child: SingleChildScrollView(
+                                  physics: const BouncingScrollPhysics(),
+                                  padding:
+                                      const EdgeInsets.fromLTRB(0, 74, 0, 32),
+                                  child: _buildDesktopSummarySidebar(
+                                      isDark, activeStaff),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
-
-                    // Sticky Frosted Bottom Action Bar
-                    if (!_isSubmitted)
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: _buildStickyBottomBar(isDark, activeStaff),
+                  )
+                else
+                  Positioned.fill(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(
+                        16,
+                        72,
+                        16,
+                        _isSubmitted ? 40 : 120,
                       ),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: _isSubmitted
+                                ? (isDesktop ? 640 : 600)
+                                : contentMaxWidth,
+                          ),
+                          child: _isSubmitted
+                              ? _buildSuccessState(isDark)
+                              : stepColumn,
+                        ),
+                      ),
+                    ),
+                  ),
 
-                    // Top Floating Glass Breadcrumb Header (44px): Back + Stay > Add-ons > Confirm
-                    Positioned(
-                      top: 10,
-                      left: 16,
-                      right: 16,
+                // Sticky Frosted Bottom Action Bar (Mobile & Tablet only; Desktop uses right sidebar)
+                if (!_isSubmitted && !useDesktopSplit)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: _buildStickyBottomBar(isDark, activeStaff),
+                  ),
+
+                // Top Floating Glass Breadcrumb Header (44px): Back + Stay > Add-ons > Confirm
+                Positioned(
+                  top: 10,
+                  left: isDesktop ? 24 : 16,
+                  right: isDesktop ? 24 : 16,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: contentMaxWidth),
                       child: Row(
                         children: [
                           GlassNavButton.back(
@@ -4214,10 +4195,10 @@ class _BookingsViewState extends State<BookingsView> {
                         ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -5227,6 +5208,441 @@ class _BookingsViewState extends State<BookingsView> {
     );
   }
 
+  Widget _buildDesktopSummarySidebar(bool isDark, Map<String, String> staff) {
+    final bool isStayRangePending =
+        _isOvernightBooking && _incompleteStayStart != null;
+    final double ctaAmount = _currentStep == 2 ? _payableNowAmount : _totalPrice;
+    final String buttonLabel = _currentStep == 0
+        ? 'booking.continue_btn'.tr()
+        : (_currentStep == 1
+            ? 'booking.review_btn'.tr()
+            : (_busy
+                ? 'booking.submitting'.tr()
+                : (ctaAmount == 0
+                    ? 'booking.submit_free'.tr()
+                    : (_isDepositModeActive
+                        ? 'booking.submit_deposit'
+                            .tr(args: [_fmtMoney(ctaAmount)])
+                        : 'booking.submit_paid'
+                            .tr(args: [_fmtMoney(ctaAmount)])))));
+
+    final String thumbUrl = (staff['image']?.trim().isNotEmpty == true)
+        ? staff['image']!.trim()
+        : widget.shopImage.trim();
+    final String staffName = staff['name'] ?? '';
+    final String specialty = staff['specialty'] ?? '';
+    final Color textPrimary = NgamSurfaceTokens.textPrimary(isDark);
+    final Color textSecondary = NgamSurfaceTokens.textSecondary(isDark);
+    final Color dividerColor = NgamSurfaceTokens.divider(isDark);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: NgamSurfaceTokens.cardDecoration(isDark: isDark, radius: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header: Summary title
+          Row(
+            children: [
+              Container(
+                width: 30,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: _accentPrimary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+                child: Center(
+                  child: HugeIcon(
+                    icon: HugeIcons.strokeRoundedInvoice01,
+                    size: 15,
+                    color: _accentPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'booking.summary'.tr(),
+                  style: TextStyle(
+                    fontSize: 15.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                    color: textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+
+          // Selected Shop / Unit / Provider preview
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration:
+                NgamSurfaceTokens.subCardDecoration(isDark: isDark, radius: 16),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: 52,
+                    height: 52,
+                    child: thumbUrl.isNotEmpty
+                        ? NgamNetworkImage(
+                            imageUrl: thumbUrl,
+                            width: 52,
+                            height: 52,
+                            cacheWidth: 160,
+                            fit: BoxFit.cover,
+                          )
+                        : Container(
+                            color: _accentPrimary.withValues(alpha: 0.14),
+                            child: Center(
+                              child: HugeIcon(
+                                icon: _providerSummaryIcon,
+                                size: 22,
+                                color: _accentPrimary,
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.shopName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        staffName.isNotEmpty ? staffName : widget.shopName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: textPrimary,
+                        ),
+                      ),
+                      if (specialty.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          specialty,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: textSecondary,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Divider(height: 1, color: dividerColor),
+          ),
+
+          // Live Schedule / Dates / Guests summary
+          if (_isOvernightBooking) ...[
+            _buildSummaryRow(
+              _bookingType == BookingType.petHotel
+                  ? 'stay_booking_extra.dropoff_label'.tr()
+                  : 'booking.stay_checkin_label'.tr(),
+              isStayRangePending
+                  ? '${_fmtDayShortDate(_incompleteStayStart!)} • $_stayCheckInTime'
+                  : '${_fmtDayShortDate(_selectedCalendarDate)} • $_stayCheckInTime',
+              HugeIcons.strokeRoundedCalendar03,
+              isDark,
+            ),
+            const SizedBox(height: 9),
+            _buildSummaryRow(
+              _bookingType == BookingType.petHotel
+                  ? 'stay_booking_extra.pickup_label'.tr()
+                  : 'booking.stay_checkout_label'.tr(),
+              isStayRangePending
+                  ? '—'
+                  : '${_fmtDayShortDate(_checkOutDate)} • $_stayCheckOutTime',
+              HugeIcons.strokeRoundedCalendar03,
+              isDark,
+            ),
+            const SizedBox(height: 9),
+            _buildSummaryRow(
+              _bookingType == BookingType.petHotel
+                  ? 'stay_booking_extra.cabins_label'.tr()
+                  : 'stay_booking_extra.rooms_label'.tr(),
+              _bookingType == BookingType.petHotel
+                  ? 'stay_booking_extra.cabins_count_badge'
+                      .tr(args: ['$_stayRoomsCount'])
+                  : 'stay_booking_extra.rooms_count_badge'
+                      .tr(args: ['$_stayRoomsCount']),
+              HugeIcons.strokeRoundedBedDouble,
+              isDark,
+            ),
+            const SizedBox(height: 9),
+            _buildSummaryRow(
+              _bookingType == BookingType.petHotel
+                  ? 'booking.stay_pets_summary_label'.tr()
+                  : 'booking.stay_guests_summary_label'.tr(),
+              _bookingType == BookingType.hospitality && _stayChildren > 0
+                  ? 'stay_booking_extra.adults_children_summary'
+                      .tr(args: ['$_stayAdults', '$_stayChildren'])
+                  : (_stayProfile?.capacityUnitKey ?? 'customer.stay_guests_badge')
+                      .tr(args: ['$_paxCount']),
+              HugeIcons.strokeRoundedUserGroup,
+              isDark,
+            ),
+          ] else ...[
+            _buildSummaryRow(
+              'booking.date_label'.tr(),
+              _selectedDateIndex >= 0 && _selectedDateIndex < _dates.length
+                  ? "${_dates[_selectedDateIndex]['day']}, ${_dates[_selectedDateIndex]['date']} ${_dates[_selectedDateIndex]['month']}"
+                  : '—',
+              HugeIcons.strokeRoundedCalendar03,
+              isDark,
+            ),
+            const SizedBox(height: 9),
+            _buildSummaryRow(
+              _isFacilityBooking
+                  ? 'booking.match_window_label'.tr()
+                  : 'booking.time_label'.tr(),
+              _selectedTimeIndex >= 0 && _selectedTimeIndex < _times.length
+                  ? _selectedTimeRangeLabel
+                  : 'booking.select_slot_hint'.tr(),
+              HugeIcons.strokeRoundedClock01,
+              isDark,
+            ),
+          ],
+
+          // Price breakdown
+          if (_subtotal > 0) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Divider(height: 1, color: dividerColor),
+            ),
+            if (_voucherDiscount > 0 ||
+                (_coinsToUse > 0 && _coinDiscountAmount > 0)) ...[
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'booking.service_subtotal'.tr(),
+                    style: TextStyle(fontSize: 13, color: textSecondary),
+                  ),
+                  Text(
+                    'RM${_fmtMoney(_subtotal)}',
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      color: textPrimary,
+                    ),
+                  ),
+                ],
+              ),
+              if (_voucherDiscount > 0) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'booking.voucher_discount_label'.tr(),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF10B981),
+                      ),
+                    ),
+                    Text(
+                      '-RM${_fmtMoney(_voucherDiscount)}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF10B981),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (_coinsToUse > 0 && _coinDiscountAmount > 0) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'coins.checkout_summary_label'.tr(args: ['$_coinsToUse']),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFF59E0B),
+                      ),
+                    ),
+                    Text(
+                      '-RM${_fmtMoney(_coinDiscountAmount)}',
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFFF59E0B),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 10),
+            ],
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _isDepositModeActive
+                          ? 'booking.pay_deposit_now_label'.tr()
+                          : 'booking.grand_total'.tr(),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: textSecondary,
+                      ),
+                    ),
+                    if (_isOvernightBooking && !isStayRangePending)
+                      Text(
+                        'booking.nights_unit'.tr(args: ['$_nightsCount']),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: _accentPrimary,
+                        ),
+                      ),
+                  ],
+                ),
+                Text(
+                  isStayRangePending ? '—' : 'RM${_fmtMoney(ctaAmount)}',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -0.4,
+                    color: textPrimary,
+                  ),
+                ),
+              ],
+            ),
+          ],
+
+          const SizedBox(height: 18),
+
+          // Primary CTA Button
+          Opacity(
+            opacity: (_currentStep == 0 && isStayRangePending) ? 0.45 : 1.0,
+            child: _AnimatedPressable(
+              onTap: () {
+                if (_currentStep == 0 && isStayRangePending) {
+                  HapticFeedback.heavyImpact();
+                  showGlassToast(
+                    context,
+                    'stay_booking_extra.pick_checkout_required'.tr(),
+                    isError: true,
+                  );
+                  return;
+                }
+                _onPrimaryTap(staff);
+              },
+              child: Container(
+                height: 50,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [_accentPrimary, _accentSecondary],
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _accentSecondary.withValues(alpha: 0.30),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Center(
+                  child: _busy
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            valueColor:
+                                AlwaysStoppedAnimation<Color>(Colors.white),
+                          ),
+                        )
+                      : Text(
+                          buttonLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                ),
+              ),
+            ),
+          ),
+
+          if (_currentStep > 0) ...[
+            const SizedBox(height: 10),
+            _AnimatedPressable(
+              onTap: _handleBack,
+              child: Container(
+                height: 44,
+                decoration: NgamSurfaceTokens.subCardDecoration(
+                  isDark: isDark,
+                  radius: 12,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    HugeIcon(
+                      icon: HugeIcons.strokeRoundedArrowLeft01,
+                      size: 16,
+                      color: textPrimary,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      'common.back'.tr(),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
   // ─────────────────────────────────────────────────────────────
   //  Slot hold / release / confirm (robust against RLS + network errors)
   // ─────────────────────────────────────────────────────────────
@@ -5479,6 +5895,7 @@ class _BookingsViewState extends State<BookingsView> {
             'booking_date': targetDate,
             'booking_time': targetTime,
             'status': 'holding',
+            'total_price': _totalPrice,
             'pax': _paxCount,
             if (staffUuid != null) 'staff_id': staffUuid,
             'booking_metadata': {
@@ -5509,7 +5926,7 @@ class _BookingsViewState extends State<BookingsView> {
         try {
           hold = await _insertBooking(basePayload(true));
         } on PostgrestException catch (e) {
-          if (_isOverlapPgError(e)) rethrow; // slot already taken (23P01 / 23505)
+          if (_isOverlapPgError(e) || e.code == '22023') rethrow; // slot taken or price/date validation
           // e.g. customer_id FK for guest accounts → rely on metadata ownership
           hold = await _insertBooking(basePayload(false));
         }

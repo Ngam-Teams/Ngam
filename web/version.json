@@ -1,6 +1,6 @@
 {
-  "version": "1.0.440",
-  "build_number": 413,
-  "released_at": "2027-01-01T00:27:50Z",
-  "changelog": "• Penjajaran teks butang Semak Kemas Kini diperkemas supaya lebih seimbang\n• Kesan muatan (shimmer) di Laman Utama & Carian kini selaras dengan tema neutral\n• Warna kad pada Butiran Akaun, Privasi, Bantuan, Laporan & Dompet diseragamkan mengikut tema aplikasi"
+  "version": "1.0.441",
+  "build_number": 414,
+  "released_at": "2027-01-01T01:07:33Z",
+  "changelog": "• Membaiki ralat tempahan slot penginapan agar pelanggan boleh meneruskan tempahan dengan lancar\n• Menyelaraskan warna kalendar dan halaman tempahan mengikut tema neutral gelap & cerah\n• Rekaan baharu paparan desktop halaman tempahan dengan panel ringkasan harga yang lebih kemas"
 }
