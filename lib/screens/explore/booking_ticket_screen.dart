@@ -146,19 +146,40 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
       _currentStatus.toLowerCase() == 'holding' &&
       (_displayPaymentStatus ?? '').toLowerCase() == 'pending';
 
+  double get _requiredSecurityDepositAmount {
+    final raw = (_rawBookingMeta['security_deposit'] ?? '').toString().trim();
+    return double.tryParse(raw.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
+  }
+
+  String get _securityDepositStatus =>
+      (_rawBookingMeta['security_deposit_status'] ?? 'pending')
+          .toString()
+          .toLowerCase()
+          .trim();
+
+  bool get _isStayFullyPaid =>
+      (_displayPaymentStatus ?? '').toLowerCase().trim() == 'paid';
+
+  bool get _isSecurityDepositSatisfied =>
+      _requiredSecurityDepositAmount <= 0 || _securityDepositStatus == 'collected';
+
   bool get _isBookingActiveForCheckin {
     final s = _currentStatus.toLowerCase().trim();
-    if (s == 'cancelled' || s == 'rejected' || s == 'no_show' || _isAwaitingPayment) {
+    if (s == 'cancelled' ||
+        s == 'rejected' ||
+        s == 'no_show' ||
+        s == 'completed' ||
+        _isAwaitingPayment) {
       return false;
+    }
+    if (_isStayBooking) {
+      final bool statusOk =
+          s == 'confirmed' || s == 'checked_in' || s == 'in_progress';
+      return statusOk && _isStayFullyPaid && _isSecurityDepositSatisfied;
     }
     final payLower = (_displayPaymentStatus ?? '').toLowerCase();
     final isPaid = payLower == 'paid' || payLower == 'deposit_paid';
-    return isPaid ||
-        s == 'confirmed' ||
-        s == 'ready' ||
-        s == 'checked_in' ||
-        s == 'in_progress' ||
-        s == 'completed';
+    return isPaid || s == 'confirmed' || s == 'ready' || s == 'in_progress';
   }
 
   DateTime? _parseBookingDate(String raw) {
@@ -231,7 +252,13 @@ class _BookingTicketScreenState extends State<BookingTicketScreen> {
 
   bool get _isCheckinUnlocked {
     final s = _currentStatus.toLowerCase().trim();
-    if (s == 'checked_in' || s == 'in_progress' || s == 'completed') return true;
+    if (s == 'completed' || s == 'cancelled' || s == 'rejected' || s == 'no_show') {
+      return false;
+    }
+    if (_isStayBooking && (!_isStayFullyPaid || !_isSecurityDepositSatisfied)) {
+      return false;
+    }
+    if (s == 'checked_in' || s == 'in_progress') return true;
     if (!_isBookingActiveForCheckin) return false;
     return !_isWaitingForScheduledUnlock;
   }
@@ -1797,50 +1824,96 @@ Disahkan melalui aplikasi *Ngam*.
                     _buildLiveStatusTrackerCard(context, isDark),
                     const SizedBox(height: 10),
 
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                      decoration: BoxDecoration(
-                        color: _isPast
-                            ? Colors.green.withValues(alpha: 0.12)
-                            : Colors.blue.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: _isPast ? Colors.green.withValues(alpha: 0.4) : Colors.blue.withValues(alpha: 0.4),
+                    if (_currentStatus.toLowerCase() == 'in_progress' ||
+                        _currentStatus.toLowerCase() == 'checked_in' ||
+                        _currentStatus.toLowerCase() == 'preparing')
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF8B5CF6).withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFF8B5CF6).withValues(alpha: 0.42),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const HugeIcon(
+                              icon: HugeIcons.strokeRoundedCheckmarkCircle02,
+                              color: Color(0xFF8B5CF6),
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                _isStayBooking
+                                    ? 'booking.banner_currently_checked_in'.tr()
+                                    : 'booking.banner_session_in_progress'.tr(),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: isDark
+                                      ? const Color(0xFFC4B5FD)
+                                      : const Color(0xFF6D28D9),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    else if (_currentStatus.toLowerCase() != 'completed' &&
+                        _currentStatus.toLowerCase() != 'no_show')
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: _isPast
+                              ? Colors.green.withValues(alpha: 0.12)
+                              : Colors.blue.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _isPast ? Colors.green.withValues(alpha: 0.4) : Colors.blue.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            HugeIcon(
+                              icon: _isPast ? HugeIcons.strokeRoundedTickDouble01 : HugeIcons.strokeRoundedTime02,
+                              color: _isPast ? Colors.green : Colors.blue,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                _isPast
+                                    ? l10n.ticketCountdownPast
+                                    : l10n.ticketCountdownStartsIn(_formatDuration(_timeLeft)),
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: _isPast
+                                      ? (isDark ? Colors.greenAccent : Colors.green.shade700)
+                                      : (isDark ? Colors.blueAccent : Colors.blue.shade700),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          HugeIcon(
-                            icon: _isPast ? HugeIcons.strokeRoundedTickDouble01 : HugeIcons.strokeRoundedTime02,
-                            color: _isPast ? Colors.green : Colors.blue,
-                            size: 16,
-                          ),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Text(
-                              _isPast
-                                  ? l10n.ticketCountdownPast
-                                  : l10n.ticketCountdownStartsIn(_formatDuration(_timeLeft)),
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.bold,
-                                color: _isPast
-                                    ? (isDark ? Colors.greenAccent : Colors.green.shade700)
-                                    : (isDark ? Colors.blueAccent : Colors.blue.shade700),
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
 
-                  // 1. CHECK-IN QR CODE CARD (only when active & paid/counter — hidden when cancelled or awaiting payment)
-                  if (!isCancelledNow && !_isAwaitingPayment) ...[
+                  // 1. CHECK-IN QR CODE CARD (hidden when cancelled, completed, no_show, or awaiting payment)
+                  if (!isCancelledNow &&
+                      !_isAwaitingPayment &&
+                      _currentStatus.toLowerCase() != 'completed' &&
+                      _currentStatus.toLowerCase() != 'no_show') ...[
                     Builder(
                       builder: (context) {
                         final displayRef = NgamRef.isValid(widget.bookingId)
@@ -2095,7 +2168,9 @@ Disahkan melalui aplikasi *Ngam*.
                               ? 'booking.status_deposit_paid'.tr()
                               : (_isAwaitingPayment
                                   ? 'booking.status_awaiting_payment'.tr()
-                                  : 'booking.status_pay_at_counter'.tr()));
+                                  : (_currentStatus.toLowerCase() == 'completed'
+                                      ? 'booking.status_unpaid'.tr()
+                                      : 'booking.status_pay_at_counter'.tr())));
                       final String payMethodLabel =
                           (_displayPaymentMethod != null && _displayPaymentMethod!.trim().isNotEmpty)
                               ? PaymentMethodFormatter.format(_displayPaymentMethod)
@@ -2525,7 +2600,7 @@ Disahkan melalui aplikasi *Ngam*.
                                   _thinDivider(isDark),
                                   _buildDetailRow(
                                     'stay_booking_extra.security_deposit_checkout'.tr(),
-                                    'RM${fmtRm(depositVal)} (${'stay_booking_extra.security_deposit_pay_property'.tr()})',
+                                    'RM${fmtRm(depositVal)} (${_securityDepositStatus == 'collected' ? 'stay_booking_extra.sec_dep_status_collected'.tr() : (_securityDepositStatus == 'refunded' ? 'stay_booking_extra.sec_dep_status_refunded'.tr() : (_securityDepositStatus == 'forfeited' ? 'stay_booking_extra.sec_dep_status_forfeited'.tr() : 'stay_booking_extra.security_deposit_pay_property'.tr()))})',
                                     isDark,
                                   ),
                                 ],
@@ -3012,11 +3087,18 @@ Disahkan melalui aplikasi *Ngam*.
         break;
       case 'preparing':
       case 'in_progress':
+      case 'checked_in':
         statusColor = const Color(0xFF8B5CF6);
-        statusIcon = HugeIcons.strokeRoundedHourglass;
-        statusTitle = 'booking.tracker_in_progress_title'.tr();
-        statusSubtitle = 'booking.tracker_in_progress_sub'.tr();
-        currentStepIndex = 1;
+        statusIcon = _isStayBooking
+            ? HugeIcons.strokeRoundedKey01
+            : HugeIcons.strokeRoundedHourglass;
+        statusTitle = _isStayBooking
+            ? 'booking.tracker_stay_checked_in_title'.tr()
+            : 'booking.tracker_in_progress_title'.tr();
+        statusSubtitle = _isStayBooking
+            ? 'booking.tracker_stay_checked_in_sub'.tr()
+            : 'booking.tracker_in_progress_sub'.tr();
+        currentStepIndex = 2;
         break;
       case 'ready':
         statusColor = const Color(0xFF10B981);
@@ -3028,9 +3110,13 @@ Disahkan melalui aplikasi *Ngam*.
       case 'completed':
         statusColor = const Color(0xFF10B981);
         statusIcon = HugeIcons.strokeRoundedTickDouble01;
-        statusTitle = 'booking.tracker_completed_title'.tr();
-        statusSubtitle = 'booking.tracker_completed_sub'.tr();
-        currentStepIndex = 2;
+        statusTitle = _isStayBooking
+            ? 'booking.tracker_stay_completed_title'.tr()
+            : 'booking.tracker_completed_title'.tr();
+        statusSubtitle = _isStayBooking
+            ? 'booking.tracker_stay_completed_sub'.tr()
+            : 'booking.tracker_completed_sub'.tr();
+        currentStepIndex = 3;
         break;
       case 'confirmed':
       default:
@@ -3042,11 +3128,19 @@ Disahkan melalui aplikasi *Ngam*.
         break;
     }
 
-    final steps = [
-      'booking.tracker_step_received'.tr(),
-      'booking.tracker_step_confirmed'.tr(),
-      'booking.tracker_step_ready'.tr(),
-    ];
+    final steps = _isStayBooking
+        ? [
+            'booking.tracker_step_received'.tr(),
+            'booking.tracker_step_confirmed'.tr(),
+            'booking.tracker_step_checked_in'.tr(),
+            'booking.tracker_step_completed'.tr(),
+          ]
+        : [
+            'booking.tracker_step_received'.tr(),
+            'booking.tracker_step_confirmed'.tr(),
+            'booking.tracker_step_in_progress'.tr(),
+            'booking.tracker_step_completed'.tr(),
+          ];
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -3159,8 +3253,11 @@ Disahkan melalui aplikasi *Ngam*.
               }
 
               final stepIndex = index ~/ 2;
-              final isDone = stepIndex < currentStepIndex || (_currentStatus == 'completed' && stepIndex <= 2);
-              final isCurrent = stepIndex == currentStepIndex && _currentStatus != 'completed';
+              final isDone = stepIndex < currentStepIndex ||
+                  (_currentStatus.toLowerCase() == 'completed' &&
+                      stepIndex < steps.length);
+              final isCurrent = stepIndex == currentStepIndex &&
+                  _currentStatus.toLowerCase() != 'completed';
 
               return Column(
                 children: [
@@ -3238,6 +3335,11 @@ Disahkan melalui aplikasi *Ngam*.
 
     if (!_isCheckinUnlocked) {
       final bool isScheduled = _isWaitingForScheduledUnlock;
+      final bool needsFullPay = _isStayBooking && !_isStayFullyPaid;
+      final bool needsSecDep =
+          _isStayBooking && _isStayFullyPaid && !_isSecurityDepositSatisfied;
+      final int balCents =
+          (_rawBookingMeta['balance_due_cents'] as num?)?.toInt() ?? 0;
       final DateTime? unlockAt = _checkinUnlockDateTime;
       final String formattedUnlock = unlockAt != null
           ? DateFormat('d MMM, h:mm a').format(unlockAt)
@@ -3245,6 +3347,26 @@ Disahkan melalui aplikasi *Ngam*.
       final Color accentLock = isScheduled
           ? const Color(0xFF00E5FF)
           : const Color(0xFFFFB300);
+
+      final String lockTitle = isScheduled
+          ? 'checkin_guide.scheduled_title'.tr()
+          : (needsFullPay
+              ? 'checkin_guide.locked_payment_title'.tr()
+              : (needsSecDep
+                  ? 'checkin_guide.locked_sec_dep_title'.tr()
+                  : 'checkin_guide.locked_title'.tr()));
+
+      final String lockDesc = isScheduled && formattedUnlock.isNotEmpty
+          ? 'checkin_guide.scheduled_desc'.tr(args: [formattedUnlock])
+          : (needsFullPay
+              ? (balCents > 0
+                  ? 'checkin_guide.locked_payment_desc'
+                      .tr(args: [(balCents / 100.0).toStringAsFixed(2)])
+                  : 'checkin_guide.locked_payment_unpaid_desc'.tr())
+              : (needsSecDep
+                  ? 'checkin_guide.locked_sec_dep_desc'
+                      .tr(args: [_requiredSecurityDepositAmount.toStringAsFixed(2)])
+                  : 'checkin_guide.locked_desc'.tr()));
 
       return Container(
         width: double.infinity,
@@ -3277,9 +3399,7 @@ Disahkan melalui aplikasi *Ngam*.
             ),
             const SizedBox(height: 10),
             Text(
-              isScheduled
-                  ? 'checkin_guide.scheduled_title'.tr()
-                  : 'checkin_guide.locked_title'.tr(),
+              lockTitle,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white : Colors.black87,
@@ -3289,9 +3409,7 @@ Disahkan melalui aplikasi *Ngam*.
             ),
             const SizedBox(height: 6),
             Text(
-              isScheduled && formattedUnlock.isNotEmpty
-                  ? 'checkin_guide.scheduled_desc'.tr(args: [formattedUnlock])
-                  : 'checkin_guide.locked_desc'.tr(),
+              lockDesc,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: isDark ? Colors.white60 : Colors.black54,

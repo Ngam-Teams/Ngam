@@ -1434,7 +1434,17 @@
     "tracker_step_received": "Diterima",
     "view_court_matrix": "Jadual Gelanggang",
     "view_slots_grid": "Slot Masa",
-    "weekend_rate_label": "Kadar Hujung Minggu"
+    "weekend_rate_label": "Kadar Hujung Minggu",
+    "tracker_stay_checked_in_title": "Daftar Masuk Berjaya",
+    "tracker_stay_checked_in_sub": "Anda telah didaftar masuk. Selamat menikmati penginapan anda!",
+    "tracker_stay_completed_title": "Penginapan Selesai",
+    "tracker_stay_completed_sub": "Terima kasih kerana menginap bersama kami. Jumpa lagi!",
+    "tracker_step_checked_in": "Daftar Masuk",
+    "tracker_step_in_progress": "Berjalan",
+    "tracker_step_completed": "Selesai",
+    "banner_currently_checked_in": "Sedang Menginap",
+    "banner_session_in_progress": "Sesi Sedang Berjalan",
+    "status_unpaid": "BELUM DIBAYAR"
   },
   "queue": {
     "title": "Tiket Giliran Saya",
@@ -2759,7 +2769,12 @@
     "scheduled_title": "Dibuka Automatik Sebelum Daftar Masuk",
     "scheduled_desc": "Kod PIN pintu, peti kunci & WiFi akan dibuka secara automatik pada {}.",
     "main_entrance_code_label": "Kod PIN Pintu Masuk Utama / Lobi",
-    "lockbox_code_label": "Kod PIN Peti Kunci / Lockbox"
+    "lockbox_code_label": "Kod PIN Peti Kunci / Lockbox",
+    "locked_payment_title": "Bayaran Penuh Diperlukan",
+    "locked_payment_desc": "Selesaikan bayaran penuh (Baki RM {}) kepada pemilik untuk membuka kod akses pintu, PIN & maklumat Wi-Fi.",
+    "locked_payment_unpaid_desc": "Selesaikan bayaran penuh penginapan kepada pemilik untuk membuka kod akses pintu, PIN & maklumat Wi-Fi.",
+    "locked_sec_dep_title": "Deposit Keselamatan Diperlukan",
+    "locked_sec_dep_desc": "Sila jelaskan deposit keselamatan RM {} (boleh dipulangkan) kepada pemilik untuk membuka kod akses pintu & panduan daftar masuk."
   },
   "stay_gallery": {
     "section_title": "Galeri Foto Premis",
@@ -2884,7 +2899,10 @@
     "house_rules_no_pets": "Haiwan peliharaan tidak dibenarkan",
     "house_rules_agree_checkbox": "Saya telah membaca dan bersetuju dengan peraturan penginapan serta polisi pembatalan.",
     "house_rules_agree_error": "Sila bersetuju dengan peraturan penginapan sebelum meneruskan.",
-    "adults_children_summary": "{} dewasa, {} kanak-kanak"
+    "adults_children_summary": "{} dewasa, {} kanak-kanak",
+    "sec_dep_status_collected": "Diterima",
+    "sec_dep_status_refunded": "Dipulangkan",
+    "sec_dep_status_forfeited": "Ditahan"
   },
   "public_ticket": {
     "title": "Tiket Tempahan",

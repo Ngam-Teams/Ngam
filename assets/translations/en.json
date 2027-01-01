@@ -1434,7 +1434,17 @@
     "tracker_step_received": "Received",
     "view_court_matrix": "Court Matrix",
     "view_slots_grid": "Time Slots",
-    "weekend_rate_label": "Weekend Rate"
+    "weekend_rate_label": "Weekend Rate",
+    "tracker_stay_checked_in_title": "Checked In",
+    "tracker_stay_checked_in_sub": "You are checked in. Enjoy your stay!",
+    "tracker_stay_completed_title": "Stay Completed",
+    "tracker_stay_completed_sub": "Thank you for staying with us. We hope to see you again!",
+    "tracker_step_checked_in": "Checked In",
+    "tracker_step_in_progress": "In Progress",
+    "tracker_step_completed": "Completed",
+    "banner_currently_checked_in": "Currently Checked In",
+    "banner_session_in_progress": "Session in Progress",
+    "status_unpaid": "UNPAID"
   },
   "queue": {
     "title": "My Queue Ticket",
@@ -2759,7 +2769,12 @@
     "scheduled_title": "Auto-Unlocks Before Check-in",
     "scheduled_desc": "Your door PIN, lockbox & WiFi details will unlock automatically on {}.",
     "main_entrance_code_label": "Main Entrance / Lobby PIN",
-    "lockbox_code_label": "Lockbox / Keybox PIN"
+    "lockbox_code_label": "Lockbox / Keybox PIN",
+    "locked_payment_title": "Full Payment Required",
+    "locked_payment_desc": "Complete your full payment (Balance RM {}) with the host to unlock door access codes, PIN, and Wi-Fi details.",
+    "locked_payment_unpaid_desc": "Complete your full stay payment with the host to unlock door access codes, PIN, and Wi-Fi details.",
+    "locked_sec_dep_title": "Security Deposit Required",
+    "locked_sec_dep_desc": "Please settle the refundable security deposit of RM {} with the host to unlock your door access codes and check-in guide."
   },
   "stay_gallery": {
     "section_title": "Property Photo Tour",
@@ -2884,7 +2899,10 @@
     "house_rules_no_pets": "No pets allowed",
     "house_rules_agree_checkbox": "I have read and agree to the property's house rules and cancellation policy.",
     "house_rules_agree_error": "Please agree to the property's house rules before continuing.",
-    "adults_children_summary": "{} adult(s), {} child(ren)"
+    "adults_children_summary": "{} adult(s), {} child(ren)",
+    "sec_dep_status_collected": "Collected",
+    "sec_dep_status_refunded": "Refunded",
+    "sec_dep_status_forfeited": "Retained"
   },
   "public_ticket": {
     "title": "Booking Ticket",
