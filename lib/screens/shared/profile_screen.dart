@@ -664,7 +664,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: _buildQuickGridItem(
                   isDark: isDark,
                   icon: HugeIcons.strokeRoundedLoyaltyCard,
-                  label: 'profile.grid_stamps'.tr(),
+                  label: 'profile.grid_memberships'.tr(),
                   accent: const Color(0xFFEC4899),
                   onTap: () => Navigator.push(
                     context,

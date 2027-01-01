@@ -9,6 +9,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../widgets/glass_nav_button.dart';
+import '../../widgets/ngam_network_image.dart';
+import '../explore/business_store_view.dart';
+import 'voucher_screen.dart';
 
 class MyStampCardsScreen extends StatefulWidget {
   const MyStampCardsScreen({super.key});
@@ -21,22 +24,40 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
   final _supabase = Supabase.instance.client;
   List<Map<String, dynamic>> _myCards = [];
   bool _isLoading = true;
+  String _selectedFilter = 'all'; // 'all' | 'stamps' | 'points' | 'member_only'
 
-  static const List<Color> _cardAccents = [
-    Color(0xFF6366F1),
-    Color(0xFF10B981),
-    Color(0xFFF59E0B),
-    Color(0xFF42A5F5),
-    Color(0xFFEC4899),
+  // Ngam-tuned accents for stamp cards
+  static const List<Color> _stampAccents = [
+    Color(0xFF42A5F5), // Ngam Blue
+    Color(0xFF6366F1), // Indigo
+    Color(0xFF10B981), // Emerald
+    Color(0xFFEC4899), // Rose
   ];
+
+  // Gold/Amber palette for Points cards
+  static const Color _pointsGold = Color(0xFFD97706);
+  static const Color _pointsAmber = Color(0xFFF59E0B);
+
+  // Obsidian/Platinum palette for Member Club VIP cards
+  static const Color _vipObsidian = Color(0xFF14161A);
+  static const Color _vipObsidianElevated = Color(0xFF1F2228);
+  static const Color _vipObsidianBorder = Color(0xFF323640);
+  static const Color _vipPlatinum = Color(0xFFE6E8ED);
+  static const Color _vipPlatinumMuted = Color(0xFF9BA1AE);
+  static const Color _vipPlatinumPill = Color(0xFF2A2E37);
 
   @override
   void initState() {
     super.initState();
-    _loadRealStampCards();
+    _loadMembershipCards();
   }
 
-  Future<void> _loadRealStampCards() async {
+  List<Map<String, dynamic>> get _filteredCards {
+    if (_selectedFilter == 'all') return _myCards;
+    return _myCards.where((c) => c['mode'] == _selectedFilter).toList();
+  }
+
+  Future<void> _loadMembershipCards() async {
     final user = _supabase.auth.currentUser;
     if (user == null) {
       if (mounted) {
@@ -49,12 +70,13 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     }
 
     try {
+      // select('*') stays forward/backward compatible even before optional columns are migrated
       final rows = await _supabase
           .from('customer_loyalty_cards')
-          .select('id, business_id, current_stamps, last_stamped_at, created_at')
+          .select('*')
           .eq('user_id', user.id)
           .order('created_at', ascending: false)
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 7));
 
       final cardRows = List<Map<String, dynamic>>.from(rows as List);
       if (cardRows.isEmpty) {
@@ -73,22 +95,24 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           .toSet()
           .toList();
 
-      final Map<String, String> bizNames = {};
+      final Map<String, Map<String, dynamic>> bizById = {};
       final Map<String, Map<String, dynamic>> bizSettings = {};
       final Map<String, Map<String, dynamic>> progByBiz = {};
+      final Map<String, int> activeVouchersByBiz = {};
 
       if (bizIds.isNotEmpty) {
         await Future.wait([
           _supabase
               .from('businesses')
-              .select('id, business_name')
+              .select('id, business_name, logo_url, cover_image_url, business_type, address, rating')
               .inFilter('id', bizIds)
               .timeout(const Duration(seconds: 5))
               .then((res) {
                 for (final b in (res as List)) {
                   final id = b['id']?.toString() ?? '';
-                  final name = b['business_name']?.toString().trim() ?? '';
-                  if (id.isNotEmpty && name.isNotEmpty) bizNames[id] = name;
+                  if (id.isNotEmpty) {
+                    bizById[id] = Map<String, dynamic>.from(b as Map);
+                  }
                 }
               })
               .catchError((_) {}),
@@ -108,7 +132,7 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
               .catchError((_) {}),
           _supabase
               .from('loyalty_programs')
-              .select('business_id, title, stamps_required, reward_description')
+              .select('business_id, title, stamps_required, total_stamps, reward_description, reward_title')
               .inFilter('business_id', bizIds)
               .timeout(const Duration(seconds: 5))
               .then((res) {
@@ -120,36 +144,128 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                 }
               })
               .catchError((_) {}),
+          _supabase
+              .from('vouchers')
+              .select('business_id')
+              .inFilter('business_id', bizIds)
+              .eq('is_active', true)
+              .timeout(const Duration(seconds: 5))
+              .then((res) {
+                for (final v in (res as List)) {
+                  final bid = v['business_id']?.toString() ?? '';
+                  if (bid.isNotEmpty) {
+                    activeVouchersByBiz[bid] = (activeVouchersByBiz[bid] ?? 0) + 1;
+                  }
+                }
+              })
+              .catchError((_) {}),
         ]);
       }
 
       final List<Map<String, dynamic>> mapped = [];
+      int stampColorIdx = 0;
+
       for (int i = 0; i < cardRows.length; i++) {
         final r = cardRows[i];
         final bid = r['business_id']?.toString() ?? '';
+        if (bid.isEmpty) continue;
+
         final settings = bizSettings[bid];
-        final mode = settings?['membership_mode']?.toString();
-        // Hanya papar kedai yang mengaktifkan mod Kad Cop (stamps) pada skrin Kad Cop Digital Saya
+        // Only hide if the merchant explicitly disabled membership
         if (settings != null && settings['enable_membership'] == false) continue;
-        if (mode != null && mode != 'stamps') continue;
-        if (mode == null && !progByBiz.containsKey(bid)) continue;
+
+        final rawMode = settings?['membership_mode']?.toString().trim();
+        final String mode;
+        if (rawMode == 'stamps' || rawMode == 'points' || rawMode == 'member_only') {
+          mode = rawMode!;
+        } else {
+          mode = progByBiz.containsKey(bid) ? 'stamps' : 'member_only';
+        }
+
+        final biz = bizById[bid] ?? const <String, dynamic>{};
+        final shopName = (biz['business_name']?.toString().trim().isNotEmpty == true)
+            ? biz['business_name'].toString().trim()
+            : 'Ngam';
+        final logoUrl = (biz['logo_url']?.toString().trim() ?? '');
+        final coverUrl = (biz['cover_image_url']?.toString().trim() ?? '');
+        final businessType = (biz['business_type']?.toString().trim() ?? '');
+        final address = (biz['address']?.toString().trim() ?? '');
+        final rating = (biz['rating'] as num?)?.toDouble() ?? 0.0;
 
         final prog = progByBiz[bid];
-        final totalStamps = ((prog?['stamps_required'] as num?)?.toInt() ?? 5).clamp(1, 20);
+        final rawTotalStamps = (prog?['stamps_required'] as num?)?.toInt() ??
+            (prog?['total_stamps'] as num?)?.toInt() ??
+            (r['total_stamps_required'] as num?)?.toInt() ??
+            5;
+        final totalStamps = rawTotalStamps.clamp(1, 20);
         final currentStamps = ((r['current_stamps'] as num?)?.toInt() ?? 0).clamp(0, totalStamps);
+
+        final rawReward = (prog?['reward_description']?.toString().trim().isNotEmpty == true)
+            ? prog!['reward_description'].toString().trim()
+            : ((prog?['reward_title']?.toString().trim().isNotEmpty == true)
+                ? prog!['reward_title'].toString().trim()
+                : 'stamp.default_reward'.tr());
+
+        final rawProgramTitle = (prog?['title']?.toString().trim().isNotEmpty == true)
+            ? prog!['title'].toString().trim()
+            : 'stamp.default_program'.tr();
+
+        final pointsBalance = ((r['points_balance'] as num?)?.toInt() ??
+                (r['points'] as num?)?.toInt() ??
+                0)
+            .clamp(0, 9999999);
+        final pointsPerRm = ((settings?['points_per_rm'] as num?)?.toInt() ?? 1).clamp(1, 100);
+        final pointsRedeemRate = ((settings?['points_redeem_rate'] as num?)?.toInt() ?? 20).clamp(1, 1000);
+        // Min redemption threshold defaults to 5x redeem rate (RM 5 equivalent), min 20 pts
+        final minRedeemPts = (pointsRedeemRate * 5).clamp(20, 5000);
+
+        final cardId = r['id']?.toString() ?? '$i';
+        final rawCode = (r['member_code']?.toString().trim() ?? '');
+        final memberCode = rawCode.isNotEmpty
+            ? rawCode
+            : 'NGM-${cardId.replaceAll('-', '').toUpperCase().padRight(6, '0').substring(0, 6)}';
+
+        final tier = (r['tier']?.toString().trim().isNotEmpty == true)
+            ? r['tier'].toString().trim()
+            : 'Member';
+        final totalVisits = ((r['total_visits'] as num?)?.toInt() ??
+                (r['visits'] as num?)?.toInt() ??
+                0)
+            .clamp(0, 99999);
+        final createdAtStr = r['created_at']?.toString();
+        DateTime? joinedAt;
+        if (createdAtStr != null && createdAtStr.isNotEmpty) {
+          joinedAt = DateTime.tryParse(createdAtStr);
+        }
+
+        final accent = mode == 'stamps'
+            ? _stampAccents[stampColorIdx++ % _stampAccents.length]
+            : (mode == 'points' ? _pointsGold : _vipPlatinum);
+
         mapped.add({
-          'id': r['id']?.toString() ?? '$i',
+          'id': cardId,
           'businessId': bid,
-          'shopName': bizNames[bid] ?? 'Ngam',
-          'programTitle': (prog?['title']?.toString().trim().isNotEmpty == true)
-              ? prog!['title'].toString().trim()
-              : 'stamp.default_program'.tr(),
+          'mode': mode,
+          'shopName': shopName,
+          'logoUrl': logoUrl,
+          'coverUrl': coverUrl,
+          'businessType': businessType,
+          'address': address,
+          'rating': rating,
+          'programTitle': rawProgramTitle,
           'totalStamps': totalStamps,
           'currentStamps': currentStamps,
-          'rewardTitle': (prog?['reward_description']?.toString().trim().isNotEmpty == true)
-              ? prog!['reward_description'].toString().trim()
-              : 'stamp.default_reward'.tr(),
-          'accentColor': _cardAccents[mapped.length % _cardAccents.length],
+          'rewardTitle': rawReward,
+          'pointsBalance': pointsBalance,
+          'pointsPerRm': pointsPerRm,
+          'pointsRedeemRate': pointsRedeemRate,
+          'minRedeemPts': minRedeemPts,
+          'memberCode': memberCode,
+          'tier': tier,
+          'totalVisits': totalVisits,
+          'joinedAt': joinedAt,
+          'activeVoucherCount': activeVouchersByBiz[bid] ?? 0,
+          'accentColor': accent,
         });
       }
 
@@ -170,75 +286,217 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     }
   }
 
-  void _showCustomerQrSheet(String phone, String name) {
+  void _openStore(Map<String, dynamic> card) {
+    final bid = card['businessId']?.toString() ?? '';
+    if (bid.isEmpty) return;
+    final logoUrl = card['logoUrl']?.toString() ?? '';
+    final coverUrl = card['coverUrl']?.toString() ?? '';
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BusinessStoreView(
+          shop: {
+            'id': bid,
+            'business_id': bid,
+            'name': card['shopName'],
+            'business_name': card['shopName'],
+            'category': card['businessType'],
+            'business_industry': card['businessType'],
+            'logo_url': logoUrl,
+            'image': coverUrl.isNotEmpty ? coverUrl : logoUrl,
+            'address': card['address'],
+            'location': card['address'],
+            'rating': card['rating'],
+          },
+        ),
+      ),
+    );
+  }
+
+  void _openVouchers() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const VoucherScreen()),
+    );
+  }
+
+  void _showCounterQrModal({
+    required String title,
+    required String subtitle,
+    required String code,
+    required String phone,
+    Color accentColor = const Color(0xFF42A5F5),
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final userId = _supabase.auth.currentUser?.id ?? '';
-    final qrPayload = phone.isNotEmpty ? phone : (userId.isNotEmpty ? userId : 'NGAM');
+    final qrPayload = phone.isNotEmpty ? phone : (userId.isNotEmpty ? userId : code);
+
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.25),
+      isScrollControlled: true,
+      barrierColor: Colors.black.withValues(alpha: 0.45),
       builder: (ctx) {
         return ClipRRect(
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
+            filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
             child: Container(
-              padding: const EdgeInsets.fromLTRB(24, 16, 24, 28),
+              padding: const EdgeInsets.fromLTRB(22, 14, 22, 28),
               decoration: BoxDecoration(
-                color: const Color(0xFF0C0C0C).withValues(alpha: 0.40),
+                color: isDark
+                    ? const Color(0xFF14161A).withValues(alpha: 0.94)
+                    : Colors.white.withValues(alpha: 0.96),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.20), width: 1.0),
+                border: Border.all(
+                  color: isDark
+                      ? Colors.white.withValues(alpha: 0.14)
+                      : Colors.black.withValues(alpha: 0.08),
+                ),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(2)),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'stamp.show_to_cashier'.tr(),
-                    style: GoogleFonts.outfit(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'stamp.cashier_scan_desc'.tr(),
-                    style: const TextStyle(color: Colors.white60, fontSize: 12),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: QrImageView(
-                      data: qrPayload,
-                      size: 156,
-                      version: QrVersions.auto,
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  if (phone.isNotEmpty)
-                    Text(
-                      phone,
-                      style: GoogleFonts.outfit(
-                        color: const Color(0xFF42A5F5),
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 1.2,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: isDark ? Colors.white24 : Colors.black12,
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
                     ),
-                  Text(
-                    name.isNotEmpty ? name : 'stamp.ngam_customer'.tr(),
-                    style: const TextStyle(color: Colors.white70, fontSize: 13.5),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.outfit(
+                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  color: isDark ? Colors.white60 : const Color(0xFF64748B),
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        GestureDetector(
+                          onTap: () => Navigator.pop(ctx),
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? Colors.white.withValues(alpha: 0.08)
+                                  : const Color(0xFFF1F5F9),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: isDark ? Colors.white12 : Colors.black12,
+                              ),
+                            ),
+                            child: Center(
+                              child: HugeIcon(
+                                icon: HugeIcons.strokeRoundedCancel01,
+                                color: isDark ? Colors.white70 : const Color(0xFF334155),
+                                size: 18,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isDark ? Colors.white24 : const Color(0xFFE2E8F0),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: QrImageView(
+                        data: qrPayload,
+                        size: 176,
+                        version: QrVersions.auto,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      code,
+                      style: GoogleFonts.jetBrainsMono(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
+                    if (phone.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        phone,
+                        style: GoogleFonts.outfit(
+                          color: const Color(0xFF42A5F5),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 48,
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: accentColor,
+                          foregroundColor: accentColor == _vipPlatinum
+                              ? _vipObsidian
+                              : Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                        ),
+                        child: Text(
+                          'membership.done'.tr(),
+                          style: GoogleFonts.outfit(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -255,6 +513,11 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     final rawName = (user?.userName ?? '').trim();
     final name = rawName.isNotEmpty ? rawName : 'stamp.loyal_customer'.tr();
 
+    final visibleCards = _filteredCards;
+    final countLabel = visibleCards.length == 1
+        ? 'membership.active_count_one'.tr()
+        : 'membership.active_count'.tr(args: [visibleCards.length.toString()]);
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -267,70 +530,89 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
           child: Stack(
             children: [
               RefreshIndicator(
-                onRefresh: _loadRealStampCards,
+                onRefresh: _loadMembershipCards,
                 color: const Color(0xFF42A5F5),
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(16, 68, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(18, 68, 18, 32),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildPassIdBanner(phone, name),
-                      const SizedBox(height: 20),
-                      Text(
-                        'stamp.active_cards'.tr(args: [_myCards.length.toString()]),
-                        style: GoogleFonts.outfit(
-                          color: isDark ? Colors.white : Colors.black87,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      // Title + Active count row (matching HTML header section)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'membership.title'.tr(),
+                            style: GoogleFonts.outfit(
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                              fontSize: 24,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.4,
+                            ),
+                          ),
+                          Text(
+                            countLabel,
+                            style: TextStyle(
+                              color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
+
+                      // Filter Chips (Semua | Kad Cop | Mata Ganjaran | Kelab Ahli)
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            _buildFilterChip('all', 'membership.filter_all'.tr(), isDark),
+                            const SizedBox(width: 8),
+                            _buildFilterChip('stamps', 'membership.filter_stamps'.tr(), isDark),
+                            const SizedBox(width: 8),
+                            _buildFilterChip('points', 'membership.filter_points'.tr(), isDark),
+                            const SizedBox(width: 8),
+                            _buildFilterChip(
+                              'member_only',
+                              'membership.filter_member_only'.tr(),
+                              isDark,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+
                       if (_isLoading)
                         const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 48),
+                          padding: EdgeInsets.symmetric(vertical: 56),
                           child: Center(
                             child: CircularProgressIndicator(color: Color(0xFF42A5F5)),
                           ),
                         )
-                      else if (_myCards.isEmpty)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
-                          decoration: BoxDecoration(
-                            color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-                            borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: isDark ? Colors.white12 : Colors.black12),
-                          ),
-                          child: Column(
-                            children: [
-                              HugeIcon(
-                                icon: HugeIcons.strokeRoundedGift,
-                                color: isDark ? Colors.white30 : Colors.black26,
-                                size: 36,
-                              ),
-                              const SizedBox(height: 12),
-                              Text(
-                                'stamp.empty'.tr(),
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: isDark ? Colors.white60 : Colors.black54,
-                                  fontSize: 13.5,
-                                  height: 1.45,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
+                      else if (visibleCards.isEmpty)
+                        _buildEmptyState(isDark)
                       else
-                        ..._myCards.map((card) => _buildStampCardItem(card, isDark)),
+                        ...visibleCards.map((card) {
+                          final mode = card['mode'] as String;
+                          if (mode == 'points') {
+                            return _buildPointsCardItem(card, isDark, phone);
+                          }
+                          if (mode == 'member_only') {
+                            return _buildMemberClubCardItem(card, phone);
+                          }
+                          return _buildStampCardItem(card, isDark, phone);
+                        }),
                     ],
                   ),
                 ),
               ),
               FloatingTopBar(
                 isDark: isDark,
-                title: 'stamp.my_stamps'.tr(),
+                title: 'membership.title'.tr(),
                 fallbackRoute: '/tab/profile',
                 actions: [
                   GlassNavButton(
@@ -340,7 +622,12 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
                     isDark: isDark,
                     size: 42,
                     iconSize: 22,
-                    onTap: () => _showCustomerQrSheet(phone, name),
+                    onTap: () => _showCounterQrModal(
+                      title: name,
+                      subtitle: 'membership.qr_scan_counter'.tr(),
+                      code: phone.isNotEmpty ? phone : 'NGAM-PASS',
+                      phone: phone,
+                    ),
                   ),
                 ],
               ),
@@ -351,77 +638,81 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     );
   }
 
-  Widget _buildPassIdBanner(String phone, String name) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1D3461), Color(0xFF11182E)],
+  Widget _buildFilterChip(String value, String label, bool isDark) {
+    final selected = _selectedFilter == value;
+    final bgColor = selected
+        ? (isDark ? const Color(0xFF42A5F5) : const Color(0xFF0F172A))
+        : (isDark ? const Color(0xFF1A1C22) : Colors.white);
+    final textColor = selected
+        ? Colors.white
+        : (isDark ? Colors.white70 : const Color(0xFF475569));
+    final borderColor = selected
+        ? Colors.transparent
+        : (isDark ? Colors.white.withValues(alpha: 0.10) : const Color(0xFFE2E8F0));
+
+    return GestureDetector(
+      onTap: () {
+        if (_selectedFilter == value) return;
+        setState(() => _selectedFilter = value);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: borderColor, width: 1),
         ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF2563EB).withValues(alpha: 0.18),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+        child: Text(
+          label,
+          style: GoogleFonts.outfit(
+            color: textColor,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.2,
           ),
-        ],
+        ),
       ),
-      child: Row(
+    );
+  }
+
+  Widget _buildEmptyState(bool isDark) {
+    final isFiltered = _selectedFilter != 'all' && _myCards.isNotEmpty;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 22),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF181A20) : Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0),
+        ),
+      ),
+      child: Column(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const HugeIcon(icon: HugeIcons.strokeRoundedCheckmarkBadge01, color: Color(0xFF67E8F9), size: 14),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        'stamp.loyalty_pass'.tr(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.outfit(
-                          color: const Color(0xFF67E8F9),
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 1.1,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  name,
-                  style: GoogleFonts.outfit(color: Colors.white, fontSize: 16.5, fontWeight: FontWeight.bold),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (phone.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    phone,
-                    style: const TextStyle(color: Colors.white60, fontSize: 12.5, fontFamily: 'monospace'),
-                  ),
-                ],
-              ],
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: const Color(0xFF42A5F5).withValues(alpha: 0.12),
+              shape: BoxShape.circle,
+            ),
+            child: const Center(
+              child: HugeIcon(
+                icon: HugeIcons.strokeRoundedLoyaltyCard,
+                color: Color(0xFF42A5F5),
+                size: 28,
+              ),
             ),
           ),
-          const SizedBox(width: 12),
-          GestureDetector(
-            onTap: () => _showCustomerQrSheet(phone, name),
-            child: Container(
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const HugeIcon(icon: HugeIcons.strokeRoundedQrCode, color: Color(0xFF0F172A), size: 22),
+          const SizedBox(height: 14),
+          Text(
+            isFiltered ? 'membership.empty_filtered'.tr() : 'membership.empty_all'.tr(),
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: isDark ? Colors.white60 : const Color(0xFF64748B),
+              fontSize: 13.5,
+              height: 1.5,
             ),
           ),
         ],
@@ -429,156 +720,902 @@ class _MyStampCardsScreenState extends State<MyStampCardsScreen> {
     );
   }
 
-  Widget _buildStampCardItem(Map<String, dynamic> card, bool isDark) {
+  /// Shared 44x44 store logo thumbnail with fallback icon
+  Widget _buildStoreAvatar({
+    required String logoUrl,
+    required Color bgColor,
+    required Color iconColor,
+    required List<List<dynamic>> fallbackIcon,
+    Color? borderColor,
+  }) {
+    return Container(
+      width: 44,
+      height: 44,
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(14),
+        border: borderColor != null ? Border.all(color: borderColor, width: 1) : null,
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: logoUrl.isNotEmpty
+          ? NgamNetworkImage(
+              imageUrl: logoUrl,
+              width: 44,
+              height: 44,
+              cacheWidth: 160,
+              fit: BoxFit.cover,
+              errorBuilder: (_) => Center(
+                child: HugeIcon(icon: fallbackIcon, color: iconColor, size: 22),
+              ),
+            )
+          : Center(
+              child: HugeIcon(icon: fallbackIcon, color: iconColor, size: 22),
+            ),
+    );
+  }
+
+  /// Shared 2-button pill action row ("Buka Kedai" | "Tunjuk QR")
+  Widget _buildCardActionsRow({
+    required bool isDark,
+    required Color primaryBg,
+    required Color primaryFg,
+    required VoidCallback onOpenStore,
+    required VoidCallback onShowQr,
+    bool forceVipSurface = false,
+  }) {
+    final secondaryBg = forceVipSurface
+        ? _vipObsidianElevated
+        : (isDark ? const Color(0xFF22252D) : Colors.white);
+    final secondaryBorder = forceVipSurface
+        ? _vipObsidianBorder
+        : (isDark ? Colors.white.withValues(alpha: 0.12) : const Color(0xFFE2E8F0));
+    final secondaryFg = forceVipSurface
+        ? _vipPlatinum
+        : (isDark ? Colors.white : const Color(0xFF0F172A));
+
+    return Row(
+      children: [
+        Expanded(
+          child: Material(
+            color: secondaryBg,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: onOpenStore,
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                height: 44,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: secondaryBorder, width: 1),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    HugeIcon(
+                      icon: HugeIcons.strokeRoundedStore01,
+                      color: secondaryFg,
+                      size: 17,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'membership.open_store'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                          color: secondaryFg,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Material(
+            color: primaryBg,
+            borderRadius: BorderRadius.circular(999),
+            child: InkWell(
+              onTap: onShowQr,
+              borderRadius: BorderRadius.circular(999),
+              child: SizedBox(
+                height: 44,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    HugeIcon(
+                      icon: HugeIcons.strokeRoundedQrCode,
+                      color: primaryFg,
+                      size: 17,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'membership.show_qr'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                          color: primaryFg,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ===========================================================================
+  // 1. KAD COP DIGITAL (stamps)
+  // ===========================================================================
+  Widget _buildStampCardItem(Map<String, dynamic> card, bool isDark, String phone) {
     final int total = card['totalStamps'] as int;
     final int current = card['currentStamps'] as int;
+    final int remaining = (total - current).clamp(0, total);
     final bool isReady = current >= total;
     final Color accent = card['accentColor'] as Color;
+    final Color effectiveAccent = isReady ? const Color(0xFF10B981) : accent;
+
+    final cardBg = isDark ? const Color(0xFF181A20) : Colors.white;
+    final cardBorder = isReady
+        ? const Color(0xFF10B981).withValues(alpha: 0.65)
+        : (isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0));
+    final tintBg = effectiveAccent.withValues(alpha: isDark ? 0.10 : 0.07);
+    final tintBorder = effectiveAccent.withValues(alpha: isDark ? 0.28 : 0.24);
+    final barBg = isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC);
+
+    final progressText = 'stamp.stamps_progress'.tr(args: [current.toString(), total.toString()]);
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(15),
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: isReady
-              ? const Color(0xFF10B981).withValues(alpha: 0.7)
-              : (isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black12),
-          width: isReady ? 1.5 : 1.0,
-        ),
+        color: cardBg,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cardBorder, width: isReady ? 1.5 : 1.0),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.035),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Shared Outer Frame Header
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _buildStoreAvatar(
+                logoUrl: card['logoUrl'] as String,
+                bgColor: effectiveAccent,
+                iconColor: Colors.white,
+                fallbackIcon: HugeIcons.strokeRoundedGift,
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       card['shopName'] as String,
-                      style: GoogleFonts.outfit(
-                        color: isDark ? Colors.white : Colors.black87,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.outfit(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
+                    const SizedBox(height: 2),
                     Text(
                       card['programTitle'] as String,
-                      style: TextStyle(color: accent, fontSize: 12, fontWeight: FontWeight.w600),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
                   ],
                 ),
               ),
               const SizedBox(width: 8),
-              if (isReady)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF10B981)),
-                  ),
-                  child: Text(
-                    'stamp.ready_to_redeem'.tr(),
-                    style: const TextStyle(color: Color(0xFF10B981), fontSize: 10, fontWeight: FontWeight.w900),
-                  ),
-                )
-              else
-                Text(
-                  'stamp.stamps_progress'.tr(args: [current.toString(), total.toString()]),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: tintBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: tintBorder),
+                ),
+                child: Text(
+                  isReady ? 'stamp.ready_to_redeem'.tr() : progressText,
                   style: GoogleFonts.outfit(
-                    color: isDark ? Colors.white70 : Colors.black54,
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
+                    color: effectiveAccent,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
+              ),
             ],
           ),
           const SizedBox(height: 16),
 
-          // Stamp circles (Wrap prevents overflow on narrow screens)
-          Center(
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.center,
-              children: List.generate(total, (index) {
+          // Middle: 5-column Stamp Circle Grid
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: tintBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: tintBorder),
+            ),
+            child: GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 5,
+                crossAxisSpacing: 10,
+                mainAxisSpacing: 10,
+              ),
+              itemCount: total,
+              itemBuilder: (_, index) {
                 final isStamped = index < current;
                 final isRewardSlot = index == total - 1;
 
+                if (isStamped) {
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: isRewardSlot ? const Color(0xFF10B981) : effectiveAccent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(
+                      child: HugeIcon(
+                        icon: isRewardSlot
+                            ? HugeIcons.strokeRoundedGift
+                            : HugeIcons.strokeRoundedTick01,
+                        color: Colors.white,
+                        size: 18,
+                      ),
+                    ),
+                  );
+                }
+
+                if (isRewardSlot) {
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF181A20) : Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: effectiveAccent, width: 1.5),
+                    ),
+                    child: Center(
+                      child: HugeIcon(
+                        icon: HugeIcons.strokeRoundedGift,
+                        color: effectiveAccent,
+                        size: 18,
+                      ),
+                    ),
+                  );
+                }
+
                 return Container(
-                  width: 36,
-                  height: 36,
                   decoration: BoxDecoration(
-                    color: isStamped
-                        ? (isRewardSlot ? const Color(0xFFF59E0B) : accent)
-                        : (isDark ? const Color(0xFF1E1E1E) : const Color(0xFFF1F5F9)),
+                    color: isDark ? const Color(0xFF181A20) : Colors.white,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: isStamped ? Colors.white : (isDark ? Colors.white24 : Colors.black12),
-                      width: 1.5,
+                      color: effectiveAccent.withValues(alpha: isDark ? 0.35 : 0.30),
+                      width: 1.2,
                     ),
                   ),
                   child: Center(
-                    child: isStamped
-                        ? HugeIcon(
-                            icon: isRewardSlot ? HugeIcons.strokeRoundedGift : HugeIcons.strokeRoundedTick01,
-                            color: Colors.white,
-                            size: 17,
-                          )
-                        : Text(
-                            '${index + 1}',
-                            style: TextStyle(
-                              color: isDark ? Colors.white38 : Colors.black38,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
+                    child: Text(
+                      '${index + 1}',
+                      style: GoogleFonts.outfit(
+                        color: effectiveAccent.withValues(alpha: 0.85),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 );
-              }),
+              },
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Reward description bar
+          // Reward Bar
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
               color: isReady
-                  ? const Color(0xFF10B981).withValues(alpha: 0.15)
-                  : (isDark ? Colors.white.withValues(alpha: 0.04) : Colors.black.withValues(alpha: 0.03)),
+                  ? const Color(0xFF10B981).withValues(alpha: isDark ? 0.14 : 0.10)
+                  : barBg,
               borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isReady
+                    ? const Color(0xFF10B981).withValues(alpha: 0.35)
+                    : (isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFE2E8F0)),
+              ),
             ),
             child: Row(
               children: [
                 HugeIcon(
                   icon: HugeIcons.strokeRoundedGift,
-                  color: isReady ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                  color: effectiveAccent,
                   size: 18,
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    isReady
-                        ? 'stamp.congrats_redeem'.tr(args: [card['rewardTitle'].toString()])
-                        : 'stamp.reward'.tr(args: [card['rewardTitle'].toString()]),
-                    style: TextStyle(
-                      color: isReady ? const Color(0xFF10B981) : (isDark ? Colors.white70 : Colors.black87),
-                      fontSize: 12,
-                      fontWeight: isReady ? FontWeight.bold : FontWeight.w600,
+                    card['rewardTitle'] as String,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.outfit(
+                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
+                Text(
+                  isReady
+                      ? 'stamp.ready_to_redeem'.tr()
+                      : 'membership.more_stamps_left'.tr(args: [remaining.toString()]),
+                  style: TextStyle(
+                    color: isReady
+                        ? const Color(0xFF10B981)
+                        : (isDark ? Colors.white54 : const Color(0xFF64748B)),
+                    fontSize: 12,
+                    fontWeight: isReady ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
               ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Shared Actions Row
+          _buildCardActionsRow(
+            isDark: isDark,
+            primaryBg: effectiveAccent,
+            primaryFg: Colors.white,
+            onOpenStore: () => _openStore(card),
+            onShowQr: () => _showCounterQrModal(
+              title: card['shopName'] as String,
+              subtitle: '$progressText · ${card['rewardTitle']}',
+              code: card['memberCode'] as String,
+              phone: phone,
+              accentColor: effectiveAccent,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // 2. KAD MATA GANJARAN (points) — Tema Amber/Gold
+  // ===========================================================================
+  Widget _buildPointsCardItem(Map<String, dynamic> card, bool isDark, String phone) {
+    final int points = card['pointsBalance'] as int;
+    final int pointsPerRm = card['pointsPerRm'] as int;
+    final int redeemRate = card['pointsRedeemRate'] as int;
+    final int minRedeemPts = card['minRedeemPts'] as int;
+    final double estRm = points / redeemRate;
+    final double progress = (points / minRedeemPts).clamp(0.0, 1.0);
+    final int pct = (progress * 100).round();
+    final bool canRedeem = points >= minRedeemPts;
+
+    final cardBg = isDark ? const Color(0xFF181A20) : Colors.white;
+    final cardBorder = isDark ? Colors.white.withValues(alpha: 0.08) : const Color(0xFFE2E8F0);
+    final goldTintBg = isDark
+        ? _pointsAmber.withValues(alpha: 0.10)
+        : const Color(0xFFFFFBEB);
+    final goldSoftBg = isDark
+        ? _pointsAmber.withValues(alpha: 0.18)
+        : const Color(0xFFFEF3C7);
+    final goldBorder = isDark
+        ? _pointsAmber.withValues(alpha: 0.30)
+        : const Color(0xFFFDE68A);
+    final goldInk = isDark ? const Color(0xFFFDE68A) : const Color(0xFF451A03);
+    final goldMuted = isDark ? const Color(0xFFFCD34D).withValues(alpha: 0.8) : const Color(0xFF78350F);
+    final barBg = isDark ? Colors.white.withValues(alpha: 0.04) : const Color(0xFFF8FAFC);
+
+    final subtitleText = (card['businessType'] as String).isNotEmpty
+        ? card['businessType'] as String
+        : 'membership.store_points_program'.tr();
+    final pointsText = 'membership.points_unit'.tr(args: [points.toString()]);
+    final rmText = 'membership.points_est_rm'.tr(args: [estRm.toStringAsFixed(2)]);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: cardBorder),
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.035),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Shared Outer Frame Header
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildStoreAvatar(
+                logoUrl: card['logoUrl'] as String,
+                bgColor: _pointsGold,
+                iconColor: Colors.white,
+                fallbackIcon: HugeIcons.strokeRoundedCoins01,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      card['shopName'] as String,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.outfit(
+                        color: isDark ? Colors.white : const Color(0xFF0F172A),
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitleText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                decoration: BoxDecoration(
+                  color: goldSoftBg,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: goldBorder),
+                ),
+                child: Text(
+                  'membership.points_badge'.tr(),
+                  style: GoogleFonts.outfit(
+                    color: goldInk,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Middle: Large Points Balance + Cash Estimate + Progress Bar
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: goldTintBg,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: goldBorder),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      pointsText,
+                      style: GoogleFonts.outfit(
+                        color: goldInk,
+                        fontSize: 28,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    Text(
+                      rmText,
+                      style: GoogleFonts.outfit(
+                        color: goldMuted,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 9,
+                    backgroundColor: goldSoftBg,
+                    valueColor: const AlwaysStoppedAnimation<Color>(_pointsAmber),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        canRedeem
+                            ? 'membership.points_ready'.tr()
+                            : 'membership.points_min_progress'.tr(
+                                args: [points.toString(), minRedeemPts.toString()],
+                              ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: goldMuted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '$pct%',
+                      style: GoogleFonts.outfit(
+                        color: goldInk,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Rate Bar
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: barBg,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isDark ? Colors.white.withValues(alpha: 0.07) : const Color(0xFFE2E8F0),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'membership.points_rate'.tr(
+                      args: [pointsPerRm.toString(), redeemRate.toString()],
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isDark ? Colors.white70 : const Color(0xFF475569),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedCoins01,
+                  color: _pointsAmber,
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Shared Actions Row
+          _buildCardActionsRow(
+            isDark: isDark,
+            primaryBg: _pointsGold,
+            primaryFg: Colors.white,
+            onOpenStore: () => _openStore(card),
+            onShowQr: () => _showCounterQrModal(
+              title: card['shopName'] as String,
+              subtitle: '$pointsText ($rmText)',
+              code: card['memberCode'] as String,
+              phone: phone,
+              accentColor: _pointsGold,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ===========================================================================
+  // 3. PAS KELAB AHLI (member_only) — Tema Obsidian/Platinum VIP
+  // ===========================================================================
+  Widget _buildMemberClubCardItem(Map<String, dynamic> card, String phone) {
+    final String tier = card['tier'] as String;
+    final bool isVip = tier.toLowerCase().contains('vip');
+    final String tierLabel = isVip ? 'membership.vip_member'.tr() : 'membership.verified_member'.tr();
+    final int visits = card['totalVisits'] as int;
+    final int voucherCount = card['activeVoucherCount'] as int;
+    final DateTime? joinedAt = card['joinedAt'] as DateTime?;
+    final String joinedLabel = joinedAt != null
+        ? 'membership.member_since'.tr(args: [DateFormat('MMM yyyy').format(joinedAt)])
+        : 'stamp.default_program'.tr();
+    final String visitsText = 'membership.visits_count'.tr(args: [visits.toString()]);
+    final String voucherCta = voucherCount > 0
+        ? 'membership.view_member_vouchers_count'.tr(args: [voucherCount.toString()])
+        : 'membership.view_member_vouchers'.tr();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: _vipObsidian,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _vipObsidianBorder),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.22),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Shared Outer Frame Header
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildStoreAvatar(
+                logoUrl: card['logoUrl'] as String,
+                bgColor: _vipObsidianElevated,
+                iconColor: _vipPlatinum,
+                fallbackIcon: HugeIcons.strokeRoundedLoyaltyCard,
+                borderColor: _vipObsidianBorder,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      card['shopName'] as String,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.outfit(
+                        color: _vipPlatinum,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      joinedLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _vipPlatinumMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: _vipPlatinumPill,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: _vipObsidianBorder),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedCheckmarkBadge01,
+                      color: Color(0xFF42A5F5),
+                      size: 13,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      tierLabel.toUpperCase(),
+                      style: GoogleFonts.outfit(
+                        color: _vipPlatinum,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+
+          // Middle: Premium Membership Pass (ID Ahli + Lawatan + Faedah Aktif)
+          Container(
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              color: _vipObsidianElevated,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _vipObsidianBorder),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'membership.member_id_label'.tr(),
+                          style: const TextStyle(
+                            color: _vipPlatinumMuted,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          card['memberCode'] as String,
+                          style: GoogleFonts.jetBrainsMono(
+                            color: _vipPlatinum,
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          'membership.visits_label'.tr(),
+                          style: const TextStyle(
+                            color: _vipPlatinumMuted,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          visitsText,
+                          style: GoogleFonts.outfit(
+                            color: _vipPlatinum,
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Divider(height: 1, color: _vipObsidianBorder),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedTicket01,
+                      color: _vipPlatinum,
+                      size: 17,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'membership.member_perk_default'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFFF3F4F6),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+
+          // Quick link bar: Lihat Baucar Ahli
+          Material(
+            color: _vipObsidianElevated,
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              onTap: _openVouchers,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _vipObsidianBorder),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        voucherCta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.outfit(
+                          color: _vipPlatinum,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    const HugeIcon(
+                      icon: HugeIcons.strokeRoundedArrowRight01,
+                      color: _vipPlatinum,
+                      size: 18,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+
+          // Shared Actions Row
+          _buildCardActionsRow(
+            isDark: true,
+            forceVipSurface: true,
+            primaryBg: _vipPlatinum,
+            primaryFg: _vipObsidian,
+            onOpenStore: () => _openStore(card),
+            onShowQr: () => _showCounterQrModal(
+              title: card['shopName'] as String,
+              subtitle: '$tierLabel · $visitsText',
+              code: card['memberCode'] as String,
+              phone: phone,
+              accentColor: _vipPlatinum,
             ),
           ),
         ],
