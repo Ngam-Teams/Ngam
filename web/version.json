@@ -1,6 +1,6 @@
 {
-  "version": "1.0.445",
-  "build_number": 418,
-  "released_at": "2027-01-01T02:47:20Z",
-  "changelog": "• Kad ulasan pelanggan kini memaparkan nama sahaja tanpa gambar profil supaya lebih ringkas dan kemas\n• Lencana skor ulasan kini menggunakan ikon bintang solid emas yang lebih jelas"
+  "version": "1.0.446",
+  "build_number": 419,
+  "released_at": "2027-01-01T15:47:05Z",
+  "changelog": "• Menyembunyikan pautan Info Pelepasan luaran pada dialog kemas kini aplikasi\n• Paparan dialog kemas kini kini lebih ringkas dan kemas"
 }

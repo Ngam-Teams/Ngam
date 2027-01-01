@@ -32,7 +32,7 @@ class AppReleaseInfo {
 }
 
 class AppUpdateService {
-  static const String fallbackVersion = '1.0.445';
+  static const String fallbackVersion = '1.0.446';
   static const String _compiledVersion = String.fromEnvironment('APP_VERSION');
   static String get _bundledVersion =>
       _compiledVersion.isNotEmpty ? _compiledVersion : fallbackVersion;
@@ -418,34 +418,6 @@ class AppUpdateService {
                                       ],
                                     ),
                                   ),
-                                  if (kIsWeb && update.releaseUrl.isNotEmpty)
-                                    InkWell(
-                                      borderRadius: BorderRadius.circular(100),
-                                      onTap: isReloading ? null : () => launchDownload(update.releaseUrl),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                                        decoration: BoxDecoration(
-                                          color: Colors.white.withValues(alpha: 0.06),
-                                          borderRadius: BorderRadius.circular(100),
-                                          border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
-                                        ),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            const HugeIcon(icon: HugeIcons.strokeRoundedLinkSquare02, size: 13, color: Color(0xFF38BDF8)),
-                                            const SizedBox(width: 5),
-                                            Text(
-                                              'app_update.view_release'.tr(),
-                                              style: const TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: Color(0xFF38BDF8),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
                                 ],
                               ),
                               const SizedBox(height: 14),
