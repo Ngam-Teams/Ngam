@@ -1,6 +1,6 @@
 {
-  "version": "1.0.443",
-  "build_number": 416,
-  "released_at": "2027-01-01T02:07:04Z",
-  "changelog": "• Kod akses pintu, PIN & panduan daftar masuk penginapan kini hanya dibuka selepas bayaran penuh dan deposit keselamatan disahkan\n• Penjejak status tiket tempahan dikemas kini kepada 4 langkah tepat (Diterima, Disahkan, Daftar Masuk & Selesai)\n• Kira detik dan Kod QR daftar masuk kini disorokkan secara automatik apabila tempahan telah selesai"
+  "version": "1.0.444",
+  "build_number": 417,
+  "released_at": "2027-01-01T02:40:31Z",
+  "changelog": "• Label penilaian 3 bintang kini memaparkan Baik (Good) berbanding Sangat Baik untuk 4 bintang\n• Ikon bintang penilaian kini menggunakan bintang penuh (solid) apabila dipilih dan garisan kelabu apabila tidak aktif\n• Muat naik gambar ulasan kini memaparkan pratonton foto berkotak dengan butang tambah foto bergaris putus-putus"
 }
