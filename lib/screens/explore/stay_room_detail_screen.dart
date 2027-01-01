@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import '../../utils/ngam_surface_tokens.dart';
 import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_display_helper.dart';
 import '../../utils/stay_profile_config.dart';
@@ -130,13 +131,13 @@ class StayRoomDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final bg = isDark ? const Color(0xFF090B14) : const Color(0xFFF7F8FC);
-    final surface = isDark ? const Color(0xFF131626) : Colors.white;
-    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
-    final textSecondary = isDark ? const Color(0xFFA5B0C7) : const Color(0xFF64748B);
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.07);
+    final double screenW = MediaQuery.sizeOf(context).width;
+    final bool isDesktop = screenW >= 900;
+    final bg = NgamSurfaceTokens.scaffoldBg(isDark);
+    final surface = NgamSurfaceTokens.cardBg(isDark);
+    final textPrimary = NgamSurfaceTokens.textPrimary(isDark);
+    final textSecondary = NgamSurfaceTokens.textSecondary(isDark);
+    final borderColor = NgamSurfaceTokens.divider(isDark);
 
     final accent = stayProfile.accentColor;
     final accentSecondary = stayProfile.accentSecondary;
@@ -284,36 +285,7 @@ class StayRoomDetailScreen extends StatelessWidget {
       );
     }
 
-    return Scaffold(
-      backgroundColor: bg,
-      body: Stack(
-        children: [
-          CustomScrollView(
-            physics: const BouncingScrollPhysics(),
-            slivers: [
-              // 1. Clean Full-Bleed Hero Image
-              SliverToBoxAdapter(
-                child: AspectRatio(
-                  aspectRatio: 16 / 11.2,
-                  child: heroImages.isNotEmpty
-                      ? _RoomHeroCarousel(
-                          images: heroImages,
-                          fallback: _heroPlaceholder(surface, accent, modeIcon),
-                        )
-                      : _heroPlaceholder(surface, accent, modeIcon),
-                ),
-              ),
-
-              // 2. Soulful Content Body
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  ((MediaQuery.sizeOf(context).width - 920.0) / 2).clamp(20.0, double.infinity),
-                  6,
-                  ((MediaQuery.sizeOf(context).width - 920.0) / 2).clamp(20.0, double.infinity),
-                  128,
-                ),
-                sliver: SliverList(
-                  delegate: SliverChildListDelegate([
+    final List<Widget> topInfoWidgets = [
                     // Room label (left) & live availability / units count (right) above room title
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -514,7 +486,9 @@ class StayRoomDetailScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+    ];
 
+    final List<Widget> lowerDetailWidgets = [
                     if (description.isNotEmpty) ...[
                       const SizedBox(height: 24),
                       _sectionTitle(
@@ -1084,223 +1058,349 @@ class StayRoomDetailScreen extends StatelessWidget {
                         maxPreviewReviews: 3,
                       ),
                     ],
-                  ]),
-                ),
-              ),
-            ],
-          ),
+    ];
 
-          // 3. Soft Top Scrim + Floating Ngam Glassmorphism Top Bar (content flows underneath)
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: MediaQuery.paddingOf(context).top + 72,
-            child: IgnorePointer(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: const [0.0, 0.55, 1.0],
-                    colors: [
-                      Colors.black.withValues(alpha: isDark ? 0.55 : 0.28),
-                      Colors.black.withValues(alpha: isDark ? 0.25 : 0.10),
-                      Colors.transparent,
-                    ],
+    final Widget bookingActionRow = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Flexible(
+                    child: Text(
+                      nightRate > 0
+                          ? 'RM${_fmtMoney(displayNightRate)}'
+                          : 'stay_hub.price_on_request'.tr(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: nightRate > 0 ? 22 : 16,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.4,
+                      ),
+                    ),
+                  ),
+                  if (nightRate > 0) ...[
+                    const SizedBox(width: 4),
+                    Text(
+                      'store.stay_per_night'.tr(),
+                      style: TextStyle(
+                        color: textSecondary,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              if (hasDateContext &&
+                  stayTotal > 0 &&
+                  (safeNights > 1 || safeRooms > 1)) ...[
+                const SizedBox(height: 3),
+                Text(
+                  '${'stay_hub.total_incl_fees'.tr(args: [_fmtMoney(stayTotal)])} · ${stayProfile.isPetHotel ? (safeRooms > 1 ? 'stay_hub.for_n_nights_cabins'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_cabin'.tr(args: ['$safeNights'])) : (safeRooms > 1 ? 'stay_hub.for_n_nights_rooms'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_room'.tr(args: ['$safeNights']))}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: accentSoft,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-              ),
-            ),
-          ),
-          Positioned(
-            top: MediaQuery.paddingOf(context).top + 10,
-            left: 16,
-            right: 16,
-            child: Row(
-              children: [
-                GlassNavButton.back(
-                  context: context,
-                  isDark: isDark,
-                  size: 44,
-                  iconSize: 20,
+              ] else if (weekendRate > 0) ...[
+                const SizedBox(height: 3),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    'store.stay_weekend_rate_badge'.tr(args: [_fmtMoney(weekendRate)]),
+                    style: const TextStyle(
+                      color: Color(0xFFFBBF24),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GlassTitlePill(
-                    title: shopName.isNotEmpty ? shopName : name,
-                    subtitle: stayProfile.unitModeTagKey(unitMode).tr(),
-                    isDark: isDark,
-                    centerTitle: false,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 14),
+        GestureDetector(
+          onTap: () {
+            Navigator.of(context).pop();
+            onBookNow();
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [accent, accentSecondary],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: [
+                BoxShadow(
+                  color: accent.withValues(alpha: 0.38),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const HugeIcon(
+                  icon: HugeIcons.strokeRoundedCalendarCheckIn01,
+                  color: Colors.white,
+                  size: 17,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  stayProfile.storeBookBtnKey.tr(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.1,
                   ),
                 ),
               ],
             ),
           ),
+        ),
+      ],
+    );
 
-          // 4. Signature Liquid Glassmorphism Sticky Bottom Booking Bar (1:1 Home Navbar Style)
-          if (!hideBookingBar)
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: MediaQuery.paddingOf(context).bottom > 0
-                ? MediaQuery.paddingOf(context).bottom * 0.5 + 8
-                : 12,
-            child: GlassContainer(
-              shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
-              settings: LiquidGlassSettings(
-                thickness: 0.1,
-                blur: 12.0,
-                glassColor: isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.15),
-                lightIntensity: isDark ? 0.3 : 1.0,
-                ambientStrength: isDark ? 0.15 : 0.4,
-                saturation: 1.0,
+    final Widget heroMedia = heroImages.isNotEmpty
+        ? _RoomHeroCarousel(
+            images: heroImages,
+            fallback: _heroPlaceholder(surface, accent, modeIcon),
+          )
+        : _heroPlaceholder(surface, accent, modeIcon);
+
+    return Scaffold(
+      backgroundColor: bg,
+      body: Stack(
+        children: [
+          if (isDesktop)
+            SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                24,
+                MediaQuery.paddingOf(context).top + 74,
+                24,
+                56,
               ),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(20, 12, 14, 12),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(50.0),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.15)
-                        : Colors.white.withValues(alpha: 0.4),
-                    width: 0.8,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Row(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    nightRate > 0
-                                        ? 'RM${_fmtMoney(displayNightRate)}'
-                                        : 'stay_hub.price_on_request'.tr(),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: textPrimary,
-                                      fontSize: nightRate > 0 ? 22 : 16,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: -0.4,
-                                    ),
-                                  ),
+                      // Top 2-Column Side-by-Side Split (matching Product & Service Detail Views)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // LEFT COLUMN: Rounded Hero Gallery
+                          Expanded(
+                            flex: 5,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: borderColor,
+                                  width: 1.0,
                                 ),
-                                if (nightRate > 0) ...[
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    'store.stay_per_night'.tr(),
-                                    style: TextStyle(
-                                      color: textSecondary,
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w500,
+                                boxShadow: isDark
+                                    ? null
+                                    : [
+                                        BoxShadow(
+                                          color: Colors.black.withValues(alpha: 0.08),
+                                          blurRadius: 24,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                      ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(23),
+                                child: AspectRatio(
+                                  aspectRatio: 4 / 3,
+                                  child: heroMedia,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 28),
+                          // RIGHT COLUMN: Room Info, Specs, Check-In/Out & Inline Booking Bar
+                          Expanded(
+                            flex: 6,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ...topInfoWidgets,
+                                if (!hideBookingBar) ...[
+                                  const SizedBox(height: 16),
+                                  Container(
+                                    padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
+                                    decoration: NgamSurfaceTokens.cardDecoration(
+                                      isDark: isDark,
+                                      radius: 20,
                                     ),
+                                    child: bookingActionRow,
                                   ),
                                 ],
                               ],
                             ),
-                            if (hasDateContext &&
-                                stayTotal > 0 &&
-                                (safeNights > 1 || safeRooms > 1)) ...[
-                              const SizedBox(height: 3),
-                              Text(
-                                '${'stay_hub.total_incl_fees'.tr(args: [_fmtMoney(stayTotal)])} · ${stayProfile.isPetHotel ? (safeRooms > 1 ? 'stay_hub.for_n_nights_cabins'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_cabin'.tr(args: ['$safeNights'])) : (safeRooms > 1 ? 'stay_hub.for_n_nights_rooms'.tr(args: ['$safeNights', '$safeRooms']) : 'stay_hub.for_n_nights_room'.tr(args: ['$safeNights']))}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: accentSoft,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ] else if (weekendRate > 0) ...[
-                              const SizedBox(height: 3),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  'store.stay_weekend_rate_badge'.tr(args: [_fmtMoney(weekendRate)]),
-                                  style: const TextStyle(
-                                    color: Color(0xFFFBBF24),
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      GestureDetector(
-                        onTap: () {
-                          Navigator.of(context).pop();
-                          onBookNow();
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [accent, accentSecondary],
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                            ),
-                            borderRadius: BorderRadius.circular(30),
-                            boxShadow: [
-                              BoxShadow(
-                                color: accent.withValues(alpha: 0.38),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const HugeIcon(
-                                icon: HugeIcons.strokeRoundedCalendarCheckIn01,
-                                color: Colors.white,
-                                size: 17,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                stayProfile.storeBookBtnKey.tr(),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 14.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.1,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        ],
                       ),
+                      const SizedBox(height: 8),
+                      ...lowerDetailWidgets,
                     ],
                   ),
+                ),
+              ),
+            )
+          else
+            CustomScrollView(
+              physics: const BouncingScrollPhysics(),
+              slivers: [
+                // 1. Clean Full-Bleed Hero Image (Mobile / Tablet)
+                SliverToBoxAdapter(
+                  child: AspectRatio(
+                    aspectRatio: 16 / 11.2,
+                    child: heroMedia,
+                  ),
+                ),
+
+                // 2. Soulful Content Body
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    ((screenW - 920.0) / 2).clamp(20.0, double.infinity),
+                    6,
+                    ((screenW - 920.0) / 2).clamp(20.0, double.infinity),
+                    128,
+                  ),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      ...topInfoWidgets,
+                      ...lowerDetailWidgets,
+                    ]),
+                  ),
+                ),
+              ],
+            ),
+
+          // 3. Soft Top Scrim (Mobile hero only) + Floating Ngam Glassmorphism Top Bar
+          if (!isDesktop)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.paddingOf(context).top + 72,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.0, 0.55, 1.0],
+                      colors: [
+                        Colors.black.withValues(alpha: isDark ? 0.55 : 0.28),
+                        Colors.black.withValues(alpha: isDark ? 0.25 : 0.10),
+                        Colors.transparent,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          Positioned(
+            top: MediaQuery.paddingOf(context).top + 10,
+            left: isDesktop ? 24 : 16,
+            right: isDesktop ? 24 : 16,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isDesktop ? 1200 : double.infinity,
+                ),
+                child: Row(
+                  children: [
+                    GlassNavButton.back(
+                      context: context,
+                      isDark: isDark,
+                      size: 44,
+                      iconSize: 20,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: GlassTitlePill(
+                        title: shopName.isNotEmpty ? shopName : name,
+                        subtitle: stayProfile.unitModeTagKey(unitMode).tr(),
+                        isDark: isDark,
+                        centerTitle: false,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+
+          // 4. Signature Liquid Glassmorphism Sticky Bottom Booking Bar (Mobile / Tablet only; Desktop uses inline CTA card)
+          if (!hideBookingBar && !isDesktop)
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: MediaQuery.paddingOf(context).bottom > 0
+                  ? MediaQuery.paddingOf(context).bottom * 0.5 + 8
+                  : 12,
+              child: GlassContainer(
+                shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+                settings: LiquidGlassSettings(
+                  thickness: 0.1,
+                  blur: 12.0,
+                  glassColor: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.white.withValues(alpha: 0.15),
+                  lightIntensity: isDark ? 0.3 : 1.0,
+                  ambientStrength: isDark ? 0.15 : 0.4,
+                  saturation: 1.0,
+                ),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(20, 12, 14, 12),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(50.0),
+                    border: Border.all(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.15)
+                          : Colors.white.withValues(alpha: 0.4),
+                      width: 0.8,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                        blurRadius: 24,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: bookingActionRow,
+                ),
+              ),
+            ),
         ],
       ),
     );

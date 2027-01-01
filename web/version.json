@@ -1,6 +1,6 @@
 {
-  "version": "1.0.441",
-  "build_number": 414,
-  "released_at": "2027-01-01T01:07:33Z",
-  "changelog": "• Membaiki ralat tempahan slot penginapan agar pelanggan boleh meneruskan tempahan dengan lancar\n• Menyelaraskan warna kalendar dan halaman tempahan mengikut tema neutral gelap & cerah\n• Rekaan baharu paparan desktop halaman tempahan dengan panel ringkasan harga yang lebih kemas"
+  "version": "1.0.442",
+  "build_number": 415,
+  "released_at": "2027-01-01T01:11:26Z",
+  "changelog": "• Butang troli pada halaman Penginapan dibuang supaya hanya memaparkan butang Suka yang lebih kemas\n• Paparan desktop butiran penginapan kini menggunakan susun atur sebelah-sebelah (foto di kiri, maklumat & tempahan di kanan)\n• Tema warna halaman butiran penginapan diselaraskan dengan tema neutral gelap & cerah"
 }

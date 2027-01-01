@@ -24,7 +24,6 @@ import '../../widgets/ngam_network_image.dart';
 import '../../widgets/ngam_switch.dart';
 import '../../widgets/stay_date_range_picker_sheet.dart';
 import '../explore/business_store_view.dart';
-import '../explore/my_bookings_view.dart';
 import '../shared/saved_screen.dart';
 
 /// Smart Title-Case formatter for Malaysian place names (e.g. "pulau pinang" -> "Pulau Pinang", "kl" -> "KL").
@@ -839,29 +838,17 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
                 ),
               ),
               const SizedBox(width: 14),
-              GlassNavPill(
+              GlassNavButton(
+                icon: HugeIcons.strokeRoundedFavourite,
                 isDark: isDark,
-                height: 44,
-                items: [
-                  GlassNavPillItem(
-                    icon: HugeIcons.strokeRoundedFavourite,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const SavedScreen(),
-                      ),
-                    ),
+                size: 44,
+                iconSize: 19,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SavedScreen(),
                   ),
-                  GlassNavPillItem(
-                    icon: HugeIcons.strokeRoundedShoppingBag01,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const MyBookingsView(),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ],
           );
@@ -2974,13 +2961,13 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                     ),
                     const SizedBox(width: 12),
                     GlassNavButton(
-                      icon: HugeIcons.strokeRoundedShoppingBag01,
+                      icon: HugeIcons.strokeRoundedFavourite,
                       isDark: isDark,
                       size: 44,
                       iconSize: 19,
                       onTap: () => Navigator.push(
                         context,
-                        MaterialPageRoute(builder: (_) => const MyBookingsView()),
+                        MaterialPageRoute(builder: (_) => const SavedScreen()),
                       ),
                     ),
                   ],
