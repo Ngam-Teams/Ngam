@@ -194,7 +194,7 @@ class _OpenDisputeModalState extends State<_OpenDisputeModal> {
   @override
   Widget build(BuildContext context) {
     final isDark = context.watch<ThemeProvider>().isDarkMode;
-    final bg = isDark ? const Color(0xFF141824) : Colors.white;
+    final bg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textSecondary = isDark ? Colors.white70 : const Color(0xFF475569);
     final fieldFill = isDark ? Colors.white.withValues(alpha: 0.06) : Colors.black.withValues(alpha: 0.04);

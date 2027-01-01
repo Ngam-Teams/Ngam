@@ -1144,6 +1144,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 backgroundColor: AppTheme.primary,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
+                                padding: EdgeInsets.zero,
+                                alignment: Alignment.center,
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(16),
                                 ),
@@ -1161,9 +1163,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       hasUpdate
                                           ? 'app_update.update_now'.tr()
                                           : 'profile.check_updates'.tr(),
+                                      textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontSize: 14.5,
                                         fontWeight: FontWeight.w700,
+                                        height: 1.0,
                                       ),
                                     ),
                             ),

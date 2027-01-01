@@ -2460,7 +2460,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
       },
       child: Container(
         decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF141722) : Colors.white,
+          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isDark

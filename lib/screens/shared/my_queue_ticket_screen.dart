@@ -780,7 +780,7 @@ class _MyQueueTicketScreenState extends State<MyQueueTicketScreen>
     if (!mounted) return;
     final scaffoldCtx = context;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final sheetBg = isDark ? const Color(0xFF141722) : Colors.white;
+    final sheetBg = isDark ? const Color(0xFF1E1E1E) : Colors.white;
     final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
     final textSecondary = isDark ? Colors.white60 : const Color(0xFF64748B);
     final inputFill = isDark

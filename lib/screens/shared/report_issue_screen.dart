@@ -5,7 +5,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../widgets/ngam_network_image.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:ngam/widgets/glass_box.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/user_data.dart';
@@ -13,6 +12,7 @@ import '../../services/app_update_service.dart';
 import '../../services/support_ticket_service.dart';
 import '../../utils/app_theme.dart';
 import '../../utils/glass_toast.dart';
+import '../../utils/ngam_surface_tokens.dart';
 import '../../widgets/glass_nav_button.dart';
 
 class ReportIssueScreen extends StatefulWidget {
@@ -91,17 +91,6 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
     super.dispose();
   }
 
-  LiquidGlassSettings _glassSettings(bool isDark) => LiquidGlassSettings(
-    thickness: 0.1,
-    blur: 15,
-    refractiveIndex: 1.0,
-    glassColor: Colors.transparent,
-    lightAngle: 45.0,
-    lightIntensity: isDark ? 0.1 : 0.2,
-    ambientStrength: 1.0,
-    saturation: 1.0,
-    chromaticAberration: 0.0,
-  );
 
   Future<void> _pickScreenshot() async {
     if (_pickedFiles.length >= 3) {
@@ -441,23 +430,13 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
             const SizedBox(height: 20),
 
             // Form Card
-            GlassContainer(
-              useOwnLayer: true,
-              quality: GlassQuality.standard,
-              shape: LiquidRoundedSuperellipse(borderRadius: 20.0),
-              settings: _glassSettings(isDark),
-              child: Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : Colors.white.withValues(alpha: 0.88),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isDark ? Colors.white12 : Colors.black.withValues(alpha: 0.06),
-                  ),
-                ),
-                child: Column(
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: NgamSurfaceTokens.cardDecoration(
+                isDark: isDark,
+                radius: 20.0,
+              ),
+              child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildTextField(
@@ -709,7 +688,6 @@ class _ReportIssueScreenState extends State<ReportIssueScreen> {
                     ),
                   ],
                 ),
-              ),
             ),
           ],
         ),

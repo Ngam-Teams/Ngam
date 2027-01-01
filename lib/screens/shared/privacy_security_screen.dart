@@ -1257,22 +1257,13 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
     required double borderRadius,
     required bool isDark,
   }) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(borderRadius),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-        child: Container(
-          decoration: BoxDecoration(
-            color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.25),
-            borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(
-              color: isDark ? Colors.white.withValues(alpha: 0.1) : Colors.white.withValues(alpha: 0.4),
-              width: 1.0,
-            ),
-          ),
-          child: child,
-        ),
+    return Container(
+      decoration: NgamSurfaceTokens.cardDecoration(
+        isDark: isDark,
+        radius: borderRadius,
       ),
+      clipBehavior: Clip.antiAlias,
+      child: child,
     );
   }
 }

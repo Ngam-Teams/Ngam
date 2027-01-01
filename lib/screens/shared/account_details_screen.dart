@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/supabase_service.dart';
 import '../../utils/glass_toast.dart';
+import '../../utils/ngam_surface_tokens.dart';
 import '../../widgets/password_setup_sheet.dart';
 
 class AccountDetailsScreen extends StatefulWidget {
@@ -669,22 +670,9 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
       child: Container(
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF131522) : Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.12)
-                : Colors.black.withValues(alpha: 0.08),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.05),
-              blurRadius: 24,
-              offset: const Offset(0, 8),
-            ),
-          ],
+        decoration: NgamSurfaceTokens.cardDecoration(
+          isDark: isDark,
+          radius: 24.0,
         ),
         child: Column(
           children: [
@@ -697,13 +685,17 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                   height: 110,
                   width: double.infinity,
                   margin: const EdgeInsets.only(bottom: 42),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [
-                        Color(0xFF1E293B),
-                        Color(0xFF0F172A),
-                        Color(0xFF0369A1),
-                      ],
+                      colors: isDark
+                          ? const [
+                              Color(0xFF2B2B2E),
+                              Color(0xFF1F1F22),
+                            ]
+                          : const [
+                              Color(0xFFE5E5EA),
+                              Color(0xFFD1D1D6),
+                            ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -714,9 +706,9 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
                             colors: [
-                              Colors.black.withValues(alpha: 0.25),
+                              Colors.black.withValues(alpha: isDark ? 0.2 : 0.05),
                               Colors.transparent,
-                              Colors.black.withValues(alpha: 0.5),
+                              Colors.black.withValues(alpha: isDark ? 0.45 : 0.10),
                             ],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
@@ -780,13 +772,9 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                           height: 88,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: isDark
-                                ? const Color(0xFF131522)
-                                : Colors.white,
+                            color: NgamSurfaceTokens.cardBg(isDark),
                             border: Border.all(
-                              color: isDark
-                                  ? const Color(0xFF131522)
-                                  : Colors.white,
+                              color: NgamSurfaceTokens.cardBg(isDark),
                               width: 4,
                             ),
                             boxShadow: [
@@ -858,9 +846,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                                 color: const Color(0xFF0284C7),
                                 shape: BoxShape.circle,
                                 border: Border.all(
-                                  color: isDark
-                                      ? const Color(0xFF131522)
-                                      : Colors.white,
+                                  color: NgamSurfaceTokens.cardBg(isDark),
                                   width: 2,
                                 ),
                               ),
@@ -888,7 +874,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                   Text(
                     userName,
                     style: TextStyle(
-                      color: isDark ? Colors.white : const Color(0xFF0F172A),
+                      color: NgamSurfaceTokens.textPrimary(isDark),
                       fontSize: 17,
                       fontWeight: FontWeight.bold,
                       letterSpacing: -0.2,
@@ -900,7 +886,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
                     Text(
                       userEmail,
                       style: TextStyle(
-                        color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                        color: NgamSurfaceTokens.textSecondary(isDark),
                         fontSize: 12.5,
                       ),
                       textAlign: TextAlign.center,
@@ -915,7 +901,7 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     );
   }
 
-  // ─── Reusable Panel Container (Ngam Business Design) ───
+  // ─── Reusable Panel Container (Graphite Neutral Surface) ───
   Widget _buildPanel({
     required bool isDark,
     required String title,
@@ -923,89 +909,64 @@ class _AccountDetailsScreenState extends State<AccountDetailsScreen> {
     required dynamic icon,
     required Widget child,
   }) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: isDark
-                ? const Color(0xFF131522).withValues(alpha: 0.95)
-                : Colors.white.withValues(alpha: 0.95),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.1)
-                  : Colors.black.withValues(alpha: 0.08),
-              width: 1.2,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
-                blurRadius: 18,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Column(
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: NgamSurfaceTokens.cardDecoration(
+        isDark: isDark,
+        radius: 22.0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(9),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0284C7).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFF0284C7).withValues(alpha: 0.28),
+              Container(
+                padding: const EdgeInsets.all(9),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0284C7).withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: const Color(0xFF0284C7).withValues(alpha: 0.28),
+                  ),
+                ),
+                child: HugeIcon(
+                  icon: icon,
+                  color: const Color(0xFF38BDF8),
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: NgamSurfaceTokens.textPrimary(isDark),
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: -0.2,
                       ),
                     ),
-                    child: HugeIcon(
-                      icon: icon,
-                      color: const Color(0xFF38BDF8),
-                      size: 20,
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: NgamSurfaceTokens.textSecondary(isDark),
+                        fontSize: 12,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          style: TextStyle(
-                            color: isDark
-                                ? Colors.white
-                                : const Color(0xFF0F172A),
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          subtitle,
-                          style: TextStyle(
-                            color: isDark
-                                ? Colors.white.withValues(alpha: 0.5)
-                                : const Color(0xFF64748B),
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 22),
-              child,
             ],
           ),
-        ),
+          const SizedBox(height: 22),
+          child,
+        ],
       ),
     );
   }

@@ -2887,37 +2887,43 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
   }
 
   Widget _buildImageShimmer(bool isDark, double height) {
-    final Color baseColor =
-        isDark ? const Color(0xFF1A2033) : const Color(0xFFE2E8F0);
-    final Color highlightColor =
-        isDark ? const Color(0xFF28324E) : const Color(0xFFF8FAFC);
+    final Color baseColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.07);
+    final Color highlightColor = isDark
+        ? Colors.white.withValues(alpha: 0.16)
+        : Colors.black.withValues(alpha: 0.13);
     return Shimmer.fromColors(
       baseColor: baseColor,
       highlightColor: highlightColor,
-      period: const Duration(milliseconds: 1150),
+      period: const Duration(milliseconds: 1200),
       child: Container(
         height: height,
         width: double.infinity,
-        color: baseColor,
+        color: Colors.white,
       ),
     );
   }
 
   Widget _buildDiscoveryShimmerCard(bool isDark, int index) {
-    final Color baseColor =
-        isDark ? const Color(0xFF1A2033) : const Color(0xFFE2E8F0);
-    final Color highlightColor =
-        isDark ? const Color(0xFF28324E) : const Color(0xFFF8FAFC);
+    final Color baseColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.07);
+    final Color highlightColor = isDark
+        ? Colors.white.withValues(alpha: 0.16)
+        : Colors.black.withValues(alpha: 0.13);
     final double imgHeight = index.isEven ? 148 : 178;
 
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
         color: isDark
-            ? const Color(0xFF1E1E1E).withValues(alpha: 0.85)
-            : Colors.white.withValues(alpha: 0.88),
+            ? const Color(0xFF1E1E1E)
+            : Colors.white,
         border: Border.all(
-          color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.70),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.06),
           width: 1.0,
         ),
       ),
@@ -2925,7 +2931,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
       child: Shimmer.fromColors(
         baseColor: baseColor,
         highlightColor: highlightColor,
-        period: const Duration(milliseconds: 1150),
+        period: const Duration(milliseconds: 1200),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2934,7 +2940,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               height: imgHeight,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: baseColor,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
               ),
             ),
@@ -2943,7 +2949,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               height: 13,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: baseColor,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
@@ -2952,7 +2958,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               height: 12,
               width: 96,
               decoration: BoxDecoration(
-                color: baseColor,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
@@ -2961,7 +2967,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               height: 14,
               width: 72,
               decoration: BoxDecoration(
-                color: baseColor,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
@@ -2970,7 +2976,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               height: 10,
               width: 110,
               decoration: BoxDecoration(
-                color: baseColor,
+                color: Colors.white,
                 borderRadius: BorderRadius.circular(5),
               ),
             ),

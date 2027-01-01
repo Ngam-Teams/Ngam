@@ -2,9 +2,9 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:ngam/widgets/glass_box.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../utils/app_theme.dart';
+import '../../utils/ngam_surface_tokens.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:easy_localization/easy_localization.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -15,18 +15,6 @@ import 'report_issue_screen.dart';
 // Redesigned with smooth scroll-driven collapsing search bar,
 // audited relevant FAQs, brand theme color, and Contact Us integration.
 // ============================================================
-
-LiquidGlassSettings _glassSettings(bool isDark) => LiquidGlassSettings(
-  thickness: 0.1,
-  blur: 15,
-  refractiveIndex: 1.0,
-  glassColor: Colors.transparent,
-  lightAngle: 45.0,
-  lightIntensity: isDark ? 0.1 : 0.2,
-  ambientStrength: 1.0,
-  saturation: 1.0,
-  chromaticAberration: 0.0,
-);
 
 class _FaqItem {
   final String question;
@@ -688,31 +676,13 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
 
   // ─── Contact Us Card ────────────────────────────────────────
   Widget _buildContactUsCard(bool isDark) {
-    return GlassContainer(
-      useOwnLayer: true,
-      quality: GlassQuality.standard,
-      shape: LiquidRoundedSuperellipse(borderRadius: 20.0),
-      settings: _glassSettings(isDark),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.05)
-              : Colors.white.withValues(alpha: 0.85),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.60),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: isDark ? 0.20 : 0.04),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Column(
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: NgamSurfaceTokens.cardDecoration(
+        isDark: isDark,
+        radius: 20.0,
+      ),
+      child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
@@ -897,7 +867,6 @@ class _HelpCenterScreenState extends State<HelpCenterScreen> {
             ),
           ],
         ),
-      ),
     );
   }
 }
@@ -1050,71 +1019,60 @@ class ContactUsScreen extends StatelessWidget {
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
-      child: GlassContainer(
-        useOwnLayer: true,
-        quality: GlassQuality.standard,
-        shape: LiquidRoundedSuperellipse(borderRadius: 18.0),
-        settings: _glassSettings(isDark),
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : Colors.white.withValues(alpha: 0.8),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: Colors.white.withValues(alpha: isDark ? 0.1 : 0.6),
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: NgamSurfaceTokens.cardDecoration(
+          isDark: isDark,
+          radius: 18.0,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppTheme.primary.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: Center(
+                child: HugeIcon(icon: icon, color: AppTheme.primary, size: 22),
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: AppTheme.primary.withValues(alpha: 0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: HugeIcon(icon: icon, color: AppTheme.primary, size: 22),
-                ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : Colors.black87,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: isDark ? Colors.white54 : Colors.black54,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    action,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : Colors.black87,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: isDark ? Colors.white54 : Colors.black54,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      action,
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, size: 14, color: Colors.grey),
-            ],
-          ),
+            ),
+            const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01, size: 14, color: Colors.grey),
+          ],
         ),
       ),
     );

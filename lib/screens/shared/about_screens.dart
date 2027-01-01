@@ -1,21 +1,15 @@
 import '../../widgets/glass_nav_button.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:ngam/widgets/glass_box.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:easy_localization/easy_localization.dart';
 import '../../utils/glass_toast.dart';
+import '../../utils/ngam_surface_tokens.dart';
 
 // ============================================================
 // Ngam App — Skrin About
 // Teks perundangan & Rate App
 // ============================================================
-
-LiquidGlassSettings _glassSettings(bool isDark) => LiquidGlassSettings(
-  thickness: 0.1, blur: 15, refractiveIndex: 1.0, glassColor: Colors.transparent,
-  lightAngle: 45.0, lightIntensity: isDark ? 0.1 : 0.2, ambientStrength: 1.0,
-  saturation: 1.0, chromaticAberration: 0.0,
-);
 
 // ─── Wrapper Animasi Tekan-tekan ────────────────────────────
 class _AnimatedPressable extends StatefulWidget {
@@ -30,17 +24,14 @@ class _AnimatedPressable extends StatefulWidget {
 class _AnimatedPressableState extends State<_AnimatedPressable> with SingleTickerProviderStateMixin {
   late AnimationController _c;
   late Animation<double> _s;
-
   @override
   void initState() {
     super.initState();
     _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 100));
-    _s = Tween<double>(begin: 1.0, end: 0.95).animate(CurvedAnimation(parent: _c, curve: Curves.easeOut));
+    _s = Tween<double>(begin: 1.0, end: 0.94).animate(CurvedAnimation(parent: _c, curve: Curves.easeOut));
   }
-
   @override
   void dispose() { _c.dispose(); super.dispose(); }
-
   @override
   Widget build(BuildContext context) => GestureDetector(
     onTapDown: (_) => _c.forward(),
@@ -68,21 +59,21 @@ class LegalTextScreen extends StatelessWidget {
         GlassNavButton.safeNavBack(context, fallbackRoute: '/tab/profile');
       },
       child: Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        backgroundColor: NgamSurfaceTokens.scaffoldBg(isDark),
         body: SafeArea(
           child: Stack(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 68, 24, 24),
-                child: GlassContainer(
-                  useOwnLayer: true, quality: GlassQuality.standard, shape: LiquidRoundedSuperellipse(borderRadius: 24.0), settings: _glassSettings(isDark),
-                  child: Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(color: isDark ? Colors.white.withValues(alpha: 0.03) : Colors.white.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(24), border: Border.all(color: Colors.white.withValues(alpha: isDark ? 0.05 : 0.6))),
-                    child: SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
-                      child: Text(content, style: TextStyle(fontSize: 14, height: 1.6, color: isDark ? Colors.white70 : Colors.black87)),
-                    ),
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: NgamSurfaceTokens.cardDecoration(
+                    isDark: isDark,
+                    radius: 24.0,
+                  ),
+                  child: SingleChildScrollView(
+                    physics: const BouncingScrollPhysics(),
+                    child: Text(content, style: TextStyle(fontSize: 14, height: 1.6, color: isDark ? Colors.white70 : Colors.black87)),
                   ),
                 ),
               ),
@@ -136,7 +127,7 @@ class _RateAppScreenState extends State<RateAppScreen> {
       child: GestureDetector(
         onTap: () => FocusScope.of(context).unfocus(),
         child: Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+          backgroundColor: NgamSurfaceTokens.scaffoldBg(isDark),
           body: SafeArea(
             child: Stack(
             children: [
@@ -173,21 +164,21 @@ class _RateAppScreenState extends State<RateAppScreen> {
                 AnimatedOpacity(
                   opacity: _rating > 0 ? 1.0 : 0.0,
                   duration: const Duration(milliseconds: 300),
-                  child: GlassContainer(
-                    useOwnLayer: true, quality: GlassQuality.standard, shape: LiquidRoundedSuperellipse(borderRadius: 20.0), settings: _glassSettings(isDark),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(color: isDark ? Colors.white.withValues(alpha: 0.05) : Colors.white.withValues(alpha: 0.4), borderRadius: BorderRadius.circular(20), border: Border.all(color: Colors.white.withValues(alpha: isDark ? 0.1 : 0.6))),
-                      child: TextField(
-                        controller: _feedbackController,
-                        maxLines: 4,
-                        style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 14),
-                        decoration: InputDecoration(
-                          filled: false,
-                          hintText: "about.feedback_hint".tr(),
-                          hintStyle: TextStyle(color: isDark ? Colors.white30 : Colors.black26),
-                          border: InputBorder.none,
-                        ),
+                  child: Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: NgamSurfaceTokens.cardDecoration(
+                      isDark: isDark,
+                      radius: 20.0,
+                    ),
+                    child: TextField(
+                      controller: _feedbackController,
+                      maxLines: 4,
+                      style: TextStyle(color: isDark ? Colors.white : Colors.black87, fontSize: 14),
+                      decoration: InputDecoration(
+                        filled: false,
+                        hintText: "about.feedback_hint".tr(),
+                        hintStyle: TextStyle(color: isDark ? Colors.white30 : Colors.black26),
+                        border: InputBorder.none,
                       ),
                     ),
                   ),

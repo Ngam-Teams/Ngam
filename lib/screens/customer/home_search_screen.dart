@@ -2208,15 +2208,17 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
   }
 
   Widget _buildImageShimmer(bool isDark, double height) {
-    final Color baseColor =
-        isDark ? const Color(0xFF1A2033) : const Color(0xFFE2E8F0);
-    final Color highlightColor =
-        isDark ? const Color(0xFF28324E) : const Color(0xFFF8FAFC);
+    final Color baseColor = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.07);
+    final Color highlightColor = isDark
+        ? Colors.white.withValues(alpha: 0.16)
+        : Colors.black.withValues(alpha: 0.13);
     return Shimmer.fromColors(
       baseColor: baseColor,
       highlightColor: highlightColor,
-      period: const Duration(milliseconds: 1150),
-      child: Container(height: height, width: double.infinity, color: baseColor),
+      period: const Duration(milliseconds: 1200),
+      child: Container(height: height, width: double.infinity, color: Colors.white),
     );
   }
 

@@ -7,7 +7,6 @@ import '../screens/shared/voucher_screen.dart';
 import '../services/ereceipt_service.dart';
 import '../services/ngam_coins_service.dart';
 import '../utils/ngam_surface_tokens.dart';
-import 'glass_box.dart';
 
 /// Modern Shopee-style Ngam Coins Wallet Hub.
 ///
@@ -343,50 +342,25 @@ class _NgamCoinsWalletViewState extends State<NgamCoinsWalletView> {
       valueListenable: NgamCoinsService.balanceNotifier,
       builder: (context, balance, _) {
         final rmVal = NgamCoinsService.coinsToRm(balance);
-        return GlassContainer(
-          useOwnLayer: true,
-          quality: GlassQuality.standard,
-          shape: const LiquidRoundedSuperellipse(borderRadius: 28.0),
-          settings: LiquidGlassSettings(
-            thickness: 0.1,
-            blur: 14,
-            refractiveIndex: 1.0,
-            glassColor: Colors.transparent,
-            lightAngle: 45.0,
-            lightIntensity: isDark ? 0.14 : 0.25,
-            ambientStrength: 1.0,
-            saturation: 1.0,
-            chromaticAberration: 0.0,
-          ),
-          child: Container(
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(28),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: isDark
-                    ? [
-                        const Color(0xFF231B0E),
-                        const Color(0xFF151821),
-                      ]
-                    : [
-                        const Color(0xFFFFFBEB),
-                        const Color(0xFFFEF3C7),
-                      ],
-              ),
-              border: Border.all(
-                color: _coinGold.withValues(alpha: isDark ? 0.35 : 0.45),
-                width: 1.1,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: _coinGold.withValues(alpha: isDark ? 0.12 : 0.18),
-                  blurRadius: 28,
-                  offset: const Offset(0, 10),
-                ),
-              ],
+        return Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(28),
+            color: NgamSurfaceTokens.cardBg(isDark),
+            border: Border.all(
+              color: _coinGold.withValues(alpha: isDark ? 0.30 : 0.40),
+              width: 1.0,
             ),
+            boxShadow: isDark
+                ? null
+                : [
+                    BoxShadow(
+                      color: _coinGold.withValues(alpha: 0.14),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+          ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -569,7 +543,6 @@ class _NgamCoinsWalletViewState extends State<NgamCoinsWalletView> {
                 ),
               ],
             ),
-          ),
         );
       },
     );
