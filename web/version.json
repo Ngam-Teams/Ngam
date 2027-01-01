@@ -1,6 +1,6 @@
 {
-  "version": "1.0.444",
-  "build_number": 417,
-  "released_at": "2027-01-01T02:40:31Z",
-  "changelog": "• Label penilaian 3 bintang kini memaparkan Baik (Good) berbanding Sangat Baik untuk 4 bintang\n• Ikon bintang penilaian kini menggunakan bintang penuh (solid) apabila dipilih dan garisan kelabu apabila tidak aktif\n• Muat naik gambar ulasan kini memaparkan pratonton foto berkotak dengan butang tambah foto bergaris putus-putus"
+  "version": "1.0.445",
+  "build_number": 418,
+  "released_at": "2027-01-01T02:47:20Z",
+  "changelog": "• Kad ulasan pelanggan kini memaparkan nama sahaja tanpa gambar profil supaya lebih ringkas dan kemas\n• Lencana skor ulasan kini menggunakan ikon bintang solid emas yang lebih jelas"
 }
