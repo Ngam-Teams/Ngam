@@ -69,6 +69,21 @@ class UserModel {
     this.consoleRole,
   });
 
+  /// Treats legacy placeholder strings like 'N/A', '-', or 'null' as empty (no phone).
+  static String? sanitizePhone(String? raw) {
+    final trimmed = raw?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+    final lower = trimmed.toLowerCase();
+    if (lower == 'n/a' ||
+        lower == 'na' ||
+        lower == '-' ||
+        lower == 'none' ||
+        lower == 'null') {
+      return null;
+    }
+    return trimmed;
+  }
+
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
       id: json['id'] as String,
@@ -77,7 +92,7 @@ class UserModel {
       updatedAt: json['updated_at'] != null ? DateTime.parse(json['updated_at'] as String) : DateTime.now(),
       userName: json['user_name'] as String?,
       userEmail: json['user_email'] as String?,
-      userPhone: json['user_phone'] as String?,
+      userPhone: sanitizePhone(json['user_phone'] as String?),
       userBio: json['user_bio'] as String?,
       userGender: json['user_gender'] as String?,
       userBirthDate: json['user_birth_date'] != null ? DateTime.parse(json['user_birth_date'] as String) : null,

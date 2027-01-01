@@ -104,7 +104,7 @@ class _LoginScreenState extends State<LoginScreen>
       email: _regEmailController.text.trim(),
       password: _regPasswordController.text,
       name: _regNameController.text.trim(),
-      phone: 'N/A',
+      phone: '',
       role: UserRole.customer,
     );
 

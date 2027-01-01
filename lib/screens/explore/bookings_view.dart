@@ -9,6 +9,7 @@ import 'package:hugeicons/hugeicons.dart';
 //  REQUIRED for LiquidGlassSettings
 import 'booking_ticket_screen.dart';
 import '../../models/user_data.dart';
+import '../../models/user_model.dart';
 import 'package:ngam/l10n/generated/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/booking_notification_service.dart'; //  ADD THIS LINE
@@ -97,6 +98,8 @@ class _BookingsViewState extends State<BookingsView> {
   late final TextEditingController _customerNameCtrl;
   late final TextEditingController _customerPhoneCtrl;
   late final TextEditingController _bookingNotesCtrl;
+  String? _customerNameError;
+  String? _customerPhoneError;
 
   int _selectedDateIndex = 0; // Keep this!
   DateTime _selectedCalendarDate = DateTime.now(); //  ADD THIS FOR THE CALENDAR
@@ -3867,10 +3870,11 @@ class _BookingsViewState extends State<BookingsView> {
           (currentUser?.email?.split('@').first) ??
           '';
     }
-    String initPhone = UserData.userPhone.value.trim();
+    String initPhone = UserModel.sanitizePhone(UserData.userPhone.value) ?? '';
     if (initPhone.isEmpty) {
-      initPhone = currentUser?.phone ??
-          (currentUser?.userMetadata?['phone'] as String?) ??
+      initPhone = UserModel.sanitizePhone(
+            currentUser?.phone ?? (currentUser?.userMetadata?['phone'] as String?),
+          ) ??
           '';
     }
     _customerNameCtrl = TextEditingController(text: initName);
@@ -3948,7 +3952,7 @@ class _BookingsViewState extends State<BookingsView> {
           .eq('id', uid)
           .maybeSingle();
       if (!mounted) return;
-      String dbPhone = (row?['user_phone'] ?? '').toString().trim();
+      String dbPhone = UserModel.sanitizePhone(row?['user_phone']?.toString()) ?? '';
       final dbName = (row?['user_name'] ?? '').toString().trim();
 
       if (dbPhone.isEmpty) {
@@ -3960,7 +3964,7 @@ class _BookingsViewState extends State<BookingsView> {
               .order('is_default', ascending: false)
               .limit(1)
               .maybeSingle();
-          dbPhone = (addr?['phone'] ?? '').toString().trim();
+          dbPhone = UserModel.sanitizePhone(addr?['phone']?.toString()) ?? '';
         } catch (_) {}
       }
 
@@ -6067,7 +6071,25 @@ class _BookingsViewState extends State<BookingsView> {
         showGlassToast(context, 'stay_booking_extra.house_rules_agree_error'.tr(), isError: true);
         return;
       }
-      setState(() => _currentStep++);
+      final String step2Name = _customerNameCtrl.text.trim();
+      final String step2Phone = _customerPhoneCtrl.text.trim();
+      final String? nameErr =
+          step2Name.length < 2 ? 'booking.err_name_required'.tr() : null;
+      final String? phoneErr =
+          !_isValidPhone(step2Phone) ? 'booking.err_phone_required'.tr() : null;
+      if (nameErr != null || phoneErr != null) {
+        setState(() {
+          _customerNameError = nameErr;
+          _customerPhoneError = phoneErr;
+        });
+        showGlassToast(context, nameErr ?? phoneErr!, isError: true);
+        return;
+      }
+      setState(() {
+        _customerNameError = null;
+        _customerPhoneError = null;
+        _currentStep++;
+      });
       _autoApplyVoucher();
       return;
     }
@@ -6082,12 +6104,19 @@ class _BookingsViewState extends State<BookingsView> {
 
     final String finalCustomerName = _customerNameCtrl.text.trim();
     final String finalCustomerPhone = _customerPhoneCtrl.text.trim();
-    if (finalCustomerName.length < 2) {
-      showGlassToast(context, 'booking.err_name_required'.tr(), isError: true);
-      return;
-    }
-    if (!_isValidPhone(finalCustomerPhone)) {
-      showGlassToast(context, 'booking.err_phone_required'.tr(), isError: true);
+    if (finalCustomerName.length < 2 || !_isValidPhone(finalCustomerPhone)) {
+      final String? nameErr = finalCustomerName.length < 2
+          ? 'booking.err_name_required'.tr()
+          : null;
+      final String? phoneErr = !_isValidPhone(finalCustomerPhone)
+          ? 'booking.err_phone_required'.tr()
+          : null;
+      setState(() {
+        _customerNameError = nameErr;
+        _customerPhoneError = phoneErr;
+        _currentStep = 1;
+      });
+      showGlassToast(context, nameErr ?? phoneErr!, isError: true);
       return;
     }
     if (_bookingType == BookingType.petHotel || _bookingType == BookingType.petService) {
@@ -6740,8 +6769,12 @@ class _BookingsViewState extends State<BookingsView> {
     List<TextInputFormatter>? formatters,
     TextCapitalization? textCapitalization,
     String? Function(String?)? validator,
+    String? errorText,
+    ValueChanged<String>? onChanged,
   }) {
     final borderRadius = BorderRadius.circular(14);
+    final bool hasError = errorText != null && errorText.trim().isNotEmpty;
+    const Color errColor = Color(0xFFEF4444);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -6750,7 +6783,9 @@ class _BookingsViewState extends State<BookingsView> {
           child: Text(
             label,
             style: TextStyle(
-              color: isDark ? Colors.white60 : const Color(0xFF64748B),
+              color: hasError
+                  ? errColor
+                  : (isDark ? Colors.white60 : const Color(0xFF64748B)),
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.1,
@@ -6762,6 +6797,7 @@ class _BookingsViewState extends State<BookingsView> {
           keyboardType: keyboardType,
           inputFormatters: formatters,
           validator: validator,
+          onChanged: onChanged,
           textCapitalization: textCapitalization ?? TextCapitalization.none,
           style: TextStyle(
             color: isDark ? Colors.white : const Color(0xFF0F172A),
@@ -6775,17 +6811,28 @@ class _BookingsViewState extends State<BookingsView> {
               fontWeight: FontWeight.w500,
               fontSize: 13.5,
             ),
+            errorText: hasError ? errorText : null,
+            errorMaxLines: 2,
+            errorStyle: const TextStyle(
+              color: errColor,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
             filled: true,
-            fillColor: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : Colors.black.withValues(alpha: 0.035),
+            fillColor: hasError
+                ? errColor.withValues(alpha: isDark ? 0.08 : 0.05)
+                : (isDark
+                    ? Colors.white.withValues(alpha: 0.05)
+                    : Colors.black.withValues(alpha: 0.035)),
             isDense: true,
             contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
             prefixIcon: Padding(
               padding: const EdgeInsets.only(left: 14, right: 10),
               child: HugeIcon(
                 icon: icon,
-                color: isDark ? Colors.white54 : const Color(0xFF64748B),
+                color: hasError
+                    ? errColor
+                    : (isDark ? Colors.white54 : const Color(0xFF64748B)),
                 size: 17,
               ),
             ),
@@ -6811,6 +6858,20 @@ class _BookingsViewState extends State<BookingsView> {
               borderSide: BorderSide(
                 color: _accentPrimary.withValues(alpha: 0.85),
                 width: 1.3,
+              ),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: borderRadius,
+              borderSide: const BorderSide(
+                color: errColor,
+                width: 1.2,
+              ),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: borderRadius,
+              borderSide: const BorderSide(
+                color: errColor,
+                width: 1.4,
               ),
             ),
           ),
@@ -8887,6 +8948,12 @@ class _BookingsViewState extends State<BookingsView> {
                 icon: HugeIcons.strokeRoundedUser,
                 controller: _customerNameCtrl,
                 keyboardType: TextInputType.name,
+                errorText: _customerNameError,
+                onChanged: (_) {
+                  if (_customerNameError != null) {
+                    setState(() => _customerNameError = null);
+                  }
+                },
               ),
               const SizedBox(height: 12),
               _buildPremiumInput(
@@ -8896,6 +8963,12 @@ class _BookingsViewState extends State<BookingsView> {
                 icon: HugeIcons.strokeRoundedCall02,
                 controller: _customerPhoneCtrl,
                 keyboardType: TextInputType.phone,
+                errorText: _customerPhoneError,
+                onChanged: (_) {
+                  if (_customerPhoneError != null) {
+                    setState(() => _customerPhoneError = null);
+                  }
+                },
               ),
               if (_bookingType == BookingType.hospitality) ...[
                 const SizedBox(height: 12),
