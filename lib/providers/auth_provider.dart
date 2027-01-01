@@ -139,12 +139,11 @@ class AuthProvider extends ChangeNotifier {
       if (email.isNotEmpty) {
         UserData.userEmail.value = email;
       }
-      if ((_user!.userPhone ?? '').trim().isNotEmpty) {
-        UserData.userPhone.value = _user!.userPhone!.trim();
-      }
+      UserData.userPhone.value = UserModel.sanitizePhone(_user!.userPhone) ?? '';
       _cacheUserProfile(_user);
     } else {
       UserData.userName.value = '';
+      UserData.userPhone.value = '';
       UserData.userProfilePic.value = '';
     }
   }

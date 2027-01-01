@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'user_model.dart';
 
 class UserData {
   static final ValueNotifier<String> userName = ValueNotifier<String>('');
@@ -21,7 +22,7 @@ class UserData {
   static Future<void> updateProfile({String? name, String? email, String? phone, String? profilePic, String? dob, String? address}) async {
     if (name != null) userName.value = name;
     if (email != null) userEmail.value = email;
-    if (phone != null) userPhone.value = phone;
+    if (phone != null) userPhone.value = UserModel.sanitizePhone(phone) ?? '';
     if (profilePic != null) userProfilePic.value = profilePic;
     if (dob != null) userDob.value = dob;
     if (address != null) userLocation.value = address;

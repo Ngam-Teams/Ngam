@@ -1,6 +1,6 @@
 {
-  "version": "1.0.447",
-  "build_number": 420,
-  "released_at": "2027-01-01T16:02:13Z",
-  "changelog": "• Hab Keahlian (Memberships) baharu menggantikan Kad Cop dengan sokongan penuh Kad Cop, Mata Ganjaran Kedai & Kelab Ahli VIP\n• Penapis pantas jenis kad serta rekaan kad khusus mengikut program kesetiaan setiap kedai\n• Paparan Kod QR kaunter terus dari setiap kad bersama pautan pantas ke kedai & baucar ahli"
+  "version": "1.0.448",
+  "build_number": 421,
+  "released_at": "2027-01-01T16:28:30Z",
+  "changelog": "• Ruangan nombor telefon pada profil dan borang tempahan kini dibiarkan kosong jika belum diisi (tiada lagi paparan N/A)\n• Amaran terus pada ruangan nama dan nombor telefon semasa membuat tempahan jika maklumat belum lengkap"
 }
