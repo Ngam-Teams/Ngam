@@ -1,6 +1,6 @@
 {
-  "version": "1.0.449",
-  "build_number": 422,
-  "released_at": "2027-01-02T09:13:14Z",
-  "changelog": "• Perlindungan silang nombor telefon antara akaun pengguna dan profil perniagaan pemilik lain untuk keselamatan akaun"
+  "version": "1.0.450",
+  "build_number": 423,
+  "released_at": "2027-01-02T09:49:38Z",
+  "changelog": "• Pilihan penghantaran kurier Ngam Shipping dinyahaktifkan buat sementara waktu di halaman pembayaran"
 }

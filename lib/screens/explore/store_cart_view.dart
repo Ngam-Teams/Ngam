@@ -1132,7 +1132,21 @@ class _StoreCartViewState extends State<StoreCartView> {
     return sum.clamp(0.1, 50.0);
   }
 
+  static const bool _ngamShippingFeatureEnabled = false;
+
   Future<void> _fetchEasyParcelRates({bool force = false}) async {
+    if (!_ngamShippingFeatureEnabled) {
+      if (mounted) {
+        setState(() {
+          _epChecked = true;
+          _epLoadingRates = false;
+          _epEnabled = false;
+          _epRates = const [];
+          _selectedCourier = null;
+        });
+      }
+      return;
+    }
     final shopId = _resolvedShopId;
     if (shopId.length < 20) return;
 
