@@ -1,6 +1,6 @@
 {
-  "version": "1.0.453",
-  "build_number": 426,
-  "released_at": "2027-01-02T13:38:50Z",
-  "changelog": "• Pembaikan pemuatan ulasan pelanggan di halaman produk dan senarai ulasan agar lebih pantas dan tidak tersekat\n• Paparan kepala halaman Ulasan Pelanggan kini menggunakan gaya kaca terapung yang seragam dengan nama kedai yang tepat"
+  "version": "1.0.454",
+  "build_number": 427,
+  "released_at": "2027-01-02T13:56:06Z",
+  "changelog": "• Pembaikan nama kedai yang kini dipaparkan dengan tepat di halaman butiran produk, servis, penginapan dan ulasan pelanggan\n• Penambahbaikan halaman Butiran Produk, Servis, Penginapan dan Gelanggang dengan kepala kaca terapung semasa skrol, jumlah item kedai sebenar, paparan stok lebih kemas dan ulasan pelanggan disahkan\n• Pemuatan skeleton di seluruh aplikasi kini lebih lancar tanpa tersekat serta keputusan carian Penginapan dan Sukan dimuatkan lebih pantas"
 }

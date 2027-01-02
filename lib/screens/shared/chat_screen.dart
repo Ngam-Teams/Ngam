@@ -1,6 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:shimmer/shimmer.dart';
+import '../../widgets/ngam_skeleton_shimmer.dart';
 import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -562,23 +562,22 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildChatShimmer(bool isDark) {
-    final baseColor = isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.05);
-    final highlightColor = isDark ? Colors.white.withValues(alpha: 0.15) : Colors.black.withValues(alpha: 0.15);
+    final boneColor = isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.08);
+    final cardColor = isDark ? Colors.white.withValues(alpha: 0.05) : Colors.black.withValues(alpha: 0.03);
+    final borderColor = isDark ? Colors.white.withValues(alpha: 0.09) : Colors.black.withValues(alpha: 0.06);
 
     Widget buildSkeletonBox(double height, [double? width, double borderRadius = 8]) {
       return Container(
         height: height,
         width: width ?? double.infinity,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: boneColor,
           borderRadius: BorderRadius.circular(borderRadius),
         ),
       );
     }
 
-    return Shimmer.fromColors(
-      baseColor: baseColor,
-      highlightColor: highlightColor,
+    return NgamSkeletonShimmer(
       child: ListView.separated(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
         physics: const BouncingScrollPhysics(),
@@ -587,9 +586,9 @@ class _ChatScreenState extends State<ChatScreen> {
         itemBuilder: (_, __) => Container(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.1),
+            color: cardColor,
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+            border: Border.all(color: borderColor),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,

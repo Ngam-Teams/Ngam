@@ -10,7 +10,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:shimmer/shimmer.dart';
+import 'ngam_skeleton_shimmer.dart';
 
 import '../utils/ngam_ref.dart';
 import '../utils/payment_method_formatter.dart';
@@ -666,14 +666,11 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
   }
 
   Widget _buildLoadingShimmer(bool isDark) {
-    final baseColor = isDark ? Colors.white.withValues(alpha: 0.07) : Colors.black.withValues(alpha: 0.05);
-    final highlightColor = isDark ? Colors.white.withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.11);
+    final boneColor = isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.08);
 
     return Column(
       children: [
-        Shimmer.fromColors(
-          baseColor: baseColor,
-          highlightColor: highlightColor,
+        NgamSkeletonShimmer(
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.all(24),
@@ -689,14 +686,14 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
                 Container(
                   width: 120,
                   height: 24,
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                  decoration: BoxDecoration(color: boneColor, borderRadius: BorderRadius.circular(8)),
                 ),
                 const SizedBox(height: 18),
                 Container(
                   width: _isOnlineBanking ? 88 : 210,
                   height: _isOnlineBanking ? 88 : 210,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: boneColor,
                     borderRadius: BorderRadius.circular(_isOnlineBanking ? 44 : 18),
                   ),
                 ),
@@ -704,13 +701,13 @@ class _CustomerPaymentModalState extends State<CustomerPaymentModal>
                 Container(
                   width: 140,
                   height: 28,
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                  decoration: BoxDecoration(color: boneColor, borderRadius: BorderRadius.circular(8)),
                 ),
                 const SizedBox(height: 10),
                 Container(
                   width: 230,
                   height: 13,
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+                  decoration: BoxDecoration(color: boneColor, borderRadius: BorderRadius.circular(6)),
                 ),
               ],
             ),

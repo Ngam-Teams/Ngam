@@ -1048,11 +1048,13 @@ class StayRoomDetailScreen extends StatelessWidget {
                       PropertyReviewsSection(
                         businessId: businessId!.trim(),
                         businessName: shopName,
-                        shop: shop ??
-                            {
-                              'id': businessId!.trim(),
-                              'business_name': shopName,
-                            },
+                        shop: {
+                          if (shop != null) ...shop!,
+                          'id': businessId!.trim(),
+                          'business_id': businessId!.trim(),
+                          'name': shopName,
+                          'business_name': shopName,
+                        },
                         roomId: (room['id'] ?? '').toString().trim(),
                         accentColor: accent,
                         maxPreviewReviews: 3,
@@ -1371,7 +1373,7 @@ class StayRoomDetailScreen extends StatelessWidget {
                 shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
                 settings: LiquidGlassSettings(
                   thickness: 0.1,
-                  blur: 12.0,
+                  blur: 2.0,
                   glassColor: isDark
                       ? Colors.white.withValues(alpha: 0.08)
                       : Colors.white.withValues(alpha: 0.15),

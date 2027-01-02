@@ -15,7 +15,7 @@ import '../../widgets/liquid_glass_compat.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:shimmer/shimmer.dart';
+import '../../widgets/ngam_skeleton_shimmer.dart';
 
 import 'category_explore_screen.dart';
 import 'stay_discovery_hub_screen.dart';
@@ -2876,7 +2876,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
                 _discoveryShopMetaById[product.shopId] ??
                 {
                   'id': product.shopId,
-                  'name': product.name.isNotEmpty ? product.name : 'customer.default_partner_name'.tr(),
+                  'name': 'customer.default_partner_name'.tr(),
                   'category': product.category.isNotEmpty ? product.category : 'Service',
                 };
             return _buildDiscoveryProductCard(product, shop, isDark);
@@ -2888,38 +2888,27 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
 
   Widget _buildImageShimmer(bool isDark, double height) {
     final Color baseColor = isDark
-        ? Colors.white.withValues(alpha: 0.08)
+        ? Colors.white.withValues(alpha: 0.09)
         : Colors.black.withValues(alpha: 0.07);
-    final Color highlightColor = isDark
-        ? Colors.white.withValues(alpha: 0.16)
-        : Colors.black.withValues(alpha: 0.13);
-    return Shimmer.fromColors(
-      baseColor: baseColor,
-      highlightColor: highlightColor,
-      period: const Duration(milliseconds: 1200),
+    return NgamSkeletonShimmer(
       child: Container(
         height: height,
         width: double.infinity,
-        color: Colors.white,
+        color: baseColor,
       ),
     );
   }
 
   Widget _buildDiscoveryShimmerCard(bool isDark, int index) {
-    final Color baseColor = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.07);
-    final Color highlightColor = isDark
-        ? Colors.white.withValues(alpha: 0.16)
-        : Colors.black.withValues(alpha: 0.13);
+    final Color boneColor = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : Colors.black.withValues(alpha: 0.08);
     final double imgHeight = index.isEven ? 148 : 178;
 
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        color: isDark
-            ? const Color(0xFF1E1E1E)
-            : Colors.white,
+        color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
         border: Border.all(
           color: isDark
               ? Colors.white.withValues(alpha: 0.08)
@@ -2928,10 +2917,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
         ),
       ),
       padding: const EdgeInsets.all(10),
-      child: Shimmer.fromColors(
-        baseColor: baseColor,
-        highlightColor: highlightColor,
-        period: const Duration(milliseconds: 1200),
+      child: NgamSkeletonShimmer(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -2940,7 +2926,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               height: imgHeight,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: boneColor,
                 borderRadius: BorderRadius.circular(16),
               ),
             ),
@@ -2949,7 +2935,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               height: 13,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: boneColor,
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
@@ -2958,7 +2944,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               height: 12,
               width: 96,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: boneColor,
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
@@ -2967,7 +2953,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               height: 14,
               width: 72,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: boneColor,
                 borderRadius: BorderRadius.circular(6),
               ),
             ),
@@ -2976,7 +2962,7 @@ class _CustomerHomeFeedViewState extends State<CustomerHomeFeedView> {
               height: 10,
               width: 110,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: boneColor,
                 borderRadius: BorderRadius.circular(5),
               ),
             ),

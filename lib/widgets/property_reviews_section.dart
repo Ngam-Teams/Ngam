@@ -1,7 +1,7 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:shimmer/shimmer.dart';
+import 'ngam_skeleton_shimmer.dart';
 
 import '../screens/explore/store_reviews_view.dart';
 import '../services/verified_review_service.dart';
@@ -499,15 +499,9 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
   }
 
   Widget _buildLoadingSkeleton(bool isDark) {
-    final Color baseColor = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : Colors.black.withValues(alpha: 0.06);
-    final Color highlightColor = isDark
-        ? Colors.white.withValues(alpha: 0.19)
-        : Colors.black.withValues(alpha: 0.12);
     final Color boneColor = isDark
-        ? Colors.white.withValues(alpha: 0.24)
-        : Colors.black.withValues(alpha: 0.14);
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.black.withValues(alpha: 0.08);
 
     Widget bar(double width, double height, {double radius = 8}) => Container(
           width: width,
@@ -521,10 +515,7 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: _cardDecoration(isDark, radius: 22),
-      child: Shimmer.fromColors(
-        baseColor: baseColor,
-        highlightColor: highlightColor,
-        period: const Duration(milliseconds: 1450),
+      child: NgamSkeletonShimmer(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

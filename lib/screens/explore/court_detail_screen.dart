@@ -7,8 +7,10 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../widgets/liquid_glass_compat.dart';
 
+import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/ngam_network_image.dart';
+import '../../widgets/property_reviews_section.dart';
 import 'bookings_view.dart';
 import 'business_store_view.dart';
 
@@ -121,7 +123,7 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
 
     final String shopId = (shop['id'] ?? '').toString();
     final String shopName =
-        (shop['name'] ?? shop['business_name'] ?? 'sports_hub.brand_name'.tr())
+        (shop['business_name'] ?? shop['name'] ?? 'sports_hub.brand_name'.tr())
             .toString();
     final String shopLogo =
         (shop['business_logo_url'] ?? shop['logo_url'] ?? shop['image'] ?? '').toString();
@@ -563,11 +565,52 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
                         ),
                       ),
                     ],
+                    if (shopId.trim().isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      PropertyReviewsSection(
+                        businessId: shopId.trim(),
+                        businessName: shopName,
+                        shop: {
+                          ...shop,
+                          'id': shopId.trim(),
+                          'business_id': shopId.trim(),
+                          'name': shopName,
+                          'business_name': shopName,
+                        },
+                        accentColor: accent,
+                        maxPreviewReviews: 3,
+                      ),
+                    ],
                   ]),
                 ),
               ),
             ],
           ),
+
+          // 2.4 Soft top gradient scrim so scrolled cards dissolve smoothly behind floating header
+          if (_isScrolledPastHero)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: MediaQuery.of(context).padding.top + 74,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.0, 0.62, 1.0],
+                      colors: [
+                        bg.withValues(alpha: 0.94),
+                        bg.withValues(alpha: 0.68),
+                        bg.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
 
           // 2.5 Floating Top Bar (1:1 ProductDetailScreen LiquidGlass Design)
           _buildFloatingTopBar(
@@ -825,11 +868,10 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
     final bool useWhiteIcons = !_isScrolledPastHero || isDark;
 
     return Positioned(
-      top: topPadding + 12.0,
+      top: topPadding + 10.0,
       left: 16.0,
       right: 16.0,
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           // Back Button (1:1 ProductDetailScreen)
           _buildNavbarGlassShell(
@@ -841,6 +883,26 @@ class _CourtDetailScreenState extends State<CourtDetailScreen> {
               onTap: () => Navigator.pop(context),
             ),
           ),
+          const SizedBox(width: 10),
+          // Smooth Scrolled Liquid Glass Title Pill (Court Name + Shop Name)
+          Expanded(
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              opacity: _isScrolledPastHero ? 1.0 : 0.0,
+              child: IgnorePointer(
+                ignoring: !_isScrolledPastHero,
+                child: GlassTitlePill(
+                  title: courtName,
+                  subtitle: shopName,
+                  isDark: isDark,
+                  centerTitle: false,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
           // Compact Share + Like Pill (1:1 ProductDetailScreen)
           _buildNavbarGlassShell(
             isDark: isDark,

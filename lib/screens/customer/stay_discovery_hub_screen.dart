@@ -1857,19 +1857,19 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
   }
 
   Future<void> _loadStayInventory() async {
-    setState(() => _isLoading = true);
+    if (mounted) setState(() => _isLoading = true);
+    const readTimeout = Duration(seconds: 8);
     try {
       final client = Supabase.instance.client;
       final geocodeFuture = widget.initialQuery.trim().isNotEmpty
           ? _geocodeDestination(widget.initialQuery)
           : Future<void>.value();
-      final bizRowsFuture = client
+      final bizRows = await client
           .from('businesses')
           .select('*')
           .eq('status', 'active')
-          .eq('is_published', true);
-      final results = await Future.wait([bizRowsFuture, geocodeFuture]);
-      final bizRows = results[0];
+          .eq('is_published', true)
+          .timeout(readTimeout);
 
       final stayBusinesses = (bizRows as List)
           .whereType<Map>()
@@ -1878,6 +1878,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
           .toList();
 
       if (stayBusinesses.isEmpty) {
+        await geocodeFuture;
         if (mounted) {
           setState(() {
             _allUnits = [];
@@ -1890,71 +1891,83 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
 
       final bizIds = stayBusinesses.map((b) => b['id'].toString()).toList();
       final Map<String, Map<String, dynamic>> settingsByBiz = {};
-      try {
-        final settingsRows = await client
-            .from('business_settings')
-            .select('business_id, operating_hours')
-            .inFilter('business_id', bizIds);
-        for (final row in (settingsRows as List).whereType<Map>()) {
-          final bid = row['business_id']?.toString() ?? '';
-          if (bid.isNotEmpty) {
-            settingsByBiz[bid] = Map<String, dynamic>.from(row);
-          }
-        }
-      } catch (_) {}
-
       List<Map<String, dynamic>> bookings = [];
-      try {
-        final rpcLists = await Future.wait(
-          bizIds.map((bid) async {
-            try {
-              final bRows = await client.rpc(
-                'get_booked_slots',
-                params: {'p_business_id': bid},
-              );
-              return (bRows as List? ?? const [])
-                  .whereType<Map>()
-                  .map((e) {
-                    final row = Map<String, dynamic>.from(e);
-                    final meta = row['booking_metadata'] is Map
-                        ? Map<String, dynamic>.from(row['booking_metadata'] as Map)
-                        : const <String, dynamic>{};
-                    return {
-                      ...row,
-                      'business_id': bid,
-                      'staff_id': (meta['room_id'] ?? row['staff_id'] ?? '').toString(),
-                      'service_name': (meta['room_name'] ?? meta['provider_name'] ?? '').toString(),
-                      'end_date': (meta['check_out_date'] ?? '').toString(),
-                      'duration_nights': (meta['nights_count'] as num?)?.toInt() ?? 1,
-                    };
-                  })
-                  .where((b) {
-                    final st = (b['status'] ?? '').toString().toLowerCase();
-                    return st != 'cancelled' && st != 'rejected' && st != 'no_show';
-                  })
-                  .toList();
-            } catch (_) {
-              return <Map<String, dynamic>>[];
-            }
-          }),
-        );
-        bookings = rpcLists.expand((x) => x).toList();
-      } catch (_) {}
-
       final Map<String, List<double>> ratingsByBiz = {};
-      try {
-        final rRows = await client
-            .from('reviews')
-            .select('business_id, rating')
-            .inFilter('business_id', bizIds);
-        for (final row in (rRows as List).whereType<Map>()) {
-          final bid = row['business_id']?.toString() ?? '';
-          final rVal = (row['rating'] as num?)?.toDouble();
-          if (bid.isNotEmpty && rVal != null && rVal > 0) {
-            ratingsByBiz.putIfAbsent(bid, () => []).add(rVal);
-          }
-        }
-      } catch (_) {}
+
+      // Run settings, booked slots, reviews, and geocode in parallel instead of 4 sequential waterfalls
+      await Future.wait([
+        geocodeFuture,
+        () async {
+          try {
+            final settingsRows = await client
+                .from('business_settings')
+                .select('business_id, operating_hours')
+                .inFilter('business_id', bizIds)
+                .timeout(readTimeout);
+            for (final row in (settingsRows as List).whereType<Map>()) {
+              final bid = row['business_id']?.toString() ?? '';
+              if (bid.isNotEmpty) {
+                settingsByBiz[bid] = Map<String, dynamic>.from(row);
+              }
+            }
+          } catch (_) {}
+        }(),
+        () async {
+          try {
+            final rpcLists = await Future.wait(
+              bizIds.map((bid) async {
+                try {
+                  final bRows = await client.rpc(
+                    'get_booked_slots',
+                    params: {'p_business_id': bid},
+                  ).timeout(readTimeout);
+                  return (bRows as List? ?? const [])
+                      .whereType<Map>()
+                      .map((e) {
+                        final row = Map<String, dynamic>.from(e);
+                        final meta = row['booking_metadata'] is Map
+                            ? Map<String, dynamic>.from(row['booking_metadata'] as Map)
+                            : const <String, dynamic>{};
+                        return {
+                          ...row,
+                          'business_id': bid,
+                          'staff_id': (meta['room_id'] ?? row['staff_id'] ?? '').toString(),
+                          'service_name': (meta['room_name'] ?? meta['provider_name'] ?? '').toString(),
+                          'end_date': (meta['check_out_date'] ?? '').toString(),
+                          'duration_nights': (meta['nights_count'] as num?)?.toInt() ?? 1,
+                        };
+                      })
+                      .where((b) {
+                        final st = (b['status'] ?? '').toString().toLowerCase();
+                        return st != 'cancelled' && st != 'rejected' && st != 'no_show';
+                      })
+                      .toList();
+                } catch (_) {
+                  return <Map<String, dynamic>>[];
+                }
+              }),
+            );
+            bookings = rpcLists.expand((x) => x).toList();
+          } catch (_) {}
+        }(),
+        () async {
+          try {
+            final rRows = await client
+                .from('reviews')
+                .select('business_id, rating')
+                .inFilter('business_id', bizIds)
+                .timeout(readTimeout);
+            for (final row in (rRows as List).whereType<Map>()) {
+              final bid = row['business_id']?.toString() ?? '';
+              final rVal = (row['rating'] as num?)?.toDouble();
+              if (bid.isNotEmpty && rVal != null && rVal > 0) {
+                ratingsByBiz.putIfAbsent(bid, () => []).add(rVal);
+              }
+            }
+          } catch (_) {}
+        }(),
+      ]);
+
       for (final biz in stayBusinesses) {
         final bid = biz['id'].toString();
         final list = ratingsByBiz[bid];
@@ -2024,8 +2037,12 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
           _isLoading = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _isLoading = false);
+    } catch (e) {
+      debugPrint('[StaySearchResults] _loadStayInventory error: $e');
+    } finally {
+      if (mounted && _isLoading) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
@@ -2887,7 +2904,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                           shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
                           settings: LiquidGlassSettings(
                             thickness: 0.1,
-                            blur: 12.0,
+                            blur: 2.0,
                             glassColor: isDark
                                 ? Colors.white.withValues(alpha: 0.08)
                                 : Colors.white.withValues(alpha: 0.72),
@@ -2984,7 +3001,7 @@ class _StayResultsScreenState extends State<StayResultsScreen> {
                   shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
                   settings: LiquidGlassSettings(
                     thickness: 0.1,
-                    blur: 12.0,
+                    blur: 2.0,
                     glassColor: isDark
                         ? Colors.white.withValues(alpha: 0.08)
                         : Colors.white.withValues(alpha: 0.72),

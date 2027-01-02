@@ -5,7 +5,7 @@ import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:ngam/widgets/glass_box.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:shimmer/shimmer.dart';
+import '../../widgets/ngam_skeleton_shimmer.dart';
 import '../../models/product_model.dart';
 import '../../services/store_cart_service.dart';
 import '../../widgets/ngam_network_image.dart';
@@ -797,29 +797,25 @@ class _BusinessProductsViewState extends State<BusinessProductsView>
                   child: _isLoading
                       ? Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: MasonryGridView.count(
-                            crossAxisCount: 2,
-                            mainAxisSpacing: 14,
-                            crossAxisSpacing: 14,
-                            itemCount: 6,
-                            itemBuilder: (context, index) {
-                              final double height = index.isEven ? 200.0 : 250.0;
-                              return Shimmer.fromColors(
-                                baseColor: isDark
-                                    ? Colors.white.withValues(alpha: 0.05)
-                                    : Colors.black.withValues(alpha: 0.05),
-                                highlightColor: isDark
-                                    ? Colors.white.withValues(alpha: 0.1)
-                                    : Colors.black.withValues(alpha: 0.1),
-                                child: Container(
+                          child: NgamSkeletonShimmer(
+                            child: MasonryGridView.count(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 14,
+                              crossAxisSpacing: 14,
+                              itemCount: 6,
+                              itemBuilder: (context, index) {
+                                final double height = index.isEven ? 200.0 : 250.0;
+                                return Container(
                                   height: height,
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: isDark
+                                        ? Colors.white.withValues(alpha: 0.08)
+                                        : Colors.black.withValues(alpha: 0.07),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
-                                ),
-                              );
-                            },
+                                );
+                              },
+                            ),
                           ),
                         )
                       : _filteredProducts.isEmpty

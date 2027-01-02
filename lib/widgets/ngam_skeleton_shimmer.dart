@@ -174,14 +174,18 @@ class NgamSkeletonShimmer extends StatefulWidget {
 class _NgamSkeletonShimmerState extends State<NgamSkeletonShimmer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
+  late final Animation<double> _opacity;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1250),
-    )..repeat();
+      duration: const Duration(milliseconds: 900),
+    )..repeat(reverse: true);
+    _opacity = Tween<double>(begin: 0.42, end: 1.0).animate(
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+    );
   }
 
   @override
@@ -192,34 +196,14 @@ class _NgamSkeletonShimmerState extends State<NgamSkeletonShimmer>
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return AnimatedBuilder(
-      animation: _controller,
-      child: widget.child,
-      builder: (_, child) {
-        final slide = _controller.value * 2.0 - 0.5;
-        return ShaderMask(
-          blendMode: BlendMode.srcATop,
-          shaderCallback: (bounds) {
-            return LinearGradient(
-              begin: Alignment(-1.2 + slide, -0.3),
-              end: Alignment(0.2 + slide, 0.3),
-              colors: isDark
-                  ? [
-                      Colors.white.withValues(alpha: 0.0),
-                      Colors.white.withValues(alpha: 0.09),
-                      Colors.white.withValues(alpha: 0.0),
-                    ]
-                  : [
-                      Colors.white.withValues(alpha: 0.0),
-                      Colors.white.withValues(alpha: 0.55),
-                      Colors.white.withValues(alpha: 0.0),
-                    ],
-            ).createShader(bounds);
-          },
-          child: child,
-        );
-      },
+    // Hardware-composited FadeTransition inside RepaintBoundary avoids
+    // per-frame ShaderMask saveLayer reallocations and BackdropFilter stalls
+    // on Android Chrome WebGL / SkWasm.
+    return RepaintBoundary(
+      child: FadeTransition(
+        opacity: _opacity,
+        child: widget.child,
+      ),
     );
   }
 }

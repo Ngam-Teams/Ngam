@@ -149,13 +149,15 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
 
   Future<void> _loadCourtsInventory() async {
     if (mounted) setState(() => _isLoading = true);
+    const readTimeout = Duration(seconds: 8);
     try {
       final client = Supabase.instance.client;
       final bizRows = await client
           .from('businesses')
           .select('*')
           .eq('status', 'active')
-          .eq('is_published', true);
+          .eq('is_published', true)
+          .timeout(readTimeout);
 
       final sportsBusinesses = (bizRows as List)
           .whereType<Map>()
@@ -176,20 +178,27 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
 
       final bizIds = sportsBusinesses.map((b) => b['id'].toString()).toList();
       final Map<String, Map<String, dynamic>> settingsByBiz = {};
-      try {
-        final settingsRows = await client
-            .from('business_settings')
-            .select('business_id, operating_hours')
-            .inFilter('business_id', bizIds);
-        for (final row in (settingsRows as List).whereType<Map>()) {
-          final bid = row['business_id']?.toString() ?? '';
-          if (bid.isNotEmpty) {
-            settingsByBiz[bid] = Map<String, dynamic>.from(row);
+
+      await Future.wait([
+        () async {
+          try {
+            final settingsRows = await client
+                .from('business_settings')
+                .select('business_id, operating_hours')
+                .inFilter('business_id', bizIds)
+                .timeout(readTimeout);
+            for (final row in (settingsRows as List).whereType<Map>()) {
+              final bid = row['business_id']?.toString() ?? '';
+              if (bid.isNotEmpty) {
+                settingsByBiz[bid] = Map<String, dynamic>.from(row);
+              }
+            }
+          } catch (e) {
+            debugPrint('[SportsHub] business_settings fallback: $e');
           }
-        }
-      } catch (e) {
-        debugPrint('[SportsHub] business_settings fallback: $e');
-      }
+        }(),
+        _loadBookingsForDate(bizIds: bizIds, clearLoading: false),
+      ]);
 
       final List<_CourtCandidate> courts = [];
       for (final biz in sportsBusinesses) {
@@ -215,20 +224,26 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
       if (mounted) {
         setState(() {
           _allCourts = courts;
+          _isLoading = false;
         });
       }
-      await _loadBookingsForDate(bizIds);
     } catch (e) {
       debugPrint('[SportsHub] Error loading courts: $e');
-      if (mounted) setState(() => _isLoading = false);
+    } finally {
+      if (mounted && _isLoading) {
+        setState(() => _isLoading = false);
+      }
     }
   }
 
-  Future<void> _loadBookingsForDate([List<String>? bizIds]) async {
+  Future<void> _loadBookingsForDate({
+    List<String>? bizIds,
+    bool clearLoading = true,
+  }) async {
     final ids = bizIds ??
         _allCourts.map((e) => e.business['id'].toString()).toSet().toList();
     if (ids.isEmpty) {
-      if (mounted) setState(() => _isLoading = false);
+      if (clearLoading && mounted) setState(() => _isLoading = false);
       return;
     }
 
@@ -240,7 +255,7 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
           'p_business_ids': ids,
           'p_booking_date': dateStr,
         },
-      );
+      ).timeout(const Duration(seconds: 8));
 
       final active = (res is List ? res : const [])
           .whereType<Map>()
@@ -257,12 +272,12 @@ class _SportsDiscoveryHubScreenState extends State<SportsDiscoveryHubScreen> {
       if (mounted) {
         setState(() {
           _dateBookings = active;
-          _isLoading = false;
+          if (clearLoading) _isLoading = false;
         });
       }
     } catch (e) {
       debugPrint('[SportsHub] Error loading batch bookings: $e');
-      if (mounted) setState(() => _isLoading = false);
+      if (clearLoading && mounted) setState(() => _isLoading = false);
     }
   }
 

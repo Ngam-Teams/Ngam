@@ -3,7 +3,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:shimmer/shimmer.dart';
+import '../../widgets/ngam_skeleton_shimmer.dart';
 import 'package:ngam/widgets/glass_box.dart';
 
 import '../../providers/auth_provider.dart';
@@ -52,20 +52,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildProfileHeaderShimmer(bool isDark) {
-    final baseColor = isDark ? Colors.white.withValues(alpha: 0.08) : Colors.black.withValues(alpha: 0.06);
-    final highlightColor = isDark ? Colors.white.withValues(alpha: 0.16) : Colors.black.withValues(alpha: 0.12);
+    final boneColor = isDark ? Colors.white.withValues(alpha: 0.10) : Colors.black.withValues(alpha: 0.08);
 
-    return Shimmer.fromColors(
-      baseColor: baseColor,
-      highlightColor: highlightColor,
+    return NgamSkeletonShimmer(
       child: Column(
         children: [
           Container(
             width: 108,
             height: 108,
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white,
+              color: boneColor,
             ),
           ),
           const SizedBox(height: 16),
@@ -73,7 +70,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             width: 180,
             height: 24,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: boneColor,
               borderRadius: BorderRadius.circular(8),
             ),
           ),
@@ -82,7 +79,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             width: 96,
             height: 20,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: boneColor,
               borderRadius: BorderRadius.circular(12),
             ),
           ),
@@ -91,7 +88,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             width: 160,
             height: 14,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: boneColor,
               borderRadius: BorderRadius.circular(6),
             ),
           ),

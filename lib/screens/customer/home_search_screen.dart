@@ -12,7 +12,7 @@ import '../../widgets/stable_masonry.dart';
 import 'package:hugeicons/hugeicons.dart';
 import '../../widgets/liquid_glass_compat.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:shimmer/shimmer.dart';
+import '../../widgets/ngam_skeleton_shimmer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/product_model.dart';
@@ -2209,16 +2209,10 @@ class _HomeSearchScreenState extends State<HomeSearchScreen> {
 
   Widget _buildImageShimmer(bool isDark, double height) {
     final Color baseColor = isDark
-        ? Colors.white.withValues(alpha: 0.08)
+        ? Colors.white.withValues(alpha: 0.09)
         : Colors.black.withValues(alpha: 0.07);
-    final Color highlightColor = isDark
-        ? Colors.white.withValues(alpha: 0.16)
-        : Colors.black.withValues(alpha: 0.13);
-    return Shimmer.fromColors(
-      baseColor: baseColor,
-      highlightColor: highlightColor,
-      period: const Duration(milliseconds: 1200),
-      child: Container(height: height, width: double.infinity, color: Colors.white),
+    return NgamSkeletonShimmer(
+      child: Container(height: height, width: double.infinity, color: baseColor),
     );
   }
 

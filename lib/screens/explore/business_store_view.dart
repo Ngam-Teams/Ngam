@@ -7,7 +7,7 @@ import '../../widgets/stable_masonry.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:ngam/widgets/glass_box.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
-import 'package:shimmer/shimmer.dart';
+import '../../widgets/ngam_skeleton_shimmer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:intl/intl.dart';
 import '../../models/product_model.dart';
@@ -1742,18 +1742,14 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
   }
 
   Widget _buildQuickActionShimmer(bool isDark) {
-    return Shimmer.fromColors(
-      baseColor: isDark
-          ? Colors.white.withValues(alpha: 0.06)
-          : Colors.black.withValues(alpha: 0.06),
-      highlightColor: isDark
-          ? Colors.white.withValues(alpha: 0.14)
-          : Colors.black.withValues(alpha: 0.12),
+    return NgamSkeletonShimmer(
       child: Container(
         height: 44,
         width: double.infinity,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.09)
+              : Colors.black.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(16),
         ),
       ),
@@ -2860,13 +2856,7 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
     required double rightWidth,
   }) {
     if (_isLoading || !_isSettingsLoaded) {
-      return Shimmer.fromColors(
-        baseColor: isDark
-            ? Colors.white.withValues(alpha: 0.05)
-            : Colors.black.withValues(alpha: 0.05),
-        highlightColor: isDark
-            ? Colors.white.withValues(alpha: 0.1)
-            : Colors.black.withValues(alpha: 0.1),
+      return NgamSkeletonShimmer(
         child: MasonryGridView.count(
           crossAxisCount: rightWidth > 650 ? 3 : 2,
           mainAxisSpacing: 14,
@@ -2877,7 +2867,9 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
             return Container(
               height: height,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : Colors.black.withValues(alpha: 0.07),
                 borderRadius: BorderRadius.circular(20),
               ),
             );
@@ -3837,17 +3829,13 @@ class _BusinessStoreViewState extends State<BusinessStoreView>
               childCount: 6,
               itemBuilder: (context, index) {
                 final double height = index.isEven ? 200.0 : 250.0;
-                return Shimmer.fromColors(
-                  baseColor: isDark
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : Colors.black.withValues(alpha: 0.05),
-                  highlightColor: isDark
-                      ? Colors.white.withValues(alpha: 0.1)
-                      : Colors.black.withValues(alpha: 0.1),
+                return NgamSkeletonShimmer(
                   child: Container(
                     height: height,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : Colors.black.withValues(alpha: 0.07),
                       borderRadius: BorderRadius.circular(20),
                     ),
                   ),

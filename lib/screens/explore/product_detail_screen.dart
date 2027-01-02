@@ -5,10 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../widgets/ngam_network_image.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:ngam/widgets/glass_box.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shimmer/shimmer.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 
@@ -21,9 +19,12 @@ import '../../services/verified_review_service.dart';
 import '../../services/voucher_service.dart';
 import '../../utils/business_industry_helper.dart';
 import '../../utils/glass_toast.dart';
+import '../../widgets/glass_nav_button.dart';
 import '../../widgets/hold_repeat_button.dart';
 import '../../widgets/liquid_glass_compat.dart';
 import '../../widgets/natural_aspect_image.dart';
+import '../../widgets/ngam_solid_star_icon.dart';
+import '../../widgets/property_reviews_section.dart';
 import '../shared/chat_screen.dart';
 import 'bookings_view.dart';
 import 'business_store_view.dart';
@@ -33,8 +34,8 @@ import 'store_reviews_view.dart';
 // =============================================================================
 // ProductDetailScreen — Dedicated Shopee-Style Product & Service Details Screen
 // Rich Hero Carousel, Rating & Sold Proof, Vouchers, Variation & Quantity Picker,
-// Service Info, Merchant Card, Specs, Customer Comments & Reviews, Sticky Bottom
-// Action Bar: [Chat 1/4] [Add to Cart 1/4] [Buy Now / Book Now 1/2]
+// Service Info, Merchant Card, Specs, Verified Customer Reviews, Floating Liquid
+// Glass Action Bar: [Chat] [Cart] [Buy Now / Book Now]
 // =============================================================================
 
 class ProductDetailScreen extends StatefulWidget {
@@ -91,14 +92,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // State
   bool _isSaved = false;
   bool _isDescriptionExpanded = false;
-  bool _isLoadingComments = true;
-  bool _isPostingComment = false;
-  int _activeReviewFilter = 0; // 0: All, 1: Photos, 2: 5-star, 3: 4-star
 
   // Related data
-  List<Map<String, dynamic>> _comments = [];
+  BusinessReviewSummary _reviewSummary = const BusinessReviewSummary();
   List<Map<String, dynamic>> _vouchers = [];
   List<ProductModel> _moreProducts = [];
+  int? _shopTotalProductsCount;
   Map<String, dynamic>? _shopDetails;
 
   final GlobalKey _heroKey = GlobalKey();
@@ -194,7 +193,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
 
   Future<void> _initAsyncData() async {
     _fetchShopDetails();
-    _fetchComments();
+    _fetchReviewSummary();
     _fetchVouchers();
     _fetchMoreProducts();
 
@@ -214,13 +213,36 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   String get _shopName {
-    return (_shopDetails?['name'] ??
-            _shopDetails?['business_name'] ??
-            widget.shop['name'] ??
-            widget.shop['business_name'] ??
-            'Ngam Partner')
-        .toString();
+    final prodNameNorm = _product.name.trim().toLowerCase();
+    final candidates = [
+      _shopDetails?['business_name'],
+      _shopDetails?['trading_name'],
+      _shopDetails?['name'],
+      widget.shop['business_name'],
+      widget.shop['trading_name'],
+      widget.shop['name'],
+    ];
+    for (final raw in candidates) {
+      final s = raw?.toString().trim() ?? '';
+      if (s.isNotEmpty && s.toLowerCase() != prodNameNorm) {
+        return s;
+      }
+    }
+    return 'customer.default_partner_name'.tr();
   }
+
+  Map<String, dynamic> get _resolvedShopMap => {
+        ...widget.shop,
+        if (_shopDetails != null) ..._shopDetails!,
+        'id': _shopId,
+        'business_id': _shopId,
+        'name': _shopName,
+        'business_name': _shopName,
+        if (_shopCover.isNotEmpty) 'cover': _shopCover,
+        if (_shopCover.isNotEmpty) 'business_cover_url': _shopCover,
+        if (_shopLogo.isNotEmpty) 'logo_url': _shopLogo,
+        if (_shopLogo.isNotEmpty) 'business_logo_url': _shopLogo,
+      };
 
   String get _shopLogo {
     return (_shopDetails?['logo_url'] ??
@@ -407,21 +429,33 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     final sId = _shopId;
     if (sId.isEmpty) return;
     try {
-      final res = await Supabase.instance.client
-          .from('business_products')
-          .select()
-          .eq('shop_id', sId)
-          .eq('is_active', true)
-          .neq('id', _product.id)
-          .order('created_at', ascending: false)
-          .limit(6)
-          .timeout(const Duration(seconds: 8));
+      final results = await Future.wait([
+        Supabase.instance.client
+            .from('business_products')
+            .select()
+            .eq('shop_id', sId)
+            .eq('is_active', true)
+            .neq('id', _product.id)
+            .order('created_at', ascending: false)
+            .limit(6)
+            .timeout(const Duration(seconds: 8)),
+        Supabase.instance.client
+            .from('business_products')
+            .select('id')
+            .eq('shop_id', sId)
+            .eq('is_active', true)
+            .timeout(const Duration(seconds: 8)),
+      ]);
+
+      final previewList = (results[0] as List)
+          .map((json) => ProductModel.fromJson(Map<String, dynamic>.from(json)))
+          .toList();
+      final totalCount = (results[1] as List).length;
 
       if (mounted) {
         setState(() {
-          _moreProducts = (res as List)
-              .map((json) => ProductModel.fromJson(Map<String, dynamic>.from(json)))
-              .toList();
+          _moreProducts = previewList;
+          _shopTotalProductsCount = totalCount;
         });
       }
     } catch (e) {
@@ -429,122 +463,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
   }
 
-  Future<void> _fetchComments() async {
-    if (mounted) setState(() => _isLoadingComments = true);
+  Future<void> _fetchReviewSummary() async {
     final sId = _shopId;
+    if (sId.isEmpty) return;
     try {
-      List<Map<String, dynamic>> fetched = [];
-      if (sId.isNotEmpty) {
-        final res = await Supabase.instance.client
-            .from('reviews')
-            .select()
-            .eq('business_id', sId)
-            .order('created_at', ascending: false)
-            .limit(20)
-            .timeout(const Duration(seconds: 8));
-
-        fetched = (res as List).map<Map<String, dynamic>>((row) {
-          final dynamic rawImgs = row['images'] ?? row['image_urls'];
-          final List<String> imgs = [];
-          if (rawImgs is List) {
-            for (final i in rawImgs) {
-              if (i != null && i.toString().isNotEmpty) imgs.add(i.toString());
-            }
-          } else if (rawImgs is String && rawImgs.isNotEmpty) {
-            imgs.add(rawImgs);
-          }
-
-          return {
-            'id': row['id']?.toString() ?? '',
-            'name': row['reviewer_name'] ?? 'Pelanggan',
-            'avatar': row['reviewer_avatar'] ?? '',
-            'rating': (row['rating'] as num?)?.toInt() ?? 5,
-            'comment': row['comment']?.toString() ?? '',
-            'date': _formatCommentDate(row['created_at']?.toString()),
-            'images': imgs,
-            'helpful': (row['helpful_count'] as num?)?.toInt() ?? 0,
-            'variant': row['variant_name']?.toString() ?? '',
-          };
-        }).toList();
-      }
-
-      // Fallback verified sample reviews if fresh business has none yet
-      if (fetched.isEmpty) {
-        fetched = [
-          {
-            'id': 'sample_1',
-            'name': 'Farhan Akmal',
-            'avatar': 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=150',
-            'rating': 5,
-            'comment': 'Sangat berbaloi! Kualiti mantap dan servis dari peniaga memang pantas. Recommended!',
-            'date': '2 hari lepas',
-            'images': [
-              if (_product.imageUrl.isNotEmpty) _product.imageUrl,
-            ],
-            'helpful': 12,
-            'variant': _product.variants.isNotEmpty
-                ? (_product.variants.first['name'] ?? '')
-                : '',
-          },
-          {
-            'id': 'sample_2',
-            'name': 'Nurul Ain',
-            'avatar': 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?q=80&w=150',
-            'rating': 5,
-            'comment': 'Item sampai dalam keadaan baik dan sama macam dalam gambar. Puas hati sangat!',
-            'date': '5 hari lepas',
-            'images': <String>[],
-            'helpful': 7,
-            'variant': '',
-          },
-        ];
-      }
-
+      final summary = await VerifiedReviewService.fetchBusinessSummary(sId);
       if (mounted) {
-        setState(() {
-          _comments = fetched;
-          _isLoadingComments = false;
-        });
+        setState(() => _reviewSummary = summary);
       }
     } catch (e) {
-      debugPrint('[ProductDetailScreen] _fetchComments error: $e');
-    } finally {
-      if (mounted && _isLoadingComments) {
-        setState(() => _isLoadingComments = false);
-      }
+      debugPrint('[ProductDetailScreen] _fetchReviewSummary error: $e');
     }
-  }
-
-  String _formatCommentDate(String? iso) {
-    if (iso == null || iso.isEmpty) return 'product_detail.verified_customer'.tr();
-    try {
-      final dt = DateTime.parse(iso).toLocal();
-      final diff = DateTime.now().difference(dt);
-      if (diff.inMinutes < 60) {
-        return '${diff.inMinutes}m';
-      } else if (diff.inHours < 24) {
-        return '${diff.inHours}h';
-      } else if (diff.inDays < 30) {
-        return '${diff.inDays}d';
-      }
-      return DateFormat('dd/MM/yyyy').format(dt);
-    } catch (_) {
-      return '';
-    }
-  }
-
-  List<Map<String, dynamic>> get _filteredComments {
-    if (_activeReviewFilter == 1) {
-      return _comments.where((c) {
-        final imgs = c['images'];
-        return imgs is List && imgs.isNotEmpty;
-      }).toList();
-    } else if (_activeReviewFilter == 2) {
-      return _comments.where((c) => (c['rating'] ?? 5) == 5).toList();
-    } else if (_activeReviewFilter == 3) {
-      return _comments.where((c) => (c['rating'] ?? 5) == 4).toList();
-    }
-    return _comments;
   }
 
   // ── Actions ───────────────────────────────────────────────────
@@ -826,358 +755,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       MaterialPageRoute(
         builder: (_) => StoreReviewsView(
           shop: {
-            ...(_shopDetails ?? widget.shop),
-            'id': _shopId,
-            'business_id': _shopId,
-            'name': _shopName,
-            'business_name': _shopName,
-            'reviews': _comments.length,
-            'rating': _product.rating ?? 5.0,
+            ..._resolvedShopMap,
+            'reviews': _reviewSummary.totalReviews,
+            'rating': _reviewSummary.totalReviews > 0
+                ? _reviewSummary.averageRating
+                : (_product.rating ?? 0.0),
           },
         ),
       ),
-    );
-  }
-
-  // ── Write Comment Modal ────────────────────────────────────────
-
-  void _openWriteCommentSheet(bool isDark) {
-    final user = Supabase.instance.client.auth.currentUser;
-    if (user == null) {
-      showGlassToast(context, 'product_detail.login_to_comment'.tr(), isError: true);
-      Navigator.pushNamed(context, '/login');
-      return;
-    }
-
-    int rating = 5;
-    final textCtrl = TextEditingController();
-    final List<XFile> attachedPhotos = [];
-    bool isSubmitting = false;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(
-        builder: (modalCtx, setModalState) {
-          final textPrimary = isDark ? Colors.white : const Color(0xFF1C1C1E);
-          final textSecondary = isDark ? Colors.white70 : Colors.black54;
-
-          return Container(
-            padding: EdgeInsets.only(
-              left: 20,
-              right: 20,
-              top: 20,
-              bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 20,
-            ),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-              border: Border.all(
-                color: isDark ? Colors.white12 : Colors.black12,
-              ),
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: isDark ? Colors.white24 : Colors.black12,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(
-                    'product_detail.write_review_title'.tr(),
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'product_detail.write_review_subtitle'.tr(),
-                    style: TextStyle(color: textSecondary, fontSize: 13),
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Star rating bar
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(5, (i) {
-                      final starNum = i + 1;
-                      return IconButton(
-                        iconSize: 32,
-                        icon: Icon(
-                          starNum <= rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                          color: Colors.amber,
-                        ),
-                        onPressed: () {
-                          setModalState(() => rating = starNum);
-                        },
-                      );
-                    }),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Comment Input
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.black.withValues(alpha: 0.03),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isDark ? Colors.white12 : Colors.black12,
-                      ),
-                    ),
-                    child: TextField(
-                      controller: textCtrl,
-                      maxLines: 4,
-                      style: TextStyle(color: textPrimary, fontSize: 14),
-                      decoration: InputDecoration(
-                        hintText: 'product_detail.comment_placeholder'.tr(),
-                        hintStyle: TextStyle(color: isDark ? Colors.white38 : Colors.black38),
-                        filled: false,
-                        fillColor: Colors.transparent,
-                        isDense: true,
-                        contentPadding: EdgeInsets.zero,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        errorBorder: InputBorder.none,
-                        disabledBorder: InputBorder.none,
-                        focusedErrorBorder: InputBorder.none,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Attached Photos Preview
-                  if (attachedPhotos.isNotEmpty) ...[
-                    SizedBox(
-                      height: 72,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: attachedPhotos.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
-                        itemBuilder: (_, idx) {
-                          return Stack(
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: FutureBuilder<Uint8List>(
-                                  future: attachedPhotos[idx].readAsBytes(),
-                                  builder: (context, snapshot) {
-                                    if (!snapshot.hasData) {
-                                      return Container(
-                                        width: 72,
-                                        height: 72,
-                                        color: isDark ? Colors.white12 : Colors.black12,
-                                      );
-                                    }
-                                    return Image.memory(
-                                      snapshot.data!,
-                                      width: 72,
-                                      height: 72,
-                                      fit: BoxFit.cover,
-                                    );
-                                  },
-                                ),
-                              ),
-                              Positioned(
-                                top: 2,
-                                right: 2,
-                                child: GestureDetector(
-                                  onTap: () {
-                                    setModalState(() => attachedPhotos.removeAt(idx));
-                                  },
-                                  child: Container(
-                                    padding: const EdgeInsets.all(3),
-                                    decoration: const BoxDecoration(
-                                      color: Colors.black87,
-                                      shape: BoxShape.circle,
-                                    ),
-                                    child: const HugeIcon(icon: HugeIcons.strokeRoundedCancel01,
-                                      size: 12,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                  ],
-
-                  // Action Buttons: Add Photo & Submit
-                  Row(
-                    children: [
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: textPrimary,
-                          side: BorderSide(
-                            color: isDark ? Colors.white24 : Colors.black26,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                        ),
-                        onPressed: isSubmitting
-                            ? null
-                            : () async {
-                                final ImagePicker picker = ImagePicker();
-                                final files = await picker.pickMultiImage();
-                                if (files.isNotEmpty) {
-                                  setModalState(() {
-                                    attachedPhotos.addAll(files);
-                                    if (attachedPhotos.length > 4) {
-                                      attachedPhotos.removeRange(4, attachedPhotos.length);
-                                    }
-                                  });
-                                }
-                              },
-                        icon: const HugeIcon(
-                          icon: HugeIcons.strokeRoundedCamera01,
-                          color: Color(0xFF42A5F5),
-                          size: 18,
-                        ),
-                        label: Text(
-                          'product_detail.add_photo_btn'.tr(),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF2196F3),
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                          ),
-                          onPressed: isSubmitting
-                              ? null
-                              : () async {
-                                  final comment = textCtrl.text.trim();
-                                  if (comment.isEmpty && attachedPhotos.isEmpty) {
-                                    showGlassToast(
-                                      context,
-                                      'product_detail.comment_empty_error'.tr(),
-                                      isError: true,
-                                    );
-                                    return;
-                                  }
-
-                                  setModalState(() => isSubmitting = true);
-                                  try {
-                                    final sId = _shopId;
-                                    final eligibility = await VerifiedReviewService
-                                        .fetchEligibility(sId);
-                                    if (!eligibility.canReview ||
-                                        eligibility.items.isEmpty) {
-                                      setModalState(() => isSubmitting = false);
-                                      if (mounted) {
-                                        showGlassToast(
-                                          context,
-                                          eligibility.isOwner
-                                              ? 'review.err_self_review'.tr()
-                                              : (eligibility.hasReviewedBefore
-                                                  ? 'review.err_already_reviewed'.tr()
-                                                  : 'review.err_not_completed'.tr()),
-                                          isError: true,
-                                        );
-                                      }
-                                      return;
-                                    }
-
-                                    final tx = eligibility.items.first;
-                                    final res = await VerifiedReviewService
-                                        .submitVerifiedReview(
-                                      businessId: sId,
-                                      rating: rating,
-                                      comment: comment,
-                                      bookingId: tx.bookingId,
-                                      orderId: tx.orderId,
-                                      photos: attachedPhotos,
-                                      variantName: _selectedOptionName ?? '',
-                                    );
-
-                                    if (!res.ok) {
-                                      setModalState(() => isSubmitting = false);
-                                      if (mounted) {
-                                        showGlassToast(
-                                          context,
-                                          res.message ??
-                                              'review.submit_error'.tr(),
-                                          isError: true,
-                                        );
-                                      }
-                                      return;
-                                    }
-
-                                    if (modalCtx.mounted) Navigator.pop(modalCtx);
-                                    if (mounted) {
-                                      showGlassToast(
-                                        context,
-                                        'product_detail.comment_posted_toast'.tr(),
-                                        type: GlassToastType.success,
-                                      );
-                                      _fetchComments();
-                                    }
-                                  } catch (e) {
-                                    debugPrint('[ProductDetailScreen] Post review error: $e');
-                                    setModalState(() => isSubmitting = false);
-                                    if (mounted) {
-                                      showGlassToast(
-                                        context,
-                                        'review.submit_error'.tr(),
-                                        isError: true,
-                                      );
-                                    }
-                                  }
-                                },
-                          child: isSubmitting
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : Text(
-                                  'product_detail.submit_comment_btn'.tr(),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
-    );
+    ).then((_) {
+      if (mounted) _fetchReviewSummary();
+    });
   }
 
   // ── Glass Styling Helpers ──────────────────────────────────────
@@ -1296,13 +884,14 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                   ),
 
-                // 5. Quantity & Note Selector (for physical products / multi-order)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: _buildQuantityAndNoteCard(isDark, textPrimary, textSecondary),
+                // 5. Quantity & Note Selector (only for physical products; services use BookingsView)
+                if (!_product.isService)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: _buildQuantityAndNoteCard(isDark, textPrimary, textSecondary),
+                    ),
                   ),
-                ),
 
                 // 6. Service Highlights Card (if item is a service)
                 if (_product.isService)
@@ -1321,7 +910,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                 ),
 
-                // 8. Specifications & Item Details Card
+                // 8. Specifications Card
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -1337,7 +926,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                   ),
                 ),
 
-                // 10. Customer Comments & Reviews Section
+                // 10. Verified Customer Reviews Section
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -1354,23 +943,49 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     ),
                   ),
 
-                // Bottom safe spacer so content is never covered by the sticky bar
+                // Bottom safe spacer so content is never covered by the floating bar
                 const SliverToBoxAdapter(
-                  child: SizedBox(height: 110),
+                  child: SizedBox(height: 118),
                 ),
               ],
             ),
 
-          // ── Sticky Top Floating Bar (Back, Title, Share, Cart) ──
-          _buildFloatingTopBar(isDark),
-
-          // ── Shopee-Style Sticky Bottom Bar (Mobile only; Desktop uses inline action bar) ──
-          // [Chat 1/4] [Cart 1/4] [Buy Now 1/2]
-          if (!isDesktop)
+          // ── Soft Top Gradient Scrim so scrolled content dissolves cleanly behind the floating header ──
+          if (_isScrolledPastHero || isDesktop)
             Positioned(
+              top: 0,
               left: 0,
               right: 0,
-              bottom: 0,
+              height: MediaQuery.of(context).padding.top + 74,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0.0, 0.62, 1.0],
+                      colors: [
+                        bgColor.withValues(alpha: 0.94),
+                        bgColor.withValues(alpha: 0.68),
+                        bgColor.withValues(alpha: 0.0),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+
+          // ── Sticky Top Floating Bar (Back, Scrolled Title Pill, Share, Like, Cart) ──
+          _buildFloatingTopBar(isDark, isDesktop: isDesktop),
+
+          // ── 1:1 Liquid Glass Floating Bottom Action Pill (Mobile only; Desktop uses inline action bar) ──
+          if (!isDesktop)
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: MediaQuery.of(context).padding.bottom > 0
+                  ? MediaQuery.of(context).padding.bottom * 0.5 + 8
+                  : 12,
               child: _buildStickyBottomActionBar(isDark, textPrimary),
             ),
         ],
@@ -1461,8 +1076,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                           const SizedBox(height: 12),
                           _buildVariationsCard(isDark, textPrimary, textSecondary),
                         ],
-                        const SizedBox(height: 12),
-                        _buildQuantityAndNoteCard(isDark, textPrimary, textSecondary),
+                        if (!_product.isService) ...[
+                          const SizedBox(height: 12),
+                          _buildQuantityAndNoteCard(isDark, textPrimary, textSecondary),
+                        ],
                         if (_product.isService) ...[
                           const SizedBox(height: 12),
                           _buildServiceInfoCard(isDark, textPrimary, textSecondary),
@@ -2043,120 +1660,142 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  Widget _buildFloatingTopBar(bool isDark) {
+  Widget _buildFloatingTopBar(bool isDark, {bool isDesktop = false}) {
     final topPadding = MediaQuery.of(context).padding.top;
-    // Option 1 (iOS 26 / Instagram / Airbnb style):
     // Crisp white icons with subtle drop shadow over hero image; matches page theme once scrolled past hero
-    final bool useWhiteIcons = !_isScrolledPastHero || isDark;
+    final bool showTitlePill = _isScrolledPastHero || isDesktop;
+    final bool useWhiteIcons = !showTitlePill || isDark;
 
     return Positioned(
-      top: topPadding + 12.0,
-      left: 16.0,
-      right: 16.0,
-      child: ValueListenableBuilder<List<CartItem>>(
-        valueListenable: StoreCartService.notifierForShop(_shopId),
-        builder: (context, cartItems, _) {
-          final int cartCount =
-              cartItems.fold(0, (sum, item) => sum + item.quantity);
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Back Button (1:1 Navbar Glassmorphism + Option 1 White Shadow Icon)
-              _buildNavbarGlassShell(
-                isDark: isDark,
-                child: _buildNavbarGlassIconTap(
-                  useWhiteIcon: useWhiteIcons,
-                  width: 44.0,
-                  icon: HugeIcons.strokeRoundedArrowLeft01,
-                  onTap: () => Navigator.pop(context),
-                ),
-              ),
-              // Compact Share + Like + Cart Pill (1:1 Navbar Glassmorphism + Option 1)
-              _buildNavbarGlassShell(
-                isDark: isDark,
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _buildNavbarGlassIconTap(
+      top: topPadding + 10.0,
+      left: isDesktop ? 24.0 : 16.0,
+      right: isDesktop ? 24.0 : 16.0,
+      child: Center(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: isDesktop ? 1280 : double.infinity,
+          ),
+          child: ValueListenableBuilder<List<CartItem>>(
+            valueListenable: StoreCartService.notifierForShop(_shopId),
+            builder: (context, cartItems, _) {
+              final int cartCount =
+                  cartItems.fold(0, (sum, item) => sum + item.quantity);
+              return Row(
+                children: [
+                  // Back Button (1:1 Navbar Glassmorphism)
+                  _buildNavbarGlassShell(
+                    isDark: isDark,
+                    child: _buildNavbarGlassIconTap(
                       useWhiteIcon: useWhiteIcons,
-                      width: 36.0,
-                      icon: HugeIcons.strokeRoundedShare01,
-                      onTap: _shareProduct,
+                      width: 44.0,
+                      icon: HugeIcons.strokeRoundedArrowLeft01,
+                      onTap: () => Navigator.pop(context),
                     ),
-                    _buildNavbarGlassIconTap(
-                      useWhiteIcon: useWhiteIcons,
-                      width: 36.0,
-                      icon: _isSaved ? Icons.favorite : HugeIcons.strokeRoundedFavourite,
-                      iconColor: _isSaved ? const Color(0xFFFE2C55) : null,
-                      onTap: _toggleSave,
+                  ),
+                  const SizedBox(width: 10),
+                  // Smooth Scrolled Liquid Glass Title Pill (Shop Name + Item Title)
+                  Expanded(
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      opacity: showTitlePill ? 1.0 : 0.0,
+                      child: IgnorePointer(
+                        ignoring: !showTitlePill,
+                        child: GlassTitlePill(
+                          title: _product.name,
+                          subtitle: _shopName,
+                          isDark: isDark,
+                          centerTitle: false,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
+                        ),
+                      ),
                     ),
-                    _buildNavbarGlassIconTap(
-                      useWhiteIcon: useWhiteIcons,
-                      width: 36.0,
-                      icon: HugeIcons.strokeRoundedShoppingCart02,
-                      badge: cartCount > 0
-                          ? Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: const BoxDecoration(
-                                color: Colors.blue,
-                                shape: BoxShape.circle,
-                              ),
-                              constraints: const BoxConstraints(
-                                minWidth: 16,
-                                minHeight: 16,
-                              ),
-                              child: Text(
-                                '$cartCount',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 9,
-                                  fontWeight: FontWeight.bold,
+                  ),
+                  const SizedBox(width: 10),
+                  // Compact Share + Like + Cart Pill (1:1 Navbar Glassmorphism)
+                  _buildNavbarGlassShell(
+                    isDark: isDark,
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildNavbarGlassIconTap(
+                          useWhiteIcon: useWhiteIcons,
+                          width: 36.0,
+                          icon: HugeIcons.strokeRoundedShare01,
+                          onTap: _shareProduct,
+                        ),
+                        _buildNavbarGlassIconTap(
+                          useWhiteIcon: useWhiteIcons,
+                          width: 36.0,
+                          icon: HugeIcons.strokeRoundedFavourite,
+                          iconColor: _isSaved ? const Color(0xFFFE2C55) : null,
+                          onTap: _toggleSave,
+                        ),
+                        if (!_product.isService)
+                          _buildNavbarGlassIconTap(
+                            useWhiteIcon: useWhiteIcons,
+                            width: 36.0,
+                            icon: HugeIcons.strokeRoundedShoppingCart02,
+                            badge: cartCount > 0
+                                ? Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.blue,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 16,
+                                      minHeight: 16,
+                                    ),
+                                    child: Text(
+                                      '$cartCount',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  )
+                                : null,
+                            onTap: () {
+                              final user = Supabase.instance.client.auth.currentUser;
+                              if (user == null) {
+                                showGlassToast(
+                                  context,
+                                  'auth.sign_in_required'.tr(),
+                                  isError: true,
+                                );
+                                Navigator.pushNamed(context, '/login');
+                                return;
+                              }
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => StoreCartView(
+                                    shop: _resolvedShopMap,
+                                    cartItems: cartItems,
+                                    tableNumber: widget.tableNumber,
+                                    promoCode: widget.promoCode,
+                                    onUpdateQuantity: (product, delta) =>
+                                        StoreCartService.updateQuantity(
+                                            _shopId, product, delta),
+                                    onClearCart: () =>
+                                        StoreCartService.clearShop(_shopId),
+                                  ),
                                 ),
-                                textAlign: TextAlign.center,
-                              ),
-                            )
-                          : null,
-                      onTap: () {
-                        final user = Supabase.instance.client.auth.currentUser;
-                        if (user == null) {
-                          showGlassToast(
-                            context,
-                            'auth.sign_in_required'.tr(),
-                            isError: true,
-                          );
-                          Navigator.pushNamed(context, '/login');
-                          return;
-                        }
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => StoreCartView(
-                              shop: {
-                                ...widget.shop,
-                                if (_shopDetails != null) ..._shopDetails!,
-                                'name': _shopName,
-                                'business_name': _shopName,
-                              },
-                              cartItems: cartItems,
-                              tableNumber: widget.tableNumber,
-                              promoCode: widget.promoCode,
-                              onUpdateQuantity: (product, delta) =>
-                                  StoreCartService.updateQuantity(
-                                      _shopId, product, delta),
-                              onClearCart: () =>
-                                  StoreCartService.clearShop(_shopId),
-                            ),
+                              );
+                            },
                           ),
-                        );
-                      },
+                      ],
                     ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        },
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -2164,6 +1803,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   // ── Price & Header Card ────────────────────────────────────────
 
   Widget _buildPriceAndHeaderCard(bool isDark, Color textPrimary, Color textSecondary) {
+    final bool hasReviews = _reviewSummary.totalReviews > 0;
+    final double displayRating = hasReviews
+        ? _reviewSummary.averageRating
+        : ((_shopDetails?['rating'] as num?)?.toDouble() ??
+            (_product.rating ?? 0.0));
+    final int displayReviewCount = hasReviews
+        ? _reviewSummary.totalReviews
+        : ((_shopDetails?['total_reviews'] as num?)?.toInt() ?? 0);
+
     return _liquidCard(
       isDark: isDark,
       child: Column(
@@ -2295,50 +1943,58 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           ),
           const SizedBox(height: 12),
 
-          // Social Proof Row: Rating, Reviews, Sold Count
-          Row(
+          // Social Proof Row: Real Verified Rating, Reviews Count, and Actual Sold Count
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // Rating
-              const Icon(Icons.star_rounded, color: Colors.amber, size: 18),
-              const SizedBox(width: 3),
-              Text(
-                (_product.rating ?? 5.0).toStringAsFixed(1),
-                style: TextStyle(
-                  color: textPrimary,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(width: 1, height: 12, color: isDark ? Colors.white24 : Colors.black12),
-              const SizedBox(width: 8),
-
-              // Reviews Count
               GestureDetector(
                 onTap: _openAllReviews,
-                child: Text(
-                  'product_detail.reviews_summary'.tr(
-                    args: [
-                      (_product.rating ?? 5.0).toStringAsFixed(1),
-                      _comments.length.toString(),
-                    ],
-                  ),
-                  style: TextStyle(
-                    color: textSecondary,
-                    fontSize: 12.5,
-                    decoration: TextDecoration.underline,
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const NgamSolidStarIcon(color: Color(0xFFF59E0B), size: 16),
+                    const SizedBox(width: 4),
+                    Text(
+                      displayReviewCount > 0 && displayRating > 0
+                          ? displayRating.toStringAsFixed(1)
+                          : 'review.new_listing_badge'.tr(),
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      displayReviewCount > 0
+                          ? 'product_detail.reviews_count_only'
+                              .tr(args: [displayReviewCount.toString()])
+                          : 'product_detail.no_reviews_yet'.tr(),
+                      style: TextStyle(
+                        color: textSecondary,
+                        fontSize: 12.5,
+                        decoration: displayReviewCount > 0
+                            ? TextDecoration.underline
+                            : TextDecoration.none,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(width: 1, height: 12, color: isDark ? Colors.white24 : Colors.black12),
-              const SizedBox(width: 8),
-
-              // Sold / Booked Count
-              Text(
-                'product_detail.sold_count'.tr(args: [(_product.soldCount > 0 ? _product.soldCount : 18).toString()]),
-                style: TextStyle(color: textSecondary, fontSize: 12.5),
-              ),
+              if (_product.soldCount > 0) ...[
+                Container(
+                  width: 1,
+                  height: 12,
+                  color: isDark ? Colors.white24 : Colors.black12,
+                ),
+                Text(
+                  'product_detail.sold_count'
+                      .tr(args: [_product.soldCount.toString()]),
+                  style: TextStyle(color: textSecondary, fontSize: 12.5),
+                ),
+              ],
             ],
           ),
 
@@ -3667,10 +3323,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                             ),
                           ],
                         ),
-                        if (_moreProducts.isNotEmpty) ...[
+                        if ((_shopTotalProductsCount ?? 0) > 0 || _moreProducts.isNotEmpty) ...[
                           Text('•', style: TextStyle(color: textSecondary, fontSize: 12)),
                           Text(
-                            'product_detail.store_products_count'.tr(args: [(_moreProducts.length + 1).toString()]),
+                            'product_detail.store_products_count'.tr(
+                              args: [
+                                (_shopTotalProductsCount ?? (_moreProducts.length + 1))
+                                    .toString(),
+                              ],
+                            ),
                             style: TextStyle(color: textSecondary, fontSize: 12),
                           ),
                         ],
@@ -3740,8 +3401,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     }
     if (_product.isProduct && _product.trackInventory) {
       specs.add(MapEntry(
-        'product_detail.in_stock'.tr(args: [_product.stock.toString()]),
-        _product.stock.toString(),
+        'product_detail.spec_stock'.tr(),
+        _activeStock > 0
+            ? _activeStock.toString()
+            : 'product_detail.out_of_stock'.tr(),
       ));
     }
 
@@ -3861,321 +3524,20 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  // ── Reviews & Comments Section ─────────────────────────────────
+  // ── Verified Customer Reviews Section (1:1 Stay Details Standard) ──
 
   Widget _buildReviewsSection(bool isDark, Color textPrimary, Color textSecondary) {
-    final filtered = _filteredComments;
-
-    return _liquidCard(
-      isDark: isDark,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header with "See All"
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'product_detail.reviews_section_title'.tr(),
-                style: TextStyle(
-                  color: textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              GestureDetector(
-                onTap: _openAllReviews,
-                child: Row(
-                  children: [
-                    Text(
-                      'product_detail.see_all_reviews'.tr(),
-                      style: const TextStyle(
-                        color: Color(0xFF3B82F6),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const HugeIcon(icon: HugeIcons.strokeRoundedArrowRight01,
-                      color: Color(0xFF3B82F6),
-                      size: 18,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Review Filter Pills: All, With Photos, 5 Stars, 4 Stars
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: [
-                _buildReviewFilterChip(0, 'product_detail.filter_all'.tr(), isDark),
-                const SizedBox(width: 8),
-                _buildReviewFilterChip(1, 'product_detail.filter_with_photos'.tr(), isDark),
-                const SizedBox(width: 8),
-                _buildReviewFilterChip(2, 'product_detail.filter_5_star'.tr(), isDark),
-                const SizedBox(width: 8),
-                _buildReviewFilterChip(3, 'product_detail.filter_4_star'.tr(), isDark),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // Write Comment Button Row
-          GestureDetector(
-            onTap: () => _openWriteCommentSheet(isDark),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.05)
-                    : Colors.black.withValues(alpha: 0.03),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark ? Colors.white12 : Colors.black12,
-                ),
-              ),
-              child: Row(
-                children: [
-                  const HugeIcon(
-                    icon: HugeIcons.strokeRoundedComment01,
-                    color: Color(0xFF3B82F6),
-                    size: 16,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'product_detail.write_review_title'.tr(),
-                      style: TextStyle(
-                        color: textSecondary,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                  HugeIcon(icon: HugeIcons.strokeRoundedPencilEdit02, size: 16, color: textSecondary),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Comments List
-          if (_isLoadingComments)
-            Shimmer.fromColors(
-              baseColor: isDark ? Colors.white12 : Colors.black12,
-              highlightColor: isDark ? Colors.white24 : Colors.black26,
-              child: Column(
-                children: List.generate(2, (_) => Container(
-                  height: 60,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                )),
-              ),
-            )
-          else if (filtered.isEmpty)
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Column(
-                  children: [
-                    HugeIcon(
-                      icon: HugeIcons.strokeRoundedComment01,
-                      color: isDark ? Colors.white24 : Colors.black26,
-                      size: 38,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'product_detail.empty_comments_title'.tr(),
-                      style: TextStyle(
-                        color: textPrimary,
-                        fontSize: 13,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'product_detail.empty_comments_sub'.tr(),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: textSecondary, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: filtered.take(3).length,
-              separatorBuilder: (_, __) => Divider(
-                height: 20,
-                color: isDark ? Colors.white12 : Colors.black12,
-              ),
-              itemBuilder: (_, idx) => _buildCommentItem(
-                filtered[idx],
-                isDark,
-                textPrimary,
-                textSecondary,
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildReviewFilterChip(int index, String label, bool isDark) {
-    final isSelected = _activeReviewFilter == index;
-    return GestureDetector(
-      onTap: () => setState(() => _activeReviewFilter = index),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? const Color(0xFF3B82F6)
-              : (isDark
-                  ? Colors.white.withValues(alpha: 0.05)
-                  : Colors.black.withValues(alpha: 0.03)),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0xFF3B82F6)
-                : (isDark ? Colors.white12 : Colors.black12),
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isSelected ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCommentItem(
-    Map<String, dynamic> c,
-    bool isDark,
-    Color textPrimary,
-    Color textSecondary,
-  ) {
-    final name = (c['name'] ?? 'Pelanggan').toString();
-    final avatar = (c['avatar'] ?? '').toString();
-    final rating = (c['rating'] as num?)?.toInt() ?? 5;
-    final comment = (c['comment'] ?? '').toString();
-    final date = (c['date'] ?? '').toString();
-    final variant = (c['variant'] ?? '').toString();
-    final dynamic rawImgs = c['images'];
-    final List<String> imgs = [];
-    if (rawImgs is List) {
-      for (final i in rawImgs) {
-        if (i != null && i.toString().isNotEmpty) imgs.add(i.toString());
-      }
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(14),
-              child: avatar.isNotEmpty
-                  ? NgamNetworkImage(
-                      imageUrl: avatar,
-                      width: 32,
-                      height: 32,
-                      cacheWidth: 160,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_) => _buildAvatarFallback(isDark),
-                    )
-                  : _buildAvatarFallback(isDark),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      Row(
-                        children: List.generate(5, (starIdx) {
-                          return Icon(
-                            starIdx < rating ? Icons.star_rounded : Icons.star_outline_rounded,
-                            size: 13,
-                            color: Colors.amber,
-                          );
-                        }),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        date,
-                        style: TextStyle(color: textSecondary, fontSize: 11),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        if (variant.isNotEmpty) ...[
-          const SizedBox(height: 6),
-          Text(
-            'product_detail.variant_bought_prefix'.tr(args: [variant]),
-            style: TextStyle(color: textSecondary, fontSize: 11.5),
-          ),
-        ],
-        const SizedBox(height: 6),
-        Text(
-          comment,
-          style: TextStyle(
-            color: isDark ? Colors.white.withValues(alpha: 0.9) : Colors.black87,
-            fontSize: 13,
-            height: 1.4,
-          ),
-        ),
-        if (imgs.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 64,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: imgs.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
-              itemBuilder: (_, imgIdx) {
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: NgamNetworkImage(
-                    imageUrl: imgs[imgIdx],
-                    width: 64,
-                    height: 64,
-                    cacheWidth: 200,
-                    fit: BoxFit.cover,
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ],
+    final bid = _shopId.trim();
+    if (bid.isEmpty) return const SizedBox.shrink();
+    return PropertyReviewsSection(
+      businessId: bid,
+      businessName: _shopName,
+      shop: _resolvedShopMap,
+      accentColor: _product.isService
+          ? const Color(0xFF8B5CF6)
+          : const Color(0xFF3B82F6),
+      maxPreviewReviews: 3,
+      onReviewSubmitted: _fetchReviewSummary,
     );
   }
 
@@ -4210,7 +3572,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
                     MaterialPageRoute(
                       builder: (_) => ProductDetailScreen(
                         product: item,
-                        shop: widget.shop,
+                        shop: _resolvedShopMap,
                         tableNumber: widget.tableNumber,
                         promoCode: widget.promoCode,
                         onAddToCart: widget.onAddToCart,
@@ -4309,8 +3671,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     );
   }
 
-  // ── Sleek Modern Sticky Bottom Bar (Shopee / TikTok Shop / Apple Glass) ──
-  // Product: [Chat compact] | [Add to Cart tinted pill] [Buy Now gradient pill]
+  // ── 1:1 Liquid Glass Floating Bottom Action Pill ────────────────
+  // Product: [Chat compact] | [Cart tinted pill] [Buy Now gradient pill]
   // Service: [Chat compact] | [Book Now wide gradient pill]
 
   Widget _buildCompactIconAction({
@@ -4324,23 +3686,23 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: SizedBox(
-          width: 56,
+          width: 54,
           height: 46,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              HugeIcon(icon: icon, color: iconColor, size: 20),
-              const SizedBox(height: 3),
+              HugeIcon(icon: icon, color: iconColor, size: 19),
+              const SizedBox(height: 2),
               Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: labelColor,
-                  fontSize: 10.5,
+                  fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -4356,190 +3718,206 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
     Color textPrimary, {
     bool isInlineDesktop = false,
   }) {
-    final bottomPadding = isInlineDesktop ? 0.0 : MediaQuery.of(context).padding.bottom;
     final bool isService = _product.isService;
-    final BorderRadius barRadius = isInlineDesktop
-        ? BorderRadius.circular(22)
-        : const BorderRadius.vertical(top: Radius.circular(22));
 
-    return ClipRRect(
-      borderRadius: barRadius,
-      child: BackdropFilter(
-        filter: ImageFilter.blur(
-          sigmaX: isInlineDesktop ? 0.0 : 2.0,
-          sigmaY: isInlineDesktop ? 0.0 : 2.0,
+    final Widget actionRow = Row(
+      children: [
+        // Compact borderless Chat button
+        _buildCompactIconAction(
+          isDark: isDark,
+          icon: HugeIcons.strokeRoundedChatting01,
+          label: 'product_detail.bottom_chat'.tr(),
+          onTap: _openChat,
         ),
-        child: Container(
-          padding: EdgeInsets.fromLTRB(
-            12,
-            10,
-            14,
-            bottomPadding > 0 ? bottomPadding + 6 : 12,
-          ),
-          decoration: BoxDecoration(
-            color: isInlineDesktop
-                ? (isDark ? const Color(0xFF1E1E1E) : Colors.white)
-                : (isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.white.withValues(alpha: 0.72)),
-            borderRadius: barRadius,
-            border: isInlineDesktop
-                ? null
-                : Border(
-                    top: BorderSide(
-                      color: isDark
-                          ? Colors.white.withValues(alpha: 0.15)
-                          : Colors.white.withValues(alpha: 0.65),
-                      width: 0.9,
-                    ),
-                  ),
-            boxShadow: isInlineDesktop
-                ? (isDark
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.04),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ])
-                : [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.10),
-                      blurRadius: 24,
-                      offset: const Offset(0, -4),
-                    ),
-                  ],
-          ),
-          child: Row(
-            children: [
-              // Compact borderless Chat button
-              _buildCompactIconAction(
-                isDark: isDark,
-                icon: HugeIcons.strokeRoundedChatting01,
-                label: 'product_detail.bottom_chat'.tr(),
-                onTap: _openChat,
-              ),
 
-              // Hairline divider
-              Container(
-                width: 1,
-                height: 26,
-                margin: const EdgeInsets.symmetric(horizontal: 6),
+        // Hairline divider
+        Container(
+          width: 1,
+          height: 26,
+          margin: const EdgeInsets.symmetric(horizontal: 6),
+          color: isDark
+              ? Colors.white.withValues(alpha: 0.12)
+              : Colors.black.withValues(alpha: 0.08),
+        ),
+
+        if (!isService) ...[
+          // Secondary tinted pill: Add to Cart
+          Expanded(
+            flex: 4,
+            child: Container(
+              height: 46,
+              decoration: BoxDecoration(
                 color: isDark
-                    ? Colors.white.withValues(alpha: 0.10)
-                    : Colors.black.withValues(alpha: 0.08),
-              ),
-
-              if (!isService) ...[
-                // Secondary tinted pill: Add to Cart
-                Expanded(
-                  flex: 4,
-                  child: Container(
-                    height: 46,
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? const Color(0xFF007AFF).withValues(alpha: 0.15)
-                          : const Color(0xFF007AFF).withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: const Color(0xFF007AFF).withValues(alpha: isDark ? 0.35 : 0.25),
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(999),
-                        onTap: _onAddToCartPressed,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            HugeIcon(
-                              icon: HugeIcons.strokeRoundedShoppingCart02,
-                              color: isDark ? const Color(0xFF60A5FA) : const Color(0xFF007AFF),
-                              size: 17,
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                'product_detail.bottom_add_to_cart'.tr(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: isDark ? const Color(0xFF93C5FD) : const Color(0xFF007AFF),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
+                    ? const Color(0xFF007AFF).withValues(alpha: 0.16)
+                    : const Color(0xFF007AFF).withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(
+                  color: const Color(0xFF007AFF)
+                      .withValues(alpha: isDark ? 0.35 : 0.25),
+                  width: 1.0,
                 ),
-                const SizedBox(width: 8),
-              ],
-
-              // Primary full-pill gradient CTA: Buy Now / Book Now
-              Expanded(
-                flex: isService ? 1 : 5,
-                child: Container(
-                  height: 46,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF0A84FF), Color(0xFF2563EB)],
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                    ),
-                    borderRadius: BorderRadius.circular(999),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF0A84FF).withValues(alpha: isDark ? 0.32 : 0.26),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(999),
+                  onTap: _onAddToCartPressed,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      HugeIcon(
+                        icon: HugeIcons.strokeRoundedShoppingCart02,
+                        color: isDark
+                            ? const Color(0xFF60A5FA)
+                            : const Color(0xFF007AFF),
+                        size: 17,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          'product_detail.bottom_add_to_cart'.tr(),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: isDark
+                                ? const Color(0xFF93C5FD)
+                                : const Color(0xFF007AFF),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                     ],
                   ),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(999),
-                      onTap: _onBuyNowPressed,
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          HugeIcon(
-                            icon: isService
-                                ? HugeIcons.strokeRoundedCalendar03
-                                : HugeIcons.strokeRoundedFlash,
-                            color: Colors.white,
-                            size: 17,
-                          ),
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: Text(
-                              isService
-                                  ? 'product_detail.bottom_book_now'.tr()
-                                  : 'product_detail.bottom_buy_now'.tr(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
                 ),
               ),
-            ],
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+
+        // Primary full-pill gradient CTA: Buy Now / Book Now
+        Expanded(
+          flex: isService ? 1 : 5,
+          child: Container(
+            height: 46,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: isService
+                    ? const [Color(0xFF8B5CF6), Color(0xFF6366F1)]
+                    : const [Color(0xFF0A84FF), Color(0xFF2563EB)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: [
+                BoxShadow(
+                  color: (isService
+                          ? const Color(0xFF8B5CF6)
+                          : const Color(0xFF0A84FF))
+                      .withValues(alpha: isDark ? 0.32 : 0.26),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(999),
+                onTap: _onBuyNowPressed,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    HugeIcon(
+                      icon: isService
+                          ? HugeIcons.strokeRoundedCalendar03
+                          : HugeIcons.strokeRoundedFlash,
+                      color: Colors.white,
+                      size: 17,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        isService
+                            ? 'product_detail.bottom_book_now'.tr()
+                            : 'product_detail.bottom_buy_now'.tr(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    if (isInlineDesktop) {
+      return Container(
+        padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E1E1E) : Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: isDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 14,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+        ),
+        child: actionRow,
+      );
+    }
+
+    return Center(
+      heightFactor: 1.0,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 560),
+        child: GlassContainer(
+          useOwnLayer: true,
+          quality: GlassQuality.standard,
+          shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
+          settings: LiquidGlassSettings(
+            thickness: 0.1,
+            blur: 2.0,
+            glassColor: isDark
+                ? Colors.white.withValues(alpha: 0.08)
+                : Colors.white.withValues(alpha: 0.15),
+            lightIntensity: isDark ? 0.3 : 1.0,
+            ambientStrength: isDark ? 0.15 : 0.4,
+            saturation: 1.0,
+          ),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(50.0),
+              border: Border.all(
+                color: isDark
+                    ? Colors.white.withValues(alpha: 0.15)
+                    : Colors.white.withValues(alpha: 0.4),
+                width: 0.8,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: actionRow,
           ),
         ),
       ),
