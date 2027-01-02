@@ -128,11 +128,10 @@
         sweepShadowVideos(document);
       };
 
-      if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function') {
-        var origGetUserMedia = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-        navigator.mediaDevices.getUserMedia = function(constraints) {
+      function wrapGetUserMedia(origFn) {
+        return function(constraints) {
           var reqTime = Date.now();
-          return origGetUserMedia(constraints).then(function(stream) {
+          return origFn.call(this, constraints).then(function(stream) {
             if (stopRequestedAt >= reqTime) {
               stopStream(stream);
               return stream;
@@ -148,10 +147,25 @@
         };
       }
 
+      if (window.MediaDevices && MediaDevices.prototype && typeof MediaDevices.prototype.getUserMedia === 'function' && !MediaDevices.prototype.getUserMedia.__ngamWrapped) {
+        var origProtoGum = MediaDevices.prototype.getUserMedia;
+        var wrappedProtoGum = wrapGetUserMedia(origProtoGum);
+        wrappedProtoGum.__ngamWrapped = true;
+        MediaDevices.prototype.getUserMedia = wrappedProtoGum;
+      } else if (navigator.mediaDevices && typeof navigator.mediaDevices.getUserMedia === 'function' && !navigator.mediaDevices.getUserMedia.__ngamWrapped) {
+        var origInstGum = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        var wrappedInstGum = wrapGetUserMedia(function(c) { return origInstGum(c); });
+        wrappedInstGum.__ngamWrapped = true;
+        navigator.mediaDevices.getUserMedia = wrappedInstGum;
+      }
+
       document.addEventListener('visibilitychange', function() {
-        if (document.hidden && activeStreams.size > 0) {
+        if (document.hidden) {
           window.__ngamStopAllCameras();
         }
+      });
+      document.addEventListener('freeze', function() {
+        window.__ngamStopAllCameras();
       });
       window.addEventListener('pagehide', function() {
         window.__ngamStopAllCameras();

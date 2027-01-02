@@ -1,6 +1,6 @@
 {
-  "version": "1.0.450",
-  "build_number": 423,
-  "released_at": "2027-01-02T09:49:38Z",
-  "changelog": "• Pilihan penghantaran kurier Ngam Shipping dinyahaktifkan buat sementara waktu di halaman pembayaran"
+  "version": "1.0.451",
+  "build_number": 424,
+  "released_at": "2027-01-02T10:02:00Z",
+  "changelog": "• Privasi kamera diperketat — kamera pengimbas QR ditutup secara automatik serta-merta apabila keluar dari skrin imbasan atau menukar aplikasi"
 }

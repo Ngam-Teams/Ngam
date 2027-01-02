@@ -61,6 +61,12 @@ class _QRScannerScreenState extends State<QRScannerScreen> with WidgetsBindingOb
   }
 
   @override
+  void deactivate() {
+    _forceStopCamera();
+    super.deactivate();
+  }
+
+  @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     controller.stop().catchError((_) {});
