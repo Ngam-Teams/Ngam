@@ -1,6 +1,6 @@
 {
-  "version": "1.0.448",
-  "build_number": 421,
-  "released_at": "2027-01-01T16:38:16Z",
-  "changelog": "• Satu Pas QR Ahli Ngam besar kini dipaparkan terus di bahagian atas halaman Keahlian untuk diimbas di mana-mana kedai\n• Tambahan fungsi carian kedai pantas serta susun atur pengepala yang lebih kemas\n• Pembaikan paparan ID ahli dan nombor telefon agar tidak lagi menunjukkan N/A"
+  "version": "1.0.449",
+  "build_number": 422,
+  "released_at": "2027-01-02T09:13:14Z",
+  "changelog": "• Perlindungan silang nombor telefon antara akaun pengguna dan profil perniagaan pemilik lain untuk keselamatan akaun"
 }

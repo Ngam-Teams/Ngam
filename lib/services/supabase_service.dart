@@ -79,7 +79,8 @@ class SupabaseService {
       return null;
     } on PostgrestException catch (e) {
       if (e.code == '23505' &&
-          (e.message.contains('idx_users_unique_normalized_phone') ||
+          (e.message.contains('PHONE_ALREADY_IN_USE') ||
+              e.message.contains('idx_users_unique_normalized_phone') ||
               e.message.contains('user_phone'))) {
         return 'account.phone_already_used'.tr();
       }
