@@ -318,25 +318,31 @@ class VerifiedReviewService {
   VerifiedReviewService._();
 
   static final SupabaseClient _client = Supabase.instance.client;
+  static const Duration _readTimeout = Duration(seconds: 8);
 
   /// Fetches live Booking.com-style summary for a business/property.
   static Future<BusinessReviewSummary> fetchBusinessSummary(
-    String businessId,
-  ) async {
+    String businessId, {
+    bool fallbackToReviewsFetch = true,
+  }) async {
     final bid = businessId.trim();
     if (bid.isEmpty) return const BusinessReviewSummary();
     try {
-      final res = await _client.rpc(
-        'get_business_review_summary',
-        params: {'p_business_id': bid},
-      );
+      final res = await _client
+          .rpc(
+            'get_business_review_summary',
+            params: {'p_business_id': bid},
+          )
+          .timeout(_readTimeout);
       if (res is Map) {
         return BusinessReviewSummary.fromMap(Map<String, dynamic>.from(res));
       }
     } catch (e) {
       debugPrint('[VerifiedReviewService] summary RPC fallback: $e');
-      final list = await fetchBusinessReviews(bid, limit: 100);
-      return BusinessReviewSummary.fromReviewsList(list);
+      if (fallbackToReviewsFetch) {
+        final list = await fetchBusinessReviews(bid, limit: 100);
+        return BusinessReviewSummary.fromReviewsList(list);
+      }
     }
     return const BusinessReviewSummary();
   }
@@ -355,7 +361,8 @@ class VerifiedReviewService {
           .select('*')
           .eq('business_id', bid)
           .order('created_at', ascending: false)
-          .limit(limit);
+          .limit(limit)
+          .timeout(_readTimeout);
 
       final list = (rows as List)
           .whereType<Map>()
@@ -388,10 +395,12 @@ class VerifiedReviewService {
       return const BusinessReviewEligibility();
     }
     try {
-      final res = await _client.rpc(
-        'get_reviewable_transactions_for_business',
-        params: {'p_business_id': bid},
-      );
+      final res = await _client
+          .rpc(
+            'get_reviewable_transactions_for_business',
+            params: {'p_business_id': bid},
+          )
+          .timeout(_readTimeout);
       if (res is Map) {
         final map = Map<String, dynamic>.from(res);
         final rawItems = map['items'] is List ? (map['items'] as List) : const [];
@@ -419,7 +428,8 @@ class VerifiedReviewService {
       return (bookingIds: <String>{}, orderIds: <String>{});
     }
     try {
-      final res = await _client.rpc('get_my_reviewed_ids');
+      final res =
+          await _client.rpc('get_my_reviewed_ids').timeout(_readTimeout);
       if (res is Map) {
         final bIds = (res['booking_ids'] is List)
             ? (res['booking_ids'] as List).map((e) => e.toString()).toSet()

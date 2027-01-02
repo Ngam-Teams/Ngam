@@ -1,6 +1,6 @@
 {
-  "version": "1.0.452",
-  "build_number": 425,
-  "released_at": "2027-01-02T10:41:32Z",
-  "changelog": "• Bar navigasi bawah serta penukar tab di halaman Aktiviti, Tempahan dan Penginapan kini menyokong seretan jari yang lancar seperti iOS selain sentuhan biasa"
+  "version": "1.0.453",
+  "build_number": 426,
+  "released_at": "2027-01-02T13:38:50Z",
+  "changelog": "• Pembaikan pemuatan ulasan pelanggan di halaman produk dan senarai ulasan agar lebih pantas dan tidak tersekat\n• Paparan kepala halaman Ulasan Pelanggan kini menggunakan gaya kaca terapung yang seragam dengan nama kedai yang tepat"
 }

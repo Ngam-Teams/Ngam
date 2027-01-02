@@ -193,17 +193,17 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _initAsyncData() async {
+    _fetchShopDetails();
+    _fetchComments();
+    _fetchVouchers();
+    _fetchMoreProducts();
+
     await SavedService.init();
     if (mounted) {
       setState(() {
         _isSaved = SavedService.isProductSaved(_product.id);
       });
     }
-
-    _fetchShopDetails();
-    _fetchComments();
-    _fetchVouchers();
-    _fetchMoreProducts();
   }
 
   String get _shopId {
@@ -369,7 +369,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           .from('businesses')
           .select('id, business_name, business_handle, business_logo_url, business_cover_url, business_industry, business_phone, is_open, total_reviews, rating')
           .eq('id', sId)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 8));
       if (res != null && mounted) {
         setState(() {
           _shopDetails = {
@@ -413,7 +414,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
           .eq('is_active', true)
           .neq('id', _product.id)
           .order('created_at', ascending: false)
-          .limit(6);
+          .limit(6)
+          .timeout(const Duration(seconds: 8));
 
       if (mounted) {
         setState(() {
@@ -428,7 +430,7 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
   }
 
   Future<void> _fetchComments() async {
-    setState(() => _isLoadingComments = true);
+    if (mounted) setState(() => _isLoadingComments = true);
     final sId = _shopId;
     try {
       List<Map<String, dynamic>> fetched = [];
@@ -438,7 +440,8 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
             .select()
             .eq('business_id', sId)
             .order('created_at', ascending: false)
-            .limit(20);
+            .limit(20)
+            .timeout(const Duration(seconds: 8));
 
         fetched = (res as List).map<Map<String, dynamic>>((row) {
           final dynamic rawImgs = row['images'] ?? row['image_urls'];
@@ -505,7 +508,10 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       }
     } catch (e) {
       debugPrint('[ProductDetailScreen] _fetchComments error: $e');
-      if (mounted) setState(() => _isLoadingComments = false);
+    } finally {
+      if (mounted && _isLoadingComments) {
+        setState(() => _isLoadingComments = false);
+      }
     }
   }
 
@@ -820,9 +826,11 @@ class _ProductDetailScreenState extends State<ProductDetailScreen> {
       MaterialPageRoute(
         builder: (_) => StoreReviewsView(
           shop: {
-            ...widget.shop,
+            ...(_shopDetails ?? widget.shop),
             'id': _shopId,
+            'business_id': _shopId,
             'name': _shopName,
+            'business_name': _shopName,
             'reviews': _comments.length,
             'rating': _product.rating ?? 5.0,
           },

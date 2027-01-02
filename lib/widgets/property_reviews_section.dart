@@ -129,23 +129,44 @@ class _PropertyReviewsSectionState extends State<PropertyReviewsSection> {
       return;
     }
 
-    final results = await Future.wait([
-      VerifiedReviewService.fetchBusinessSummary(bid),
-      VerifiedReviewService.fetchBusinessReviews(
-        bid,
-        roomId: widget.roomId,
-        limit: widget.maxPreviewReviews + 4,
-      ),
-      VerifiedReviewService.fetchEligibility(bid),
-    ]);
+    VerifiedReviewService.fetchEligibility(bid).then((elig) {
+      if (!mounted) return;
+      setState(() => _eligibility = elig);
+    }).catchError((_) {});
 
-    if (!mounted) return;
-    setState(() {
-      _summary = results[0] as BusinessReviewSummary;
-      _reviews = results[1] as List<VerifiedReview>;
-      _eligibility = results[2] as BusinessReviewEligibility;
-      _loading = false;
-    });
+    try {
+      final results = await Future.wait([
+        VerifiedReviewService.fetchBusinessSummary(
+          bid,
+          fallbackToReviewsFetch: false,
+        ),
+        VerifiedReviewService.fetchBusinessReviews(
+          bid,
+          roomId: widget.roomId,
+          limit: widget.maxPreviewReviews + 4,
+        ),
+      ]);
+
+      final fetchedSummary = results[0] as BusinessReviewSummary;
+      final fetchedReviews = results[1] as List<VerifiedReview>;
+      final effectiveSummary =
+          fetchedSummary.totalReviews > 0 || fetchedReviews.isEmpty
+              ? fetchedSummary
+              : BusinessReviewSummary.fromReviewsList(fetchedReviews);
+
+      if (!mounted) return;
+      setState(() {
+        _summary = effectiveSummary;
+        _reviews = fetchedReviews;
+        _loading = false;
+      });
+    } catch (e) {
+      debugPrint('[PropertyReviewsSection] _load error: $e');
+    } finally {
+      if (mounted && _loading) {
+        setState(() => _loading = false);
+      }
+    }
   }
 
   Future<void> _openWriteReview() async {

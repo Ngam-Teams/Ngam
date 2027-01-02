@@ -56,19 +56,41 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
       return;
     }
 
-    final results = await Future.wait([
-      VerifiedReviewService.fetchBusinessSummary(bid),
-      VerifiedReviewService.fetchBusinessReviews(bid, limit: 100),
-      VerifiedReviewService.fetchEligibility(bid),
-    ]);
+    // Load eligibility in parallel without blocking the reviews list.
+    VerifiedReviewService.fetchEligibility(bid).then((elig) {
+      if (!mounted) return;
+      setState(() => _eligibility = elig);
+    }).catchError((_) {});
 
-    if (!mounted) return;
-    setState(() {
-      _summary = results[0] as BusinessReviewSummary;
-      _reviews = results[1] as List<VerifiedReview>;
-      _eligibility = results[2] as BusinessReviewEligibility;
-      _isLoading = false;
-    });
+    try {
+      final results = await Future.wait([
+        VerifiedReviewService.fetchBusinessSummary(
+          bid,
+          fallbackToReviewsFetch: false,
+        ),
+        VerifiedReviewService.fetchBusinessReviews(bid, limit: 100),
+      ]);
+
+      final fetchedSummary = results[0] as BusinessReviewSummary;
+      final fetchedReviews = results[1] as List<VerifiedReview>;
+      final effectiveSummary =
+          fetchedSummary.totalReviews > 0 || fetchedReviews.isEmpty
+              ? fetchedSummary
+              : BusinessReviewSummary.fromReviewsList(fetchedReviews);
+
+      if (!mounted) return;
+      setState(() {
+        _summary = effectiveSummary;
+        _reviews = fetchedReviews;
+        _isLoading = false;
+      });
+    } catch (e) {
+      debugPrint('[StoreReviewsView] _loadReviewsAndEligibility error: $e');
+    } finally {
+      if (mounted && _isLoading) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   List<VerifiedReview> get _filteredReviews {
@@ -796,48 +818,12 @@ class _StoreReviewsViewState extends State<StoreReviewsView> {
                 ),
               ),
 
-              // Floating Glass Header
-              Positioned(
-                top: 10,
-                left: 16,
-                right: 16,
-                child: Row(
-                  children: [
-                    GlassNavButton(
-                      icon: HugeIcons.strokeRoundedArrowLeft01,
-                      onTap: () =>
-                          safeNavBack(context, fallbackRoute: '/customer-home'),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'review.guest_reviews_title'.tr(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: textPrimary,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                          Text(
-                            _shopName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: textSecondary,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              // Standardized Floating Glass Top Bar
+              FloatingTopBar(
+                isDark: isDark,
+                fallbackRoute: '/customer-home',
+                title: 'review.guest_reviews_title'.tr(),
+                subtitle: _shopName,
               ),
             ],
           ),
