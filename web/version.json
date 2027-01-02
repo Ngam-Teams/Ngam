@@ -1,6 +1,6 @@
 {
-  "version": "1.0.451",
-  "build_number": 424,
-  "released_at": "2027-01-02T10:02:00Z",
-  "changelog": "• Privasi kamera diperketat — kamera pengimbas QR ditutup secara automatik serta-merta apabila keluar dari skrin imbasan atau menukar aplikasi"
+  "version": "1.0.452",
+  "build_number": 425,
+  "released_at": "2027-01-02T10:41:32Z",
+  "changelog": "• Bar navigasi bawah serta penukar tab di halaman Aktiviti, Tempahan dan Penginapan kini menyokong seretan jari yang lancar seperti iOS selain sentuhan biasa"
 }

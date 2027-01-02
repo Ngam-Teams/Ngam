@@ -12,6 +12,7 @@ import '../../utils/ngam_category_catalog.dart';
 import '../../utils/ngam_ref.dart';
 import '../../utils/payment_method_formatter.dart';
 import '../../services/verified_review_service.dart';
+import '../../widgets/draggable_pill_track.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/liquid_glass_compat.dart';
@@ -511,49 +512,41 @@ class _MyBookingsViewState extends State<MyBookingsView> with WidgetsBindingObse
                   ),
                 ],
               ),
-              child: Stack(
-                children: [
-                  AnimatedAlign(
-                    duration: const Duration(milliseconds: 280),
-                    curve: Curves.easeOutCubic,
-                    alignment: _selectedTab == 0 ? Alignment.centerLeft : Alignment.centerRight,
-                    child: FractionallySizedBox(
-                      widthFactor: 0.5,
-                      heightFactor: 1.0,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: isDark
-                              ? Colors.white.withValues(alpha: 0.18)
-                              : Colors.white.withValues(alpha: 0.85),
-                          borderRadius: BorderRadius.circular(50.0),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
-                              blurRadius: 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Row(
-                    children: [
-                      _buildTabButton(
-                        'my_bookings.tab_active'.tr(),
-                        0,
-                        isDark,
-                        icon: HugeIcons.strokeRoundedFlash,
-                      ),
-                      _buildTabButton(
-                        'my_bookings.tab_history'.tr(),
-                        1,
-                        isDark,
-                        icon: HugeIcons.strokeRoundedTime02,
+              child: DraggablePillTrack(
+                count: 2,
+                selectedIndex: _selectedTab,
+                onChanged: (idx) => setState(() => _selectedTab = idx),
+                pillBuilder: (context, isDragging, _) => Container(
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: isDragging ? 0.24 : 0.18)
+                        : Colors.white.withValues(alpha: isDragging ? 0.92 : 0.85),
+                    borderRadius: BorderRadius.circular(50.0),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
                       ),
                     ],
                   ),
-                ],
+                ),
+                childBuilder: (context, _) => Row(
+                  children: [
+                    _buildTabButton(
+                      'my_bookings.tab_active'.tr(),
+                      0,
+                      isDark,
+                      icon: HugeIcons.strokeRoundedFlash,
+                    ),
+                    _buildTabButton(
+                      'my_bookings.tab_history'.tr(),
+                      1,
+                      isDark,
+                      icon: HugeIcons.strokeRoundedTime02,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

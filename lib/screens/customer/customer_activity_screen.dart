@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../models/notification_data.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
+import '../../widgets/draggable_pill_track.dart';
 import '../../widgets/liquid_glass_compat.dart';
 import '../explore/my_bookings_view.dart';
 import '../explore/order_status_tracker_screen.dart';
@@ -199,15 +200,6 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
   }
 
   Widget _buildHubTabBar(bool isDark) {
-    Alignment pillAlignment;
-    if (_activeTab == 0) {
-      pillAlignment = Alignment.centerLeft;
-    } else if (_activeTab == 1) {
-      pillAlignment = Alignment.center;
-    } else {
-      pillAlignment = Alignment.centerRight;
-    }
-
     return GlassContainer(
       shape: const LiquidRoundedSuperellipse(borderRadius: 50.0),
       settings: LiquidGlassSettings(
@@ -239,44 +231,39 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
             ),
           ],
         ),
-        child: Stack(
-          children: [
-            AnimatedAlign(
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutCubic,
-              alignment: pillAlignment,
-              child: FractionallySizedBox(
-                widthFactor: 1 / 3,
-                heightFactor: 1.0,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF2196F3).withValues(alpha: 0.28)
-                        : Colors.white.withValues(alpha: 0.85),
-                    borderRadius: BorderRadius.circular(50.0),
-                    border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
-                          : Colors.black.withValues(alpha: 0.06),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: isDark
-                            ? const Color(0xFF2196F3).withValues(alpha: 0.18)
-                            : Colors.black.withValues(alpha: 0.07),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      ),
-                    ],
-                  ),
-                ),
+        child: DraggablePillTrack(
+          count: 3,
+          selectedIndex: _activeTab,
+          onChanged: _selectTab,
+          duration: const Duration(milliseconds: 260),
+          pillBuilder: (context, isDragging, _) => Container(
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF2196F3)
+                      .withValues(alpha: isDragging ? 0.36 : 0.28)
+                  : Colors.white.withValues(alpha: isDragging ? 0.92 : 0.85),
+              borderRadius: BorderRadius.circular(50.0),
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF38BDF8).withValues(alpha: 0.45)
+                    : Colors.black.withValues(alpha: 0.06),
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: isDark
+                      ? const Color(0xFF2196F3).withValues(alpha: 0.18)
+                      : Colors.black.withValues(alpha: 0.07),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
-            Row(
-              children: [
-                _buildHubTabItem(
-                  index: 0,
-                  icon: HugeIcons.strokeRoundedInvoice01,
+          ),
+          childBuilder: (context, _) => Row(
+            children: [
+              _buildHubTabItem(
+                index: 0,
+                icon: HugeIcons.strokeRoundedInvoice01,
                 label: 'activity.tab_orders'.tr(),
                 badgeCount: _activeOrdersCount,
                 badgeColor: const Color(0xFF2196F3),
@@ -307,8 +294,7 @@ class _CustomerActivityScreenState extends State<CustomerActivityScreen> {
               ),
             ],
           ),
-        ],
-      ),
+        ),
       ),
     );
   }

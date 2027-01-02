@@ -18,6 +18,7 @@ import '../../models/pet_stay_intake.dart';
 import '../../utils/stay_availability_helper.dart';
 import '../../utils/stay_display_helper.dart';
 import '../../utils/stay_profile_config.dart';
+import '../../widgets/draggable_pill_track.dart';
 import '../../widgets/glass_nav_button.dart';
 import '../../widgets/glass_toast.dart';
 import '../../widgets/ngam_network_image.dart';
@@ -1539,9 +1540,6 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
   }
 
   Widget _buildStayModeSwitcher(bool isDark) {
-    const purpleAccent = Color(0xFF8B5CF6);
-    const orangeAccent = Color(0xFFF59E0B);
-    final activeAccent = _isPetMode ? orangeAccent : purpleAccent;
     final inactiveTextColor =
         isDark ? Colors.white.withValues(alpha: 0.78) : const Color(0xFF475569);
 
@@ -1579,114 +1577,119 @@ class _StayDiscoveryHubScreenState extends State<StayDiscoveryHubScreen> {
             ),
           ],
         ),
-        child: Stack(
-          children: [
-            // Smooth sliding active pill with purple <-> orange color transition
-            AnimatedAlign(
-              duration: const Duration(milliseconds: 300),
+        child: DraggablePillTrack(
+          count: 2,
+          selectedIndex: _isPetMode ? 1 : 0,
+          duration: const Duration(milliseconds: 300),
+          onChanged: (idx) {
+            final toPet = idx == 1;
+            if (toPet == _isPetMode) return;
+            setState(() {
+              _isPetMode = toPet;
+              _guests = toPet ? 1 : (_guests < 2 ? 2 : _guests);
+              _hotStays = [];
+              _stayVouchers = [];
+            });
+            _loadDiscoverHighlights();
+          },
+          pillBuilder: (context, isDragging, activeIdx) {
+            final pillColor = activeIdx == 1
+                ? const Color(0xFFF97316)
+                : const Color(0xFF8B5CF6);
+            return AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
               curve: Curves.easeOutCubic,
-              alignment:
-                  _isPetMode ? Alignment.centerRight : Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: 0.5,
-                heightFactor: 1.0,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeOutCubic,
-                  decoration: BoxDecoration(
-                    color: activeAccent,
-                    borderRadius: BorderRadius.circular(50.0),
-                    boxShadow: [
-                      BoxShadow(
-                        color: activeAccent.withValues(
-                          alpha: isDark ? 0.40 : 0.28,
+              decoration: BoxDecoration(
+                color: pillColor,
+                borderRadius: BorderRadius.circular(50.0),
+                boxShadow: [
+                  BoxShadow(
+                    color: pillColor.withValues(
+                      alpha: isDark ? 0.40 : 0.28,
+                    ),
+                    blurRadius: 12,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+              ),
+            );
+          },
+          childBuilder: (context, activeIdx) => Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (!_isPetMode) return;
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _isPetMode = false;
+                      if (_guests < 2) _guests = 2;
+                      _hotStays = [];
+                      _stayVouchers = [];
+                    });
+                    _loadDiscoverHighlights();
+                  },
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          style: TextStyle(
+                            color: activeIdx == 0
+                                ? Colors.white
+                                : inactiveTextColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                          child: Text('stay_hub.mode_human_stay'.tr()),
                         ),
-                        blurRadius: 12,
-                        offset: const Offset(0, 3),
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            // Two equal-width interactive labels
-            Row(
-              children: [
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      if (!_isPetMode) return;
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        _isPetMode = false;
-                        if (_guests < 2) _guests = 2;
-                        _hotStays = [];
-                        _stayVouchers = [];
-                      });
-                      _loadDiscoverHighlights();
-                    },
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeOutCubic,
-                            style: TextStyle(
-                              color: !_isPetMode
-                                  ? Colors.white
-                                  : inactiveTextColor,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                            child: Text('stay_hub.mode_human_stay'.tr()),
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (_isPetMode) return;
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _isPetMode = true;
+                      _guests = 1;
+                      _hotStays = [];
+                      _stayVouchers = [];
+                    });
+                    _loadDiscoverHighlights();
+                  },
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: AnimatedDefaultTextStyle(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          style: TextStyle(
+                            color: activeIdx == 1
+                                ? Colors.white
+                                : inactiveTextColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
                           ),
+                          child: Text('stay_hub.mode_pet_hotel'.tr()),
                         ),
                       ),
                     ),
                   ),
                 ),
-                Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      if (_isPetMode) return;
-                      HapticFeedback.selectionClick();
-                      setState(() {
-                        _isPetMode = true;
-                        _guests = 1;
-                        _hotStays = [];
-                        _stayVouchers = [];
-                      });
-                      _loadDiscoverHighlights();
-                    },
-                    child: Center(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: AnimatedDefaultTextStyle(
-                            duration: const Duration(milliseconds: 300),
-                            curve: Curves.easeOutCubic,
-                            style: TextStyle(
-                              color: _isPetMode
-                                  ? Colors.white
-                                  : inactiveTextColor,
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                            child: Text('stay_hub.mode_pet_hotel'.tr()),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );

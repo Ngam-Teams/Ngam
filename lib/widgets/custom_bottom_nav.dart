@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'liquid_glass_compat.dart';
 
@@ -9,8 +10,7 @@ class NavItem {
   const NavItem({required this.title, required this.icon});
 }
 
-/// Glassmorphic floating pill bottom navigation bar.
-/// 100% identical clone of Ngam Business and Ngam Teams bottom_nav.dart.
+/// Glassmorphic floating pill bottom navigation bar with iOS-style finger drag.
 class CustomBottomNav extends StatefulWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
@@ -32,12 +32,48 @@ class CustomBottomNav extends StatefulWidget {
 typedef BottomNav = CustomBottomNav;
 
 class _CustomBottomNavState extends State<CustomBottomNav> {
+  double? _dragLeft;
+  int? _dragIndex;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() {});
     });
+  }
+
+  void _handleDrag(
+    double localDx,
+    double totalWidth,
+    double activeWidth,
+    double inactiveWidth,
+  ) {
+    final count = widget.items.length;
+    if (count <= 1 || totalWidth <= 0) return;
+    final maxLeft = (totalWidth - activeWidth).clamp(0.0, totalWidth);
+    final left = (localDx - activeWidth / 2).clamp(0.0, maxLeft);
+    final idx = inactiveWidth > 0
+        ? (left / inactiveWidth).round().clamp(0, count - 1)
+        : 0;
+    if (_dragIndex != idx) {
+      HapticFeedback.selectionClick();
+    }
+    setState(() {
+      _dragLeft = left;
+      _dragIndex = idx;
+    });
+  }
+
+  void _endDrag() {
+    final target = _dragIndex;
+    setState(() {
+      _dragLeft = null;
+      _dragIndex = null;
+    });
+    if (target != null && target != widget.currentIndex) {
+      widget.onTap(target);
+    }
   }
 
   @override
@@ -51,6 +87,8 @@ class _CustomBottomNavState extends State<CustomBottomNav> {
 
     const Duration animDuration = Duration(milliseconds: 450);
     const Curve animCurve = Curves.easeOutQuint;
+    final int activeIdx = _dragIndex ?? widget.currentIndex;
+    final bool isDragging = _dragLeft != null;
 
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
@@ -120,70 +158,96 @@ class _CustomBottomNavState extends State<CustomBottomNav> {
                         final double activeWidth =
                             totalWidth * (activeFlex / totalFlex);
                         final double pillLeftOffset =
-                            widget.currentIndex * inactiveWidth;
+                            _dragLeft ?? (activeIdx * inactiveWidth);
 
-                        return SizedBox(
-                          height: 48,
-                          child: Stack(
-                            children: [
-                              // Sliding pill
-                              AnimatedPositioned(
-                                duration: animDuration,
-                                curve: animCurve,
-                                left: pillLeftOffset,
-                                width: activeWidth,
-                                top: 0,
-                                bottom: 0,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? Colors.white.withValues(alpha: 0.08)
-                                        : Colors.white.withValues(alpha: 0.6),
-                                    borderRadius: BorderRadius.circular(32),
-                                    border: Border.all(
-                                      color: Colors.white.withValues(
-                                        alpha: isDark ? 0.2 : 0.8,
-                                      ),
-                                      width: 1.0,
-                                    ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(
-                                          alpha: isDark ? 0.2 : 0.05,
+                        return GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onHorizontalDragStart: (d) => _handleDrag(
+                            d.localPosition.dx,
+                            totalWidth,
+                            activeWidth,
+                            inactiveWidth,
+                          ),
+                          onHorizontalDragUpdate: (d) => _handleDrag(
+                            d.localPosition.dx,
+                            totalWidth,
+                            activeWidth,
+                            inactiveWidth,
+                          ),
+                          onHorizontalDragEnd: (_) => _endDrag(),
+                          onHorizontalDragCancel: _endDrag,
+                          child: SizedBox(
+                            height: 48,
+                            child: Stack(
+                              children: [
+                                // Sliding pill
+                                AnimatedPositioned(
+                                  duration: isDragging
+                                      ? Duration.zero
+                                      : animDuration,
+                                  curve: animCurve,
+                                  left: pillLeftOffset,
+                                  width: activeWidth,
+                                  top: 0,
+                                  bottom: 0,
+                                  child: AnimatedScale(
+                                    duration: const Duration(milliseconds: 140),
+                                    scale: isDragging ? 0.97 : 1.0,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? Colors.white.withValues(
+                                                alpha: isDragging ? 0.14 : 0.08)
+                                            : Colors.white.withValues(
+                                                alpha: isDragging ? 0.75 : 0.6),
+                                        borderRadius: BorderRadius.circular(32),
+                                        border: Border.all(
+                                          color: Colors.white.withValues(
+                                            alpha: isDark ? 0.2 : 0.8,
+                                          ),
+                                          width: 1.0,
                                         ),
-                                        blurRadius: 12,
-                                        offset: const Offset(0, 4),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(
+                                              alpha: isDark ? 0.2 : 0.05,
+                                            ),
+                                            blurRadius: 12,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                              // Icons
-                              Row(
-                                children: List.generate(
-                                  widget.items.length,
-                                  (i) {
-                                    final isSelected =
-                                        widget.currentIndex == i;
-                                    final double targetWidth = isSelected
-                                        ? activeWidth
-                                        : inactiveWidth;
-                                    final Color itemColor = isDark
-                                        ? (isSelected
-                                            ? Colors.white
-                                            : Colors.white70)
-                                        : (isSelected
-                                            ? Colors.grey.shade900
-                                            : Colors.grey.shade600);
+                                // Icons
+                                Row(
+                                  children: List.generate(
+                                    widget.items.length,
+                                    (i) {
+                                      final isSelected = activeIdx == i;
+                                      final double targetWidth = isSelected
+                                          ? activeWidth
+                                          : inactiveWidth;
+                                      final Color itemColor = isDark
+                                          ? (isSelected
+                                              ? Colors.white
+                                              : Colors.white70)
+                                          : (isSelected
+                                              ? Colors.grey.shade900
+                                              : Colors.grey.shade600);
 
-                                    return GestureDetector(
-                                      onTap: () => widget.onTap(i),
-                                      behavior: HitTestBehavior.opaque,
-                                      child: AnimatedContainer(
-                                        duration: animDuration,
-                                        curve: animCurve,
-                                        width: targetWidth,
-                                        height: 48,
+                                      return GestureDetector(
+                                        onTap: () {
+                                          HapticFeedback.selectionClick();
+                                          widget.onTap(i);
+                                        },
+                                        behavior: HitTestBehavior.opaque,
+                                        child: AnimatedContainer(
+                                          duration: animDuration,
+                                          curve: animCurve,
+                                          width: targetWidth,
+                                          height: 48,
                                         child: Row(
                                           mainAxisAlignment:
                                               MainAxisAlignment.center,
@@ -239,9 +303,10 @@ class _CustomBottomNavState extends State<CustomBottomNav> {
                               ),
                             ],
                           ),
-                        );
-                      },
-                    ),
+                        ),
+                      );
+                    },
+                  ),
                   ),
                 ),
               ),
